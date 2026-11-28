@@ -1429,8 +1429,8 @@ function renderStudentRecord(record) {
   const enrol=detailBlock("🎓 Course Enrolments & Access");
   const enrolments=record.enrolments||[];
   enrol.appendChild(detailTable(["Course","Enrolled","Source","Action"],enrolments.map(e=>[
-    e.course_title,formatDate(e.enrolled_at),e.enrollment_source==="admin_grant"?"Admin grant":"Purchase",
-    e.enrollment_source==="admin_grant"?"Admin grant — removable":"Purchased — protected"
+    e.course_title,formatDate(e.enrolled_at),e.enrollment_source==="admin_grant"?"Admin grant":e.enrollment_source==="bundle_purchase"?"General Course bundle":"Purchase",
+    e.enrollment_source==="admin_grant"?"Admin grant — removable":e.enrollment_source==="bundle_purchase"?"Bundle included — protected":"Purchased — protected"
   ]),"No course enrolments recorded."));
   const courseSelect=selectField(courseCatalog.map(c=>[c.id,`${c.title} · ${formatMoney(c.price)}`]),courseCatalog[0]?.id||"");
   courseSelect.disabled=!courseCatalog.length;
