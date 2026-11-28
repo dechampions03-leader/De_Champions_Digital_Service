@@ -242,7 +242,7 @@ Deno.serve(async (req: Request) => {
       }
       if (!membershipPayment) return json({ received: true, processed: false });
 
-      if (amount !== 3000 || currency !== "NGN" || membershipPayment.amount !== 3000 ||
+      if (amount !== 3000 || currency !== "NGN" || Number(membershipPayment.amount) !== 3000 ||
           membershipPayment.currency !== "NGN") {
         console.warn("Affiliate membership payment did not match the activation invoice.");
         return json({ error: "Affiliate membership payment details do not match" }, 400);
