@@ -54,8 +54,12 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const courseId = body?.course_id;
     const requestedCurrency = typeof body?.currency === "string" ? body.currency.trim().toUpperCase() : "NGN";
+    const affiliateClickId = typeof body?.affiliate_click_id === "string" ? body.affiliate_click_id.trim() : null;
     if (typeof courseId !== "string" || !/^[0-9a-f-]{36}$/i.test(courseId)) {
       return respond({ success: false, error: "A valid course is required." }, 400);
+    }
+    if (affiliateClickId && !/^[0-9a-f-]{36}$/i.test(affiliateClickId)) {
+      return respond({ success: false, error: "Affiliate attribution is invalid. Please reopen the course from the affiliate link." }, 400);
     }
     if (!/^[A-Z]{3}$/.test(requestedCurrency)) {
       return respond({ success: false, error: "Please select a valid payment currency." }, 400);
@@ -71,6 +75,7 @@ Deno.serve(async (req: Request) => {
       p_tx_ref: txRef,
       p_currency: requestedCurrency,
       p_checkout_expires_at: checkoutExpiresAt.toISOString(),
+      p_affiliate_click_id: affiliateClickId,
     });
 
     if (checkoutError || !checkout) {
