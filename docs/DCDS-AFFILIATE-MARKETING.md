@@ -13,7 +13,7 @@
 - Commission records are created from the verified payment ledger, not from a click or a client-provided amount.
 - Refund/failed/reversed payment status reverses an unpaid commission record.
 - Attribution window: 30 days. Last accepted click for the same affiliate, visitor and course refreshes the click window.
-- Self-referrals are rejected. A click may only be connected to one open or successful course order.
+- Self-referral, expired, invalid, and already-used attribution is ignored; it never blocks a normal course purchase. A valid click may only be connected to one open or successful course order.
 - No legacy ₦1,000 ambassador reward or ₦5,000 ambassador withdrawal threshold is reused.
 - No automated payout or international withdrawal is promised by this release.
 
@@ -60,7 +60,7 @@ Do not publish the HTML before the migration and Edge Functions exist; the affil
 7. The customer completes the existing checkout and receives the normal DCDS enrolment after payment verification.
 8. A successful course payment creates one commission row at 40% affiliate / 60% DCDS based on the order's actual paid amount and currency.
 9. Normal non-affiliate checkout creates no commission row.
-10. Self-referral, expired membership, expired click, invalid course, and repeat active/successful order attribution are rejected.
+10. Self-referral, expired membership, expired click, invalid course, and repeat attribution do not receive commission; the customer's ordinary course checkout remains available.
 11. A failed/refunded/reversed payment reverses its unpaid commission.
 12. Legacy ambassador referral and rewards data still work through `ambassador-rewards.html`.
 
