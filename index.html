@@ -474,7 +474,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
  <div class="hero-overline">YOUR CREATIVE JOURNEY STARTS HERE</div>
  <h1><span class="headline-main">Create boldly.</span><span class="headline-main">Learn brilliantly.</span><span class="headline-accent">Build your future.</span></h1>
  <p class="hero-description">Turn your curiosity into practical digital skills. Explore creative tools, develop real capabilities and bring your ideas to life with DCDS.</p>
- <div class="hero-buttons"><a class="button button-gold" href="#courses">Explore the Courses <span aria-hidden="true">→</span></a><a class="button button-light" href="airtime-data.html">📶 Airtime &amp; Data <span aria-hidden="true">↗</span></a><button class="button button-light" id="heroLogin" type="button">Student Portal <span aria-hidden="true">↗</span></button><a class="button button-light" href="student-dashboard.html">My Dashboard <span aria-hidden="true">▦</span></a></div>
+ <div class="hero-buttons"><a class="button button-gold" href="#courses">Explore the Courses <span aria-hidden="true">→</span></a><a class="button button-light" href="airtime-data.html">📶 Airtime &amp; Data <span aria-hidden="true">↗</span></a><button class="button button-light" id="heroLogin" type="button">Student Portal <span aria-hidden="true">↗</span></button><a class="button button-light" href="student-dashboard.html">My Dashboard <span aria-hidden="true">▦</span></a><a class="button button-light" href="affiliate-dashboard.html">Affiliate Program <span aria-hidden="true">↗</span></a></div>
  <div class="hero-assurance"><span class="assurance-dot"></span> Learn at your pace <span class="assurance-separator">·</span> Create with purpose <span class="assurance-separator">·</span> Grow with confidence</div>
  </div><aside class="hero-panel"><div class="panel-topline"><span class="panel-label">THE DCDS EXPERIENCE</span><span class="panel-star">✧</span></div><h2>Ideas become skills. Skills become possibilities.</h2><div class="panel-tagline">CREATE <i>•</i> LEARN <i>•</i> INNOVATE <i>•</i> EARN</div><div class="stat-grid"><div class="stat"><strong>25</strong><span>Creative skill paths</span></div><div class="stat"><strong>₦5k+</strong><span>Courses starting from</span></div><div class="stat"><strong>Step by step</strong><span>Structured outlines</span></div><div class="stat"><strong>Make it real</strong><span>Practical creativity</span></div></div><div class="panel-foot"><span class="panel-foot-mark">D</span><span>DESIGNED FOR THE NEXT GENERATION OF CREATORS</span></div></aside>
 </div></section>
@@ -2418,6 +2418,48 @@ async function afterAuthentication(user){
  'cybersecurity-foundations'
 ];
 
+// DCDS affiliate course links resolve through the existing catalogue and checkout.
+// The browser stores only a click ID; the database validates the affiliate, course,
+// membership window, self-referral rule and single-order attribution before checkout.
+function getDCDSAffiliateClickId(courseSlug){
+ try{return localStorage.getItem('dcdsAffiliateClick:'+courseSlug)||null;}catch(_){return null;}
+}
+async function captureDCDSAffiliateCourseVisit(){
+ const params=new URLSearchParams(window.location.search);
+ const affiliateCode=(params.get('dcds_affiliate')||'').trim();
+ const courseSlug=(params.get('dcds_course')||'').trim();
+ if(!affiliateCode||!courseSlug)return;
+ if(courseSlug!=='general-course'&&!COURSE_SLUGS.includes(courseSlug))return;
+ if(!supabaseClient)return;
+ try{
+  let visitorId=localStorage.getItem('dcdsAffiliateVisitorId');
+  if(!visitorId){visitorId=crypto.randomUUID();localStorage.setItem('dcdsAffiliateVisitorId',visitorId);}
+  const {data,error}=await supabaseClient.rpc('dcds_affiliate_track_click',{
+   p_affiliate_code:affiliateCode,
+   p_course_slug:courseSlug,
+   p_visitor_id:visitorId
+  });
+  if(error||!data?.success||!data?.click_id){
+   console.info('DCDS affiliate attribution was not recorded:',error?.message||'The tracking link was not accepted.');
+   return;
+  }
+  localStorage.setItem('dcdsAffiliateClick:'+courseSlug,data.click_id);
+  const cardIndex=COURSE_SLUGS.indexOf(courseSlug);
+  const target=courseSlug==='general-course'
+   ?(document.getElementById('generalCourseBuy')?.closest('section')||document.getElementById('generalCourseBuy'))
+   :(cardIndex>=0?document.querySelector('[data-enroll="'+cardIndex+'"]')?.closest('[data-course-card]'):null);
+  if(target){
+   target.style.outline='3px solid var(--gold)';
+   target.style.outlineOffset='5px';
+   window.setTimeout(()=>target.scrollIntoView({behavior:'smooth',block:'center'}),250);
+  }
+  params.delete('dcds_affiliate');params.delete('dcds_course');
+  const cleanUrl=window.location.pathname+(params.toString()?'?'+params.toString():'')+window.location.hash;
+  window.history.replaceState({},'',cleanUrl);
+ }catch(error){console.warn('DCDS affiliate attribution could not be recorded:',error);}
+}
+captureDCDSAffiliateCourseVisit();
+
 // Read-only enrollment recognition. A button changes to learning access only
 // when the signed-in user's enrollment row exists in Supabase.
 let studentEnrollmentIds = new Set();
@@ -2516,7 +2558,7 @@ async function startCoursePayment(index){
   if(courseError||!course)throw new Error('This course is not available in the payment database yet. Please contact DCDS support.');
 
   const {data,error}=await supabaseClient.functions.invoke('create-payment',{
-    body:{course_id:course.id,currency:window.DCDSGlobalCurrency?.currency||"NGN"}
+    body:{course_id:course.id,currency:window.DCDSGlobalCurrency?.currency||"NGN",affiliate_click_id:getDCDSAffiliateClickId(slug)}
   });
   if(error)throw error;
   if(!data?.success||!data?.payment_link)throw new Error(data?.error||'Flutterwave checkout could not be started.');
@@ -2593,7 +2635,7 @@ async function startGeneralCoursePayment(){
     .select('id,title,price,currency').eq('id',GENERAL_COURSE_ID).single();
   if(courseError||!course)throw new Error('The General Course payment record is not set up yet. Please complete the database setup instructions first.');
   if(Number(course.price)!==299000)throw new Error('The General Course price record does not match the ₦299,000 launch offer. Please contact DCDS support.');
-  const {data,error}=await supabaseClient.functions.invoke('create-payment',{body:{course_id:course.id,currency:window.DCDSGlobalCurrency?.currency||"NGN"}});
+  const {data,error}=await supabaseClient.functions.invoke('create-payment',{body:{course_id:course.id,currency:window.DCDSGlobalCurrency?.currency||"NGN",affiliate_click_id:getDCDSAffiliateClickId("general-course")}});
   if(error)throw error;
   if(!data?.success||!data?.payment_link)throw new Error(data?.error||'Flutterwave checkout could not be started.');
   window.location.assign(data.payment_link);
