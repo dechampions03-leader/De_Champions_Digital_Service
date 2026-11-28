@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
 
     const now = Date.now();
     const { data: pending } = await db.from("dcds_affiliate_membership_payments")
-      .select("id,tx_ref,created_at,status")
+      .select("id,tx_ref,created_at,status,checkout_url")
       .eq("user_id", user.id).eq("status", "pending")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
 
@@ -54,6 +54,12 @@ Deno.serve(async (req: Request) => {
       await db.from("dcds_affiliate_membership_payments").update({ status: "failed", updated_at: new Date().toISOString() })
         .eq("id", payment.id).eq("status", "pending");
       payment = null;
+    }
+    if (payment?.checkout_url) {
+      return respond({ success: true, payment_link: payment.checkout_url, tx_ref: payment.tx_ref, amount: 3000, currency: "NGN", resumed: true });
+    }
+    if (payment) {
+      return respond({ success: false, pending: true, error: "A previous membership checkout is still being prepared or reconciled. Please check your earlier Flutterwave tab and refresh shortly." }, 409);
     }
     if (!payment) {
       const txRef = "DCDS-AFF-MEMBERSHIP-" + crypto.randomUUID();
@@ -93,6 +99,10 @@ Deno.serve(async (req: Request) => {
       return respond({ success: false, error: result?.message || "Flutterwave could not start membership checkout. Contact DCDS support before retrying.", tx_ref: payment.tx_ref }, 502);
     }
 
+    const { error: linkSaveError } = await db.from("dcds_affiliate_membership_payments")
+      .update({ checkout_url: result.data.link, updated_at: new Date().toISOString() })
+      .eq("id", payment.id).eq("status", "pending");
+    if (linkSaveError) console.warn("Affiliate membership checkout link could not be persisted:", linkSaveError.message);
     return respond({ success: true, payment_link: result.data.link, tx_ref: payment.tx_ref, amount: 3000, currency: "NGN" });
   } catch (error) {
     console.error("DCDS affiliate membership checkout error:", error);
