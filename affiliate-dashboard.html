@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#35105f">
+<meta name="description" content="DCDS Global Ambassador & Rewards Programme member dashboard.">
+<title>DCDS Global Ambassador Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#7628d8;--purple-dark:#451078;--deep:#21083f;--lav:#f0e4ff;--gold:#e4c16d;--ink:#241535;--muted:#70647e;--line:#e9def5;--surface:#f7f2fc;--green:#16734b;--red:#ad334b;--shadow:0 14px 38px rgba(74,24,124,.10)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:85px}body{margin:0;color:var(--ink);font-family:'DM Sans',sans-serif;background:radial-gradient(ellipse at 5% 0,#eadcff 0,transparent 35%),radial-gradient(ellipse at 98% 25%,#f4e8c9 0,transparent 25%),var(--surface);min-height:100vh}a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer}.wrap{width:min(1160px,calc(100% - 34px));margin:auto;padding:18px 0 112px}.topbar{display:flex;justify-content:space-between;align-items:center;gap:15px;margin-bottom:18px}.brand{display:flex;align-items:center;gap:10px;min-width:0}.brand img{width:45px;height:45px;object-fit:contain;border-radius:13px}.brand strong{display:block;color:#351052;font-size:13px;letter-spacing:.04em}.brand small{display:block;margin-top:3px;color:#8751b9;font-size:9px;font-weight:800;letter-spacing:.18em}.top-actions{display:flex;align-items:center;gap:8px}.soft-link,.user-chip{border:1px solid #e5d8f2;border-radius:999px;padding:9px 12px;background:#fff;color:#512080;font-size:11px;font-weight:850}.hero{position:relative;overflow:hidden;padding:clamp(24px,4vw,42px);border-radius:28px;background:radial-gradient(ellipse at 82% 10%,#9856df 0,transparent 34%),radial-gradient(ellipse at 5% 100%,#6725a6 0,transparent 42%),linear-gradient(118deg,#210b3b,#4c1b7c 60%,#6b2ba6);color:#fff;box-shadow:0 23px 60px #32104f26}.hero:after{content:"";position:absolute;right:-110px;bottom:-260px;width:430px;height:430px;border:1px solid #ffffff2c;border-radius:50%;box-shadow:0 0 0 48px #ffffff0b,0 0 0 98px #ffffff08;pointer-events:none}.hero-inner{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,.7fr);gap:24px;align-items:center}.eyebrow{display:inline-flex;gap:8px;align-items:center;border:1px solid #ffffff42;border-radius:99px;padding:8px 12px;background:#ffffff12;color:#f6eaff;font-size:9px;font-weight:900;letter-spacing:.17em}.eyebrow i{color:#f3d88d;font-style:normal}.hero h1{font:700 clamp(30px,4.4vw,48px)/1.08 'Playfair Display',serif;letter-spacing:-.025em;margin:17px 0 10px}.hero p{max-width:650px;color:#eaddf5;font-size:13px;line-height:1.8;margin:0}.hero-side{padding:20px;border:1px solid #ffffff38;border-radius:21px;background:#ffffff14;backdrop-filter:blur(14px)}.hero-side small{color:#f2d98e;font-size:9px;font-weight:900;letter-spacing:.15em}.hero-side strong{display:block;margin:8px 0 5px;font-size:21px}.hero-side p{font-size:11px}.hero-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:21px}.btn{display:inline-flex;justify-content:center;align-items:center;gap:8px;border:0;border-radius:12px;padding:12px 16px;font-size:12px;font-weight:900;transition:transform .18s,box-shadow .18s}.btn:hover{transform:translateY(-1px);box-shadow:0 8px 20px #21083f20}.btn-gold{background:linear-gradient(120deg,#f7e5a8,#d6ae57);color:#32164b}.btn-glass{border:1px solid #ffffff55;background:#ffffff14;color:#fff}.btn-primary{background:linear-gradient(120deg,#8e3fd3,#57208d);color:#fff}.btn-light{background:#f3eaff;color:#512080;border:1px solid #e6d5f5}.notice{display:none;margin:14px 0;padding:14px 16px;border:1px solid #e5d6f4;border-radius:15px;background:#fff;color:#513b65;font-size:12px;line-height:1.7}.notice.show{display:block}.notice.error{border-color:#f0c8cf;background:#fff7f8;color:#8f263d}.notice.success{border-color:#c7e8d7;background:#f4fff8;color:#176443}.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:16px 0}.kpi{padding:17px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(150deg,#fff,#fbf7ff);box-shadow:0 7px 22px #3d17600a;min-width:0}.kpi label{display:block;color:#766789;font-size:9px;font-weight:900;letter-spacing:.1em}.kpi strong{display:block;margin:8px 0 3px;color:#351052;font-size:clamp(20px,2.5vw,27px);font-weight:900;letter-spacing:-.04em;overflow-wrap:anywhere}.kpi span{color:#897c96;font-size:10px}.content-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:15px;margin-top:15px}.panel{min-width:0;padding:21px;border:1px solid var(--line);border-radius:21px;background:linear-gradient(150deg,#fff,#fdfaff);box-shadow:0 9px 26px #3d176009}.panel h2{margin:0 0 6px;color:#351052;font:700 23px 'Playfair Display',serif}.panel-intro{margin:0 0 15px;color:var(--muted);font-size:11px;line-height:1.7}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.status{display:inline-flex;align-items:center;gap:7px;border:1px solid #e4d7f2;border-radius:99px;background:#f7f1ff;color:#5b248a;padding:7px 10px;font-size:9px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}.status:before{content:"";width:7px;height:7px;border-radius:50%;background:#9a65cb}.status.active{background:#f0fbf5;border-color:#c6e6d3;color:#176443}.status.active:before{background:#1b9b65}.status.suspended{background:#fff3f5;border-color:#efc7d0;color:#9d2844}.status.suspended:before{background:#c93f5d}.referral-box{padding:16px;border:1px solid #dfd0f0;border-radius:17px;background:linear-gradient(135deg,#f8f1ff,#fffdf7)}.ref-code{display:flex;justify-content:space-between;align-items:center;gap:12px}.ref-code small{display:block;color:#826d96;font-size:9px;font-weight:900;letter-spacing:.13em}.ref-code strong{display:block;margin-top:4px;color:#4b197d;font-size:20px;letter-spacing:.12em}.ref-link{width:100%;margin-top:12px;padding:11px 12px;border:1px solid #e5d9f1;border-radius:11px;background:#fff;color:#5c3b78;font-size:11px;font-weight:700;overflow-wrap:anywhere}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}.actions .btn{flex:1 1 120px}.reward-note{margin-top:12px;padding:12px;border-left:3px solid #d8b75e;background:#fffaf0;color:#6d5b38;border-radius:0 10px 10px 0;font-size:10px;line-height:1.65}.mini-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.mini{padding:13px;border:1px solid #eee5f5;border-radius:14px;background:#fbf8ff}.mini small{display:block;color:#806d91;font-size:9px;font-weight:900;letter-spacing:.08em}.mini strong{display:block;margin-top:5px;color:#4b197d;font-size:19px}.table-wrap{overflow-x:auto;border:1px solid #eee6f5;border-radius:14px}table{width:100%;border-collapse:collapse;min-width:420px}th,td{padding:12px 13px;text-align:left;border-bottom:1px solid #f0eaf6;font-size:10px}th{background:#faf6ff;color:#72568b;font-size:9px;font-weight:900;letter-spacing:.09em;text-transform:uppercase}td{color:#5f526e}tr:last-child td{border-bottom:0}.empty{padding:16px 14px;color:#897c96;font-size:11px;line-height:1.65;text-align:center}.tag{display:inline-flex;border-radius:99px;padding:5px 8px;background:#f1e8fb;color:#6724a3;font-size:8px;font-weight:900;text-transform:uppercase;letter-spacing:.05em}.tag.qualified,.tag.available,.tag.paid{background:#eaf8f0;color:#176443}.tag.pending,.tag.attributed{background:#fff7e7;color:#86610f}.tag.blocked,.tag.reversed,.tag.suspended{background:#fff0f2;color:#a02c45}.tag.held{background:#eef3ff;color:#345b9a}.history-list{display:grid;gap:9px}.history-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid #eee6f5;border-radius:13px;background:#fff}.history-row strong{display:block;color:#43205e;font-size:11px}.history-row small{display:block;margin-top:4px;color:#8b7e98;font-size:9px}.history-amount{white-space:nowrap;color:#4b197d;font-size:12px;font-weight:900}.footnote{color:#85788f;font-size:10px;line-height:1.7;margin:14px 2px 0}.full{grid-column:1/-1}.loading,.signedout,.inactive{padding:35px 20px;text-align:center;border:1px solid var(--line);border-radius:22px;background:#fff;box-shadow:var(--shadow)}.loading strong,.signedout h2,.inactive h2{display:block;margin:0 0 9px;color:#351052;font:700 25px 'Playfair Display',serif}.loading p,.signedout p,.inactive p{max-width:580px;margin:0 auto 17px;color:var(--muted);font-size:12px;line-height:1.8}.hidden{display:none!important}.bottom-nav{position:fixed;z-index:50;left:50%;bottom:max(10px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(620px,calc(100% - 18px));display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:7px;border:1px solid #ffffff20;border-radius:22px;background:linear-gradient(145deg,#31104fef,#1f0938f2);box-shadow:0 15px 42px #1f083e44;backdrop-filter:blur(16px)}.bottom-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:48px;padding:5px;border-radius:14px;color:#e9def5;font-size:9px;font-weight:850}.bottom-nav a span:first-child{font-size:18px}.bottom-nav a:hover,.bottom-nav a:focus-visible{background:#ffffff19;outline:none}.tiny{font-size:9px;color:#8f819b}.error-line{color:var(--red);font-size:11px;line-height:1.6;margin-top:10px}
+@media(max-width:850px){.hero-inner{grid-template-columns:1fr}.hero-side{max-width:500px}.content-grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.wrap{width:calc(100% - 22px);padding-top:12px}.topbar{gap:8px}.brand img{width:39px;height:39px}.brand strong{font-size:11px}.brand small{font-size:8px}.soft-link{font-size:9px;padding:8px}.user-chip{display:none}.hero{padding:22px 18px;border-radius:22px}.hero h1{font-size:31px}.hero p{font-size:12px}.hero-actions .btn{flex:1 1 100%}.kpis{gap:9px}.kpi{padding:13px;border-radius:15px}.kpi strong{font-size:21px}.panel{padding:16px;border-radius:17px}.panel h2{font-size:21px}.panel-head{align-items:flex-start;flex-direction:column}.ref-code strong{font-size:17px}.bottom-nav a{font-size:8px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header class="topbar">
+<a class="brand" href="./index.html" aria-label="DCDS home"><img src="./assets/dcds-splash-icon-v4-192.png" alt="DCDS logo"><span><strong>DE CHAMPIONS</strong><small>DIGITAL SERVICES</small></span></a>
+<div class="top-actions"><a class="soft-link" href="./student-dashboard.html#ambassadorPanel">Student Portal ↗</a><span class="user-chip" id="userChip">Member area</span></div>
+</header>
+<section class="hero" id="overview">
+<div class="hero-inner">
+<div>
+<span class="eyebrow"><i>✦</i> DCDS GLOBAL AMBASSADOR & REWARDS PROGRAMME</span>
+<h1>Share knowledge.<br>Build futures. Earn rewards.</h1>
+<p>Your ambassador space brings your referral link, referral activity and course rewards together. Share DCDS with learners anywhere in the world and follow qualifying purchases as they are verified.</p>
+<div class="hero-actions"><a class="btn btn-gold" href="#referrals">View my referrals ↓</a><a class="btn btn-glass" href="./student-dashboard.html#ambassadorPanel">Manage payout details ↗</a></div>
+</div>
+<aside class="hero-side"><small>OFFICIAL REWARD</small><strong>₦1,000 NGN</strong><p>For each distinct qualifying course purchase by a student you referred. Rewards are credited in Nigerian naira, regardless of the student's checkout currency.</p></aside>
+</div>
+</section>
+<div id="notice" class="notice" role="status" aria-live="polite"></div>
+<section id="loading" class="loading"><strong>Preparing your ambassador dashboard…</strong><p>Checking your signed-in DCDS account and loading your own ambassador records securely.</p></section>
+<section id="signedOut" class="signedout hidden"><h2>Sign in to open your ambassador dashboard</h2><p>This page is private to the signed-in DCDS account. Open your student portal, sign in, then return here.</p><a class="btn btn-primary" href="./student-dashboard.html?login=required">Open student login ↗</a></section>
+<section id="inactive" class="inactive hidden"><h2 id="inactiveTitle">Your ambassador access is not active yet</h2><p id="inactiveMessage">Ambassador sharing activates automatically after your first successful DCDS course purchase and verified enrollment.</p><a class="btn btn-primary" href="./index.html#courses">Explore DCDS courses ↗</a><p class="footnote">Registration through another person's link does not itself create a reward. If you have already completed a successful course purchase and believe your access should be active, contact DCDS Student Support from your student portal.</p></section>
+<section id="activeDashboard" class="hidden">
+<div class="panel" style="margin-top:15px">
+<div class="panel-head"><div><h2 id="welcomeTitle">Your ambassador overview</h2><p class="panel-intro" id="welcomeSubtitle">Your programme activity and rewards.</p></div><span class="status active" id="ambassadorStatus">Active ambassador</span></div>
+<div class="kpis">
+<article class="kpi"><label>PEOPLE REFERRED</label><strong id="referralCount">—</strong><span>Attributed to your code</span></article>
+<article class="kpi"><label>QUALIFIED REFERRALS</label><strong id="qualifiedCount">—</strong><span>At least one qualifying purchase</span></article>
+<article class="kpi"><label>AVAILABLE REWARDS</label><strong id="availableTotal">—</strong><span>NGN rewards currently available</span></article>
+<article class="kpi"><label>PAID REWARDS</label><strong id="paidTotal">—</strong><span>Rewards recorded as paid</span></article>
+</div>
+</div>
+<div class="content-grid">
+<section class="panel" id="referralLinkPanel">
+<h2>Your personal referral link</h2><p class="panel-intro">Share this link with a prospective learner. When they create a DCDS account through it, the referral code is recorded for that account.</p>
+<div class="referral-box">
+<div class="ref-code"><div><small>YOUR AMBASSADOR CODE</small><strong id="referralCode">—</strong></div><span class="status active">Code active</span></div>
+<div id="referralUrl" class="ref-link">Loading your secure referral link…</div>
+<div class="actions"><button class="btn btn-primary" type="button" id="copyLinkBtn">Copy referral link</button><button class="btn btn-light" type="button" id="shareLinkBtn">Share link</button></div>
+<div id="shareFeedback" class="tiny" role="status" aria-live="polite" style="margin-top:9px"></div>
+</div>
+<div class="reward-note"><strong>How rewards work:</strong> You receive ₦1,000 for each distinct course purchased successfully by a learner attributed to your code. One reward is allowed per course per referred learner. The same course cannot earn a second reward through repeat purchases. Self-referrals are prohibited.</div>
+</section>
+<section class="panel">
+<h2>Reward summary</h2><p class="panel-intro">Your ledger is displayed by status. Reversed rewards are excluded from earned totals.</p>
+<div class="mini-stats">
+<div class="mini"><small>PENDING</small><strong id="pendingTotal">₦0</strong></div>
+<div class="mini"><small>AVAILABLE</small><strong id="availableTotalMini">₦0</strong></div>
+<div class="mini"><small>HELD FOR PAYOUT</small><strong id="heldTotal">₦0</strong></div>
+<div class="mini"><small>PAID</small><strong id="paidTotalMini">₦0</strong></div>
+</div>
+<p class="footnote">The amount shown as available is based on your own reward ledger. Your payout screen performs the final eligibility and balance checks before a withdrawal request can be submitted.</p>
+<a class="btn btn-primary" style="width:100%;margin-top:12px" href="./student-dashboard.html#ambassadorPanel">Open payout & bank account controls ↗</a>
+</section>
+<section class="panel" id="referrals">
+<div class="panel-head"><div><h2>My referrals</h2><p class="panel-intro">Only referral status and dates are shown here; referred learners' private details are not displayed.</p></div><span class="status" id="referralsCountTag">0 records</span></div>
+<div class="table-wrap"><table><thead><tr><th>Referral date</th><th>Status</th></tr></thead><tbody id="referralsRows"><tr><td colspan="2" class="empty">Loading referral activity…</td></tr></tbody></table></div>
+</section>
+<section class="panel" id="rewards">
+<h2>Reward activity</h2><p class="panel-intro">A course reward appears after the referred learner's qualifying purchase has been verified.</p>
+<div class="table-wrap"><table><thead><tr><th>Date</th><th>Reward</th><th>Status</th></tr></thead><tbody id="rewardRows"><tr><td colspan="3" class="empty">Loading reward activity…</td></tr></tbody></table></div>
+</section>
+<section class="panel full" id="payouts">
+<div class="panel-head"><div><h2>Withdrawal history</h2><p class="panel-intro">Review the status of your previous Nigerian-naira withdrawal requests.</p></div><span class="status">NGN only</span></div>
+<div id="payoutRows" class="history-list"><div class="empty">Loading payout history…</div></div>
+<p class="footnote">Current withdrawals are limited to verified Nigerian bank accounts. The minimum withdrawal request is ₦5,000. International participation does not mean international payouts are enabled. Use the secure controls in your student portal to add or manage payout details and submit a request.</p>
+<a class="btn btn-primary" style="margin-top:12px" href="./student-dashboard.html#ambassadorPanel">Manage payout account & request withdrawal ↗</a>
+</section>
+</div>
+</section>
+<p class="footnote" style="text-align:center;margin-top:20px">DCDS Global Ambassador & Rewards Programme · SHARE KNOWLEDGE • BUILD FUTURES • EARN REWARDS</p>
+</main>
+<nav class="bottom-nav" aria-label="Ambassador dashboard navigation">
+<a href="#overview"><span>⌂</span>Overview</a><a href="#referralLinkPanel"><span>↗</span>My Link</a><a href="#referrals"><span>◈</span>Referrals</a><a href="#payouts"><span>₦</span>Wallet</a>
+</nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+'use strict';
+const SUPABASE_URL='https://qxsenflgaweeadvggnyp.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY='sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP';
+const APP_URL='https://dechampions03-leader.github.io/De_Champions_Digital_Service/';
+const el=id=>document.getElementById(id);
+const client=window.supabase&&window.supabase.createClient
+ ?window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}})
+ :null;
+let shareUrl='';
+function money(value){return '₦'+Number(value||0).toLocaleString('en-NG',{maximumFractionDigits:0});}
+function date(value){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'});}
+function safeText(value){return String(value==null?'':value);}
+function setNotice(message,type){const n=el('notice');n.textContent=message||'';n.className='notice'+(message?' show':'')+(type?' '+type:'');}
+function show(section){['loading','signedOut','inactive','activeDashboard'].forEach(id=>el(id).classList.toggle('hidden',id!==section));}
+function statusTag(value){const s=safeText(value||'pending').toLowerCase();const span=document.createElement('span');span.className='tag '+s;span.textContent=s.replaceAll('_',' ');return span;}
+function addCell(row,value){const td=document.createElement('td');td.textContent=safeText(value);row.appendChild(td);return td;}
+function addStatusCell(row,value){const td=document.createElement('td');td.appendChild(statusTag(value));row.appendChild(td);}
+function emptyRow(target,columns,message){target.replaceChildren();const tr=document.createElement('tr');const td=document.createElement('td');td.colSpan=columns;td.className='empty';td.textContent=message;tr.appendChild(td);target.appendChild(tr);}
+function sum(rows,state){return rows.filter(r=>r.status===state).reduce((total,r)=>total+Number(r.amount||0),0);}
+function showInactive(status){
+ if(status==='suspended'){el('inactiveTitle').textContent='Ambassador sharing is suspended';el('inactiveMessage').textContent='Your ambassador sharing access is currently suspended. Please contact DCDS Student Support for assistance.';}
+ else if(status==='pending'){el('inactiveTitle').textContent='Your ambassador application is pending';el('inactiveMessage').textContent='Your ambassador record is awaiting activation by DCDS. Sharing rewards will become available when the status is active.';}
+ else{el('inactiveTitle').textContent='Your ambassador access is not active yet';el('inactiveMessage').textContent='Your personal ambassador code activates automatically after your first successful DCDS course purchase and verified enrollment.';}
+ show('inactive');
+}
+async function renderDashboard(user){
+ show('loading');setNotice('');
+ const responses=await Promise.all([
+  client.from('dcds_ambassadors').select('user_id,referral_code,status,activated_at').eq('user_id',user.id).maybeSingle(),
+  client.from('dcds_referrals').select('id,status,referred_at').eq('referrer_user_id',user.id).order('referred_at',{ascending:false}),
+  client.from('dcds_reward_ledger').select('id,amount,currency,status,created_at').eq('ambassador_user_id',user.id).order('created_at',{ascending:false}),
+  client.from('dcds_payout_requests').select('id,amount,currency,status,requested_at,processed_at').eq('user_id',user.id).order('requested_at',{ascending:false}).limit(20)
+ ]);
+ const ambassadorResult=responses[0],referralsResult=responses[1],rewardsResult=responses[2],payoutsResult=responses[3];
+ const firstError=ambassadorResult.error||referralsResult.error||rewardsResult.error||payoutsResult.error;
+ if(firstError){console.error('DCDS ambassador dashboard read failed:',firstError);show('activeDashboard');setNotice('We could not load all of your ambassador records. Please refresh the page. No account or financial records have been changed.','error');return;}
+ const ambassador=ambassadorResult.data,referrals=referralsResult.data||[],rewards=rewardsResult.data||[],payouts=payoutsResult.data||[];
+ if(!ambassador||ambassador.status!=='active'){showInactive(ambassador?ambassador.status:'');return;}
+ shareUrl=APP_URL+'?ref='+encodeURIComponent(ambassador.referral_code);
+ const name=safeText(user.user_metadata&&user.user_metadata.full_name||user.email||'DCDS Ambassador');
+ el('welcomeTitle').textContent='Welcome, '+name.split(' ')[0];
+ el('welcomeSubtitle').textContent='Your ambassador account is active. Here is your latest referral and reward activity.';
+ el('userChip').textContent=name;
+ el('referralCode').textContent=ambassador.referral_code;
+ el('referralUrl').textContent=shareUrl;
+ const qualified=referrals.filter(r=>r.status==='qualified').length;
+ el('referralCount').textContent=String(referrals.length);
+ el('qualifiedCount').textContent=String(qualified);
+ el('referralsCountTag').textContent=String(referrals.length)+' records';
+ const available=sum(rewards,'available'),pending=sum(rewards,'pending'),held=sum(rewards,'held'),paid=sum(rewards,'paid');
+ el('availableTotal').textContent=money(available);el('paidTotal').textContent=money(paid);
+ el('pendingTotal').textContent=money(pending);el('availableTotalMini').textContent=money(available);el('heldTotal').textContent=money(held);el('paidTotalMini').textContent=money(paid);
+ const referralBody=el('referralsRows');
+ if(!referrals.length)emptyRow(referralBody,2,'No referrals have been attributed to your code yet.');
+ else{referralBody.replaceChildren();referrals.forEach(item=>{const tr=document.createElement('tr');addCell(tr,date(item.referred_at));addStatusCell(tr,item.status);referralBody.appendChild(tr);});}
+ const rewardBody=el('rewardRows');
+ if(!rewards.length)emptyRow(rewardBody,3,'No course rewards yet. Rewards appear after a referred learner completes a qualifying verified purchase.');
+ else{rewardBody.replaceChildren();rewards.forEach(item=>{const tr=document.createElement('tr');addCell(tr,date(item.created_at));addCell(tr,money(item.amount));addStatusCell(tr,item.status);rewardBody.appendChild(tr);});}
+ const payoutRoot=el('payoutRows');
+ payoutRoot.replaceChildren();
+ if(!payouts.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No withdrawal requests found.';payoutRoot.appendChild(empty);}
+ else payouts.forEach(item=>{
+  const row=document.createElement('article');row.className='history-row';
+  const info=document.createElement('div');const title=document.createElement('strong');title.textContent='Withdrawal request';const meta=document.createElement('small');meta.textContent=date(item.requested_at)+(item.processed_at?' · Updated '+date(item.processed_at):'');info.append(title,meta);
+  const amount=document.createElement('span');amount.className='history-amount';amount.textContent=money(item.amount);
+  const details=document.createElement('div');details.style.textAlign='right';details.append(amount,statusTag(item.status));row.append(info,details);payoutRoot.appendChild(row);
+ });
+ el('ambassadorStatus').textContent='Active ambassador';
+ show('activeDashboard');
+}
+async function start(){
+ if(!client){show('signedOut');setNotice('The DCDS account service could not be loaded. Check your connection and reload.','error');return;}
+ try{
+  const result=await client.auth.getSession();
+  if(result.error)throw result.error;
+  const user=result.data.session&&result.data.session.user;
+  if(!user){show('signedOut');return;}
+  if(!(user.email_confirmed_at||user.phone_confirmed_at)){show('signedOut');setNotice('Please verify your DCDS contact method in the student portal before opening this dashboard.','error');return;}
+  await renderDashboard(user);
+ }catch(error){console.error('DCDS affiliate dashboard could not initialise:',error);show('signedOut');setNotice('We could not confirm your DCDS session. Please sign in again through the student portal.','error');}
+}
+el('copyLinkBtn').addEventListener('click',async()=>{
+ if(!shareUrl)return;
+ try{await navigator.clipboard.writeText(shareUrl);el('shareFeedback').textContent='Referral link copied.';}
+ catch(_){el('shareFeedback').textContent='Copy was blocked by your browser. Select and copy the link above.';}
+});
+el('shareLinkBtn').addEventListener('click',async()=>{
+ if(!shareUrl)return;
+ const shareData={title:'Learn with DCDS',text:'Explore digital skills and creative learning with De Champions Digital Services.',url:shareUrl};
+ if(navigator.share){try{await navigator.share(shareData);el('shareFeedback').textContent='Share sheet opened.';}catch(error){if(error.name!=='AbortError')el('shareFeedback').textContent='Sharing was not completed. You can copy the link instead.';}}
+ else{try{await navigator.clipboard.writeText(shareUrl);el('shareFeedback').textContent='Referral link copied. Paste it into your preferred app.';}catch(_){el('shareFeedback').textContent='Copy was blocked by your browser. Select and copy the link above.';}}
+});
+if(client)client.auth.onAuthStateChange((event,session)=>{
+ if(event==='SIGNED_OUT'){shareUrl='';show('signedOut');}
+ else if(event==='SIGNED_IN'&&session&&session.user)renderDashboard(session.user).catch(error=>{console.error(error);show('signedOut');});
+});
+start();
+})();
+</script>
+</body>
+</html>
