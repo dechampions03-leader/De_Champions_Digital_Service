@@ -44,22 +44,25 @@ Deno.serve(async (req: Request) => {
     }
 
     const now = Date.now();
-    const { data: pending } = await db.from("dcds_affiliate_membership_payments")
+    const { data: pending, error: pendingLookupError } = await db.from("dcds_affiliate_membership_payments")
       .select("id,tx_ref,created_at,status,checkout_url")
       .eq("user_id", user.id).eq("status", "pending")
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (pendingLookupError) throw pendingLookupError;
 
-    let payment = pending;
-    if (payment && now - new Date(payment.created_at).getTime() > 50 * 60 * 1000) {
-      await db.from("dcds_affiliate_membership_payments").update({ status: "failed", updated_at: new Date().toISOString() })
-        .eq("id", payment.id).eq("status", "pending");
-      payment = null;
-    }
-    if (payment?.checkout_url) {
-      return respond({ success: true, payment_link: payment.checkout_url, tx_ref: payment.tx_ref, amount: 3000, currency: "NGN", resumed: true });
-    }
+    const payment = pending;
     if (payment) {
-      return respond({ success: false, pending: true, error: "A previous membership checkout is still being prepared or reconciled. Please check your earlier Flutterwave tab and refresh shortly." }, 409);
+      const ageMs = now - new Date(payment.created_at).getTime();
+      if (ageMs <= 50 * 60 * 1000 && payment.checkout_url) {
+        return respond({ success: true, payment_link: payment.checkout_url, tx_ref: payment.tx_ref, amount: 3000, currency: "NGN", resumed: true });
+      }
+      // Never assume that an old payment is unpaid. Reconcile the earlier Flutterwave
+      // reference before creating another one, to avoid a second charge.
+      return respond({
+        success: false,
+        pending: true,
+        error: "A previous membership payment is awaiting reconciliation. Please check your earlier Flutterwave session or contact DCDS support before starting another payment."
+      }, 409);
     }
     if (!payment) {
       const txRef = "DCDS-AFF-MEMBERSHIP-" + crypto.randomUUID();
