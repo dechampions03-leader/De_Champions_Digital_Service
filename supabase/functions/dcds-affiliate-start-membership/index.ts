@@ -50,7 +50,7 @@ Deno.serve(async (req: Request) => {
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (pendingLookupError) throw pendingLookupError;
 
-    const payment = pending;
+    let payment = pending;
     if (payment) {
       const ageMs = now - new Date(payment.created_at).getTime();
       if (ageMs <= 50 * 60 * 1000 && payment.checkout_url) {
