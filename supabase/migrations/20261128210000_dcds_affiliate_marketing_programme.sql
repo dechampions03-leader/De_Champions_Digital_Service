@@ -351,34 +351,35 @@ BEGIN
       AND expires_at > now()
     FOR UPDATE;
 
+    -- Affiliate tracking is optional. Bad or stale attribution must never prevent
+    -- an otherwise valid customer from buying the course through the normal flow.
     IF NOT FOUND OR v_click.converted_order_id IS NOT NULL THEN
-      RAISE EXCEPTION 'This affiliate attribution has expired or has already been used.' USING ERRCODE = 'P0001';
-    END IF;
-    IF EXISTS (
-      SELECT 1 FROM public.orders
-      WHERE affiliate_click_id = p_affiliate_click_id
-        AND status IN ('pending','successful')
-    ) THEN
-      RAISE EXCEPTION 'This affiliate click is already connected to an active or completed checkout.' USING ERRCODE = 'P0001';
-    END IF;
+      p_affiliate_click_id := NULL;
+    ELSE
+      IF EXISTS (
+        SELECT 1 FROM public.orders
+        WHERE affiliate_click_id = p_affiliate_click_id
+          AND status IN ('pending','successful')
+      ) THEN
+        p_affiliate_click_id := NULL;
+      ELSE
+        SELECT * INTO v_affiliate
+        FROM public.dcds_affiliate_profiles
+        WHERE user_id = v_click.affiliate_user_id
+        FOR SHARE;
 
-    SELECT * INTO v_affiliate
-    FROM public.dcds_affiliate_profiles
-    WHERE user_id = v_click.affiliate_user_id
-    FOR SHARE;
-
-    IF NOT FOUND OR v_affiliate.user_id = p_user_id THEN
-      RAISE EXCEPTION 'This affiliate attribution cannot be applied to this purchase.' USING ERRCODE = '42501';
-    END IF;
-
-    IF NOT (
-      v_affiliate.membership_exempt
-      AND private.dcds_is_designated_superintendent(v_affiliate.user_id)
-    ) AND NOT (
-      v_affiliate.membership_status = 'active'
-      AND v_affiliate.membership_expires_at > now()
-    ) THEN
-      RAISE EXCEPTION 'The affiliate membership is no longer active.' USING ERRCODE = 'P0001';
+        IF NOT FOUND OR v_affiliate.user_id = p_user_id THEN
+          p_affiliate_click_id := NULL;
+        ELSIF NOT (
+          v_affiliate.membership_exempt
+          AND private.dcds_is_designated_superintendent(v_affiliate.user_id)
+        ) AND NOT (
+          v_affiliate.membership_status = 'active'
+          AND v_affiliate.membership_expires_at > now()
+        ) THEN
+          p_affiliate_click_id := NULL;
+        END IF;
+      END IF;
     END IF;
   END IF;
 
