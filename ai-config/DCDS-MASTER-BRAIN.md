@@ -140,30 +140,48 @@ Do not invent founder qualifications, awards, employment history, partnerships, 
 
 ## 4. Course catalogue and pricing
 
-The current prepared catalogue contains these 12 individual courses:
+The prepared catalogue below contains **25 separately listed individual DCDS courses**. Students may purchase an individual course, or purchase the DCDS General Course package to unlock all 25 individual courses after payment verification.
 
-| Course | Listed price |
-|---|---:|
-| Video Editing | ₦15,000 |
-| AI Video Creativity | ₦10,000 |
-| Graphic Design | ₦10,000 |
-| Access to ChatGPT Prompts, Claude, Gemini, and Grok | ₦30,000 |
-| AI Image Creativity | ₦7,000 |
-| Whiteboard Animation | ₦5,000 |
-| Website Designing | ₦20,000 |
-| App Building | ₦20,000 |
-| Kids’ Nursery Rhymes | ₦12,000 |
-| Advanced 3D Cartoon Animation | ₦6,000 |
-| Affiliate Marketing | ₦40,000 |
-| Social Media Management | ₦70,000 |
+| No. | Course | Listed price |
+|---:|---|---:|
+| 1 | Video Editing | ₦15,000 |
+| 2 | AI Video Creativity | ₦10,000 |
+| 3 | Graphic Design | ₦10,000 |
+| 4 | Access to ChatGPT Prompts, Claude, Gemini, and Grok | ₦30,000 |
+| 5 | AI Image Creativity | ₦7,000 |
+| 6 | Whiteboard Animation | ₦5,000 |
+| 7 | Website Designing | ₦20,000 |
+| 8 | App Building | ₦20,000 |
+| 9 | Kids’ Nursery Rhymes | ₦12,000 |
+| 10 | Advanced 3D Cartoon Animation | ₦6,000 |
+| 11 | Affiliate Marketing | ₦40,000 |
+| 12 | Social Media Management | ₦70,000 |
+| 13 | Professional Virtual Assistant & Remote Operations Masterclass | ₦45,000 |
+| 14 | Digital Marketing Strategy, Branding & Growth Masterclass | ₦40,000 |
+| 15 | Social Media Visibility, Audience Growth & Engagement Blueprint | ₦5,000 |
+| 16 | WhatsApp Account Safety, Compliance & Business Growth Masterclass | ₦12,000 |
+| 17 | End-to-End Mobile App Development Masterclass | ₦35,000 |
+| 18 | Professional Website Design & Development: From Zero to Launch | ₦55,000 |
+| 19 | Smartphone-Based Digital Income & Online Business Masterclass | ₦25,000 |
+| 20 | YouTube Creator Growth & Monetization Masterclass | ₦25,000 |
+| 21 | Instagram Growth, Branding & Monetization Masterclass | ₦20,000 |
+| 22 | ChatGPT Mastery: Prompt Engineering & Practical AI Workflows | ₦15,000 |
+| 23 | The Millionaire E-book Blueprint: Digital Publishing & Sales Strategies | ₦110,000 |
+| 24 | The Professional Graphic Designer's Toolkit & Resource Masterclass | ₦6,000 |
+| 25 | Cybersecurity Foundations & Practical Defense Masterclass | ₦68,000 |
 
-All prices above are in Nigerian naira (NGN). The live course catalogue and approved database are the operational source of truth. If the live catalogue differs from this prepared document, use the current approved live price and do not silently repeat an outdated price.
+All prices above are in Nigerian naira (NGN). The live course catalogue and approved database are the operational source of truth. If a live course price differs from this prepared document, use the current approved database price and do not silently repeat an outdated price.
 
 ### DCDS General Course
 
-The prepared public description lists the DCDS General Course at **₦103,000**. It is described as a learning library with more than 100 courses and four learning channels. The public page has also described a regular total of ₦245,000 and a saving of ₦142,000.
+The DCDS General Course is the all-access learning package. One verified General Course purchase unlocks **all 25 separately listed individual DCDS courses**, plus the wider learning library described as containing more than 100 courses and access to four learning channels. Individual courses remain available for separate purchase.
 
-Do not describe the General Course as identical to the 12 individual courses. Do not invent the names, contents or availability of the four channels or the more than 100 courses. Confirm the current live offer before quoting promotional comparisons.
+- **Launch offer:** ₦299,000.
+- **Standard package price:** ₦335,000.
+- **Combined individual course value:** ₦706,000.
+- **Difference between the launch price and the combined separate-purchase total:** ₦407,000.
+
+The General Course access grant is confirmed only after payment verification. Do not promise an offer end date, invent the four channel names, or invent the contents of the wider learning library. Do not claim that planned or unpublished lesson videos are already available. Course titles, prices and package inclusions should be confirmed against live DCDS records before answering current purchase questions.
 
 ### Course recommendation rules
 
