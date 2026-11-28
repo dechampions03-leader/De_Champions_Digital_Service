@@ -71,8 +71,8 @@
     if (status) {
       const count = approvedCount();
       status.textContent = currency === "NGN"
-        ? "12 courses · Showing Nigerian naira prices"
-        : count + " of 13 products have approved " + currency + " prices";
+        ? "25 courses · Showing Nigerian naira prices"
+        : count + " of 26 products have approved " + currency + " prices";
     }
     const note = document.getElementById("dcdsCurrencyDisclaimer");
     if (note) note.textContent = currency === "NGN"
@@ -80,7 +80,7 @@
       : "Approved " + currency + " prices are shown where available. Other amounts are indicative conversions only and cannot be used for checkout until DCDS activates an approved price. Your final payment remains subject to Flutterwave's currency and account support.";
     const generalButton = document.getElementById("generalCourseBuy");
     if (generalButton && !generalButton.textContent.includes("CONTINUE LEARNING")) {
-      generalButton.textContent = "Get the General Course — " + formatCourse(103000, "general-course");
+      generalButton.textContent = "Get the General Course — " + formatCourse(299000, "general-course");
     }
   }
   function populateSelector(select, available) {
