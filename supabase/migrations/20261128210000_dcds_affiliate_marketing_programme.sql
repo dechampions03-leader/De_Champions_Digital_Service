@@ -268,6 +268,12 @@ $function$;
 REVOKE ALL ON FUNCTION public.dcds_affiliate_track_click(text, text, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.dcds_affiliate_track_click(text, text, uuid) TO anon, authenticated;
 
+DROP FUNCTION IF EXISTS public.dcds_create_checkout_order(uuid, uuid, text, text, timestamptz);
+
+CREATE UNIQUE INDEX IF NOT EXISTS orders_affiliate_click_open_order_idx
+  ON public.orders(affiliate_click_id)
+  WHERE affiliate_click_id IS NOT NULL AND status IN ('pending','successful');
+
 CREATE OR REPLACE FUNCTION public.dcds_create_checkout_order(
   p_user_id uuid,
   p_course_id uuid,
@@ -342,10 +348,17 @@ BEGIN
       AND course_id = p_course_id
       AND created_at >= now() - interval '30 days'
       AND expires_at > now()
-    FOR SHARE;
+    FOR UPDATE;
 
     IF NOT FOUND OR v_click.converted_order_id IS NOT NULL THEN
       RAISE EXCEPTION 'This affiliate attribution has expired or has already been used.' USING ERRCODE = 'P0001';
+    END IF;
+    IF EXISTS (
+      SELECT 1 FROM public.orders
+      WHERE affiliate_click_id = p_affiliate_click_id
+        AND status IN ('pending','successful')
+    ) THEN
+      RAISE EXCEPTION 'This affiliate click is already connected to an active or completed checkout.' USING ERRCODE = 'P0001';
     END IF;
 
     SELECT * INTO v_affiliate
@@ -516,7 +529,7 @@ BEGIN
       RETURN NEW;
     END IF;
 
-    INSERT INTO public.dcds_affiliate_commissions (
+    INSERT INTO public.dcds_affiliate_commissions AS existing_commission (
       order_id, affiliate_user_id, course_id, gross_amount,
       affiliate_commission, dcds_share, currency, status
     )
@@ -536,7 +549,7 @@ BEGIN
       dcds_share = EXCLUDED.dcds_share,
       currency = EXCLUDED.currency,
       status = CASE
-        WHEN public.dcds_affiliate_commissions.status = 'paid' THEN 'paid'
+        WHEN existing_commission.status = 'paid' THEN 'paid'
         ELSE 'pending'
       END,
       updated_at = now();
