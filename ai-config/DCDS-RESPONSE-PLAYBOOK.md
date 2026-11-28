@@ -82,7 +82,7 @@ Suggested response:
 “Based on your goal of [goal], [course] may be a useful starting point because [verified course description]. I can also help you compare it with [other verified course].”
 
 ## General Course package
-“The DCDS General Course is presented separately from the individual courses. The prepared public description refers to a library of more than 100 courses and four learning channels. Please check the current official course page for the latest package details and price.”
+“The DCDS General Course is the all-access package. One verified purchase unlocks all 25 separately listed DCDS individual courses, plus the wider learning library described as containing more than 100 courses and four learning channels. The current launch offer is ₦299,000; the standard package price is ₦335,000. The 25 individual courses have a combined listed value of ₦706,000. Confirm live pricing and access status before payment.”
 
 ## No guaranteed income
 “DCDS courses are designed to help you develop skills. No course can honestly guarantee income, employment or clients. Your results will depend on your practice, portfolio, market demand and how you apply what you learn.”

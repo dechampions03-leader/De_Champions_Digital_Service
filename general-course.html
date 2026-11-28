@@ -200,6 +200,46 @@ body {
   pointer-events: none;
 }
 
+.included-courses {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.course-link {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  min-height:72px;
+  padding:15px 17px;
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:#fff;
+  color:var(--deep);
+  text-decoration:none;
+  font-weight:800;
+  line-height:1.45;
+  box-shadow:0 7px 20px #29134108;
+}
+.course-link span:last-child {
+  flex:0 0 auto;
+  color:var(--purple);
+  font-size:12px;
+}
+.course-link:hover {
+  border-color:#b99adb;
+  transform:translateY(-1px);
+}
+.course-loading {
+  grid-column:1/-1;
+  padding:18px;
+  background:#fff;
+  color:var(--muted);
+  border-radius:14px;
+}
+@media(max-width:650px) {
+  .included-courses {grid-template-columns:1fr;}
+}
 .note {
   margin-top: 20px;
   padding: 16px 18px;
@@ -333,10 +373,21 @@ body {
 
     </div>
 
+    <div class="section-head">
+      <span>YOUR ALL-ACCESS COURSE PACKAGE</span>
+      <h2>All 25 DCDS Individual Courses</h2>
+      <p>Every course below is included in your verified General Course package. Select a course to open its learning area.</p>
+    </div>
+
+    <div class="included-courses" id="includedCourses" aria-live="polite">
+      <div class="course-loading">Loading your 25 included courses…</div>
+    </div>
+
     <div class="note">
-      Your General Course access is linked to your
-      verified DCDS student account. Keep your
-      Telegram account ready before joining the channels.
+      Your General Course access is linked to your verified DCDS student account.
+      One General Course enrolment unlocks all 25 individual DCDS course areas
+      and the four learning channels. Course lessons and resources are published
+      as DCDS prepares them; a course may be unlocked before all lessons are available.
     </div>
 
   </section>
@@ -465,6 +516,32 @@ function fail(message, showLogin = false) {
     document
       .getElementById('learningArea')
       .classList.remove('hidden');
+
+    const { data: includedCourses, error: coursesError } = await client
+      .from('courses')
+      .select('title,slug')
+      .neq('slug', 'general-course')
+      .order('title', { ascending: true });
+
+    if (coursesError) throw coursesError;
+    if (!Array.isArray(includedCourses) || includedCourses.length !== 25) {
+      throw new Error('The 25-course catalogue could not be fully loaded. Please contact DCDS support.');
+    }
+
+    const courseGrid = document.getElementById('includedCourses');
+    courseGrid.replaceChildren();
+
+    includedCourses.forEach((course) => {
+      const link = document.createElement('a');
+      link.className = 'course-link';
+      link.href = 'learn.html?course=' + encodeURIComponent(course.slug);
+      const title = document.createElement('span');
+      title.textContent = course.title;
+      const action = document.createElement('span');
+      action.textContent = 'OPEN →';
+      link.append(title, action);
+      courseGrid.appendChild(link);
+    });
 
     statusEl.textContent =
       '✓ Your General Course enrollment is verified. Welcome to your learning area!';
