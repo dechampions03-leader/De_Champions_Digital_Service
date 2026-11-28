@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS public.dcds_affiliate_membership_payments (
     CHECK (status IN ('pending','paid','failed','reversed')),
   provider text NOT NULL DEFAULT 'flutterwave' CHECK (provider = 'flutterwave'),
   provider_transaction_id text UNIQUE,
+  checkout_url text,
   raw_response jsonb,
   created_at timestamptz NOT NULL DEFAULT now(),
   paid_at timestamptz,
