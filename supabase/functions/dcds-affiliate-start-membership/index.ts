@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
         customizations: {
           title: "DCDS Affiliate Membership",
           description: "12-month DCDS Affiliate Marketing membership activation",
-          logo: siteUrl + "/assets/dcds-app-icon-512.png",
+          logo: siteUrl + "/assets/dcds-splash-icon-v4-192.png",
         },
       }),
     });
