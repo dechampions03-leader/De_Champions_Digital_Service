@@ -147,7 +147,6 @@
       lastSavedSecond = second;
       savePosition();
     }
-    updateControl();
   });
 
   audio.addEventListener('play', updateControl);
