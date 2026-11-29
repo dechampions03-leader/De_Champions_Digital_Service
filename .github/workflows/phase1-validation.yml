@@ -152,7 +152,7 @@ jobs:
               "minimum withdrawal is enforced in the database": "amount >= 20000.00" in withdrawal and "p_amount < 20000.00" in withdrawal,
               "commission is reserved before a payout can be requested": "status IN ('reserved','paid')" in withdrawal and "INSERT INTO public.dcds_affiliate_withdrawal_allocations" in withdrawal,
               "rejected requests release reserved commission": "status = 'released'" in withdrawal and "p_new_status = 'rejected'" in withdrawal,
-              "only the verified designated Superintendent Admin can review": "private.dcds_is_designated_superintendent(p_actor_user_id)" in owner_gate and "dcds_affiliate_is_designated_superintendent" in endpoint,
+              "only the verified designated Superintendent Admin can review": "private.dcds_is_designated_superintendent(p_actor_user_id)" in owner_gate and "dcds_verified_owner_identities" in endpoint and 'admin.data?.role === "super_admin"' in endpoint,
               "bank details are encrypted and account numbers are not stored in plaintext": "account_number_ciphertext" in withdrawal and "encryptPayload" in endpoint and "account_number_last4" in endpoint,
               "affiliate withdrawal service requires authenticated account identity": "auth.getUser" in endpoint and "verify_jwt" not in endpoint,
               "withdrawal and earnings UI is included": "affiliateWithdrawalForm" in page and "earningsGrowthChart" in page and "affiliateAdminPayouts" in page,
