@@ -7,6 +7,8 @@ on:
     paths:
       - "index.html"
       - "student-dashboard.html"
+      - "affiliate-dashboard.html"
+      - "ambassador-rewards.html"
       - "student-management.html"
       - "learn.html"
       - "general-course.html"
@@ -20,7 +22,10 @@ on:
       - main
     paths:
       - "index.html"
+      - "supabase/functions/dcds-affiliate-track-click/**"
       - "student-dashboard.html"
+      - "affiliate-dashboard.html"
+      - "ambassador-rewards.html"
       - "student-management.html"
       - "learn.html"
       - "general-course.html"
@@ -54,7 +59,7 @@ jobs:
           import subprocess
           import tempfile
 
-          files = ["index.html", "student-dashboard.html", "student-management.html", "learn.html", "general-course.html"]
+          files = ["index.html", "student-dashboard.html", "student-management.html", "learn.html", "general-course.html", "affiliate-dashboard.html", "ambassador-rewards.html"]
           checked = 0
           with tempfile.TemporaryDirectory() as tmp:
               for html_file in files:

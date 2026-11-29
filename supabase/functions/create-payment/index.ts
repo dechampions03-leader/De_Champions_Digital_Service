@@ -54,6 +54,8 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const courseId = body?.course_id;
     const requestedCurrency = typeof body?.currency === "string" ? body.currency.trim().toUpperCase() : "NGN";
+    const rawAffiliateClickId = typeof body?.affiliate_click_id === "string" ? body.affiliate_click_id.trim() : "";
+    const affiliateClickId = /^[0-9a-f-]{36}$/i.test(rawAffiliateClickId) ? rawAffiliateClickId : null;
     if (typeof courseId !== "string" || !/^[0-9a-f-]{36}$/i.test(courseId)) {
       return respond({ success: false, error: "A valid course is required." }, 400);
     }
@@ -71,6 +73,7 @@ Deno.serve(async (req: Request) => {
       p_tx_ref: txRef,
       p_currency: requestedCurrency,
       p_checkout_expires_at: checkoutExpiresAt.toISOString(),
+      p_affiliate_click_id: affiliateClickId,
     });
 
     if (checkoutError || !checkout) {

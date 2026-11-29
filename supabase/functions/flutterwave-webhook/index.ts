@@ -226,6 +226,45 @@ Deno.serve(async (req: Request) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
+
+    // Affiliate membership checkouts are separate from course orders and never enrol a student.
+    // The database RPC verifies the expected amount/currency and activates the 12-month membership.
+    if (txRef.startsWith("DCDS-AFF-MEMBERSHIP-")) {
+      const { data: membershipPayment, error: membershipLookupError } = await db
+        .from("dcds_affiliate_membership_payments")
+        .select("id,tx_ref,amount,currency,status")
+        .eq("tx_ref", txRef)
+        .maybeSingle();
+
+      if (membershipLookupError) {
+        console.error("Affiliate membership payment lookup failed:", membershipLookupError.message);
+        return json({ error: "Could not verify affiliate membership payment" }, 500);
+      }
+      if (!membershipPayment) return json({ received: true, processed: false });
+
+      if (amount !== 3000 || currency !== "NGN" || Number(membershipPayment.amount) !== 3000 ||
+          membershipPayment.currency !== "NGN") {
+        console.warn("Affiliate membership payment did not match the activation invoice.");
+        return json({ error: "Affiliate membership payment details do not match" }, 400);
+      }
+
+      const { data: membershipResult, error: membershipConfirmError } = await db.rpc(
+        "dcds_affiliate_confirm_membership_payment",
+        {
+          p_tx_ref: txRef,
+          p_transaction_id: verifiedId,
+          p_amount: amount,
+          p_currency: currency,
+          p_raw_response: verification,
+        },
+      );
+      if (membershipConfirmError || !membershipResult?.success) {
+        console.error("Affiliate membership activation failed:", membershipConfirmError?.message);
+        return json({ error: "Verified affiliate membership could not be activated" }, 500);
+      }
+      return json({ received: true, processed: true, service: "affiliate_membership" });
+    }
+
     // VTU orders are isolated from course orders and use their own idempotent
     // fulfilment path. The processor re-verifies the Flutterwave transaction
     // and sends the Oplug request with the persisted provider request-id.

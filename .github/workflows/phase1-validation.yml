@@ -6,6 +6,10 @@ on:
       - feature/phase1-security-reliability
     paths:
       - "supabase/functions/create-payment/**"
+      - "supabase/functions/dcds-affiliate-verify-membership/**"
+      - "supabase/functions/dcds-affiliate-track-click/**"
+      - "supabase/functions/dcds-affiliate-start-membership/**"
+      - "supabase/functions/dcds-affiliate-portal/**"
       - "supabase/functions/admin-verify-flutterwave-payment/**"
       - "supabase/functions/dcds-process-payout/**"
       - "supabase/functions/dcds-international-payout/**"
@@ -28,6 +32,10 @@ on:
       - main
     paths:
       - "supabase/functions/create-payment/**"
+      - "supabase/functions/dcds-affiliate-portal/**"
+      - "supabase/functions/dcds-affiliate-start-membership/**"
+      - "supabase/functions/dcds-affiliate-verify-membership/**"
+      - "supabase/functions/dcds-affiliate-track-click/**"
       - "supabase/functions/admin-verify-flutterwave-payment/**"
       - "supabase/functions/dcds-process-payout/**"
       - "supabase/functions/dcds-international-payout/**"
@@ -59,6 +67,14 @@ jobs:
           deno-version: v2.x
       - name: Type-check create-payment
         run: deno check supabase/functions/create-payment/index.ts
+      - name: Type-check DCDS affiliate portal endpoint
+        run: deno check supabase/functions/dcds-affiliate-portal/index.ts
+      - name: Type-check DCDS affiliate membership checkout
+        run: deno check supabase/functions/dcds-affiliate-start-membership/index.ts
+      - name: Type-check DCDS affiliate membership verifier
+        run: deno check supabase/functions/dcds-affiliate-verify-membership/index.ts
+      - name: Type-check DCDS affiliate click tracking endpoint
+        run: deno check supabase/functions/dcds-affiliate-track-click/index.ts
       - name: Type-check admin Flutterwave verifier
         run: deno check supabase/functions/admin-verify-flutterwave-payment/index.ts
       - name: Type-check payout processor
