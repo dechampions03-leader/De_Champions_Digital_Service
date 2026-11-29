@@ -8,7 +8,7 @@
 
   if (!document.body || document.getElementById('dcds-signature-sound-control')) return;
 
-  var AUDIO_URL = './assets/dcds-signature-sound.mp3';
+  var AUDIO_URL = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev/DE%20CHAMPIONS%20MEDITATION%20.mp3';
   var ENABLED_KEY = 'dcdsSignatureSoundEnabledV1';
   var POSITION_KEY = 'dcdsSignatureSoundPositionV1';
   var enabled = false;
