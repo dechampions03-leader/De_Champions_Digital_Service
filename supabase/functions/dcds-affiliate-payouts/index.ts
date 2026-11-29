@@ -96,7 +96,7 @@ async function dashboard(db: ReturnType<typeof createClient>, userId: string) {
       .select("id,amount,currency,status,transfer_reference,admin_note,requested_at,processed_at")
       .eq("user_id", userId).order("requested_at", { ascending: false }).limit(100),
     db.from("dcds_affiliate_commissions")
-      .select("id,affiliate_commission,currency,status")
+      .select("id,order_id,affiliate_commission,currency,status")
       .eq("affiliate_user_id", userId).limit(5000),
     db.from("dcds_affiliate_clicks")
       .select("visitor_id,course_id,converted_order_id,created_at")
@@ -136,7 +136,11 @@ async function dashboard(db: ReturnType<typeof createClient>, userId: string) {
     ["requested", "approved", "manual_review"].includes(row.status))
     .reduce((sum: number, row: any) => sum + Number(row.amount), 0);
   const uniqueVisitors = new Set((clickResult.data || []).map((row: any) => row.visitor_id)).size;
-  const convertedVisitors = new Set((clickResult.data || []).filter((row: any) => row.converted_order_id)
+  const validPaidOrders = new Set((commissions || [])
+    .filter((row: any) => row.status !== "reversed")
+    .map((row: any) => row.order_id).filter(Boolean));
+  const convertedVisitors = new Set((clickResult.data || [])
+    .filter((row: any) => row.converted_order_id && validPaidOrders.has(row.converted_order_id))
     .map((row: any) => row.visitor_id)).size;
 
   let adminRequests: Array<Record<string, unknown>> = [];
