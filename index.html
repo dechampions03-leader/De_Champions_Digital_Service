@@ -2435,10 +2435,8 @@ async function captureDCDSAffiliateCourseVisit(){
  try{
   let visitorId=localStorage.getItem('dcdsAffiliateVisitorId');
   if(!visitorId){visitorId=crypto.randomUUID();localStorage.setItem('dcdsAffiliateVisitorId',visitorId);}
-  const {data,error}=await supabaseClient.rpc('dcds_affiliate_track_click',{
-   p_affiliate_code:affiliateCode,
-   p_course_slug:courseSlug,
-   p_visitor_id:visitorId
+  const {data,error}=await supabaseClient.functions.invoke('dcds-affiliate-track-click',{
+   body:{affiliate_code:affiliateCode,course_slug:courseSlug,visitor_id:visitorId}
   });
   if(error||!data?.success||!data?.click_id){
    console.info('DCDS affiliate attribution was not recorded:',error?.message||'The tracking link was not accepted.');
