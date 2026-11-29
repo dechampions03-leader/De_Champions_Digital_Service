@@ -7,6 +7,7 @@ on:
     paths:
       - "supabase/functions/create-payment/**"
       - "supabase/functions/dcds-affiliate-verify-membership/**"
+      - "supabase/functions/dcds-affiliate-track-click/**"
       - "supabase/functions/dcds-affiliate-start-membership/**"
       - "supabase/functions/dcds-affiliate-portal/**"
       - "supabase/functions/admin-verify-flutterwave-payment/**"
@@ -71,6 +72,8 @@ jobs:
         run: deno check supabase/functions/dcds-affiliate-start-membership/index.ts
       - name: Type-check DCDS affiliate membership verifier
         run: deno check supabase/functions/dcds-affiliate-verify-membership/index.ts
+      - name: Type-check DCDS affiliate click tracking endpoint
+        run: deno check supabase/functions/dcds-affiliate-track-click/index.ts
       - name: Type-check admin Flutterwave verifier
         run: deno check supabase/functions/admin-verify-flutterwave-payment/index.ts
       - name: Type-check payout processor
