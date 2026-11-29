@@ -75,7 +75,7 @@
    <div class="stat"><span>Course-link clicks</span><strong id="statClicks">0</strong></div>
    <div class="stat"><span>Attributed course sales</span><strong id="statSales">0</strong></div>
    <div class="stat"><span>Commission recorded</span><strong id="statEarned">₦0</strong></div>
-   <div class="stat"><span>Available commission</span><strong id="statAvailable">₦0</strong></div>
+   <div class="stat"><span>Pending commission</span><strong id="statAvailable">₦0</strong></div>
   </div>
   <div class="section-title">
    <div><h2>Course Marketplace</h2><p>Each card creates your own tracked link to the corresponding DCDS course page.</p></div>
@@ -109,7 +109,7 @@
   </div>
   <div class="section-title"><div><h2>Marketing toolkit</h2><p>Use honest, clear messages when sharing a course with prospective students.</p></div></div>
   <div class="panel">
-   <p style="font-size:12px;color:#6f627d;line-height:1.8;margin-top:0">Commissions are recorded only from verified course payments. Payout thresholds and timing will be published by DCDS separately; this portal does not promise automatic withdrawals.</p><p style="font-size:12px;color:#6f627d;line-height:1.8;margin-top:0">Select “Copy promotional caption” on a course card to prepare a simple post with your personal course link. DCDS-approved course flyers and video assets can be added here as they are published.</p>
+   <p style="font-size:12px;color:#6f627d;line-height:1.8;margin-top:0">Commissions are recorded only from verified course payments. Cash-out requests are not enabled yet; DCDS will publish the affiliate withdrawal minimum, approval process and payment schedule before withdrawals open. Your recorded commissions remain in your ledger.</p><p style="font-size:12px;color:#6f627d;line-height:1.8;margin-top:0">Select “Copy promotional caption” on a course card to prepare a simple post with your personal course link. DCDS-approved course flyers and video assets can be added here as they are published.</p>
   </div>
  </section>
 </main>
@@ -159,7 +159,7 @@ function renderStats(data){
  const clicks=data.clicks||[],commissions=data.commissions||[];
  const valid=commissions.filter(row=>row.status!=='reversed');
  const earned=valid.reduce((total,row)=>total+Number(row.affiliate_commission||0),0);
- const available=valid.filter(row=>row.status==='available').reduce((total,row)=>total+Number(row.affiliate_commission||0),0);
+ const available=valid.filter(row=>row.status==='pending'||row.status==='approved'||row.status==='available').reduce((total,row)=>total+Number(row.affiliate_commission||0),0);
  $('statClicks').textContent=clicks.length.toLocaleString('en-NG');
  $('statSales').textContent=valid.length.toLocaleString('en-NG');
  $('statEarned').textContent=money(earned);
