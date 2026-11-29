@@ -1,4 +1,4 @@
-/* DCDS Signature Sound Experience
+/* DCDS Signature Sound Experience — production release candidate
  * One ambient audio controller shared across DCDS pages.
  * Default: muted. No autoplay unless the visitor previously enabled sound.
  * Cross-page navigation restores the last playback position for the same tab.
