@@ -56,52 +56,13 @@
 .copyright{font-size:10px;color:#7a6d85}
 @media(max-width:760px){.earnings-insights,.payout-grid{grid-template-columns:1fr}.growth-chart{gap:5px}.wallet-breakdown{gap:6px}.admin-withdrawal-actions{grid-template-columns:1fr}.insight-panel{padding:16px}}
 </style>
+<link rel="stylesheet" href="./assets/affiliate-stars-league.css">
 </head>
 <body>
 <div class="wrap">
 <header class="topbar">
  <a class="brand" href="./index.html"><img src="./assets/dcds-splash-icon-v4-192.png" alt="DCDS"><span><strong>DE CHAMPIONS DIGITAL SERVICES</strong><small>CREATE. LEARN. INNOVATE. EARN.</small></span></a>
- <div class="top-actions"><span class="user-chip" id="userChip">Guest</span><a<div class="section-title"><div><h2>Withdrawals & payout wallet</h2><p>Request your NGN commission once your available balance reaches ₦20,000.</p></div><span class="tag gold">₦20,000 minimum</span></div>
-  <div class="payout-grid">
-   <section class="wallet-hero">
-    <small>YOUR AVAILABLE AFFILIATE BALANCE</small><strong class="wallet-amount" id="walletAvailable">₦0</strong>
-    <p>Verified NGN commissions that are not already reserved for a withdrawal.</p>
-    <div class="wallet-breakdown">
-     <div><span>TOTAL EARNED</span><b id="walletEarned">₦0</b></div>
-     <div><span>IN REVIEW</span><b id="walletReserved">₦0</b></div>
-     <div><span>PAID OUT</span><b id="walletPaid">₦0</b></div>
-    </div>
-   </section>
-   <section class="panel">
-    <div class="insight-heading"><div><h3>Request a withdrawal</h3><p>Minimum ₦20,000 per request</p></div><span class="tag success">NGN</span></div>
-    <form id="affiliateWithdrawalForm" class="payout-form">
-     <label>Amount to withdraw (₦)<input id="affiliateWithdrawalAmount" type="number" min="20000" step="0.01" placeholder="e.g. 20000" required></label>
-     <button id="affiliateWithdrawalSubmit" class="btn btn-primary" type="submit" style="width:100%">Request Withdrawal</button>
-    </form>
-    <p class="payout-helper">Your request will be reviewed by the DCDS Superintendent Admin. Funds are reserved while reviewed. Bank transfers are confirmed after payment is sent.</p>
-   </section>
-  </div>
-  <div class="payout-grid" style="margin-top:14px">
-   <section class="panel">
-    <div class="insight-heading"><div><h3>Bank account</h3><p>Verify your Nigerian bank account to receive affiliate payouts</p></div><span class="tag" id="affiliateBankBadge">Not added</span></div>
-    <div id="affiliateBankSummary" class="payout-account-state">No bank account has been saved yet.</div>
-    <form id="affiliateBankForm" class="payout-form">
-     <label>Select bank<select id="affiliateBankCode" required><option value="">Loading supported banks…</option></select></label>
-     <label>10-digit account number<input id="affiliateBankNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="10" pattern="[0-9]{10}" placeholder="Enter account number" required></label>
-     <button id="affiliateBankSave" class="btn btn-soft" type="submit" style="width:100%">Verify & Save Bank Account</button>
-    </form>
-    <p class="payout-helper">Account details are encrypted before storage and checked through Flutterwave bank-account resolution. Only the last four digits appear in your affiliate dashboard.</p>
-   </section>
-   <section class="panel">
-    <div class="insight-heading"><div><h3>Withdrawal history</h3><p>Follow every request from submission to settlement</p></div></div>
-    <div id="affiliateWithdrawalHistory" class="withdrawal-list"><p class="empty">Your withdrawal history will appear here.</p></div>
-   </section>
-  </div>
-  <section id="affiliateAdminPayouts" class="panel hidden" style="margin-top:14px">
-   <div class="section-title" style="margin-top:0"><div><h2>Superintendent payout review</h2><p>Review affiliate requests and confirm bank transfers only after they have been sent.</p></div><span class="tag gold">Admin only</span></div>
-   <div id="affiliateAdminWithdrawalQueue" class="admin-queue"><p class="empty">There are no withdrawal requests awaiting review.</p></div>
-  </section>
- class="top-link" href="./index.html">Academy Home ↗</a></div>
+ <div class="top-actions"><span class="user-chip" id="userChip">Guest</span><a class="top-link" href="./index.html">Academy Home ↗</a></div>
 </header>
 
 <section class="hero">
@@ -115,7 +76,7 @@
    <small>THE DCDS AFFILIATE MODEL</small>
    <strong>Build reach. Earn by sharing.</strong>
    <p>One active membership unlocks the complete course marketplace and your personal tracking links.</p>
-   <div class="split"><span><b>60%</b>DCDS share</span><span><b>40%</b>Affiliate share</span></div>
+   <div class="split"><span><b id="dcdsRateShare">60%</b>DCDS share</span><span><b id="affiliateRateShare">40%</b>Affiliate share</span></div>
   </aside>
  </div>
 </section>
@@ -143,7 +104,7 @@
   <p id="activationText">Activate your annual DCDS affiliate membership to unlock the course marketplace, individual affiliate links, performance reports, and commission ledger.</p>
   <div class="price-large">₦3,000</div>
   <div style="font-size:10px;color:#887a96;font-weight:800">12 MONTHS OF AFFILIATE ACCESS</div>
-  <div class="activation-list"><span>✓ Individual course links</span><span>✓ 40% commission</span><span>✓ Sales tracking</span><span>✓ Marketing tools</span></div>
+  <div class="activation-list"><span>✓ Individual course links</span><span>✓ 40–50% commission tiers</span><span>✓ Annual badge challenges</span><span>✓ Public Stars League</span></div>
   <button class="btn btn-primary" id="activateButton" type="button">Activate Membership · ₦3,000</button>
   <p class="renew-note">Membership renews yearly. Earned commissions remain recorded if membership expires. The designated Superintendent Admin is exempt from this payment.</p>
  </section>
@@ -153,60 +114,90 @@
    <div><h2 id="welcomeTitle">Welcome to your Affiliate Portal</h2><p id="welcomeSubtitle">Your course links and affiliate performance.</p></div>
    <span id="membershipBadge" class="tag success">Membership active</span>
   </div>
-  <div class="stats">
-   <div class="stat"><span>Course-link clicks</span><strong id="statClicks">0</strong></div>
-   <div class="stat"><span>Paid referrals</span><strong id="statSales">0</strong></div>
-   <div class="stat"><span>Commission recorded</span><strong id="statEarned">₦0</strong></div>
-   <div class="stat"><span>Available to withdraw</span><strong id="statAvailable">₦0</strong></div>
-  </div>
-  <div class="earnings-insights">
-   <section class="insight-panel">
-    <div class="insight-heading"><div><h3>Earnings growth</h3><p>Your verified NGN course commissions over the last six months</p></div><span class="tag gold">40% share</span></div>
-    <div class="growth-chart" id="earningsGrowthChart" aria-label="Six-month affiliate earnings chart"></div>
-   </section>
-   <section class="insight-panel">
-    <div class="insight-heading"><div><h3>Referral performance</h3><p>Track the learners who discover DCDS through your links</p></div><span class="tag">Your reach</span></div>
-    <div class="insight-metrics">
-     <div class="insight-metric"><span>Unique visitors</span><strong id="refUniqueVisitors">0</strong><small>People reached through course links</small></div>
-     <div class="insight-metric"><span>Paid referrals</span><strong id="refConversions">0</strong><small>Verified course purchases</small></div>
-     <div class="insight-metric"><span>Conversion rate</span><strong id="refConversionRate">0%</strong><small>Paid referrals ÷ unique visitors</small></div>
-     <div class="insight-metric"><span>Membership</span><strong id="refMembership">Active</strong><small id="refMembershipNote">Your affiliate account status</small></div>
-    </div>
-   </section>
-  </div>
-  <div class="section-title">
-   <div><h2>Course Marketplace</h2><p>Each card creates your own tracked link to the corresponding DCDS course page.</p></div>
-   <span class="tag" id="courseCount">Loading catalogue…</span>
-  </div>
-  <div class="panel">
-   <div class="toolbar">
-    <input class="search" id="courseSearch" type="search" placeholder="Search the DCDS course catalogue…" aria-label="Search courses">
-    <span style="font-size:10px;color:#81728f;font-weight:700">Commission: 40% of qualifying paid amount</span>
+  <nav class="affiliate-nav" aria-label="Affiliate dashboard sections">
+   <button type="button" class="affiliate-nav-btn active" data-affiliate-tab="overview"><span>◈</span>Overview</button>
+   <button type="button" class="affiliate-nav-btn" data-affiliate-tab="courses"><span>↗</span>Courses & Links</button>
+   <button type="button" class="affiliate-nav-btn" data-affiliate-tab="performance"><span>✦</span>Earnings & Stars</button>
+   <button type="button" class="affiliate-nav-btn" data-affiliate-tab="withdrawals"><span>▣</span>Withdrawals</button>
+   <button type="button" class="affiliate-nav-btn" data-affiliate-tab="account"><span>♙</span>Account</button>
+  </nav>
+  <div id="affiliateTabOverview" class="affiliate-tab">
+   <div class="stats">
+    <div class="stat"><span>Course-link clicks</span><strong id="statClicks">0</strong></div>
+    <div class="stat"><span>Paid referrals</span><strong id="statSales">0</strong></div>
+    <div class="stat"><span>Commission recorded</span><strong id="statEarned">₦0</strong></div>
+    <div class="stat"><span>Available to withdraw</span><strong id="statAvailable">₦0</strong></div>
    </div>
-   <div class="course-grid" id="courseGrid"></div>
-   <p id="courseEmpty" class="empty hidden">No matching courses were found.</p>
-  </div>
-
-  <div class="section-title">
-   <div><h2>Commission Ledger</h2><p>Sales are recorded only after DCDS verifies the customer's course payment.</p></div>
-   <span class="tag gold">40% affiliate share</span>
-  </div>
-  <div class="panel table-wrap">
-   <table class="commission-table">
-    <thead><tr><th>Course</th><th>Sale amount</th><th>Your commission</th><th>Status</th><th>Date</th></tr></thead>
-    <tbody id="commissionRows"><tr><td colspan="5" class="empty">No verified affiliate sales yet.</td></tr></tbody>
-   </table>
-  </div>
-  <div class="section-title"><div><h2>Membership & account</h2><p id="membershipDetails">Your affiliate membership details.</p></div></div>
-  <div class="panel">
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-    <div><strong id="accountCode" style="font-size:13px;color:#481875">Affiliate ID: —</strong><p id="expiryDetails" class="renew-note">Your membership renewal date will appear here.</p></div>
-    <span class="tag" id="membershipType">Standard membership</span>
+   <div class="earnings-insights">
+    <section class="insight-panel annual-growth-panel">
+     <div class="insight-heading"><div><h3>Annual earnings growth</h3><p id="annualGrowthCaption">January–December verified NGN commissions</p></div><span class="tag gold" id="annualGrowthRate">40% share</span></div>
+     <div class="growth-chart" id="earningsGrowthChart" aria-label="January to December affiliate earnings chart"></div>
+    </section>
+    <section class="insight-panel">
+     <div class="insight-heading"><div><h3>Referral performance</h3><p>See how your course links are reaching learners</p></div><span class="tag">Your reach</span></div>
+     <div class="insight-metrics">
+      <div class="insight-metric"><span>Unique visitors</span><strong id="refUniqueVisitors">0</strong><small>People reached through course links</small></div>
+      <div class="insight-metric"><span>Paid referrals</span><strong id="refConversions">0</strong><small>Verified course purchases</small></div>
+      <div class="insight-metric"><span>Conversion rate</span><strong id="refConversionRate">0%</strong><small>Paid referrals ÷ unique visitors</small></div>
+      <div class="insight-metric"><span>Membership</span><strong id="refMembership">Active</strong><small id="refMembershipNote">Affiliate membership status</small></div>
+     </div>
+    </section>
    </div>
   </div>
-  <div class="section-title"><div><h2>Marketing toolkit</h2><p>Use honest, clear messages when sharing a course with prospective students.</p></div></div>
-  <div class="panel">
-   <p style="font-size:12px;color:#6f627d;line-height:1.8;margin-top:0">Commissions are recorded only from verified course payments. Cash-out requests are not enabled yet; DCDS will publish the affiliate withdrawal minimum, approval process and payment schedule before withdrawals open. Your recorded commissions remain in your ledger.</p><p style="font-size:12px;color:#6f627d;line-height:1.8;margin-top:0">Select “Copy promotional caption” on a course card to prepare a simple post with your personal course link. DCDS-approved course flyers and video assets can be added here as they are published.</p>
+  <div id="affiliateTabCourses" class="affiliate-tab hidden">
+   <div class="section-title"><div><h2>Course Marketplace</h2><p>Each course card creates your own tracked link to the official DCDS course page.</p></div><span class="tag" id="courseCount">Loading catalogue…</span></div>
+   <div class="panel">
+    <div class="toolbar"><input class="search" id="courseSearch" type="search" placeholder="Search the DCDS course catalogue…" aria-label="Search courses"><span id="courseCommissionRate" style="font-size:10px;color:#81728f;font-weight:700">Commission: 40% of qualifying paid amount</span></div>
+    <div class="course-grid" id="courseGrid"></div><p id="courseEmpty" class="empty hidden">No matching courses were found.</p>
+   </div>
+   <div class="panel marketing-note"><strong>Share with purpose.</strong><p>Copy a course-specific link, prepare an honest promotional caption, and let learners complete their purchase through the official DCDS academy checkout.</p></div>
+  </div>
+  <div id="affiliateTabPerformance" class="affiliate-tab hidden">
+   <div class="stars-heading">
+    <div><span class="eyebrow stars-eyebrow"><i>✦</i> DCDS AFFILIATE STARS LEAGUE</span><h2>Earn your place among the stars</h2><p>Every verified sale moves you forward. Every badge brings you closer to a higher commission tier.</p></div>
+    <span class="stars-season tag gold" id="starsSeason">2026 SEASON</span>
+   </div>
+   <div class="stars-summary-grid">
+    <section class="stars-feature-card">
+     <div class="stars-feature-top"><span class="stars-feature-label">YOUR CURRENT COMMISSION</span><span class="stars-crown" id="starsChampionSymbol">✦</span></div>
+     <strong id="starsCurrentRate">40%</strong><p id="starsRateDescription">Your starting affiliate rate. Complete the badge ladder and lead the annual season to unlock 45%.</p>
+     <div class="stars-mini-stats"><div><span>YOUR RANK</span><b id="starsMyRank">Not ranked</b></div><div><span>VERIFIED SALES</span><b id="starsMySales">0</b></div><div><span>BADGES EARNED</span><b id="starsBadgeCount">0 / 5</b></div></div>
+    </section>
+    <section class="stars-next-card"><span class="tag gold">NEXT COMMISSION MILESTONE</span><h3 id="starsNextRate">45% Affiliate Commission</h3><p id="starsNextRule">Win a completed January–December season after earning all five annual badges and at least 50 verified sales.</p><div class="stars-progress-track"><span id="starsOverallProgress"></span></div><small id="starsProgressCaption">0 of 50 annual verified sales</small></section>
+   </div>
+   <div class="stars-content-grid">
+    <section class="panel"><div class="insight-heading"><div><h3>Your annual badge journey</h3><p>Badges are earned from verified, non-reversed course orders in this calendar year.</p></div><span class="tag gold">5 levels</span></div><div id="starsBadgeLadder" class="stars-badge-ladder"></div><p class="stars-note">All five badges are required before an annual champion can unlock 45%. Your 50% Supreme Champion rate requires two completed annual championship wins.</p></section>
+    <section class="panel"><div class="insight-heading"><div><h3>Supreme Champion path</h3><p>The highest DCDS Affiliate distinction</p></div><span class="supreme-emblem">♛</span></div><div class="supreme-card" id="supremeChampionCard"><div class="supreme-lock" id="supremeChampionSymbol">♛</div><strong id="supremeChampionTitle">SUPREME CHAMPION</strong><span id="supremeChampionStatus">0 of 2 annual titles achieved</span></div><p class="stars-note">Win the completed annual championship in two different calendar years. The Supreme badge is public on the Stars League and unlocks the permanent 50% maximum commission rate.</p><div id="starsAnnualAwards" class="annual-awards-list"></div></section>
+   </div>
+   <section class="panel stars-leaderboard-panel">
+    <div class="stars-leaderboard-heading"><div><span class="eyebrow stars-eyebrow"><i>★</i> PUBLIC PERFORMANCE BOARD</span><h3>Affiliate leaderboard</h3><p>See every participating affiliate's verified sales, rank, badge level and commission tier. Ties are decided by NGN sales value, then the first to reach the sales total. Refunded or reversed orders do not count. Private earnings and bank information are never shown.</p></div><span class="tag success">Live season</span></div>
+    <div id="starsLeaderboard" class="stars-leaderboard"><p class="empty">Loading the Affiliate Stars League…</p></div>
+   </section>
+   <section class="panel stars-profile-settings">
+    <div class="insight-heading"><div><h3>Your public Stars League profile</h3><p>Choose how other affiliates see you on the leaderboard.</p></div></div>
+    <form id="starsProfileForm" class="stars-profile-form"><label>Public display name<input id="starsPublicName" maxlength="24" minlength="3" pattern="[A-Za-z][A-Za-z0-9 _.-]{2,23}" placeholder="Choose a public name"></label><label class="stars-visibility"><input id="starsLeaderboardVisible" type="checkbox" checked> Show my growth on the affiliate leaderboard</label><button id="starsProfileSave" class="btn btn-soft" type="submit">Save leaderboard profile</button></form>
+    <small class="payout-helper">A DCDS affiliate alias is used by default. Your email, legal account name, bank account, withdrawal balance and private earnings are not included in the public board.</small>
+   </section>
+   <div class="section-title"><div><h2>Commission Ledger</h2><p>Every sale keeps the commission rate that applied when its payment was verified.</p></div><span class="tag gold" id="ledgerCommissionRate">40% affiliate share</span></div>
+   <div class="panel table-wrap"><table class="commission-table"><thead><tr><th>Course</th><th>Sale amount</th><th>Your commission</th><th>Rate</th><th>Status</th><th>Date</th></tr></thead><tbody id="commissionRows"><tr><td colspan="6" class="empty">No verified affiliate sales yet.</td></tr></tbody></table></div>
+  </div>
+  <div id="affiliateTabWithdrawals" class="affiliate-tab hidden">
+   <div class="section-title"><div><h2>Withdrawals & payout wallet</h2><p>Request your NGN commission once your available balance reaches ₦20,000.</p></div><span class="tag gold">₦20,000 minimum</span></div>
+   <div class="payout-grid">
+    <section class="wallet-hero"><small>YOUR AVAILABLE AFFILIATE BALANCE</small><strong class="wallet-amount" id="walletAvailable">₦0</strong><p>Verified NGN commissions that are not already reserved for a withdrawal.</p><div class="wallet-breakdown"><div><span>TOTAL EARNED</span><b id="walletEarned">₦0</b></div><div><span>IN REVIEW</span><b id="walletReserved">₦0</b></div><div><span>PAID OUT</span><b id="walletPaid">₦0</b></div></div></section>
+    <section class="panel"><div class="insight-heading"><div><h3>Request a withdrawal</h3><p>Minimum ₦20,000 per request</p></div><span class="tag success">NGN</span></div><form id="affiliateWithdrawalForm" class="payout-form"><label>Amount to withdraw (₦)<input id="affiliateWithdrawalAmount" type="number" min="20000" step="0.01" placeholder="e.g. 20000" required></label><button id="affiliateWithdrawalSubmit" class="btn btn-primary" type="submit" style="width:100%">Request Withdrawal</button></form><p class="payout-helper">Your request is reviewed by the DCDS Superintendent Admin. Funds are reserved while reviewed. Bank transfers are confirmed after payment is sent.</p></section>
+   </div>
+   <div class="payout-grid" style="margin-top:14px">
+    <section class="panel"><div class="insight-heading"><div><h3>Bank account</h3><p>Verify your Nigerian bank account to receive affiliate payouts</p></div><span class="tag" id="affiliateBankBadge">Not added</span></div><div id="affiliateBankSummary" class="payout-account-state">No bank account has been saved yet.</div><form id="affiliateBankForm" class="payout-form"><label>Select bank<select id="affiliateBankCode" required><option value="">Loading supported banks…</option></select></label><label>10-digit account number<input id="affiliateBankNumber" type="text" inputmode="numeric" autocomplete="off" maxlength="10" pattern="[0-9]{10}" placeholder="Enter account number" required></label><button id="affiliateBankSave" class="btn btn-soft" type="submit" style="width:100%">Verify & Save Bank Account</button></form><p class="payout-helper">Account details are encrypted before storage and checked through Flutterwave bank-account resolution. Only the last four digits appear in your affiliate dashboard.</p></section>
+    <section class="panel"><div class="insight-heading"><div><h3>Withdrawal history</h3><p>Follow every request from submission to settlement</p></div></div><div id="affiliateWithdrawalHistory" class="withdrawal-list"><p class="empty">Your withdrawal history will appear here.</p></div></section>
+   </div>
+   <section id="affiliateAdminPayouts" class="panel hidden" style="margin-top:14px"><div class="section-title" style="margin-top:0"><div><h2>Superintendent payout review</h2><p>Review affiliate requests and confirm bank transfers only after they have been sent.</p></div><span class="tag gold">Admin only</span></div><div id="affiliateAdminWithdrawalQueue" class="admin-queue"><p class="empty">There are no withdrawal requests awaiting review.</p></div></section>
+  </div>
+  <div id="affiliateTabAccount" class="affiliate-tab hidden">
+   <div class="section-title"><div><h2>Membership & account</h2><p id="membershipDetails">Your affiliate membership details.</p></div></div>
+   <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><strong id="accountCode" style="font-size:13px;color:#481875">Affiliate ID: —</strong><p id="expiryDetails" class="renew-note">Your membership renewal date will appear here.</p></div><span class="tag" id="membershipType">Standard membership</span></div></div>
+   <div class="section-title"><div><h2>Marketing toolkit</h2><p>Use honest, clear messages when sharing DCDS courses.</p></div></div>
+   <div class="panel"><p style="font-size:12px;color:#6f627d;line-height:1.8;margin-top:0">Your annual membership costs ₦3,000 for 12 months. Use the activation or renewal button when your membership is due. Your earned badges and historical commission records remain visible.</p><p style="font-size:12px;color:#6f627d;line-height:1.8;margin-top:0">Select “Copy Promotional Caption” on a course card to prepare a simple post with your personal course link. DCDS-approved course flyers and video assets can be added here as they are published.</p></div>
   </div>
  </section>
 </main>
@@ -260,19 +251,24 @@ function compactMoney(value){
 }
 function renderEarningsGrowth(data){
  const root=$('earningsGrowthChart');if(!root)return;root.replaceChildren();
+ const league=data.stars_league||{},year=Number(league.season_year||new Date().getFullYear());
  const rows=(data.commissions||[]).filter(row=>row.currency==='NGN'&&row.status!=='reversed');
- const now=new Date(),months=[];
- for(let offset=5;offset>=0;offset--){
-  const point=new Date(now.getFullYear(),now.getMonth()-offset,1);
-  const total=rows.filter(row=>{const d=new Date(row.created_at);return !Number.isNaN(d.getTime())&&d.getFullYear()===point.getFullYear()&&d.getMonth()===point.getMonth();}).reduce((sum,row)=>sum+Number(row.affiliate_commission||0),0);
+ $('annualGrowthCaption').textContent=year+' calendar year · January through December';
+ const rate=Number(data.profile?.commission_rate||league.current_commission_rate||40);
+ $('annualGrowthRate').textContent=rate+'% share';
+ const months=[];
+ for(let month=0;month<12;month++){
+  const total=rows.filter(row=>{const d=new Date(row.created_at);return !Number.isNaN(d.getTime())&&d.getFullYear()===year&&d.getMonth()===month;}).reduce((sum,row)=>sum+Number(row.affiliate_commission||0),0);
+  const point=new Date(year,month,1);
   months.push({label:point.toLocaleDateString('en-NG',{month:'short'}),total});
  }
  const max=Math.max(1,...months.map(item=>item.total));
  months.forEach(item=>{
   const column=document.createElement('div');column.className='growth-month';
-  const value=document.createElement('span');value.className='growth-value';value.textContent=compactMoney(item.total);
+  const value=document.createElement('span');value.className='growth-value';value.textContent=compactMoney(item.total);value.title=money(item.total);
   const track=document.createElement('div');track.className='growth-track';
-  const bar=document.createElement('div');bar.className='growth-bar';bar.style.height=Math.max(4,Math.round(item.total/max*100))+'%';bar.setAttribute('aria-label',item.label+' earnings '+money(item.total));track.appendChild(bar);
+  const bar=document.createElement('div');bar.className='growth-bar';bar.style.height=Math.max(3,Math.round(item.total/max*100))+'%';
+  bar.setAttribute('aria-label',item.label+' earnings '+money(item.total));track.appendChild(bar);
   const label=document.createElement('span');label.className='growth-label';label.textContent=item.label;
   column.append(value,track,label);root.appendChild(column);
  });
@@ -293,7 +289,101 @@ function renderStats(data){
  $('statSales').textContent=valid.length.toLocaleString('en-NG');
  $('statEarned').textContent=money(earned);
  $('statAvailable').textContent=payoutData?.balances?.available_ngn===undefined?'—':money(payoutData.balances.available_ngn);
- renderEarningsGrowth(data);renderReferralOverview(data);
+ renderEarningsGrowth(data);renderReferralOverview(data);renderStarsLeague(data);
+}
+function showAffiliateTab(name){
+ const tabs={overview:'affiliateTabOverview',courses:'affiliateTabCourses',performance:'affiliateTabPerformance',withdrawals:'affiliateTabWithdrawals',account:'affiliateTabAccount'};
+ Object.entries(tabs).forEach(([key,id])=>$(id).classList.toggle('hidden',key!==name));
+ document.querySelectorAll('[data-affiliate-tab]').forEach(button=>{
+  const active=button.dataset.affiliateTab===name;
+  button.classList.toggle('active',active);button.setAttribute('aria-pressed',active?'true':'false');
+ });
+}
+function wireAffiliateTabs(){
+ document.querySelectorAll('[data-affiliate-tab]').forEach(button=>button.addEventListener('click',()=>showAffiliateTab(button.dataset.affiliateTab)));
+}
+function badgeLevelForSales(sales){
+ const tiers=[{count:50,name:'Diamond Elite',symbol:'◆'},{count:35,name:'Platinum Star',symbol:'✪'},{count:20,name:'Gold Star',symbol:'✧'},{count:10,name:'Silver Star',symbol:'★'},{count:5,name:'Bronze Spark',symbol:'✦'}];
+ return tiers.find(tier=>Number(sales||0)>=tier.count)||{count:0,name:'New Affiliate',symbol:'☆'};
+}
+function renderStarsLeague(data){
+ const league=data.stars_league||{},badges=league.badges||[],leaderboard=league.leaderboard||[],awards=league.annual_awards||[];
+ const sales=Number(league.verified_sales||0),badgeCount=Number(league.badge_count||0);
+ const rate=Number(data.profile?.commission_rate||league.current_commission_rate||40);
+ const wins=Number(league.annual_championships||0),supreme=league.supreme_champion===true;
+ $('starsSeason').textContent=String(league.season_year||new Date().getFullYear())+' SEASON';
+ $('starsCurrentRate').textContent=rate+'%';
+ $('starsRateDescription').textContent=rate>=50?'Supreme Champion status unlocked. You earn the maximum 50% share on new qualifying sales.':rate>=45?'Annual Champion status unlocked. You now earn 45% on new qualifying sales. Win another annual title to reach the 50% Supreme tier.':'Your starting affiliate rate. Complete the five-badge ladder and lead the annual season to unlock 45%.';
+ $('starsMyRank').textContent=league.leaderboard_visible===false?'Hidden':(league.current_rank?'#'+league.current_rank:'—');
+ $('starsMySales').textContent=sales.toLocaleString('en-NG');$('starsBadgeCount').textContent=badgeCount+' / 5';
+ $('starsNextRate').textContent=rate>=50?'Maximum 50% unlocked':(rate>=45?'50% Supreme Champion rate':'45% Annual Champion rate');
+ $('starsNextRule').textContent=rate>=50?'You have reached the highest DCDS affiliate commission tier. This permanent rate applies to future qualifying sales.':rate>=45?'Win one more completed January–December season after completing the annual badge ladder to unlock 50%.':'Earn all five badges (50 verified sales) and finish as the top eligible seller in the completed January–December season. The 45% rate applies to future sales.';
+ const progress=Math.min(100,Math.round(sales/50*100));
+ $('starsOverallProgress').style.width=(rate>=50?100:progress)+'%';
+ $('starsProgressCaption').textContent=rate>=50?'Supreme tier achieved':sales.toLocaleString('en-NG')+' of 50 verified sales in '+String(league.season_year||'this season');
+ $('starsChampionSymbol').textContent=supreme?'♛':(rate>=45?'🏆':'✦');
+ const badgeRoot=$('starsBadgeLadder');badgeRoot.replaceChildren();
+ badges.forEach(badge=>{
+  const row=document.createElement('div');row.className='stars-badge-row'+(badge.earned?' earned':'');
+  const icon=document.createElement('div');icon.className='stars-badge-icon';icon.textContent=badge.symbol||'✦';
+  const copy=document.createElement('div');copy.className='stars-badge-copy';
+  const name=document.createElement('strong');name.textContent=badge.name;
+  const description=document.createElement('small');description.textContent=badge.description+' · '+badge.required_sales+' verified sales';
+  copy.append(name,description);
+  const status=document.createElement('span');status.className='tag '+(badge.earned?'gold':'muted');status.textContent=badge.earned?'Unlocked':'Locked';
+  row.append(icon,copy,status);badgeRoot.appendChild(row);
+ });
+ $('supremeChampionCard').classList.toggle('unlocked',supreme);
+ $('supremeChampionTitle').textContent=supreme?'SUPREME CHAMPION UNLOCKED':'SUPREME CHAMPION';
+ $('supremeChampionStatus').textContent=wins+' of 2 annual championship wins achieved';
+ $('supremeChampionSymbol').textContent=supreme?'♛':'🔒';
+ const awardRoot=$('starsAnnualAwards');awardRoot.replaceChildren();
+ if(!awards.length){const note=document.createElement('div');note.className='annual-award-row';note.textContent='No completed annual championships yet.';awardRoot.appendChild(note);}
+ else awards.forEach(award=>{
+  const row=document.createElement('div');row.className='annual-award-row';
+  const year=document.createElement('strong');year.textContent=String(award.year)+' Champion';
+  const tier=document.createElement('span');tier.textContent=Number(award.awarded_rate||45)+'% tier';
+  row.append(year,tier);awardRoot.appendChild(row);
+ });
+ const board=$('starsLeaderboard');board.replaceChildren();
+ if(!leaderboard.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='The Stars League will appear here as affiliates join and begin recording verified course sales.';board.appendChild(empty);}
+ else leaderboard.forEach(person=>{
+  const item=document.createElement('div'),rank=Number(person.rank||0);
+  item.className='stars-leader-row'+(rank===1?' top-one':rank===2?' top-two':rank===3?' top-three':'');
+  const rankCell=document.createElement('div');rankCell.className='stars-rank';rankCell.textContent=rank===1?'♛':rank===2?'🥈':rank===3?'🥉':'#'+rank;
+  const rankLabel=document.createElement('small');rankLabel.textContent=rank===1?'LEADER':rank===2?'RUNNER-UP':rank===3?'TOP THREE':'RANK';rankCell.appendChild(rankLabel);
+  const identity=document.createElement('div');identity.className='stars-leader-name';
+  const display=document.createElement('strong');display.textContent=person.display_name||'DCDS Affiliate';
+  const badge=Number(person.commission_rate)>=50?{symbol:'♛',name:'SUPREME CHAMPION'}:Number(person.commission_rate)>=45?{symbol:'🏆',name:'ANNUAL CHAMPION'}:badgeLevelForSales(person.verified_sales);
+  const level=document.createElement('small');level.textContent=badge.symbol+' '+badge.name;identity.append(display,level);
+  const salesCell=document.createElement('div');salesCell.className='stars-leader-stat';
+  const salesValue=document.createElement('b');salesValue.textContent=Number(person.verified_sales||0).toLocaleString('en-NG');
+  const salesLabel=document.createElement('small');salesLabel.textContent='PAID SALES';salesCell.append(salesValue,salesLabel);
+  const learnersCell=document.createElement('div');learnersCell.className='stars-leader-stat';
+  const learnerValue=document.createElement('b');learnerValue.textContent=Number(person.unique_learners||0).toLocaleString('en-NG');
+  const learnerLabel=document.createElement('small');learnerLabel.textContent='LEARNERS';learnersCell.append(learnerValue,learnerLabel);
+  const tier=document.createElement('span');tier.className='stars-leader-rate'+(Number(person.commission_rate)>=50?' supreme':'');tier.textContent=Number(person.commission_rate||40)+'%';
+  item.append(rankCell,identity,salesCell,learnersCell,tier);board.appendChild(item);
+ });
+ $('starsPublicName').value=league.public_display_name||'';$('starsLeaderboardVisible').checked=league.leaderboard_visible!==false;
+ $('dcdsRateShare').textContent=(100-rate)+'%';$('affiliateRateShare').textContent=rate+'%';
+ $('courseCommissionRate').textContent='Commission: '+rate+'% of qualifying paid amount';
+ $('ledgerCommissionRate').textContent=rate+'% affiliate share';
+}
+function wireStarsProfileForm(){
+ $('starsProfileForm').addEventListener('submit',async event=>{
+  event.preventDefault();const button=$('starsProfileSave');button.disabled=true;button.textContent='Saving profile…';
+  try{
+   const {data,error}=await client.functions.invoke('dcds-affiliate-portal',{body:{
+    action:'update_public_profile',display_name:$('starsPublicName').value.trim(),
+    leaderboard_visible:$('starsLeaderboardVisible').checked
+   }});
+   if(error||!data?.success)throw new Error(data?.error||error?.message||'Your public Stars League profile could not be saved.');
+   notice('Your public Stars League profile has been updated.','success');
+   await loadPortal();showAffiliateTab('performance');
+  }catch(error){notice(error.message||'Your public profile could not be saved.','error');}
+  finally{button.disabled=false;button.textContent='Save leaderboard profile';}
+ });
 }
 async function loadBankOptions(){
  if(payoutBankListLoaded)return;
@@ -404,7 +494,8 @@ function renderCourses(data){
   const selected=courses.filter(course=>(course.title+' '+course.slug).toLowerCase().includes(q));
   $('courseEmpty').classList.toggle('hidden',selected.length!==0);
   for(const course of selected){
-   const price=Number(course.price||0),commission=Math.round(price*40)/100;
+   const rate=Number(data.profile?.commission_rate||data.stars_league?.current_commission_rate||40);
+    const price=Number(course.price||0),commission=Math.round(price*rate)/100;
    const url=linkFor(course,code);
    const card=document.createElement('article');card.className='course-card';
    const top=document.createElement('div');top.className='card-top';
@@ -417,8 +508,8 @@ function renderCourses(data){
    const p1=document.createElement('div'),p1s=document.createElement('span'),p1b=document.createElement('b');
    p1s.textContent='COURSE PRICE';p1b.textContent=money(price);p1.append(p1s,p1b);
    const p2=document.createElement('div'),p2s=document.createElement('span'),p2b=document.createElement('b');
-   p2s.textContent='YOUR 40%';p2b.textContent=money(commission);p2.append(p2s,p2b);prices.append(p1,p2);
-   const earn=document.createElement('div');earn.className='commission';earn.textContent='Potential commission on one full-price sale: '+money(commission);
+   p2s.textContent='YOUR '+rate+'%';p2b.textContent=money(commission);p2.append(p2s,p2b);prices.append(p1,p2);
+   const earn=document.createElement('div');earn.className='commission';earn.textContent='Potential commission at '+rate+'% on one full-price sale: '+money(commission);
    const actions=document.createElement('div');actions.className='card-actions';
    const copy=document.createElement('button');copy.type='button';copy.className='btn btn-primary';copy.textContent='Copy Course Link';copy.addEventListener('click',()=>copyText(url));
    const share=document.createElement('button');share.type='button';share.className='btn btn-soft';share.textContent='Share Course';
@@ -434,16 +525,17 @@ function renderCourses(data){
 function renderCommissions(data){
  const body=$('commissionRows');body.replaceChildren();
  const rows=data.commissions||[];
- if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='empty';td.textContent='No verified affiliate sales yet. Your first qualifying sale will appear here.';tr.appendChild(td);body.appendChild(tr);return;}
+ if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='empty';td.textContent='No verified affiliate sales yet. Your first qualifying sale will appear here.';tr.appendChild(td);body.appendChild(tr);return;}
  const titleById=new Map((data.courses||[]).map(course=>[course.id,course.title]));
  rows.slice(0,100).forEach(item=>{
   const tr=document.createElement('tr');
   const course=document.createElement('td');course.textContent=titleById.get(item.course_id)||'DCDS Course';
   const gross=document.createElement('td');gross.textContent=money(item.gross_amount)+' '+item.currency;
   const commission=document.createElement('td');commission.textContent=money(item.affiliate_commission)+' '+item.currency;
+  const rateCell=document.createElement('td');rateCell.textContent=Number(item.commission_rate||40)+'%';
   const status=document.createElement('td');status.appendChild(statusBadge(item.status));
   const created=document.createElement('td');created.textContent=date(item.created_at);
-  tr.append(course,gross,commission,status,created);body.appendChild(tr);
+  tr.append(course,gross,commission,rateCell,status,created);body.appendChild(tr);
  });
 }
 function showActivation(profile){
@@ -472,7 +564,7 @@ function renderDashboard(data){
  $('membershipType').textContent=exempt?'Owner access · No fee':'Annual membership';
  $('expiryDetails').textContent=exempt?'Your protected Superintendent Admin exemption has no annual activation charge.':('Membership renewal date: '+date(profile.membership_expires_at)+'. Renew before expiry to continue generating new eligible attribution.');
  $('membershipDetails').textContent=exempt?'Your administrator exemption is verified by DCDS server-side identity checks.':('Activated: '+date(profile.membership_started_at)+' · Expires: '+date(profile.membership_expires_at));
- renderStats(data);renderCourses(data);renderCommissions(data);
+ renderStats(data);renderCourses(data);renderCommissions(data);showAffiliateTab('overview');
  loadPayoutDashboard().catch(error=>{console.error('DCDS affiliate payout dashboard:',error);notice(error.message||'Withdrawal information could not be loaded.','error');});
 }
 async function loadPortal(){
@@ -526,6 +618,8 @@ async function start(){
  }catch(error){console.error('DCDS affiliate portal failed:',error);show('signedOut');notice(error.message||'The affiliate portal could not be opened.','error');}
 }
 wirePayoutForms();
+wireAffiliateTabs();
+wireStarsProfileForm();
 if(client)client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'||event==='TOKEN_REFRESHED')loadPortal().catch(error=>{console.error(error);notice(error.message||'Unable to refresh your portal.','error');});});
 start();
 })();
