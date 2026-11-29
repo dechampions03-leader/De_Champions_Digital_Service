@@ -170,7 +170,7 @@
       enabled = false;
       audio.pause();
       audio.muted = true;
-      writeStorage(window.localStorage, ENABLED_KEY, '0');
+      writeStorage(localStore, ENABLED_KEY, '0');
       savePosition();
       updateControl();
       return;
