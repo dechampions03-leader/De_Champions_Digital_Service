@@ -45,7 +45,7 @@
 
   var audio = document.createElement('audio');
   audio.id = 'dcds-signature-sound-audio';
-  audio.preload = 'metadata';
+  audio.preload = 'none';
   audio.loop = true;
   audio.volume = 1;
   audio.muted = true;
@@ -53,7 +53,7 @@
   audio.playsInline = true;
   audio.setAttribute('aria-hidden', 'true');
   audio.setAttribute('tabindex', '-1');
-  audio.src = new URL(AUDIO_URL, document.baseURI).href;
+  var audioLoaded = false;
 
   var button = document.createElement('button');
   button.id = 'dcds-signature-sound-control';
@@ -114,6 +114,11 @@
 
   function attemptPlayback() {
     if (unavailable || !enabled) return;
+    if (!audioLoaded) {
+      audioLoaded = true;
+      audio.src = new URL(AUDIO_URL, document.baseURI).href;
+      audio.load();
+    }
     audio.muted = false;
     audio.volume = 1;
 
