@@ -59,10 +59,18 @@ async function flutterwave(path: string, method = "GET", body?: Record<string, u
   }
   return payload;
 }
-async function isSuperintendentAdmin(db: ReturnType<typeof createClient>, userId: string): Promise<boolean> {
-  const { data, error } = await db.rpc("dcds_affiliate_is_designated_superintendent", { p_user_id: userId });
-  if (error) throw new Error("Superintendent Admin identity could not be verified.");
-  return data === true;
+async function isSuperintendentAdmin(db: any, userId: string): Promise<boolean> {
+  const [owner, admin, membership, auth] = await Promise.all([
+    db.from("dcds_verified_owner_identities").select("user_id,is_active").eq("user_id", userId).eq("is_active", true).maybeSingle(),
+    db.from("admin_users").select("role").eq("user_id", userId).maybeSingle(),
+    db.from("dcds_admins").select("user_id").eq("user_id", userId).maybeSingle(),
+    db.auth.admin.getUserById(userId),
+  ]);
+  if (owner.error || admin.error || membership.error || auth.error) {
+    throw new Error("Superintendent Admin identity could not be verified.");
+  }
+  const verifiedContact = Boolean(auth.data.user?.email_confirmed_at || auth.data.user?.phone_confirmed_at);
+  return Boolean(owner.data && admin.data?.role === "super_admin" && membership.data && verifiedContact);
 }
 async function getAuth(req: Request) {
   const url = Deno.env.get("SUPABASE_URL");
@@ -87,7 +95,7 @@ async function bankList() {
   })).filter((row): row is { code: string; name: string } => Boolean(row.code && row.name));
   return banks.sort((a, b) => a.name.localeCompare(b.name));
 }
-async function dashboard(db: ReturnType<typeof createClient>, userId: string) {
+async function dashboard(db: any, userId: string) {
   const [accountResult, withdrawalResult, commissionResult, clickResult, admin] = await Promise.all([
     db.from("dcds_affiliate_payout_accounts")
       .select("id,bank_code,bank_name,account_name,account_number_last4,verification_status,verified_at,updated_at")
@@ -107,14 +115,17 @@ async function dashboard(db: ReturnType<typeof createClient>, userId: string) {
   if (error) throw new Error("Affiliate earnings and withdrawal information could not be loaded.");
   const commissions = commissionResult.data || [];
   const ids = commissions.map((item: any) => item.id);
-  const { data: allocations, error: allocationError } = ids.length
-    ? await db.from("dcds_affiliate_withdrawal_allocations").select("commission_id,amount,status").in("commission_id", ids)
-    : { data: [], error: null };
-  if (allocationError) throw new Error("Affiliate commission reservations could not be loaded.");
+  let allocations: Array<{ commission_id: string; amount: number | string; status: string }> = [];
+  if (ids.length) {
+    const allocationResult = await db.from("dcds_affiliate_withdrawal_allocations")
+      .select("commission_id,amount,status").in("commission_id", ids);
+    if (allocationResult.error) throw new Error("Affiliate commission reservations could not be loaded.");
+    allocations = allocationResult.data || [];
+  }
   const allocated = new Map<string, number>();
   let reserved = 0;
   let paidFromAllocations = 0;
-  for (const row of allocations || []) {
+  for (const row of allocations) {
     const status = String(row.status);
     if (status === "reserved" || status === "paid") {
       allocated.set(row.commission_id, (allocated.get(row.commission_id) || 0) + Number(row.amount));
@@ -210,7 +221,7 @@ async function dashboard(db: ReturnType<typeof createClient>, userId: string) {
   };
 }
 
-Deno.serve(async (req: Request) => {
+Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ success: false, error: "Method not allowed." }, 405);
   try {
