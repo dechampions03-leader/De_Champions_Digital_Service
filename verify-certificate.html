@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#451078">
+<meta name="robots" content="noindex,nofollow">
+<title>Verify DCDS Certificate | De Champions Digital Services</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#7628d8;--deep:#21083f;--dark:#451078;--ink:#28183a;--muted:#756783;--line:#eadff5;--surface:#fff;--success:#176b45;--danger:#a32738}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(145deg,#fbf9ff,#f1e8fb);font-family:'DM Sans',Arial,sans-serif;color:var(--ink);padding:28px 16px}
+main{width:min(760px,100%);margin:0 auto}
+.brand{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px 0 28px}
+.brand-mark{width:54px;height:54px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(135deg,#a33bdf,#451078);color:#fff;font:700 17px 'Playfair Display',serif;box-shadow:0 8px 22px #45107826}
+.brand-copy{border-left:1px solid #d9c6ee;padding-left:14px}
+.brand-copy strong{display:block;color:var(--deep);font:700 16px/1.12 'Playfair Display',serif;letter-spacing:.01em}
+.brand-copy span{display:block;margin-top:5px;color:#7628d8;font-size:9px;font-weight:800;letter-spacing:.16em}
+.card{overflow:hidden;border:1px solid #e3d5f1;border-radius:24px;background:#fff;box-shadow:0 20px 55px #32105f13}
+.card-head{padding:30px 30px 26px;text-align:center;color:#fff;background:radial-gradient(circle at 85% 15%,#8a45c2,transparent 32%),linear-gradient(125deg,#21083f,#451078 62%,#7628d8)}
+.kicker{margin:0 0 8px;color:#e9d8ff;font-size:10px;font-weight:800;letter-spacing:.2em;text-transform:uppercase}
+h1{margin:0;font:700 clamp(27px,5vw,38px)/1.12 'Playfair Display',Georgia,serif}
+.card-body{padding:28px}
+.pending{padding:18px;border:1px solid var(--line);border-radius:14px;color:var(--muted);text-align:center;background:#fbf9ff}
+.status{display:flex;align-items:center;justify-content:center;gap:9px;margin:0 auto 22px;padding:10px 16px;width:fit-content;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.03em}
+.status.valid{background:#eaf7f0;color:var(--success)}
+.status.revoked,.status.invalid{background:#fff0f1;color:var(--danger)}
+.status .dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.person{text-align:center;padding:0 8px 22px;border-bottom:1px solid var(--line)}
+.person-label{margin:0;color:var(--muted);font-size:12px}
+.person-name{margin:8px 0 0;color:var(--deep);font:700 clamp(24px,4vw,34px)/1.2 'Playfair Display',Georgia,serif;overflow-wrap:anywhere}
+.course{margin:23px 0 0;text-align:center}
+.course-label{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.13em;text-transform:uppercase}
+.course-title{margin:6px 0 0;color:var(--dark);font:700 24px/1.25 'Playfair Display',Georgia,serif}
+.details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:26px}
+.detail{padding:15px;border:1px solid var(--line);border-radius:14px;background:#fcfaff;min-width:0}
+.detail span{display:block;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.detail strong{display:block;margin-top:5px;color:var(--deep);font-size:13px;overflow-wrap:anywhere}
+.note{margin:22px 0 0;color:var(--muted);font-size:12px;line-height:1.7;text-align:center}
+.actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:22px}
+.button{display:inline-flex;align-items:center;justify-content:center;min-height:43px;padding:0 18px;border:1px solid transparent;border-radius:11px;text-decoration:none;font-size:12px;font-weight:800}
+.button.primary{background:linear-gradient(110deg,#8d3bdb,#54168e);color:#fff}
+.button.secondary{background:#f4edfb;border-color:#e5d6f3;color:var(--dark)}
+footer{padding:20px 12px;color:#8c7d9a;text-align:center;font-size:10px;line-height:1.7}
+[hidden]{display:none!important}
+@media(max-width:520px){body{padding:18px 11px}.brand{margin:4px 0 20px}.card-head{padding:25px 18px}.card-body{padding:22px 16px}.details{grid-template-columns:1fr 1fr}.detail{padding:12px}}
+@media print{body{background:#fff;padding:0}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+<main>
+  <header class="brand" aria-label="De Champions Digital Services">
+    <div class="brand-mark">DCDS</div>
+    <div class="brand-copy"><strong>DE CHAMPIONS<br>DIGITAL SERVICES</strong><span>CREATE. LEARN. INNOVATE. EARN</span></div>
+  </header>
+  <section class="card" aria-labelledby="pageTitle">
+    <div class="card-head"><p class="kicker">DCDS Academy • Certificate Registry</p><h1 id="pageTitle">Certificate Verification</h1></div>
+    <div class="card-body">
+      <div id="loading" class="pending" role="status">Checking the DCDS certificate registry…</div>
+      <div id="error" class="pending" role="alert" hidden></div>
+      <div id="record" hidden>
+        <div id="status" class="status valid"><span class="dot"></span><span id="statusText">Valid certificate</span></div>
+        <div class="person"><p class="person-label">This certificate was issued to</p><h2 id="studentName" class="person-name"></h2></div>
+        <div class="course"><div class="course-label">Course completed</div><h3 id="courseTitle" class="course-title"></h3></div>
+        <div class="details">
+          <div class="detail"><span>Certificate number</span><strong id="certificateNumber"></strong></div>
+          <div class="detail"><span>Date issued</span><strong id="issuedAt"></strong></div>
+          <div class="detail"><span>Registry status</span><strong id="registryStatus"></strong></div>
+          <div class="detail"><span>Issuer</span><strong>De Champions Digital Services • DCDS Academy</strong></div>
+        </div>
+        <p class="note" id="verificationNote">This result is retrieved from the DCDS certificate registry. It confirms the certificate record only; it does not expose the student's private account information.</p>
+      </div>
+      <div class="actions"><a class="button primary" href="./index.html">Visit DCDS</a><a class="button secondary" href="./student-dashboard.html">Student Portal</a></div>
+    </div>
+  </section>
+  <footer>DE CHAMPIONS DIGITAL SERVICES · CREATE. LEARN. INNOVATE. EARN.</footer>
+</main>
+<script>
+(function(){
+  'use strict';
+  const SUPABASE_URL='https://qxsenflgaweeadvggnyp.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY='sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP';
+  const params=new URLSearchParams(location.search);
+  const id=params.get('id')||'';
+  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const $=id=>document.getElementById(id);
+  function dateLabel(value){
+    const date=new Date(value);
+    return Number.isNaN(date.getTime())?'Date unavailable':date.toLocaleDateString('en-NG',{day:'numeric',month:'long',year:'numeric'});
+  }
+  function fail(message){
+    $('loading').hidden=true;
+    $('error').hidden=false;
+    $('error').textContent=message;
+  }
+  async function verify(){
+    if(!uuid.test(id)){fail('This verification link is incomplete or invalid. Please scan the QR code printed on the original DCDS certificate.');return;}
+    try{
+      const response=await fetch(SUPABASE_URL+'/functions/v1/dcds-verify-certificate?id='+encodeURIComponent(id),{
+        method:'GET',
+        headers:{'apikey':SUPABASE_PUBLISHABLE_KEY,'Authorization':'Bearer '+SUPABASE_PUBLISHABLE_KEY,'Accept':'application/json'},
+        cache:'no-store'
+      });
+      const payload=await response.json().catch(()=>null);
+      if(!response.ok||!payload?.success||!payload.certificate){
+        if(response.status===404){fail('No DCDS certificate record matches this QR code. Check that the certificate number and QR code belong to the same document.');return;}
+        fail(payload?.error||'The DCDS certificate registry could not complete the check. Please try again.');
+        return;
+      }
+      const cert=payload.certificate;
+      $('loading').hidden=true;
+      $('record').hidden=false;
+      $('studentName').textContent=cert.student_name||'DCDS Student';
+      $('courseTitle').textContent=cert.course_title||'DCDS Course';
+      $('certificateNumber').textContent=cert.certificate_number||'Unavailable';
+      $('issuedAt').textContent=dateLabel(cert.issued_at);
+      const valid=cert.valid===true&&cert.status!=='revoked';
+      $('status').className='status '+(valid?'valid':'revoked');
+      $('statusText').textContent=valid?'Certificate record confirmed':'Certificate revoked';
+      $('registryStatus').textContent=cert.status==='admin_verified'?'Admin verified':valid?'Officially issued':'Revoked';
+      $('verificationNote').textContent=valid
+        ? (cert.status==='admin_verified'
+            ? 'This certificate exists in the DCDS registry and has been verified by an authorised DCDS administrator.'
+            : 'This certificate exists in the DCDS registry and is officially issued. It has not been marked as admin verified.')
+        : 'This certificate is listed as revoked in the DCDS registry and should not be accepted as a current credential.';
+      if(!valid)$('status').setAttribute('role','alert');
+    }catch(error){
+      console.error('DCDS certificate verification request failed:',error);
+      fail('We could not reach the DCDS certificate registry. Check your connection and try again.');
+    }
+  }
+  verify();
+})();
+</script>
+</body>
+</html>
