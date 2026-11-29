@@ -2955,47 +2955,104 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 (()=>{
  const main=document.querySelector("main");
  if(!main||document.getElementById("dcds-fixed-bottom-nav"))return;
- const items=[
-  {key:"home",icon:"⌂",label:"Home",href:"#home"},
-  {key:"courses",icon:"▤",label:"Courses",href:"#courses"},
-  {key:"services",icon:"✦",label:"Services",href:"#services"},
-  {key:"about",icon:"◎",label:"About",href:"#why"},
-  {key:"reviews",icon:"☆",label:"Reviews",href:"#studentReviews"}
+
+ // Keep the five homepage areas as independent screens, as in the earlier design.
+ const mapping={
+  home:["#home",".trust-strip","#creative-showcase",".cta"],
+  courses:["#courses"],
+  services:["#services"],
+  about:["#why","#founder","#how"],
+  reviews:["#studentReviews"]
+ };
+ const labels=[
+  ["home","⌂","Home"],
+  ["courses","▤","Courses"],
+  ["services","✦","Services"],
+  ["about","◎","About"],
+  ["reviews","☆","Reviews"]
  ];
+ const nodes=[];
+ Object.keys(mapping).forEach(key=>{
+  mapping[key].forEach(selector=>{
+   const node=main.querySelector(selector);
+   if(node&&!nodes.includes(node)){
+    node.dataset.dcdsPublicScreen=key;
+    nodes.push(node);
+   }
+  });
+ });
+ if(!nodes.length)return;
+
  const nav=document.createElement("nav");
  nav.id="dcds-fixed-bottom-nav";
- nav.setAttribute("aria-label","DCDS main navigation");
- nav.style.setProperty("--dcds-nav-count",String(items.length));
- const links=[];
- items.forEach(item=>{
-  const link=document.createElement("a");
-  link.className="dcds-dock-item";
-  link.href=item.href;
-  link.dataset.screen=item.key;
-  link.setAttribute("aria-label",item.label);
-  const icon=document.createElement("span");
-  icon.className="dcds-dock-icon";
-  icon.setAttribute("aria-hidden","true");
-  icon.textContent=item.icon;
-  const label=document.createElement("span");
-  label.className="dcds-dock-label";
-  label.textContent=item.label;
-  link.append(icon,label);
-  nav.appendChild(link);
-  links.push(link);
+ nav.setAttribute("aria-label","DCDS main sections");
+ nav.style.setProperty("--dcds-nav-count","5");
+ labels.forEach(([key,icon,label])=>{
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="dcds-dock-item";
+  button.dataset.screen=key;
+  button.setAttribute("aria-label",label);
+  button.setAttribute("aria-pressed","false");
+  const symbol=document.createElement("span");
+  symbol.className="dcds-dock-icon";
+  symbol.setAttribute("aria-hidden","true");
+  symbol.textContent=icon;
+  const caption=document.createElement("span");
+  caption.className="dcds-dock-label";
+  caption.textContent=label;
+  button.append(symbol,caption);
+  nav.appendChild(button);
  });
  document.body.appendChild(nav);
- function setActive(key){
-  links.forEach(link=>{
-   if(link.dataset.screen===key)link.setAttribute("aria-current","page");
-   else link.removeAttribute("aria-current");
+
+ function show(key,scroll=true){
+  if(!Object.prototype.hasOwnProperty.call(mapping,key))key="home";
+  nodes.forEach(node=>{
+   node.hidden=node.dataset.dcdsPublicScreen!==key;
   });
+  nav.querySelectorAll("button[data-screen]").forEach(button=>{
+   const active=button.dataset.screen===key;
+   if(active)button.setAttribute("aria-current","page");
+   else button.removeAttribute("aria-current");
+   button.setAttribute("aria-pressed",active?"true":"false");
+  });
+  if(scroll)window.scrollTo({top:0,behavior:"smooth"});
  }
- // The buttons navigate to their own section only when tapped.
- // The selected tab is not changed by scrolling through the homepage.
- links.forEach(link=>link.addEventListener("click",()=>setActive(link.dataset.screen)));
- const initial=items.find(item=>item.href===location.hash);
- setActive(initial?initial.key:"home");
+
+ nav.addEventListener("click",event=>{
+  const button=event.target.closest("button[data-screen]");
+  if(!button||!nav.contains(button))return;
+  show(button.dataset.screen,true);
+  if(history.replaceState)history.replaceState(null,"",location.pathname+location.search);
+ });
+
+ // Internal links to another screen first reveal that screen, then scroll to its target.
+ document.addEventListener("click",event=>{
+  const link=event.target.closest('a[href^="#"]');
+  if(!link)return;
+  const hash=link.getAttribute("href");
+  if(!hash||hash==="#")return;
+  let id;
+  try{id=decodeURIComponent(hash.slice(1));}catch(_){return;}
+  const target=document.getElementById(id);
+  const owner=target&&target.closest("[data-dcds-public-screen]");
+  if(!owner)return;
+  event.preventDefault();
+  show(owner.dataset.dcdsPublicScreen,false);
+  if(history.replaceState)history.replaceState(null,"",location.pathname+location.search+hash);
+  requestAnimationFrame(()=>target.scrollIntoView({behavior:"smooth",block:"start"}));
+ });
+
+ let initial="home";
+ if(location.hash){
+  let id;
+  try{id=decodeURIComponent(location.hash.slice(1));}catch(_){}
+  const target=id&&document.getElementById(id);
+  const owner=target&&target.closest("[data-dcds-public-screen]");
+  if(owner)initial=owner.dataset.dcdsPublicScreen;
+ }
+ show(initial,false);
 })();
 </script>
 
