@@ -170,7 +170,7 @@
     <section class="panel"><div class="insight-heading"><div><h3>Supreme Champion path</h3><p>The highest DCDS Affiliate distinction</p></div><span class="supreme-emblem">♛</span></div><div class="supreme-card" id="supremeChampionCard"><div class="supreme-lock" id="supremeChampionSymbol">♛</div><strong id="supremeChampionTitle">SUPREME CHAMPION</strong><span id="supremeChampionStatus">0 of 2 annual titles achieved</span></div><p class="stars-note">Win the completed annual championship in two different calendar years. The Supreme badge is public on the Stars League and unlocks the permanent 50% maximum commission rate.</p><div id="starsAnnualAwards" class="annual-awards-list"></div></section>
    </div>
    <section class="panel stars-leaderboard-panel">
-    <div class="stars-leaderboard-heading"><div><span class="eyebrow stars-eyebrow"><i>★</i> PUBLIC PERFORMANCE BOARD</span><h3>Affiliate leaderboard</h3><p>See every participating affiliate's verified sales, rank, badge level and commission tier. Private earnings and bank information are never shown.</p></div><span class="tag success">Live season</span></div>
+    <div class="stars-leaderboard-heading"><div><span class="eyebrow stars-eyebrow"><i>★</i> PUBLIC PERFORMANCE BOARD</span><h3>Affiliate leaderboard</h3><p>See every participating affiliate's verified sales, rank, badge level and commission tier. Ties are decided by NGN sales value, then the first to reach the sales total. Refunded or reversed orders do not count. Private earnings and bank information are never shown.</p></div><span class="tag success">Live season</span></div>
     <div id="starsLeaderboard" class="stars-leaderboard"><p class="empty">Loading the Affiliate Stars League…</p></div>
    </section>
    <section class="panel stars-profile-settings">
@@ -354,7 +354,8 @@ function renderStarsLeague(data){
   const rankLabel=document.createElement('small');rankLabel.textContent=rank===1?'LEADER':rank===2?'RUNNER-UP':rank===3?'TOP THREE':'RANK';rankCell.appendChild(rankLabel);
   const identity=document.createElement('div');identity.className='stars-leader-name';
   const display=document.createElement('strong');display.textContent=person.display_name||'DCDS Affiliate';
-  const badge=badgeLevelForSales(person.verified_sales),level=document.createElement('small');level.textContent=badge.symbol+' '+badge.name;identity.append(display,level);
+  const badge=Number(person.commission_rate)>=50?{symbol:'♛',name:'SUPREME CHAMPION'}:Number(person.commission_rate)>=45?{symbol:'🏆',name:'ANNUAL CHAMPION'}:badgeLevelForSales(person.verified_sales);
+  const level=document.createElement('small');level.textContent=badge.symbol+' '+badge.name;identity.append(display,level);
   const salesCell=document.createElement('div');salesCell.className='stars-leader-stat';
   const salesValue=document.createElement('b');salesValue.textContent=Number(person.verified_sales||0).toLocaleString('en-NG');
   const salesLabel=document.createElement('small');salesLabel.textContent='PAID SALES';salesCell.append(salesValue,salesLabel);
