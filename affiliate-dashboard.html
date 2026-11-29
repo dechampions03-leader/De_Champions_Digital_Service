@@ -289,7 +289,7 @@ function renderReferralOverview(data){
 function renderStats(data){
  const clicks=data.clicks||[],valid=(data.commissions||[]).filter(row=>row.status!=='reversed');
  const earned=valid.filter(row=>row.currency==='NGN').reduce((sum,row)=>sum+Number(row.affiliate_commission||0),0);
- $('statClicks').textContent=clicks.length.toLocaleString('en-NG');
+ $('statClicks').textContent=Number(payoutData?.referrals?.clicks??clicks.length).toLocaleString('en-NG');
  $('statSales').textContent=valid.length.toLocaleString('en-NG');
  $('statEarned').textContent=money(earned);
  $('statAvailable').textContent=payoutData?.balances?.available_ngn===undefined?'—':money(payoutData.balances.available_ngn);
