@@ -60,12 +60,9 @@ async function flutterwave(path: string, method = "GET", body?: Record<string, u
   return payload;
 }
 async function isSuperintendentAdmin(db: ReturnType<typeof createClient>, userId: string): Promise<boolean> {
-  const [admin, role] = await Promise.all([
-    db.from("dcds_admins").select("user_id").eq("user_id", userId).maybeSingle(),
-    db.from("admin_users").select("role").eq("user_id", userId).maybeSingle(),
-  ]);
-  if (admin.error || role.error) throw new Error("Administrator access could not be verified.");
-  return Boolean(admin.data && role.data?.role === "super_admin");
+  const { data, error } = await db.rpc("dcds_affiliate_is_designated_superintendent", { p_user_id: userId });
+  if (error) throw new Error("Superintendent Admin identity could not be verified.");
+  return data === true;
 }
 async function getAuth(req: Request) {
   const url = Deno.env.get("SUPABASE_URL");
