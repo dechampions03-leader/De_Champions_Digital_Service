@@ -140,7 +140,7 @@ BEGIN
 
   IF NOT FOUND THEN
     LOOP
-      v_code := 'DCDS-' || upper(substr(encode(gen_random_bytes(6), 'hex'), 1, 10));
+      v_code := 'DCDS-' || upper(substr(replace(pg_catalog.gen_random_uuid()::text, '-', ''), 1, 10));
       EXIT WHEN NOT EXISTS (
         SELECT 1 FROM public.dcds_affiliate_profiles WHERE affiliate_code = v_code
       );
