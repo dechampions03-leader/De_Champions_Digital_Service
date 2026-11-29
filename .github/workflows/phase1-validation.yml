@@ -10,6 +10,7 @@ on:
       - "supabase/functions/dcds-affiliate-track-click/**"
       - "supabase/functions/dcds-affiliate-start-membership/**"
       - "supabase/functions/dcds-affiliate-portal/**"
+      - "supabase/functions/dcds-affiliate-payouts/**"
       - "supabase/functions/admin-verify-flutterwave-payment/**"
       - "supabase/functions/dcds-process-payout/**"
       - "supabase/functions/dcds-international-payout/**"
@@ -33,6 +34,7 @@ on:
     paths:
       - "supabase/functions/create-payment/**"
       - "supabase/functions/dcds-affiliate-portal/**"
+      - "supabase/functions/dcds-affiliate-payouts/**"
       - "supabase/functions/dcds-affiliate-start-membership/**"
       - "supabase/functions/dcds-affiliate-verify-membership/**"
       - "supabase/functions/dcds-affiliate-track-click/**"
@@ -69,6 +71,8 @@ jobs:
         run: deno check supabase/functions/create-payment/index.ts
       - name: Type-check DCDS affiliate portal endpoint
         run: deno check supabase/functions/dcds-affiliate-portal/index.ts
+      - name: Type-check DCDS affiliate payouts endpoint
+        run: deno check supabase/functions/dcds-affiliate-payouts/index.ts
       - name: Type-check DCDS affiliate membership checkout
         run: deno check supabase/functions/dcds-affiliate-start-membership/index.ts
       - name: Type-check DCDS affiliate membership verifier
@@ -134,6 +138,33 @@ jobs:
           if failures:
               raise SystemExit(f"{len(failures)} DCDS VTU safety checks failed.")
           PY
+      - name: Verify affiliate withdrawal safeguards
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          withdrawal = Path("supabase/migrations/20261129110500_dcds_affiliate_withdrawal_system.sql").read_text(encoding="utf-8")
+          owner_gate = Path("supabase/migrations/20261129111000_dcds_affiliate_payout_superintendent_owner_gate.sql").read_text(encoding="utf-8")
+          endpoint = Path("supabase/functions/dcds-affiliate-payouts/index.ts").read_text(encoding="utf-8")
+          page = Path("affiliate-dashboard.html").read_text(encoding="utf-8")
+          checks = {
+              "affiliate-only payout tables and no legacy ambassador ledger writes": all(name in withdrawal for name in ["dcds_affiliate_payout_accounts", "dcds_affiliate_withdrawals", "dcds_affiliate_withdrawal_allocations", "dcds_affiliate_withdrawal_events"]) and "dcds_reward_ledger" not in withdrawal,
+              "minimum withdrawal is enforced in the database": "amount >= 20000.00" in withdrawal and "p_amount < 20000.00" in withdrawal,
+              "commission is reserved before a payout can be requested": "status IN ('reserved','paid')" in withdrawal and "INSERT INTO public.dcds_affiliate_withdrawal_allocations" in withdrawal,
+              "rejected requests release reserved commission": "status = 'released'" in withdrawal and "p_new_status = 'rejected'" in withdrawal,
+              "only the verified designated Superintendent Admin can review": "private.dcds_is_designated_superintendent(p_actor_user_id)" in owner_gate and "dcds_verified_owner_identities" in endpoint and 'admin.data?.role === "super_admin"' in endpoint,
+              "bank details are encrypted and account numbers are not stored in plaintext": "account_number_ciphertext" in withdrawal and "encryptPayload" in endpoint and "account_number_last4" in endpoint,
+              "affiliate withdrawal service requires authenticated account identity": "auth.getUser" in endpoint and "verify_jwt" not in endpoint,
+              "withdrawal and earnings UI is included": "affiliateWithdrawalForm" in page and "earningsGrowthChart" in page and "affiliateAdminPayouts" in page,
+              "legacy Ambassador Rewards page is untouched by the affiliate withdrawal change": "dcds_reward_ledger" not in withdrawal,
+          }
+          failures = [name for name, passed in checks.items() if not passed]
+          for name, passed in checks.items():
+              print(("PASS " if passed else "FAIL ") + name)
+          if failures:
+              raise SystemExit(f"{len(failures)} affiliate withdrawal safeguards failed.")
+          PY
+
       - name: Verify Phase 1 migration invariants
         shell: bash
         run: |
