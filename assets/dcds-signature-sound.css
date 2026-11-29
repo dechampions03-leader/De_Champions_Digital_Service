@@ -1,0 +1,75 @@
+/* DCDS Signature Sound Experience */
+#dcds-signature-sound-control{
+  position:fixed;
+  z-index:64;
+  left:max(14px,env(safe-area-inset-left,0px));
+  bottom:calc(88px + env(safe-area-inset-bottom,0px));
+  display:grid;
+  place-items:center;
+  width:48px;
+  height:48px;
+  padding:0;
+  border:1px solid rgba(245,221,154,.82);
+  border-radius:16px;
+  color:#f7df9c;
+  background:linear-gradient(145deg,#35105f,#6128b8);
+  box-shadow:0 9px 25px rgba(31,8,56,.28),inset 0 1px 0 rgba(255,255,255,.18);
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+  cursor:pointer;
+  transition:transform .18s ease,box-shadow .18s ease,opacity .18s ease;
+}
+#dcds-signature-sound-control:hover{
+  transform:translateY(-2px);
+  box-shadow:0 13px 30px rgba(31,8,56,.34),inset 0 1px 0 rgba(255,255,255,.2);
+}
+#dcds-signature-sound-control:focus-visible{
+  outline:3px solid #e8c86f;
+  outline-offset:3px;
+}
+#dcds-signature-sound-control svg{
+  display:block;
+  width:22px;
+  height:22px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.9;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+#dcds-signature-sound-control[data-state="playing"]{
+  border-color:#f6dfa0;
+  box-shadow:0 0 0 4px rgba(215,180,90,.16),0 9px 25px rgba(31,8,56,.28),inset 0 1px 0 rgba(255,255,255,.18);
+}
+#dcds-signature-sound-control[data-state="unavailable"]{
+  opacity:.48;
+  cursor:not-allowed;
+  filter:grayscale(.25);
+}
+.dcds-signature-sound-sr-only{
+  position:absolute!important;
+  width:1px!important;
+  height:1px!important;
+  padding:0!important;
+  margin:-1px!important;
+  overflow:hidden!important;
+  clip:rect(0,0,0,0)!important;
+  white-space:nowrap!important;
+  border:0!important;
+}
+@media(max-width:420px){
+  #dcds-signature-sound-control{
+    width:46px;
+    height:46px;
+    border-radius:15px;
+    left:max(12px,env(safe-area-inset-left,0px));
+    bottom:calc(88px + env(safe-area-inset-bottom,0px));
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #dcds-signature-sound-control{transition:none}
+  #dcds-signature-sound-control:hover{transform:none}
+}
+@media print{
+  #dcds-signature-sound-control{display:none!important}
+}
