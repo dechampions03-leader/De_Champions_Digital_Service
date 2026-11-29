@@ -427,8 +427,8 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 .dcds-showcase-card[data-showcase-slot].has-published-project .dcds-showcase-empty{font-weight:800}
 </style>
 <link rel="stylesheet" href="./assets/dcds-mobile-fit.css?v=1">
-<link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-3">
-<script src="./assets/dcds-deyriva-global.js?v=20261129-3" defer></script>
+<link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
+<script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
 <script src="./assets/dcds-signature-sound.js?v=20261129-1" defer></script>
@@ -2994,21 +2994,8 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
  links.forEach(link=>link.addEventListener("click",()=>setActive(link.dataset.screen)));
  const initial=items.find(item=>item.href===location.hash);
  setActive(initial?initial.key:"home");
- if("IntersectionObserver" in window){
-  const targets=[];
-  items.forEach(item=>item.sections.forEach(selector=>{
-   const node=main.querySelector(selector);
-   if(node)targets.push({node,key:item.key});
-  }));
-  const observer=new IntersectionObserver(entries=>{
-   const visible=entries.filter(entry=>entry.isIntersecting);
-   if(!visible.length)return;
-   visible.sort((a,b)=>a.boundingClientRect.top-b.boundingClientRect.top);
-   const current=targets.find(target=>target.node===visible[0].target);
-   if(current)setActive(current.key);
-  },{rootMargin:"-12% 0px -72% 0px",threshold:0});
-  targets.forEach(target=>observer.observe(target.node));
- }
+ // The selected item changes only when a visitor taps a destination.
+ // Scrolling through Home never changes the selected navigation item.
 })();
 </script>
 
