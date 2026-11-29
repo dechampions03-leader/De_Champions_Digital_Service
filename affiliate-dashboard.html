@@ -251,19 +251,24 @@ function compactMoney(value){
 }
 function renderEarningsGrowth(data){
  const root=$('earningsGrowthChart');if(!root)return;root.replaceChildren();
+ const league=data.stars_league||{},year=Number(league.season_year||new Date().getFullYear());
  const rows=(data.commissions||[]).filter(row=>row.currency==='NGN'&&row.status!=='reversed');
- const now=new Date(),months=[];
- for(let offset=5;offset>=0;offset--){
-  const point=new Date(now.getFullYear(),now.getMonth()-offset,1);
-  const total=rows.filter(row=>{const d=new Date(row.created_at);return !Number.isNaN(d.getTime())&&d.getFullYear()===point.getFullYear()&&d.getMonth()===point.getMonth();}).reduce((sum,row)=>sum+Number(row.affiliate_commission||0),0);
+ $('annualGrowthCaption').textContent=year+' calendar year · January through December';
+ const rate=Number(data.profile?.commission_rate||league.current_commission_rate||40);
+ $('annualGrowthRate').textContent=rate+'% share';
+ const months=[];
+ for(let month=0;month<12;month++){
+  const total=rows.filter(row=>{const d=new Date(row.created_at);return !Number.isNaN(d.getTime())&&d.getFullYear()===year&&d.getMonth()===month;}).reduce((sum,row)=>sum+Number(row.affiliate_commission||0),0);
+  const point=new Date(year,month,1);
   months.push({label:point.toLocaleDateString('en-NG',{month:'short'}),total});
  }
  const max=Math.max(1,...months.map(item=>item.total));
  months.forEach(item=>{
   const column=document.createElement('div');column.className='growth-month';
-  const value=document.createElement('span');value.className='growth-value';value.textContent=compactMoney(item.total);
+  const value=document.createElement('span');value.className='growth-value';value.textContent=compactMoney(item.total);value.title=money(item.total);
   const track=document.createElement('div');track.className='growth-track';
-  const bar=document.createElement('div');bar.className='growth-bar';bar.style.height=Math.max(4,Math.round(item.total/max*100))+'%';bar.setAttribute('aria-label',item.label+' earnings '+money(item.total));track.appendChild(bar);
+  const bar=document.createElement('div');bar.className='growth-bar';bar.style.height=Math.max(3,Math.round(item.total/max*100))+'%';
+  bar.setAttribute('aria-label',item.label+' earnings '+money(item.total));track.appendChild(bar);
   const label=document.createElement('span');label.className='growth-label';label.textContent=item.label;
   column.append(value,track,label);root.appendChild(column);
  });
@@ -285,6 +290,99 @@ function renderStats(data){
  $('statEarned').textContent=money(earned);
  $('statAvailable').textContent=payoutData?.balances?.available_ngn===undefined?'—':money(payoutData.balances.available_ngn);
  renderEarningsGrowth(data);renderReferralOverview(data);
+}
+function showAffiliateTab(name){
+ const tabs={overview:'affiliateTabOverview',courses:'affiliateTabCourses',performance:'affiliateTabPerformance',withdrawals:'affiliateTabWithdrawals',account:'affiliateTabAccount'};
+ Object.entries(tabs).forEach(([key,id])=>$(id).classList.toggle('hidden',key!==name));
+ document.querySelectorAll('[data-affiliate-tab]').forEach(button=>{
+  const active=button.dataset.affiliateTab===name;
+  button.classList.toggle('active',active);button.setAttribute('aria-pressed',active?'true':'false');
+ });
+}
+function wireAffiliateTabs(){
+ document.querySelectorAll('[data-affiliate-tab]').forEach(button=>button.addEventListener('click',()=>showAffiliateTab(button.dataset.affiliateTab)));
+}
+function badgeLevelForSales(sales){
+ const tiers=[{count:50,name:'Diamond Elite',symbol:'◆'},{count:35,name:'Platinum Star',symbol:'✪'},{count:20,name:'Gold Star',symbol:'✧'},{count:10,name:'Silver Star',symbol:'★'},{count:5,name:'Bronze Spark',symbol:'✦'}];
+ return tiers.find(tier=>Number(sales||0)>=tier.count)||{count:0,name:'New Affiliate',symbol:'☆'};
+}
+function renderStarsLeague(data){
+ const league=data.stars_league||{},badges=league.badges||[],leaderboard=league.leaderboard||[],awards=league.annual_awards||[];
+ const sales=Number(league.verified_sales||0),badgeCount=Number(league.badge_count||0);
+ const rate=Number(data.profile?.commission_rate||league.current_commission_rate||40);
+ const wins=Number(league.annual_championships||0),supreme=league.supreme_champion===true;
+ $('starsSeason').textContent=String(league.season_year||new Date().getFullYear())+' SEASON';
+ $('starsCurrentRate').textContent=rate+'%';
+ $('starsRateDescription').textContent=rate>=50?'Supreme Champion status unlocked. You earn the maximum 50% share on new qualifying sales.':rate>=45?'Annual Champion status unlocked. You now earn 45% on new qualifying sales. Win another annual title to reach the 50% Supreme tier.':'Your starting affiliate rate. Complete the five-badge ladder and lead the annual season to unlock 45%.';
+ $('starsMyRank').textContent=league.leaderboard_visible===false?'Hidden':(league.current_rank?'#'+league.current_rank:'—');
+ $('starsMySales').textContent=sales.toLocaleString('en-NG');$('starsBadgeCount').textContent=badgeCount+' / 5';
+ $('starsNextRate').textContent=rate>=50?'Maximum 50% unlocked':(rate>=45?'50% Supreme Champion rate':'45% Annual Champion rate');
+ $('starsNextRule').textContent=rate>=50?'You have reached the highest DCDS affiliate commission tier. This permanent rate applies to future qualifying sales.':rate>=45?'Win one more completed January–December season after completing the annual badge ladder to unlock 50%.':'Earn all five badges (50 verified sales) and finish as the top eligible seller in the completed January–December season. The 45% rate applies to future sales.';
+ const progress=Math.min(100,Math.round(sales/50*100));
+ $('starsOverallProgress').style.width=(rate>=50?100:progress)+'%';
+ $('starsProgressCaption').textContent=rate>=50?'Supreme tier achieved':sales.toLocaleString('en-NG')+' of 50 verified sales in '+String(league.season_year||'this season');
+ $('starsChampionSymbol').textContent=supreme?'♛':(rate>=45?'🏆':'✦');
+ const badgeRoot=$('starsBadgeLadder');badgeRoot.replaceChildren();
+ badges.forEach(badge=>{
+  const row=document.createElement('div');row.className='stars-badge-row'+(badge.earned?' earned':'');
+  const icon=document.createElement('div');icon.className='stars-badge-icon';icon.textContent=badge.symbol||'✦';
+  const copy=document.createElement('div');copy.className='stars-badge-copy';
+  const name=document.createElement('strong');name.textContent=badge.name;
+  const description=document.createElement('small');description.textContent=badge.description+' · '+badge.required_sales+' verified sales';
+  copy.append(name,description);
+  const status=document.createElement('span');status.className='tag '+(badge.earned?'gold':'muted');status.textContent=badge.earned?'Unlocked':'Locked';
+  row.append(icon,copy,status);badgeRoot.appendChild(row);
+ });
+ $('supremeChampionCard').classList.toggle('unlocked',supreme);
+ $('supremeChampionTitle').textContent=supreme?'SUPREME CHAMPION UNLOCKED':'SUPREME CHAMPION';
+ $('supremeChampionStatus').textContent=wins+' of 2 annual championship wins achieved';
+ $('supremeChampionSymbol').textContent=supreme?'♛':'🔒';
+ const awardRoot=$('starsAnnualAwards');awardRoot.replaceChildren();
+ if(!awards.length){const note=document.createElement('div');note.className='annual-award-row';note.textContent='No completed annual championships yet.';awardRoot.appendChild(note);}
+ else awards.forEach(award=>{
+  const row=document.createElement('div');row.className='annual-award-row';
+  const year=document.createElement('strong');year.textContent=String(award.year)+' Champion';
+  const tier=document.createElement('span');tier.textContent=Number(award.awarded_rate||45)+'% tier';
+  row.append(year,tier);awardRoot.appendChild(row);
+ });
+ const board=$('starsLeaderboard');board.replaceChildren();
+ if(!leaderboard.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='The Stars League will appear here as affiliates join and begin recording verified course sales.';board.appendChild(empty);}
+ else leaderboard.forEach(person=>{
+  const item=document.createElement('div'),rank=Number(person.rank||0);
+  item.className='stars-leader-row'+(rank===1?' top-one':rank===2?' top-two':rank===3?' top-three':'');
+  const rankCell=document.createElement('div');rankCell.className='stars-rank';rankCell.textContent=rank===1?'♛':rank===2?'🥈':rank===3?'🥉':'#'+rank;
+  const rankLabel=document.createElement('small');rankLabel.textContent=rank===1?'LEADER':rank===2?'RUNNER-UP':rank===3?'TOP THREE':'RANK';rankCell.appendChild(rankLabel);
+  const identity=document.createElement('div');identity.className='stars-leader-name';
+  const display=document.createElement('strong');display.textContent=person.display_name||'DCDS Affiliate';
+  const badge=badgeLevelForSales(person.verified_sales),level=document.createElement('small');level.textContent=badge.symbol+' '+badge.name;identity.append(display,level);
+  const salesCell=document.createElement('div');salesCell.className='stars-leader-stat';
+  const salesValue=document.createElement('b');salesValue.textContent=Number(person.verified_sales||0).toLocaleString('en-NG');
+  const salesLabel=document.createElement('small');salesLabel.textContent='PAID SALES';salesCell.append(salesValue,salesLabel);
+  const learnersCell=document.createElement('div');learnersCell.className='stars-leader-stat';
+  const learnerValue=document.createElement('b');learnerValue.textContent=Number(person.unique_learners||0).toLocaleString('en-NG');
+  const learnerLabel=document.createElement('small');learnerLabel.textContent='LEARNERS';learnersCell.append(learnerValue,learnerLabel);
+  const tier=document.createElement('span');tier.className='stars-leader-rate'+(Number(person.commission_rate)>=50?' supreme':'');tier.textContent=Number(person.commission_rate||40)+'%';
+  item.append(rankCell,identity,salesCell,learnersCell,tier);board.appendChild(item);
+ });
+ $('starsPublicName').value=league.public_display_name||'';$('starsLeaderboardVisible').checked=league.leaderboard_visible!==false;
+ $('dcdsRateShare').textContent=(100-rate)+'%';$('affiliateRateShare').textContent=rate+'%';
+ $('courseCommissionRate').textContent='Commission: '+rate+'% of qualifying paid amount';
+ $('ledgerCommissionRate').textContent=rate+'% affiliate share';
+}
+function wireStarsProfileForm(){
+ $('starsProfileForm').addEventListener('submit',async event=>{
+  event.preventDefault();const button=$('starsProfileSave');button.disabled=true;button.textContent='Saving profile…';
+  try{
+   const {data,error}=await client.functions.invoke('dcds-affiliate-portal',{body:{
+    action:'update_public_profile',display_name:$('starsPublicName').value.trim(),
+    leaderboard_visible:$('starsLeaderboardVisible').checked
+   }});
+   if(error||!data?.success)throw new Error(data?.error||error?.message||'Your public Stars League profile could not be saved.');
+   notice('Your public Stars League profile has been updated.','success');
+   await loadPortal();showAffiliateTab('performance');
+  }catch(error){notice(error.message||'Your public profile could not be saved.','error');}
+  finally{button.disabled=false;button.textContent='Save leaderboard profile';}
+ });
 }
 async function loadBankOptions(){
  if(payoutBankListLoaded)return;
@@ -395,7 +493,8 @@ function renderCourses(data){
   const selected=courses.filter(course=>(course.title+' '+course.slug).toLowerCase().includes(q));
   $('courseEmpty').classList.toggle('hidden',selected.length!==0);
   for(const course of selected){
-   const price=Number(course.price||0),commission=Math.round(price*40)/100;
+   const rate=Number(data.profile?.commission_rate||data.stars_league?.current_commission_rate||40);
+    const price=Number(course.price||0),commission=Math.round(price*rate)/100;
    const url=linkFor(course,code);
    const card=document.createElement('article');card.className='course-card';
    const top=document.createElement('div');top.className='card-top';
@@ -408,8 +507,8 @@ function renderCourses(data){
    const p1=document.createElement('div'),p1s=document.createElement('span'),p1b=document.createElement('b');
    p1s.textContent='COURSE PRICE';p1b.textContent=money(price);p1.append(p1s,p1b);
    const p2=document.createElement('div'),p2s=document.createElement('span'),p2b=document.createElement('b');
-   p2s.textContent='YOUR 40%';p2b.textContent=money(commission);p2.append(p2s,p2b);prices.append(p1,p2);
-   const earn=document.createElement('div');earn.className='commission';earn.textContent='Potential commission on one full-price sale: '+money(commission);
+   p2s.textContent='YOUR '+rate+'%';p2b.textContent=money(commission);p2.append(p2s,p2b);prices.append(p1,p2);
+   const earn=document.createElement('div');earn.className='commission';earn.textContent='Potential commission at '+rate+'% on one full-price sale: '+money(commission);
    const actions=document.createElement('div');actions.className='card-actions';
    const copy=document.createElement('button');copy.type='button';copy.className='btn btn-primary';copy.textContent='Copy Course Link';copy.addEventListener('click',()=>copyText(url));
    const share=document.createElement('button');share.type='button';share.className='btn btn-soft';share.textContent='Share Course';
@@ -425,16 +524,17 @@ function renderCourses(data){
 function renderCommissions(data){
  const body=$('commissionRows');body.replaceChildren();
  const rows=data.commissions||[];
- if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='empty';td.textContent='No verified affiliate sales yet. Your first qualifying sale will appear here.';tr.appendChild(td);body.appendChild(tr);return;}
+ if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=6;td.className='empty';td.textContent='No verified affiliate sales yet. Your first qualifying sale will appear here.';tr.appendChild(td);body.appendChild(tr);return;}
  const titleById=new Map((data.courses||[]).map(course=>[course.id,course.title]));
  rows.slice(0,100).forEach(item=>{
   const tr=document.createElement('tr');
   const course=document.createElement('td');course.textContent=titleById.get(item.course_id)||'DCDS Course';
   const gross=document.createElement('td');gross.textContent=money(item.gross_amount)+' '+item.currency;
   const commission=document.createElement('td');commission.textContent=money(item.affiliate_commission)+' '+item.currency;
+  const rateCell=document.createElement('td');rateCell.textContent=Number(item.commission_rate||40)+'%';
   const status=document.createElement('td');status.appendChild(statusBadge(item.status));
   const created=document.createElement('td');created.textContent=date(item.created_at);
-  tr.append(course,gross,commission,status,created);body.appendChild(tr);
+  tr.append(course,gross,commission,rateCell,status,created);body.appendChild(tr);
  });
 }
 function showActivation(profile){
@@ -463,7 +563,7 @@ function renderDashboard(data){
  $('membershipType').textContent=exempt?'Owner access · No fee':'Annual membership';
  $('expiryDetails').textContent=exempt?'Your protected Superintendent Admin exemption has no annual activation charge.':('Membership renewal date: '+date(profile.membership_expires_at)+'. Renew before expiry to continue generating new eligible attribution.');
  $('membershipDetails').textContent=exempt?'Your administrator exemption is verified by DCDS server-side identity checks.':('Activated: '+date(profile.membership_started_at)+' · Expires: '+date(profile.membership_expires_at));
- renderStats(data);renderCourses(data);renderCommissions(data);
+ renderStats(data);renderCourses(data);renderCommissions(data);showAffiliateTab('overview');
  loadPayoutDashboard().catch(error=>{console.error('DCDS affiliate payout dashboard:',error);notice(error.message||'Withdrawal information could not be loaded.','error');});
 }
 async function loadPortal(){
@@ -517,6 +617,8 @@ async function start(){
  }catch(error){console.error('DCDS affiliate portal failed:',error);show('signedOut');notice(error.message||'The affiliate portal could not be opened.','error');}
 }
 wirePayoutForms();
+wireAffiliateTabs();
+wireStarsProfileForm();
 if(client)client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_IN'||event==='TOKEN_REFRESHED')loadPortal().catch(error=>{console.error(error);notice(error.message||'Unable to refresh your portal.','error');});});
 start();
 })();
