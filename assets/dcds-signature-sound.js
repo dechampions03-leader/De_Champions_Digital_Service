@@ -16,8 +16,16 @@
   var lastSavedSecond = -1;
   var restorePosition = 0;
 
+  function getStorage(name) {
+    try { return window[name]; } catch (_) { return null; }
+  }
+
+  var localStore = getStorage('localStorage');
+  var sessionStore = getStorage('sessionStorage');
+
   function readStorage(storage, key, fallback) {
     try {
+      if (!storage) return fallback;
       var value = storage.getItem(key);
       return value === null ? fallback : value;
     } catch (_) {
@@ -27,12 +35,12 @@
 
   function writeStorage(storage, key, value) {
     try {
-      storage.setItem(key, String(value));
+      if (storage) storage.setItem(key, String(value));
     } catch (_) {}
   }
 
-  enabled = readStorage(window.localStorage, ENABLED_KEY, '0') === '1';
-  var storedPosition = Number(readStorage(window.sessionStorage, POSITION_KEY, '0'));
+  enabled = readStorage(localStore, ENABLED_KEY, '0') === '1';
+  var storedPosition = Number(readStorage(sessionStore, POSITION_KEY, '0'));
   restorePosition = Number.isFinite(storedPosition) && storedPosition > 0 ? storedPosition : 0;
 
   var audio = document.createElement('audio');
@@ -41,6 +49,7 @@
   audio.loop = true;
   audio.volume = 1;
   audio.muted = true;
+  audio.hidden = true;
   audio.playsInline = true;
   audio.setAttribute('aria-hidden', 'true');
   audio.setAttribute('tabindex', '-1');
@@ -99,7 +108,7 @@
 
   function savePosition() {
     if (Number.isFinite(audio.currentTime) && audio.currentTime >= 0) {
-      writeStorage(window.sessionStorage, POSITION_KEY, Math.floor(audio.currentTime));
+      writeStorage(sessionStore, POSITION_KEY, Math.floor(audio.currentTime));
     }
   }
 
@@ -150,7 +159,7 @@
   audio.addEventListener('error', function () {
     unavailable = true;
     enabled = false;
-    writeStorage(window.localStorage, ENABLED_KEY, '0');
+    writeStorage(localStore, ENABLED_KEY, '0');
     updateControl();
   });
 
@@ -169,7 +178,7 @@
 
     enabled = true;
     audio.muted = false;
-    writeStorage(window.localStorage, ENABLED_KEY, '1');
+    writeStorage(localStore, ENABLED_KEY, '1');
     attemptPlayback();
     updateControl();
   });
