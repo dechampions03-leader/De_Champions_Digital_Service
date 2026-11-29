@@ -98,16 +98,7 @@
   <p style="margin-top:17px">Need to create a DCDS account or use the normal student sign-in? <a href="./index.html#courses" style="color:#7027b9;font-weight:800">Open the DCDS academy</a> and return here after signing in.</p>
  </section>
 
- <section id="activation" class="panel activation hidden">
-  <span class="tag gold">AFFILIATE MEMBERSHIP REQUIRED</span>
-  <h2 id="activationTitle">Activate your affiliate membership</h2>
-  <p id="activationText">Activate your annual DCDS affiliate membership to unlock the course marketplace, individual affiliate links, performance reports, and commission ledger.</p>
-  <div class="price-large">₦3,000</div>
-  <div style="font-size:10px;color:#887a96;font-weight:800">12 MONTHS OF AFFILIATE ACCESS</div>
-  <div class="activation-list"><span>✓ Individual course links</span><span>✓ 40–50% commission tiers</span><span>✓ Annual badge challenges</span><span>✓ Public Stars League</span></div>
-  <button class="btn btn-primary" id="activateButton" type="button">Activate Membership · ₦3,000</button>
-  <p class="renew-note">Membership renews yearly. Earned commissions remain recorded if membership expires. The designated Superintendent Admin is exempt from this payment.</p>
- </section>
+
 
  <section id="activeDashboard" class="hidden">
   <div class="section-title">
@@ -194,6 +185,16 @@
    <section id="affiliateAdminPayouts" class="panel hidden" style="margin-top:14px"><div class="section-title" style="margin-top:0"><div><h2>Superintendent payout review</h2><p>Review affiliate requests and confirm bank transfers only after they have been sent.</p></div><span class="tag gold">Admin only</span></div><div id="affiliateAdminWithdrawalQueue" class="admin-queue"><p class="empty">There are no withdrawal requests awaiting review.</p></div></section>
   </div>
   <div id="affiliateTabAccount" class="affiliate-tab hidden">
+   <section id="membershipActivationCard" class="panel activation hidden">
+    <span class="tag gold">AFFILIATE MEMBERSHIP REQUIRED</span>
+    <h2 id="activationTitle">Activate your affiliate membership</h2>
+    <p id="activationText">Activate your annual DCDS affiliate membership to unlock the marketplace, course links and Stars League.</p>
+    <div class="price-large">₦3,000</div>
+    <div style="font-size:10px;color:#887a96;font-weight:800">12 MONTHS OF AFFILIATE ACCESS</div>
+    <div class="activation-list"><span>✓ Individual course links</span><span>✓ 40–50% commission tiers</span><span>✓ Annual badge challenges</span><span>✓ Public Stars League</span></div>
+    <button class="btn btn-primary" id="activateButton" type="button">Activate Membership · ₦3,000</button>
+    <p class="renew-note">Membership renews yearly. Your badges and historical commissions stay on your account after expiry. The designated Superintendent Admin is exempt from this payment.</p>
+   </section>
    <div class="section-title"><div><h2>Membership & account</h2><p id="membershipDetails">Your affiliate membership details.</p></div></div>
    <div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><div><strong id="accountCode" style="font-size:13px;color:#481875">Affiliate ID: —</strong><p id="expiryDetails" class="renew-note">Your membership renewal date will appear here.</p></div><span class="tag" id="membershipType">Standard membership</span></div></div>
    <div class="section-title"><div><h2>Marketing toolkit</h2><p>Use honest, clear messages when sharing DCDS courses.</p></div></div>
@@ -226,7 +227,7 @@ const iconFor=slug=>{
 const money=value=>'₦'+Number(value||0).toLocaleString('en-NG',{minimumFractionDigits:0,maximumFractionDigits:2});
 const date=value=>{if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?'—':d.toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'});};
 function notice(message,type='info'){const el=$('notice');el.textContent=message||'';el.className='notice'+(message?' show':'')+(type?' '+type:'');}
-function show(id){['loading','signedOut','activation','activeDashboard'].forEach(name=>$(name).classList.toggle('hidden',name!==id));}
+function show(id){['loading','signedOut','activeDashboard'].forEach(name=>$(name).classList.toggle('hidden',name!==id));}
 function linkFor(course,code){
  const url=new URL(APP_URL);
  url.searchParams.set('dcds_affiliate',code);
@@ -539,14 +540,23 @@ function renderCommissions(data){
  });
 }
 function showActivation(profile){
- show('activation');
+ show('activeDashboard');
+ $('membershipActivationCard').classList.remove('hidden');
+ document.querySelectorAll('[data-affiliate-tab]').forEach(button=>{
+  const accountOnly=button.dataset.affiliateTab==='account';
+  button.classList.toggle('hidden',!accountOnly);button.disabled=!accountOnly;
+ });
+ showAffiliateTab('account');
+ $('accountCode').textContent='Affiliate ID: '+(profile.affiliate_code||'—');
+ $('membershipType').textContent=profile.membership_status==='expired'?'Expired membership':'Membership not activated';
+ $('membershipDetails').textContent='Your affiliate membership is required before the marketplace, tracking links, withdrawals and Stars League tools can be used.';
  if(profile.membership_status==='suspended'){
   $('activationTitle').textContent='Affiliate access is suspended';
   $('activationText').textContent='Your DCDS affiliate access is currently suspended. Please contact DCDS support for assistance.';
   $('activateButton').disabled=true;$('activateButton').textContent='Membership suspended';return;
  }
  $('activationTitle').textContent=profile.membership_status==='expired'?'Renew your affiliate membership':'Activate your affiliate membership';
- $('activationText').textContent='Activate your annual membership to unlock all course cards, your individual tracking links, course sales analytics, and the commission ledger.';
+ $('activationText').textContent='Your ₦3,000 payment unlocks 12 months of affiliate marketing access, course links, verified commissions and Stars League participation.';
  $('activateButton').disabled=false;$('activateButton').textContent=(profile.membership_status==='expired'?'Renew':'Activate')+' Membership · ₦3,000';
 }
 function renderDashboard(data){
@@ -555,6 +565,8 @@ function renderDashboard(data){
  const active=exempt||(profile.membership_status==='active'&&profile.membership_expires_at&&new Date(profile.membership_expires_at).getTime()>Date.now());
  $('userChip').textContent=exempt?'Superintendent Admin':(data.account?.name||data.account?.email||'DCDS Affiliate');
  if(!active){showActivation(profile);return;}
+ $('membershipActivationCard').classList.add('hidden');
+ document.querySelectorAll('[data-affiliate-tab]').forEach(button=>{button.classList.remove('hidden');button.disabled=false;});
  show('activeDashboard');
  $('welcomeTitle').textContent=exempt?'Welcome, Superintendent Admin':'Welcome to your Affiliate Portal';
  $('welcomeSubtitle').textContent=exempt?'Your Superintendent Admin access is fee-exempt. The full affiliate marketplace is unlocked.':'Your affiliate membership is active. Your individual course links and sales performance are ready.';
