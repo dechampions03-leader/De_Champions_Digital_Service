@@ -228,7 +228,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     const origin = req.headers.get("Origin");
     if (origin && origin !== "https://dechampions03-leader.github.io") return respond({ success: false, error: "Origin not allowed." }, 403);
     const auth = await getAuth(req);
-    if ("response" in auth) return auth.response;
+    if ("response" in auth) return auth.response ?? respond({ success: false, error: "Please sign in to your DCDS account." }, 401);
     const { db, user } = auth;
     const body = await req.json();
     if (!body || typeof body !== "object" || Array.isArray(body)) return respond({ success: false, error: "Invalid request." }, 400);
