@@ -116,8 +116,9 @@
     if (unavailable || !enabled) return;
     if (!audioLoaded) {
       audioLoaded = true;
+      // Assigning src starts the media fetch. Do not call load() here:
+      // load() can reset the pending play request on mobile browsers.
       audio.src = new URL(AUDIO_URL, document.baseURI).href;
-      audio.load();
     }
     audio.muted = false;
     audio.volume = 1;
@@ -126,15 +127,18 @@
       var promise = audio.play();
       if (promise && typeof promise.then === 'function') {
         promise.then(function () {
+          // The "playing" event is the authoritative UI state; this also
+          // avoids showing an active speaker while the stream is buffering.
           updateControl();
-        }).catch(function () {
-          // Browsers may require a fresh tap after a full-page navigation.
+        }).catch(function (error) {
+          console.warn('DCDS signature audio could not start:', error);
           updateControl();
         });
       } else {
         updateControl();
       }
-    } catch (_) {
+    } catch (error) {
+      console.warn('DCDS signature audio could not start:', error);
       updateControl();
     }
   }
@@ -154,6 +158,7 @@
     }
   });
 
+  audio.addEventListener('playing', updateControl);
   audio.addEventListener('play', updateControl);
   audio.addEventListener('pause', function () {
     savePosition();
