@@ -129,12 +129,11 @@ DECLARE
   v_new_rate numeric(5,2);
 BEGIN
   FOR v_year IN
-    SELECT DISTINCT (c.created_at AT TIME ZONE 'Africa/Lagos')::date
-      |> (SELECT extract(year FROM $1)::integer)
+    SELECT DISTINCT extract(year FROM c.created_at AT TIME ZONE 'Africa/Lagos')::integer AS season_year
     FROM public.dcds_affiliate_commissions c
     WHERE extract(year FROM c.created_at AT TIME ZONE 'Africa/Lagos')::integer
       < extract(year FROM now() AT TIME ZONE 'Africa/Lagos')::integer
-    ORDER BY 1
+    ORDER BY season_year
   LOOP
     IF now() < (pg_catalog.make_timestamptz(v_year+1,1,8,0,0,0,'Africa/Lagos')) THEN
       CONTINUE;
@@ -219,6 +218,7 @@ DECLARE
   v_ngn_sales numeric(14,2) := 0;
   v_rank integer;
   v_win_count integer := 0;
+  v_badge_count integer := 0;
   v_badges jsonb;
   v_leaderboard jsonb;
   v_awards jsonb;
@@ -274,6 +274,10 @@ BEGIN
     ON b.badge_code=c.badge_code AND b.user_id=p_user_id
     AND b.season_year=v_year AND b.status='earned';
 
+  SELECT count(*)::integer INTO v_badge_count
+  FROM public.dcds_affiliate_badges
+  WHERE user_id=p_user_id AND season_year=v_year AND status='earned';
+
   SELECT count(*)::integer INTO v_win_count
   FROM public.dcds_affiliate_annual_awards
   WHERE winner_user_id=p_user_id;
@@ -318,7 +322,7 @@ BEGIN
     'verified_sales',v_sales,
     'ngn_sales',v_ngn_sales,
     'current_rank',v_rank,
-    'badge_count',jsonb_array_length(v_badges->0),
+    'badge_count',v_badge_count,
     'badges',v_badges,
     'current_commission_rate',coalesce(v_profile.commission_rate,40),
     'next_commission_rate',CASE WHEN v_profile.commission_rate>=50 THEN 50
