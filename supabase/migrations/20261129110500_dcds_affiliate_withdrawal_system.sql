@@ -334,7 +334,7 @@ DECLARE
 BEGIN
   IF NEW.status = 'reversed' AND OLD.status IS DISTINCT FROM 'reversed' THEN
     FOR v_request IN
-      SELECT DISTINCT w.id, w.user_id, w.amount
+      SELECT w.id, w.user_id, w.amount
       FROM public.dcds_affiliate_withdrawal_allocations a
       JOIN public.dcds_affiliate_withdrawals w ON w.id = a.withdrawal_id
       WHERE a.commission_id = NEW.id
