@@ -101,3 +101,50 @@
  #dcds-deyriva-global-launcher .dcds-deyriva-launcher-link:hover{transform:none}
 }
 @media print{#dcds-deyriva-global-launcher{display:none!important}}
+
+
+/* Mobile: keep the Deyriva entry point visible without covering page content. */
+@media(max-width:760px){
+ #dcds-deyriva-global-launcher{
+  width:60px;
+  height:60px;
+  right:max(12px,env(safe-area-inset-right,0px));
+  bottom:calc(100px + env(safe-area-inset-bottom,0px));
+ }
+ #dcds-deyriva-global-launcher .dcds-deyriva-launcher-link{
+  width:60px;
+  height:60px;
+  justify-content:center;
+  gap:0;
+  padding:3px;
+  border-radius:19px;
+ }
+ #dcds-deyriva-global-launcher .dcds-deyriva-photo{
+  flex:0 0 52px;
+  width:52px;
+  height:52px;
+  border-radius:15px;
+ }
+ #dcds-deyriva-global-launcher .dcds-deyriva-copy,
+ #dcds-deyriva-global-launcher .dcds-deyriva-arrow{
+  display:none;
+ }
+ #dcds-deyriva-global-launcher::after{
+  content:"AI";
+  position:absolute;
+  right:-4px;
+  bottom:-4px;
+  display:grid;
+  place-items:center;
+  min-width:23px;
+  height:21px;
+  padding:0 5px;
+  border:2px solid #fff;
+  border-radius:99px;
+  color:#351052;
+  background:linear-gradient(135deg,#f5dfa0,#d7b45a);
+  font:900 9px/1 'DM Sans',Arial,sans-serif;
+  box-shadow:0 3px 9px rgba(27,8,47,.22);
+  pointer-events:none;
+ }
+}
