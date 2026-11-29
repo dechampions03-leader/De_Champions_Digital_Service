@@ -29,6 +29,7 @@
 ## Edge functions
 
 - `dcds-affiliate-portal`: verifies the DCDS session, initialises the protected affiliate profile, and returns the user's portal data and course catalogue.
+- `dcds-affiliate-track-click`: accepts public visitor clicks and invokes the privileged database click RPC server-side; the RPC is executable only by `service_role`.
 - `dcds-affiliate-start-membership`: creates the fixed-price 12-month membership checkout. The Superintendent Admin exemption is enforced again by the database.
 - `dcds-affiliate-verify-membership`: verifies the Flutterwave transaction against the stored invoice and amount.
 - Existing `create-payment`: accepts only an optional affiliate click ID; the database validates the click and attaches it to the normal order.
