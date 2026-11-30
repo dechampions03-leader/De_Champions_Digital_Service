@@ -172,7 +172,7 @@ main{width:min(1180px,calc(100% - 32px));margin:auto;padding:28px 0 64px}
 
 const SUPABASE_URL = 'https://qxsenflgaweeadvggnyp.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP';
-const FUNCTION_NAME = 'dcds-prompt-library';
+const PROMPT_WORKER_URL = 'https://dcds-prompt-library.dechampions03.workers.dev';
 const PAGE_SIZE = 16;
 
 const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,{
@@ -313,19 +313,34 @@ async function loadPage(){
   resultSummary.textContent='Loading your protected prompt collection…';
   rangeSummary.textContent='Loading';
   try{
-    const {data,error}=await db.functions.invoke(FUNCTION_NAME,{body});
+    const {data:{session},error:sessionError}=await db.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!session?.access_token){
+      setGate('Verified student sign-in required','Please sign in again to access the protected Prompt Studio.',true);
+      return;
+    }
+    const response=await fetch(PROMPT_WORKER_URL,{
+      method:'POST',
+      headers:{
+        'Authorization':'Bearer '+session.access_token,
+        'Content-Type':'application/json'
+      },
+      body:JSON.stringify(body),
+      cache:'no-store'
+    });
     if(requestId!==activeRequest)return;
-    if(error){
-      const details=await unpackFunctionError(error);
-      if(details.status===403){
-        setGate('Course enrolment required',details.message,false);
+    const data=await response.json().catch(()=>({success:false,error:'The prompt service returned an unreadable response.'}));
+    if(!response.ok){
+      const message=data?.error||'The prompt collection could not be loaded.';
+      if(response.status===403){
+        setGate('Course enrolment required',message,false);
         return;
       }
-      if(details.status===401){
-        setGate('Verified student sign-in required',details.message,true);
+      if(response.status===401){
+        setGate('Verified student sign-in required',message,true);
         return;
       }
-      throw new Error(details.message);
+      throw new Error(message);
     }
     if(!data?.success)throw new Error(data?.error||'The prompt collection could not be loaded.');
     if(!optionsLoaded)populateFilters(data.categories,data.directions);
