@@ -405,6 +405,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
 <script src="./assets/dcds-signature-sound.js?v=20261129-1" defer></script>
+  <link rel="stylesheet" href="./assets/dcds-affiliate-admin.css?v=20261130-1">
 </head>
 <body>
 <div id="adminApp" hidden>
@@ -439,6 +440,10 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
         <button class="admin-nav-item" type="button" data-admin-view="payouts" aria-label="Payout management" title="Payout management">
           <span class="admin-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/><path d="M4 4v16h16"/></svg></span>
           <span class="admin-nav-copy"><strong>Payouts</strong><small>Rewards & withdrawals</small></span><span class="admin-nav-indicator"></span>
+        </button>
+        <button class="admin-nav-item" type="button" data-admin-view="affiliates" aria-label="Affiliate administration" title="Affiliate administration">
+          <span class="admin-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><circle cx="17.3" cy="10" r="2.3"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M15.3 16.1a4.7 4.7 0 0 1 5.9 3.9"/><path d="M18.4 3.2v2.5M17.1 4.45h2.6"/></svg></span>
+          <span class="admin-nav-copy"><strong>Affiliate Administration</strong><small>Sales, growth & recognition</small></span><span class="admin-nav-indicator"></span>
         </button>
         <button class="admin-nav-item" type="button" data-admin-view="showcase" aria-label="Creative showcase management" title="Creative showcase management">
           <span class="admin-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="m8 14 2.5-2.5 2 2 2.5-3 3 4.5M9 8h.01"/></svg></span>
@@ -507,6 +512,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
       <button class="admin-shortcut" type="button" data-admin-view="payments"><span class="admin-shortcut-icon">₦</span><span><strong>Payment operations</strong><small>Review orders and receipts</small></span><span class="admin-shortcut-arrow">↗</span></button>
       <button class="admin-shortcut" type="button" data-admin-view="pricing"><span class="admin-shortcut-icon">▤</span><span><strong>Course pricing</strong><small>Manage regional rates</small></span><span class="admin-shortcut-arrow">↗</span></button>
       <button class="admin-shortcut" type="button" data-admin-view="payouts"><span class="admin-shortcut-icon">⇧</span><span><strong>Payout management</strong><small>Review withdrawal activity</small></span><span class="admin-shortcut-arrow">↗</span></button>
+      <button class="admin-shortcut" type="button" data-admin-view="affiliates"><span class="admin-shortcut-icon">★</span><span><strong>Affiliate Administration</strong><small>Track sales, commissions, marketing reach and top sellers</small></span><span class="admin-shortcut-arrow">↗</span></button>
       <button class="admin-shortcut" type="button" data-admin-view="showcase"><span class="admin-shortcut-icon">✦</span><span><strong>Creative Showcase</strong><small>View 12 empty project spaces</small></span><span class="admin-shortcut-arrow">↗</span></button>
       <a class="admin-shortcut" href="admin-learning-centre.html" aria-label="Open Professional Learning Centre" title="Professional Learning Centre" style="text-decoration:none"><span class="admin-shortcut-icon">▤</span><span><strong>Professional Learning</strong><small>Pathways, discussions, projects, workshops and rubrics</small></span><span class="admin-shortcut-arrow">↗</span></a>
       <a class="admin-shortcut" href="admin-career-centre.html" aria-label="Open Career and Mentorship Centre" title="Career &amp; Mentorship Centre" style="text-decoration:none"><span class="admin-shortcut-icon">✦</span><span><strong>Career &amp; Mentorship</strong><small>Mentors, opportunities, applications and graduate outcomes</small></span><span class="admin-shortcut-arrow">↗</span></a>
@@ -665,6 +671,87 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
     </div>
     <div id="internationalPayoutRoutes" class="payout-list" aria-live="polite"><div class="empty">Loading country corridors…</div></div>
     <div class="payout-events"><h3>International withdrawal requests</h3><div id="internationalPayoutRequests" class="payout-list" aria-live="polite"><div class="empty">Loading international withdrawal requests…</div></div></div>
+  </section>
+
+  <section class="panel dcds-affiliate-admin" id="affiliateAdminPanel" data-admin-view-panel="affiliates">
+    <div class="aa-heading">
+      <div><span class="admin-eyebrow">AFFILIATE GROWTH & PERFORMANCE</span><h3>Affiliate Administration</h3>
+        <p>Monitor course-link reach, verified conversions, commission distribution, membership activity, seller rankings and annual recognition. Financial values stay separated by currency.</p></div>
+      <div class="aa-toolbar">
+        <button class="btn gold" id="refreshAffiliateAdmin" type="button">↻ Refresh data</button>
+        <button class="btn ghost" id="exportAffiliateAdminCsv" type="button">Export CSV</button>
+        <a class="aa-admin-link" id="affiliateAdminPayoutReviewLink" href="affiliate-dashboard.html" hidden>Open Superintendent payout review ↗</a>
+      </div>
+    </div>
+    <div id="affiliateAdminStatus" class="aa-status" role="status" aria-live="polite">Open this section to load verified affiliate activity.</div>
+    <div id="affiliateAdminKpis" class="aa-kpis">
+      <article class="aa-kpi"><span>Affiliate accounts</span><strong>—</strong><small>Loading verified profiles</small></article>
+      <article class="aa-kpi"><span>Active memberships</span><strong>—</strong><small>Membership state</small></article>
+      <article class="aa-kpi"><span>Tracked clicks</span><strong>—</strong><small>Course-specific links</small></article>
+      <article class="aa-kpi"><span>Verified sales</span><strong>—</strong><small>Non-reversed orders</small></article>
+    </div>
+    <p class="aa-note" id="affiliateAdminOwnerNote">The designated Superintendent Admin's fee-exempt profile is excluded from affiliate seller totals and public rankings.</p>
+    <div class="aa-grid">
+      <section class="aa-panel">
+        <div class="aa-panel-heading"><div><h4>Marketing conversion funnel</h4><p>Tracked link reach through to paid course purchases.</p></div><span class="aa-tag">Live ledger</span></div>
+        <div id="affiliateAdminFunnel" class="aa-funnel"></div>
+        <p id="affiliateAdminConversionCaption" class="aa-note"></p>
+      </section>
+      <section class="aa-panel">
+        <div class="aa-panel-heading"><div><h4>Stars League podium</h4><p id="affiliateAdminPodiumCaption">Top three eligible sellers this calendar year.</p></div><span class="aa-tag">Africa/Lagos season</span></div>
+        <div id="affiliateAdminPodium" class="aa-podium"></div>
+      </section>
+    </div>
+    <section class="aa-panel full">
+      <div class="aa-panel-heading"><div><h4>Affiliate Stars League ranking</h4><p>Uses the live platform ranking rules: verified sales, then NGN gross sales, then earliest first sale. Public visibility and membership eligibility are respected.</p></div><span class="aa-tag">Verified performance</span></div>
+      <div id="affiliateAdminLeaderboard"></div>
+    </section>
+    <div class="aa-grid">
+      <section class="aa-panel">
+        <div class="aa-panel-heading"><div><h4>Earnings by currency</h4><p>Affiliate commissions and DCDS share from non-reversed orders.</p></div></div>
+        <div id="affiliateAdminFinancials" class="aa-currency-list"></div>
+      </section>
+      <section class="aa-panel">
+        <div class="aa-panel-heading"><div><h4>12-month marketing activity</h4><p>Click volume and verified sale count by month.</p></div></div>
+        <div id="affiliateAdminTrend" class="aa-trend"></div>
+        <div class="aa-legend"><span>Tracked clicks</span><span>Verified sales</span></div>
+      </section>
+    </div>
+    <section class="aa-panel full">
+      <div class="aa-panel-heading"><div><h4>Affiliate directory & performance</h4><p>Search affiliate aliases and codes. Private email addresses, legal identity details and bank account data are not displayed.</p></div><span class="aa-tag">Admin reporting</span></div>
+      <div class="aa-directory-tools">
+        <input id="affiliateAdminSearch" type="search" placeholder="Search affiliate name or code…" aria-label="Search affiliate directory">
+        <select id="affiliateAdminStatusFilter" aria-label="Filter affiliate memberships">
+          <option value="all">All membership states</option><option value="active">Active</option><option value="expired">Expired</option><option value="pending">Pending</option><option value="suspended">Suspended</option>
+        </select>
+      </div>
+      <div id="affiliateAdminDirectory"><div class="aa-empty">Affiliate performance records will appear here.</div></div>
+      <p class="aa-note" id="affiliateAdminUpdated"></p>
+    </section>
+    <div class="aa-grid">
+      <section class="aa-panel">
+        <div class="aa-panel-heading"><div><h4>Course marketing performance</h4><p>Identify courses generating the most affiliate reach and paid sales.</p></div></div>
+        <div id="affiliateAdminCourses" class="aa-course-list"></div>
+      </section>
+      <section class="aa-panel">
+        <div class="aa-panel-heading"><div><h4>Paid membership revenue</h4><p>Confirmed affiliate membership invoices, grouped by currency.</p></div></div>
+        <div id="affiliateAdminMemberships" class="aa-course-list"></div>
+      </section>
+    </div>
+    <div class="aa-grid">
+      <section class="aa-panel">
+        <div class="aa-panel-heading"><div><h4>Stars League badge ladder</h4><p>Current-season thresholds from the live badge catalogue.</p></div></div>
+        <div id="affiliateAdminBadges" class="aa-badge-grid"></div>
+      </section>
+      <section class="aa-panel">
+        <div class="aa-panel-heading"><div><h4>Annual seller honours</h4><p>Only finalized season awards are shown here.</p></div></div>
+        <div id="affiliateAdminHonours" class="aa-honours"></div>
+      </section>
+    </div>
+    <section class="aa-panel full">
+      <div class="aa-panel-heading"><div><h4>Affiliate withdrawal overview</h4><p>Request states and requested/paid amounts. This report does not reveal bank account details or initiate transfers.</p></div><span class="aa-tag">Read-only summary</span></div>
+      <div id="affiliateAdminWithdrawals" class="aa-course-list"></div>
+    </section>
   </section>
 
   <section class="panel" id="studentRegistryPanel" data-admin-view-panel="students">
@@ -1080,6 +1167,7 @@ const ADMIN_VIEW_META = {
   payments: {title:"Payment Management", description:"Review orders, receipts and payment activity."},
   pricing: {title:"Course Pricing", description:"Manage approved regional course prices."},
   payouts: {title:"Payout Management", description:"Review ambassador withdrawals and international payout readiness."},
+  affiliates: {title:"Affiliate Administration", description:"Track affiliate earnings, marketing growth, verified sales and seller recognition."},
   showcase: {title:"Creative Showcase", description:"Upload, update and publish projects in all 12 creative categories."}
 };
 function closeAdminNavigation(){
@@ -2481,5 +2569,6 @@ initialize().catch(error=>{console.error(error);showError("Unexpected error whil
 })();
 </script>
 <!-- DCDS Pages redeployment retry marker: admin workspace visibility fix is already in main. -->
+<script src="./assets/dcds-affiliate-admin.js?v=20261130-1"></script>
 </body>
 </html>
