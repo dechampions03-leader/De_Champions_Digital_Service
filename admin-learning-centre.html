@@ -366,7 +366,7 @@ async function renderSubmissions(){
   const card=document.createElement("article");card.className="card";
   let html='<div class="meta"><span class="pill '+(s.status==="graded"?"good":"warn")+'">'+esc(s.status)+'</span> '+esc(dateText(s.submitted_at))+' · Existing total: '+(s.score===null?"Not graded":Number(s.score))+' / '+Number(assignment.max_score)+'</div><div class="help">Student reference: '+esc(s.user_id)+'</div>';
   if(s.submission_text)html+='<p style="white-space:pre-wrap">'+esc(s.submission_text)+'</p>';
-  if(s.submission_url)html+='<p><a href="'+esc(s.submission_url)+'" target="_blank" rel="noopener noreferrer">Open submitted project ↗</a></p>';
+  if(s.submission_url){if(String(s.submission_url).includes("/r2-assignment/"))html+='<p><button type="button" data-private-submission="'+esc(s.submission_url)+'">Open protected assignment file ↗</button></p>';else html+='<p><a href="'+esc(s.submission_url)+'" target="_blank" rel="noopener noreferrer">Open submitted project ↗</a></p>';}
   html+='<div class="criteria">';
   activeCriteria.forEach(c=>{const existing=scoreMap.get(s.id+":"+c.id);html+='<div class="criterion"><strong>'+esc(c.title)+' · '+Number(c.max_points)+' points</strong><div class="score-grid"><label class="help">Score<input class="inline-input" data-rubric-score="'+c.id+'" data-submission="'+s.id+'" type="number" min="0" max="'+Number(c.max_points)+'" step="0.01" value="'+(existing?Number(existing.score):"")+'"></label><label class="help">Criterion feedback<textarea class="inline-input" data-rubric-feedback="'+c.id+'" data-submission="'+s.id+'">'+esc(existing?.feedback||"")+'</textarea></label></div></div>';});
   html+='</div><label class="help" style="display:block">Overall instructor feedback<textarea class="inline-input" data-general-feedback="'+s.id+'">'+esc(s.feedback||"")+'</textarea></label><button class="btn" data-save-grade="'+s.id+'" style="margin-top:9px">Save rubric grade</button><div class="status-line" data-grade-message="'+s.id+'"></div>';
@@ -375,6 +375,8 @@ async function renderSubmissions(){
 }
 $("loadSubmissions").addEventListener("click",async()=>{const b=$("loadSubmissions");b.disabled=true;try{await renderSubmissions();}catch(e){alert("Could not load submissions: "+e.message);}finally{b.disabled=false;}});
 $("submissionList").addEventListener("click",async e=>{
+ const privateButton=e.target.closest("[data-private-submission]");
+ if(privateButton){privateButton.disabled=true;await dcdsOpenProtectedResource(privateButton.dataset.privateSubmission);privateButton.disabled=false;return;}
  const b=e.target.closest("[data-save-grade]");if(!b)return;const submissionId=b.dataset.saveGrade,assignment=assignments.find(a=>a.id===$("rubricAssignment").value);
  const inputs=[...$("submissionList").querySelectorAll('[data-rubric-score][data-submission="'+submissionId+'"]')];
  const scores=[],now=new Date().toISOString();let total=0;
