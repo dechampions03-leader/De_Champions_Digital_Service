@@ -1,43 +1,72 @@
-# DCDS Cloudflare R2 Showcase delivery
+# DCDS Cloudflare R2 media migration
 
-This branch prepares the DCDS Home Showcase to use the dedicated
-`dcds-public-media` Worker for the 26 migrated public Showcase files.
+This branch prepares a staged move of DCDS public Showcase media to Cloudflare R2.
+The 26 existing approved Showcase media objects have already been copied to the
+private `dcds-public-media` R2 bucket by the separate migration Worker.
 
-## Cloudflare Worker setup
+## Dedicated media Worker
 
-Create/deploy the Worker named `dcds-public-media` and attach the Production
-R2 binding:
+Deploy `cloudflare/workers/dcds-public-media/worker.js` as Worker
+`dcds-public-media`.
 
-- Binding variable: `MEDIA_BUCKET`
+Production bindings and variables:
+
+- R2 binding variable: `MEDIA_BUCKET`
 - R2 bucket: `dcds-public-media`
+- Text variable: `SUPABASE_PUBLISHABLE_KEY`
+- Value: the same DCDS Production publishable key already used by
+  `student-management.html` for project `qxsenflgaweeadvggnyp`.
 
-The matching Worker source is stored at
-`cloudflare/workers/dcds-public-media/worker.js`.
-It serves public-approved files from `/media/<object-key>`, supports GET,
-HEAD and single byte-range requests for video playback, and is read-only.
-The bucket itself remains private; public delivery is through the Worker.
+The publishable key is a client-safe public key, not a service-role secret.
+Never place a Supabase service-role key in this Worker. Upload/delete endpoints
+verify the caller's Supabase access token and call the existing
+`is_dcds_admin` database RPC before modifying R2.
 
-## Verify before publishing
+The Worker serves objects from `/media/<object-key>` and supports GET, HEAD,
+CORS, and single byte-range video requests. Its administrator routes are:
 
-After deploying the Worker and confirming the binding, open:
+- `POST /admin/upload`: receives a raw file body with `Authorization`,
+  `X-Object-Key`, `X-File-Size`, and its MIME `Content-Type` headers.
+- `DELETE /admin/object`: deletes an R2 object after the same administrator
+  verification.
 
-`https://dcds-public-media.dechampions03.workers.dev/health`
+The first Showcase upload release retains the existing 50 MiB per-file cap.
+Larger video uploads require a separate multipart/resumable upload workflow;
+do not send multi-gigabyte request bodies through this Worker endpoint.
 
-The JSON response must show `status: online` and
-`bucketBindingConfigured: true`.
+## Showcase website behavior
 
-Then test the first migrated image:
+- The 26 already migrated keys continue to use the new public-media Worker.
+- New administrator Showcase uploads are written to R2 under keys beginning
+  with `r2/<category>/<slot>/<uuid>.<extension>`.
+- The Showcase row, title, description, MIME type, size, author, and publish
+  status remain in Supabase PostgreSQL.
+- Existing non-R2 paths continue using their current Supabase public URL.
+- Legacy Supabase media files are deliberately retained during this stage.
+  They must not be deleted until the replacement media has been tested and a
+  recoverable backup has been confirmed.
 
-`https://dcds-public-media.dechampions03.workers.dev/media/graphic-design/4/42cd40a6-e958-44b6-9770-788f6ea9922b.jpg`
+The public R2 bucket binding serves only approved Showcase media. Do not use
+this public delivery Worker for private student assignments, assessment files,
+or premium course resources. Those require a separate private bucket and
+authenticated student/enrolment checks.
 
-The browser must display the actual JPEG. If it returns 404, inspect the exact
-R2 object key before merging the website change. If it returns 503, the R2
-binding name is not attached as `MEDIA_BUCKET`.
+## Verification before publication
 
-## Website behavior
+1. Deploy the Worker with the binding and publishable-key variable above.
+2. Open `/health`; the response should show both
+   `bucketBindingConfigured: true` and `publishableKeyConfigured: true`.
+3. Test the migrated image:
+   `/media/graphic-design/4/42cd40a6-e958-44b6-9770-788f6ea9922b.jpg`.
+4. Test an administrator Showcase upload using an authorized DCDS admin
+   account and confirm the R2 object and corresponding Supabase metadata row.
+5. Only then merge the website changes and publish the GitHub Pages update.
 
-The Home Showcase loader uses the R2 Worker URL for the 26 migrated keys.
-Paths not in the migrated allowlist continue using Supabase public URLs so
-unmigrated/current uploads remain available during the transition.
+## Prompt Studio
 
-Do not delete Supabase originals during this stage.
+The 60,000 Prompt Studio combinations are generated dynamically by the
+`dcds-prompt-library` Supabase Edge Function; they are not 60,000 Storage
+objects. Port that function separately to a dedicated Cloudflare Worker while
+preserving verified-account, course-enrolment, and administrator checks.
+Keep the Supabase Edge Function active until the replacement is proven and
+the website has switched to it.
