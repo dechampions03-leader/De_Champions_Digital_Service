@@ -212,31 +212,6 @@
       }
     });
 
-    function waitForQr() {
-      return new Promise(function(resolve, reject) {
-        var started = Date.now();
-        function check() {
-          if (!overlay.isConnected) { reject(new Error("Certificate preview was closed.")); return; }
-          var child = frame.contentDocument;
-          var button = child && child.getElementById("printCertificate");
-          if (button && !button.disabled && button.textContent.trim() === "Print / Save as PDF") {
-            resolve(child);
-            return;
-          }
-          if (button && button.textContent.trim() === "Retry QR code") {
-            reject(new Error("The QR code could not be prepared. Reopen the certificate and retry."));
-            return;
-          }
-          if (Date.now() - started > 18000) {
-            reject(new Error("The certificate is taking too long to prepare. Please close it and open it again."));
-            return;
-          }
-          window.setTimeout(check, 120);
-        }
-        check();
-      });
-    }
-
     function makeCertificateSvg(child) {
       var certificate=child.querySelector(".certificate");
       if(!certificate) throw new Error("The certificate artwork could not be found.");
@@ -265,41 +240,53 @@
       window.setTimeout(function() { URL.revokeObjectURL(url); }, 30000);
     }
 
-    async function exportFormat(format, button) {
+    function exportFormat(format, button) {
       menu.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
-      button.disabled = true;
-      status.textContent = format === "pdf"
-        ? "Preparing the certificate for Save as PDF…"
-        : "Preparing the certificate SVG…";
-      try {
-        var child = await waitForQr();
-        if (child.fonts && child.fonts.ready) await child.fonts.ready;
-        if (format === "svg") {
-          var svgText = makeCertificateSvg(child);
-          saveBlob(new Blob([svgText], {type:"image/svg+xml;charset=utf-8"}), "svg");
-          status.textContent = "Your certificate SVG has been downloaded.";
-        } else if (format === "pdf") {
-          var printWindow = child.defaultView;
-          if (!printWindow || typeof printWindow.print !== "function") {
-            throw new Error("Print to PDF is not available in this browser. Download the SVG certificate instead.");
-          }
-          status.textContent = "In the print options, choose Save as PDF.";
+
+      var child = frame.contentDocument;
+      var qrReady = child && child.querySelector("#certificateQr svg");
+      if (!child || !qrReady) {
+        status.textContent = "Your verification code is still preparing. Wait a moment, then tap the download option again.";
+        return;
+      }
+
+      if (format === "pdf") {
+        // Invoke the native print flow directly during the user's tap. No
+        // canvas, image encoding, network request or asynchronous wait is used.
+        var printWindow = frame.contentWindow;
+        if (!printWindow || typeof printWindow.print !== "function") {
+          status.textContent = "Print to PDF is not available in this browser. Download the SVG certificate instead.";
+          return;
+        }
+        status.textContent = "Choose “Save as PDF” in your phone’s print menu.";
+        try {
           printWindow.focus();
           printWindow.print();
-          status.textContent = "Choose Save as PDF in your phone’s print options to save the certificate.";
-        } else {
-          throw new Error("Unsupported download format. Choose PDF or SVG.");
+        } catch (printError) {
+          console.error("DCDS native certificate print failed:", printError);
+          status.textContent = "Your browser could not open the print menu. Try opening DCDS in Chrome.";
         }
-      } catch (error) {
-        console.error("DCDS certificate export failed:", error);
-        status.textContent = error && error.message ? error.message : "The export could not be completed. Please try again.";
-      } finally {
-        button.disabled = false;
+        return;
+      }
+
+      if (format === "svg") {
+        button.disabled = true;
+        status.textContent = "Preparing your SVG certificate…";
+        try {
+          var svgText = makeCertificateSvg(child);
+          saveBlob(new Blob([svgText], {type:"image/svg+xml;charset=utf-8"}), "svg");
+          status.textContent = "Your SVG certificate has been downloaded.";
+        } catch (error) {
+          console.error("DCDS certificate SVG export failed:", error);
+          status.textContent = error && error.message ? error.message : "The SVG export could not be completed. Please try again.";
+        } finally {
+          button.disabled = false;
+        }
       }
     }
 
-    menu.querySelectorAll("[data-format]").forEach(function(button) {
+        menu.querySelectorAll("[data-format]").forEach(function(button) {
       button.addEventListener("click", function() {
         exportFormat(button.dataset.format, button);
       });
