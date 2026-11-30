@@ -1387,7 +1387,8 @@ async function loadAmbassadorPanel(user) {
 
 async function loadDashboard() {
   statusEl.textContent = 'Checking your student account and course enrollments…';
-  document.getElementById('dashboard').classList.add('hidden');
+  // The dashboard is hidden in the initial HTML. Do not hide it again on a
+  // manual refresh: that caused the already-open student area to flash away.
 
   const {data:{session}, error:sessionError} = await client.auth.getSession();
   if (sessionError) throw sessionError;
@@ -1412,11 +1413,8 @@ async function loadDashboard() {
   document.getElementById('studentDashboardBootFallback')?.classList.add('hidden');
   activeStudent = user;
   loadStudentProfile(user);
-  await loadAmbassadorPanel(user);
-  await loadNotifications(user);
-  await showAdminNotificationLink();
-  try { await loadSupportTickets(user); }
-  catch (supportLoadError) { console.error('Support history unavailable:', supportLoadError); document.getElementById('supportTicketList').innerHTML = '<div class="empty-certificates">Support history is temporarily unavailable. You can try again later.</div>'; }
+  // Notifications, ambassador/payout information, admin status and support
+  // history are secondary panels. They must never hold up the main dashboard.
   const fullName = user.user_metadata?.full_name || user.user_metadata?.name || 'Champion';
   document.getElementById('studentName').textContent = fullName.split(' ')[0];
   document.getElementById('studentEmail').textContent = user.email || 'Verified DCDS student';
@@ -1484,12 +1482,43 @@ async function loadDashboard() {
 
   if (hasGeneral) courseTitles[GENERAL_COURSE_ID] = 'DCDS General Course';
   renderAcademicRecords(enrollments || [], courseTitles);
-  try { await loadLearningProgress(user, individualIds, courseTitles); }
-  catch (progressError) { console.error('Learning progress unavailable:', progressError); document.getElementById('learningProgressList').innerHTML = '<div class="empty-certificates">Learning progress is temporarily unavailable. Your enrolments are still active.</div>'; }
-  await loadCertificates(user);
 
-  statusEl.textContent = 'Your student account, enrollments, learning progress and academic records have been loaded successfully.';
+  // Reveal the verified home dashboard as soon as account and enrolment data
+  // are ready. Heavy/optional panels now hydrate after the first visible paint.
+  document.getElementById('learningProgressList').innerHTML =
+    '<div class="empty-certificates">Loading your learning progress…</div>';
+  document.getElementById('certificateGrid').innerHTML =
+    '<div class="empty-certificates">Loading your certificates…</div>';
+  statusEl.textContent = 'Your student dashboard is ready. Your learning records are loading…';
   document.getElementById('dashboard').classList.remove('hidden');
+
+  window.requestAnimationFrame(() => {
+    const backgroundTasks = [
+      loadLearningProgress(user, individualIds, courseTitles).catch(progressError => {
+        console.error('Learning progress unavailable:', progressError);
+        document.getElementById('learningProgressList').innerHTML =
+          '<div class="empty-certificates">Learning progress is temporarily unavailable. Your enrolments are still active.</div>';
+      }),
+      loadCertificates(user).catch(certificateError => {
+        console.error('Certificates unavailable:', certificateError);
+        document.getElementById('certificateGrid').innerHTML =
+          '<div class="empty-certificates">Your certificates are temporarily unavailable. Please refresh later.</div>';
+      }),
+      loadAmbassadorPanel(user),
+      loadNotifications(user),
+      showAdminNotificationLink().catch(adminError => {
+        console.warn('Administrator status is temporarily unavailable:', adminError);
+      }),
+      loadSupportTickets(user).catch(supportLoadError => {
+        console.error('Support history unavailable:', supportLoadError);
+        document.getElementById('supportTicketList').innerHTML =
+          '<div class="empty-certificates">Support history is temporarily unavailable. You can try again later.</div>';
+      })
+    ];
+    Promise.allSettled(backgroundTasks).then(() => {
+      statusEl.textContent = 'Your student dashboard is ready.';
+    });
+  });
 }
 
 document.getElementById('refreshBtn').addEventListener('click', async () => {
