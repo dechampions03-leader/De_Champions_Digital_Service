@@ -18,7 +18,7 @@ export default {
       return new Response(JSON.stringify({
         service: "DCDS Public Media Service",
         status: "online",
-        bucketBindingConfigured: Boolean(env.PUBLIC_MEDIA)
+        bucketBindingConfigured: Boolean(env.MEDIA_BUCKET)
       }, null, 2), {
         headers: {
           ...corsHeaders,
@@ -39,8 +39,8 @@ export default {
       return new Response("Not found", { status: 404, headers: corsHeaders });
     }
 
-    if (!env.PUBLIC_MEDIA) {
-      return new Response("R2 binding PUBLIC_MEDIA is not configured", {
+    if (!env.MEDIA_BUCKET) {
+      return new Response("R2 binding MEDIA_BUCKET is not configured", {
         status: 503,
         headers: corsHeaders
       });
@@ -68,7 +68,7 @@ export default {
       const rangeHeader = request.headers.get("Range");
 
       if (request.method === "HEAD") {
-        object = await env.PUBLIC_MEDIA.head(key);
+        object = await env.MEDIA_BUCKET.head(key);
       } else if (rangeHeader) {
         const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
 
@@ -82,7 +82,7 @@ export default {
           });
         }
 
-        const metadata = await env.PUBLIC_MEDIA.head(key);
+        const metadata = await env.MEDIA_BUCKET.head(key);
         if (!metadata) {
           return new Response("Media not found", { status: 404, headers: corsHeaders });
         }
@@ -120,7 +120,7 @@ export default {
 
         end = Math.min(end, metadata.size - 1);
         const length = end - start + 1;
-        object = await env.PUBLIC_MEDIA.get(key, {
+        object = await env.MEDIA_BUCKET.get(key, {
           range: { offset: start, length }
         });
 
@@ -139,7 +139,7 @@ export default {
 
         return new Response(object.body, { status, headers });
       } else {
-        object = await env.PUBLIC_MEDIA.get(key);
+        object = await env.MEDIA_BUCKET.get(key);
       }
 
       if (!object) {
