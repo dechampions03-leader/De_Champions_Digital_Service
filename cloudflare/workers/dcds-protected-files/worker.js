@@ -160,7 +160,7 @@ function matchesSignature(bytes, mime) {
 
 function uploadPolicy(key, mime, size) {
   const parts = key.split("/");
-  const kind = key.startsWith("r2-receipts/") ? "receipt" : parts[1];
+  const kind = parts[1] === "r2-receipt" ? "receipt" : parts[1];
   const limits = {
     "r2-avatar": 3 * 1024 * 1024,
     "r2-project": 5 * 1024 * 1024,
