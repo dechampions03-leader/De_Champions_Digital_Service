@@ -1,11 +1,11 @@
 # DCDS Protected Files Worker
 
-Deploy this source as the Cloudflare Worker `dcds-protected-files`.
+Deploy this source as a separate Cloudflare Worker named `dcds-protected-files`. Do not attach this binding to `dcds-public-media` or `dcds-media-migration`.
 
 ## Production resources
 
 - R2 bucket: create a separate private bucket named `dcds-protected-learning`.
-- R2 binding variable: `PRIVATE_FILES` → `dcds-protected-learning`.
+- R2 binding variable: `PROTECTED_BUCKET` → `dcds-protected-learning`.
 - Runtime text variable: `SUPABASE_PUBLISHABLE_KEY` → the existing DCDS Production publishable key for project `qxsenflgaweeadvggnyp`.
 
 Keep the bucket's public access disabled. Do not add a Supabase service-role key to this Worker. It forwards the signed-in user's own Supabase access token to Supabase Auth and PostgREST so Supabase RLS still makes the row-visibility decision.
