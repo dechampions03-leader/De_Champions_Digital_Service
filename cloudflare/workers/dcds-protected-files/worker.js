@@ -2,8 +2,8 @@ const SUPABASE_URL = "https://qxsenflgaweeadvggnyp.supabase.co";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, HEAD, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Object-Key, X-File-Size",
-  "Access-Control-Expose-Headers": "Content-Length, Content-Type",
+  "Access-Control-Allow-Headers": "Authorization, Content-Type, Range, X-Object-Key, X-File-Size",
+  "Access-Control-Expose-Headers": "Content-Length, Content-Type, Content-Range, Accept-Ranges",
   "Access-Control-Max-Age": "86400"
 };
 
@@ -389,17 +389,70 @@ export default {
       if (!allowed) return json({ success: false, error: "You do not have permission to access this private file." }, 403);
 
       try {
-        const object = request.method === "HEAD"
-          ? await env.PROTECTED_BUCKET.head(key)
-          : await env.PROTECTED_BUCKET.get(key);
-        if (!object) return json({ success: false, error: "Private file not found." }, 404);
+        const metadata = await env.PROTECTED_BUCKET.head(key);
+        if (!metadata) return json({ success: false, error: "Private file not found." }, 404);
+
         const headers = new Headers(CORS);
-        object.writeHttpMetadata(headers);
-        headers.set("Content-Length", String(object.size));
+        metadata.writeHttpMetadata(headers);
         headers.set("Cache-Control", "private, no-store");
         headers.set("X-Content-Type-Options", "nosniff");
         headers.set("Content-Disposition", "inline");
-        return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
+        headers.set("Accept-Ranges", "bytes");
+
+        if (request.method === "HEAD") {
+          headers.set("Content-Length", String(metadata.size));
+          return new Response(null, { status: 200, headers });
+        }
+
+        const rangeHeader = request.headers.get("Range");
+        if (rangeHeader) {
+          const match = /^bytes=(\\d*)-(\\d*)$/.exec(rangeHeader.trim());
+          if (!match || (!match[1] && !match[2])) {
+            headers.set("Content-Range", "bytes */" + metadata.size);
+            return new Response(null, { status: 416, headers });
+          }
+
+          let start;
+          let end;
+          if (!match[1]) {
+            const suffixLength = Number(match[2]);
+            if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) {
+              headers.set("Content-Range", "bytes */" + metadata.size);
+              return new Response(null, { status: 416, headers });
+            }
+            start = Math.max(0, metadata.size - suffixLength);
+            end = metadata.size - 1;
+          } else {
+            start = Number(match[1]);
+            end = match[2] ? Number(match[2]) : metadata.size - 1;
+          }
+
+          if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+              start < 0 || end < start || start >= metadata.size) {
+            headers.set("Content-Range", "bytes */" + metadata.size);
+            return new Response(null, { status: 416, headers });
+          }
+
+          end = Math.min(end, metadata.size - 1);
+          const length = end - start + 1;
+          const ranged = await env.PROTECTED_BUCKET.get(key, {
+            range: { offset: start, length }
+          });
+          if (!ranged) return json({ success: false, error: "Private file not found." }, 404);
+          ranged.writeHttpMetadata(headers);
+          headers.set("Content-Length", String(length));
+          headers.set("Content-Range", "bytes " + start + "-" + end + "/" + metadata.size);
+          headers.set("Cache-Control", "private, no-store");
+          headers.set("X-Content-Type-Options", "nosniff");
+          headers.set("Content-Disposition", "inline");
+          return new Response(ranged.body, { status: 206, headers });
+        }
+
+        const object = await env.PROTECTED_BUCKET.get(key);
+        if (!object) return json({ success: false, error: "Private file not found." }, 404);
+        object.writeHttpMetadata(headers);
+        headers.set("Content-Length", String(object.size));
+        return new Response(object.body, { status: 200, headers });
       } catch {
         return json({ success: false, error: "Private file could not be read from Cloudflare." }, 502);
       }
