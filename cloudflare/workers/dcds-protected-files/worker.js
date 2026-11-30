@@ -93,7 +93,7 @@ async function activeCommunityAccess(auth) {
 async function rowVisible(auth, table, field, key) {
   try {
     const url = new URL(SUPABASE_URL + "/rest/v1/" + table);
-    url.searchParams.set("select", "id");
+    url.searchParams.set("select", "*");
     url.searchParams.set(field, "eq." + key);
     url.searchParams.set("limit", "1");
     const response = await fetch(url, {
