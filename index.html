@@ -3139,7 +3139,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   "video-editing/2/94d9c393-73ed-48be-a020-08860501adab.mp4"
  ]);
  function dcdsShowcaseMediaUrl(path){
-  if(dcdsR2MigratedPaths.has(path)){
+  if(String(path||"").startsWith("r2/") || dcdsR2MigratedPaths.has(path)){
    return dcdsR2MediaBase+path.split("/").map(encodeURIComponent).join("/");
   }
   return supabaseClient.storage.from(bucket).getPublicUrl(path).data.publicUrl;
