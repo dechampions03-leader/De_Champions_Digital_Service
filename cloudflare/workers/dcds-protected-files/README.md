@@ -1,32 +1,53 @@
 # DCDS Protected Files Worker
 
-Deploy this source as a separate Cloudflare Worker named `dcds-protected-files`. Do not attach this binding to `dcds-public-media` or `dcds-media-migration`.
+Deploy this source as a separate Cloudflare Worker named `dcds-protected-files`.
 
-## Production resources
+## Production configuration
 
-- R2 bucket: create a separate private bucket named `dcds-protected-learning`.
-- R2 binding variable: `PROTECTED_BUCKET` → `dcds-protected-learning`.
-- Runtime text variable: `SUPABASE_PUBLISHABLE_KEY` → the existing DCDS Production publishable key for project `qxsenflgaweeadvggnyp`.
+- R2 binding variable: `PROTECTED_BUCKET`
+- R2 bucket: `dcds-protected-learning`
+- Text variable: `SUPABASE_PUBLISHABLE_KEY`
+- Value: the DCDS Production publishable key for Supabase project `qxsenflgaweeadvggnyp`.
 
-Keep the bucket's public access disabled. Do not add a Supabase service-role key to this Worker. It forwards the signed-in user's own Supabase access token to Supabase Auth and PostgREST so Supabase RLS still makes the row-visibility decision.
+This Worker only needs the `PROTECTED_BUCKET` R2 binding. The public media bucket belongs on the separate `dcds-public-media` Worker. Do not add a Supabase service-role key. The Worker forwards each signed-in user's own Supabase bearer token to Auth and PostgREST so existing Supabase RLS and role/enrolment checks remain in force.
 
-## Current upload routes
+## Supported private file routes
 
-- Student community avatar: `<user-uuid>/r2-avatar/<uuid>.<jpg|png|webp>` (3 MiB).
-- Student community project image: `<user-uuid>/r2-project/<uuid>.<jpg|png|webp>` (5 MiB).
-- Student community credential: `<user-uuid>/r2-credential/<uuid>.<pdf|jpg|png>` (8 MiB).
-- Administrator payment receipt: `<order-uuid>/r2-receipt/<uuid>.<pdf|jpg|png|webp>` (8 MiB).
+### Community and profile
+- Avatar: `<user-uuid>/r2-avatar/<uuid>.<jpg|png|webp>` — 3 MiB.
+- Project attachment: `<user-uuid>/r2-project/<uuid>.<jpg|png|webp>` — 5 MiB.
+- Credential: `<user-uuid>/r2-credential/<uuid>.<pdf|jpg|png>` — 8 MiB.
 
-The Worker validates authenticated and verified DCDS users, checks active DCDS Community access for avatar/project/credential uploads, checks DCDS administrator access for payment receipts, checks file signatures, and verifies the resulting R2 object size.
+### Payment receipt
+- Receipt: `<order-uuid>/r2-receipt/<uuid>.<pdf|jpg|png|webp>` — 8 MiB.
+- Administrator role is required.
 
-Private reads require the caller's bearer token. Profile, post, and credential reads are checked against the relevant Supabase row using the caller's own RLS permissions. Receipt reads require an authorized DCDS administrator. The Worker does not issue anonymous object URLs.
+### Assignment submissions
+- Assignment file: `<user-uuid>/r2-assignment/<assignment-uuid>/<uuid>.<pdf|jpg|png|webp|mp4|webm|zip>` — 50 MiB.
+- The Worker requires the signed-in user to own the path, the assignment to be published and visible under the user's RLS, an enrolment row for the assignment's course, and the existing due-date/late-submission rule.
+- The file key is saved in the existing `assignment_submissions.submission_url` column. The original filename is stored in `original_file_name`.
+- Administrator assessment pages and the student learning portal retrieve the object through the authenticated Worker route. The Worker checks the visible submission row before returning it.
 
-## Existing Supabase objects
+### Course learning resources
+- Course resource: `r2-course/<course-uuid>/<uuid>.<pdf|jpg|png|webp|mp4|webm|zip|docx|xlsx|pptx>` — 50 MiB.
+- Upload and delete require a DCDS administrator.
+- The file key is stored in the existing `course_materials.google_drive_url` column.
+- Students can retrieve it only when their own Supabase RLS allows them to see the course material, which requires an enrolment in that course.
+- Existing external share links continue to work unchanged.
 
-Existing avatar, community-post, credential, and payment-receipt objects are not migrated by this initial code change. The frontend preserves Supabase signed-URL fallback for legacy paths. New uploads use R2 after the Worker is deployed and the GitHub branch is published.
+## Security and media behavior
 
-Do not delete legacy Supabase objects until they are inventoried, copied, verified, tested through the new protected Worker, and backed up.
+- All non-health endpoints require a signed-in, verified DCDS user.
+- Student community uploads require active DCDS Community access.
+- Payment receipts and course resource uploads require administrator access.
+- Private GET/HEAD/DELETE requests require the appropriate owner, administrator, or enrolled-course RLS access.
+- File uploads validate MIME/extension and initial file signature.
+- Private response cache headers are `private, no-store`.
+- GET supports byte-range requests for protected course-video playback.
+- The first release caps assignment/course-resource uploads at 50 MiB. Larger uploads need a dedicated resumable R2 multipart flow.
 
-## Not yet covered
+## Legacy Supabase objects
 
-The current codebase does not expose a direct file-upload form for assignment submissions or course materials: the existing assignment flow uses submission URLs, and the course learning-resource page accepts share links. Build and test a dedicated private assignment/course-resource upload flow before claiming those categories have switched to R2.
+The Worker does not bulk-migrate or delete existing Supabase private objects. Existing Supabase avatar, post, credential and payment-receipt objects continue through the current signed-URL fallback. Existing course resources stored as external share links also remain valid.
+
+Do not delete old Supabase files until each object has been inventoried, copied, checksum/size verified, opened through the new private Worker under the correct account, and backed up.
