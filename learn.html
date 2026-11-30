@@ -1297,7 +1297,7 @@ async function loadCourse() {
         if (!isAdminPreview) {
             const { data: existingCertificate, error: existingCertificateError } = await withTimeout(
                 db.from("certificates")
-                  .select("certificate_number, status, issued_at, verified_at, completion_snapshot, completion_policy_version, completed_lesson_count")
+                  .select("id, certificate_number, status, issued_at, verified_at, completion_snapshot, completion_policy_version, completed_lesson_count")
                   .eq("user_id", currentUser.id)
                   .eq("course_id", currentCourse.id)
                   .maybeSingle()
