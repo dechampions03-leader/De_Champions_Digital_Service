@@ -314,6 +314,7 @@
     input.placeholder = placeholder;
     input.maxLength = maxLength;
     input.autocomplete = "off";
+    input.setAttribute("aria-label", placeholder);
     return input;
   };
   async function submitAffiliatePayoutAction(request, nextStatus, note, reference) {
