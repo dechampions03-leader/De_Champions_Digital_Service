@@ -680,7 +680,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
       <div class="aa-toolbar">
         <button class="btn gold" id="refreshAffiliateAdmin" type="button">↻ Refresh data</button>
         <button class="btn ghost" id="exportAffiliateAdminCsv" type="button">Export CSV</button>
-        <a class="aa-admin-link" id="affiliateAdminPayoutReviewLink" href="affiliate-dashboard.html" hidden>Open Superintendent payout review ↗</a>
+        <a class="aa-admin-link" id="affiliateAdminPayoutReviewLink" href="#affiliateAdminPayoutReview" hidden>Review submitted payouts ↗</a>
       </div>
     </div>
     <div id="affiliateAdminStatus" class="aa-status" role="status" aria-live="polite">Open this section to load verified affiliate activity.</div>
@@ -751,6 +751,25 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
     <section class="aa-panel full">
       <div class="aa-panel-heading"><div><h4>Affiliate withdrawal overview</h4><p>Request states and requested/paid amounts. This report does not reveal bank account details or initiate transfers.</p></div><span class="aa-tag">Read-only summary</span></div>
       <div id="affiliateAdminWithdrawals" class="aa-course-list"></div>
+    </section>
+    <section class="aa-panel full aa-payout-review" id="affiliateAdminPayoutReview" hidden>
+      <div class="aa-panel-heading">
+        <div><h4>Affiliate payout requests · Superintendent review</h4>
+          <p>Review each submitted withdrawal, verify the beneficiary details and decide whether to approve or reject it. This is a manual payout workflow; approval does not send money automatically.</p>
+        </div>
+        <span class="aa-tag">Superintendent Admin only</span>
+      </div>
+      <div class="aa-payout-safety">
+        **Payment safety:** Check the affiliate's bank name, account holder and account number before approving. After approval, send the transfer through your bank separately. Only mark a request as paid after the transfer has actually succeeded and you have its reference.
+      </div>
+      <div class="aa-payout-toolbar">
+        <span id="affiliateAdminPayoutMeta" class="aa-note">Loading submitted withdrawal requests…</span>
+        <button class="aa-admin-link" id="refreshAffiliateAdminPayouts" type="button">↻ Refresh requests</button>
+      </div>
+      <div id="affiliateAdminPayoutStatus" class="aa-status" role="status" aria-live="polite">Checking Superintendent Admin access…</div>
+      <div id="affiliateAdminPayoutQueue" class="aa-payout-queue">
+        <div class="aa-empty">Submitted affiliate payout requests will appear here.</div>
+      </div>
     </section>
   </section>
 
