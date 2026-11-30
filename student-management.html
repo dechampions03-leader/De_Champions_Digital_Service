@@ -1632,6 +1632,49 @@ function renderStudentRecord(record) {
 
 // DCDS Payment & Order Operations Centre
 const PAYMENT_RECEIPT_BUCKET="dcds-payment-receipts";
+const DCDS_PROTECTED_FILES_WORKER="https://dcds-protected-files.dechampions03.workers.dev";
+function dcdsProtectedUuid(){
+  if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16);});
+}
+async function dcdsProtectedToken(){
+  const {data,error}=await db.auth.getSession();if(error)throw error;
+  if(!data?.session?.access_token)throw new Error("Your DCDS session has expired. Please sign in again.");
+  return data.session.access_token;
+}
+async function dcdsProtectedUpload(file,path){
+  const token=await dcdsProtectedToken();
+  const response=await fetch(DCDS_PROTECTED_FILES_WORKER+"/upload",{
+    method:"POST",
+    headers:{"Authorization":"Bearer "+token,"Content-Type":file.type,"X-Object-Key":path,"X-File-Size":String(file.size)},
+    body:file
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.success!==true)throw new Error(result.error||"Private R2 upload failed.");
+  return result;
+}
+async function dcdsProtectedDelete(path){
+  const token=await dcdsProtectedToken();
+  const response=await fetch(DCDS_PROTECTED_FILES_WORKER+"/file?key="+encodeURIComponent(path),{
+    method:"DELETE",headers:{"Authorization":"Bearer "+token}
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.success!==true)throw new Error(result.error||"Private R2 cleanup failed.");
+  return result;
+}
+async function dcdsProtectedObjectUrl(path,legacyBucket){
+  if(String(path||"").startsWith("r2-receipts/")){
+    const token=await dcdsProtectedToken();
+    const response=await fetch(DCDS_PROTECTED_FILES_WORKER+"/file?key="+encodeURIComponent(path),{
+      headers:{"Authorization":"Bearer "+token}
+    });
+    if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"Receipt access was denied.");}
+    return URL.createObjectURL(await response.blob());
+  }
+  const signed=await db.storage.from(legacyBucket).createSignedUrl(path,120);
+  if(signed.error)throw signed.error;
+  return signed.data.signedUrl;
+}
 let paymentOrders=[];
 let paymentStatusFilter="pending";
 let paymentCurrencyFilter="";
@@ -1710,9 +1753,8 @@ function renderAdminPaymentOrders(rows){
       const view=paymentActionButton("View private receipt",async()=>{
         view.disabled=true;view.textContent="Preparing secure link…";
         try{
-          const {data,error}=await db.storage.from(PAYMENT_RECEIPT_BUCKET).createSignedUrl(order.receipt_path,90);
-          if(error)throw error;
-          const a=document.createElement("a");a.href=data.signedUrl;a.target="_blank";a.rel="noopener noreferrer";a.click();
+          const fileUrl=await dcdsProtectedObjectUrl(order.receipt_path,PAYMENT_RECEIPT_BUCKET);
+          const a=document.createElement("a");a.href=fileUrl;a.target="_blank";a.rel="noopener noreferrer";a.click();
         }catch(e){alert("Could not open receipt: "+e.message);}
         finally{view.disabled=false;view.textContent="View private receipt";}
       },"btn ghost");
@@ -1754,23 +1796,24 @@ function renderAdminPaymentOrders(rows){
         let path="";
         try{
           const ext=(file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
-          path=order.order_id+"/"+crypto.randomUUID()+"."+ext;
-          const {error:uploadError}=await db.storage.from(PAYMENT_RECEIPT_BUCKET).upload(path,file,{contentType:file.type,upsert:false});
-          if(uploadError)throw uploadError;
+          path="r2-receipts/"+order.order_id+"/"+dcdsProtectedUuid()+"."+ext;
+          await dcdsProtectedUpload(file,path);
           const {data,error}=await db.rpc("admin_record_payment_receipt",{
             p_order_id:order.order_id,p_receipt_path:path,p_bank_reference:bankRef.value.trim(),
             p_payment_channel:channel.value,p_payer_name:payer.value.trim()||null,
             p_claimed_amount:Number(amount.value),p_claimed_currency:currency.value,p_admin_note:note.value.trim()||null
           });
           if(error)throw error;
-          if(order.receipt_path&&order.receipt_path!==path){
-            const {error:removeError}=await db.storage.from(PAYMENT_RECEIPT_BUCKET).remove([order.receipt_path]);
-            if(removeError)console.warn("Previous private receipt could not be cleaned up:",removeError.message);
+          if(order.receipt_path&&order.receipt_path!==path&&String(order.receipt_path).startsWith("r2-receipts/")){
+            try{await dcdsProtectedDelete(order.receipt_path);}
+            catch(removeError){console.warn("Previous R2 receipt cleanup needs review:",removeError.message);}
+          }else if(order.receipt_path&&order.receipt_path!==path){
+            console.info("Legacy Supabase receipt retained for the final verified storage-cleanup stage:",order.receipt_path);
           }
           alert("Receipt evidence saved securely. It has not been approved or marked as paid.");
           await loadAdminPaymentOps();
         }catch(error){
-          if(path)await db.storage.from(PAYMENT_RECEIPT_BUCKET).remove([path]).catch(()=>{});
+          if(path&&path.startsWith("r2-receipts/"))await dcdsProtectedDelete(path).catch(()=>{});
           alert("Could not save receipt: "+error.message);
         }finally{saveEvidence.disabled=false;saveEvidence.textContent="Save receipt evidence";}
       });
