@@ -251,6 +251,53 @@ const SUPABASE_URL=IS_DCDS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co"
 const SUPABASE_KEY=IS_DCDS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
+const DCDS_PROTECTED_FILES_WORKER="https://dcds-protected-files.dechampions03.workers.dev";
+function dcdsProtectedUuid(){
+ if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID();
+ return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16);});
+}
+function dcdsIsProtectedR2Path(path){
+ return /^([0-9a-f-]{36})\/r2-(avatar|project|credential)\//i.test(String(path||""))||String(path||"").startsWith("r2-receipts/");
+}
+async function dcdsProtectedToken(){
+ const {data,error}=await db.auth.getSession();
+ if(error)throw error;
+ if(!data?.session?.access_token)throw new Error("Your DCDS session has expired. Please sign in again.");
+ return data.session.access_token;
+}
+async function dcdsProtectedUpload(file,path){
+ const token=await dcdsProtectedToken();
+ const response=await fetch(DCDS_PROTECTED_FILES_WORKER+"/upload",{
+  method:"POST",
+  headers:{"Authorization":"Bearer "+token,"Content-Type":file.type,"X-Object-Key":path,"X-File-Size":String(file.size)},
+  body:file
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.success!==true)throw new Error(result.error||"The private file could not be uploaded to Cloudflare.");
+ return result;
+}
+async function dcdsProtectedDelete(path){
+ const token=await dcdsProtectedToken();
+ const response=await fetch(DCDS_PROTECTED_FILES_WORKER+"/file?key="+encodeURIComponent(path),{
+  method:"DELETE",headers:{"Authorization":"Bearer "+token}
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.success!==true)throw new Error(result.error||"The private file could not be deleted from Cloudflare.");
+ return result;
+}
+async function dcdsProtectedObjectUrl(path,legacyBucket){
+ if(dcdsIsProtectedR2Path(path)){
+  const token=await dcdsProtectedToken();
+  const response=await fetch(DCDS_PROTECTED_FILES_WORKER+"/file?key="+encodeURIComponent(path),{
+   headers:{"Authorization":"Bearer "+token}
+  });
+  if(!response.ok){const result=await response.json().catch(()=>({}));throw new Error(result.error||"Private file access was denied.");}
+  return URL.createObjectURL(await response.blob());
+ }
+ const signed=await db.storage.from(legacyBucket).createSignedUrl(path,300);
+ if(signed.error)throw signed.error;
+ return signed.data.signedUrl;
+}
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateText=v=>{if(!v)return"Time not set";const d=new Date(v);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleString();};
 const validFile=(f,mimes,max)=>!!f&&mimes.includes(f.type)&&f.size>0&&f.size<=max;
@@ -525,7 +572,7 @@ async function loadProfile(){
  $("profileVisibilitySelect").value=profile?.visibility==="pending_review"?"pending_review":"private";
  $("profileDisplay").textContent=profile?.display_name||"Your community profile";
  $("profileVisibility").textContent=profile?.visibility==="cohort"?"Visible to your approved age cohort":profile?.visibility==="pending_review"?"Cohort visibility awaiting DCDS review":"Private profile";
- if(profile?.avatar_path){const s=await db.storage.from("dcds-community-avatars").createSignedUrl(profile.avatar_path,900);if(!s.error)$("profileAvatar").src=s.data.signedUrl;}
+ if(profile?.avatar_path){try{$("profileAvatar").src=await dcdsProtectedObjectUrl(profile.avatar_path,"dcds-community-avatars");}catch(error){console.warn("Community avatar could not be opened:",error);}}
 }
 $("profileForm").addEventListener("submit",async e=>{
  e.preventDefault();const name=$("displayName").value.trim();if(name.length<2){setMsg("profileMessage","Enter a display name with at least 2 characters.");return;}
@@ -534,9 +581,8 @@ $("profileForm").addEventListener("submit",async e=>{
  if(file){
   if(!validFile(file,["image/jpeg","image/png","image/webp"],3*1024*1024)){btn.disabled=false;setMsg("profileMessage","Choose a JPEG, PNG or WebP image no larger than 3 MB.");return;}
   if(!await verifyFileSignature(file)){btn.disabled=false;setMsg("profileMessage","The image file does not match its claimed file type.");return;}
-  const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";const path=uidFile(user.id,"avatar",ext);
-  const up=await db.storage.from("dcds-community-avatars").upload(path,file,{contentType:file.type,upsert:false});
-  if(up.error){btn.disabled=false;setMsg("profileMessage","Profile picture could not be uploaded: "+up.error.message);return;}avatarPath=path;
+  const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";const path=user.id+"/r2-avatar/"+dcdsProtectedUuid()+"."+ext;
+  try{await dcdsProtectedUpload(file,path);avatarPath=path;}catch(error){btn.disabled=false;setMsg("profileMessage","Profile picture could not be uploaded: "+error.message);return;}
  }
  const visibility=$("profileVisibilitySelect").value;
  const payload={user_id:user.id,display_name:name,headline:$("profileHeadline").value.trim(),bio:$("profileBio").value.trim(),skill_tags:tagArray($("profileSkills").value),interest_tags:tagArray($("profileInterests").value),avatar_path:avatarPath,visibility,updated_at:new Date().toISOString()};
@@ -588,8 +634,7 @@ function renderDirectory(){
   if(p.avatar_path){
    let signed=directoryAvatarCache.get(p.avatar_path);
    if(!signed){
-    signed=db.storage.from("dcds-community-avatars").createSignedUrl(p.avatar_path,300)
-     .then(s=>s.error?null:(s.data?.signedUrl||null)).catch(()=>null);
+    signed=dcdsProtectedObjectUrl(p.avatar_path,"dcds-community-avatars").catch(()=>null);
     directoryAvatarCache.set(p.avatar_path,signed);
    }
    signed.then(url=>{if(url&&avatar.isConnected)avatar.src=url;});
@@ -619,7 +664,7 @@ async function loadCredentials(){
   const pill=addText(card,"span",x.verification_status,"pill "+(x.verification_status==="verified"?"good":x.verification_status==="rejected"?"bad":"warn"));
   if(x.review_note)addText(card,"p","DCDS review: "+x.review_note);
   const actions=document.createElement("div");actions.className="actions";const download=document.createElement("button");download.className="btn secondary";download.textContent="Open private file";
-  download.addEventListener("click",async()=>{download.disabled=true;const s=await db.storage.from("dcds-community-credentials").createSignedUrl(x.storage_path,300);download.disabled=false;if(s.error){alert("File could not be opened: "+s.error.message);return;}window.open(s.data.signedUrl,"_blank","noopener,noreferrer");});
+  download.addEventListener("click",async()=>{download.disabled=true;try{const url=await dcdsProtectedObjectUrl(x.storage_path,"dcds-community-credentials");window.open(url,"_blank","noopener,noreferrer");}catch(error){alert("File could not be opened: "+error.message);}finally{download.disabled=false;}});
   actions.appendChild(download);card.append(actions);root.append(card);
  }
 }
@@ -628,21 +673,19 @@ $("credentialForm").addEventListener("submit",async e=>{
  const btn=$("uploadCredential");btn.disabled=true;setMsg("credentialMessage","Checking credential file…");
  if(!await verifyFileSignature(file)){btn.disabled=false;setMsg("credentialMessage","The file content does not match the selected PDF/JPEG/PNG type.");return;}
  setMsg("credentialMessage","Uploading to your private credential folder…");
- const ext=file.type==="application/pdf"?"pdf":file.type==="image/jpeg"?"jpg":"png";const path=uidFile(user.id,"credential",ext);
- const up=await db.storage.from("dcds-community-credentials").upload(path,file,{contentType:file.type,upsert:false});
- if(up.error){btn.disabled=false;setMsg("credentialMessage","Upload failed: "+up.error.message);return;}
+ const ext=file.type==="application/pdf"?"pdf":file.type==="image/jpeg"?"jpg":"png";const path=user.id+"/r2-credential/"+dcdsProtectedUuid()+"."+ext;
+ try{await dcdsProtectedUpload(file,path);}catch(error){btn.disabled=false;setMsg("credentialMessage","Upload failed: "+error.message);return;}
  const year=Number($("credentialYear").value)||null;
  const r=await db.from("dcds_community_credentials").insert({user_id:user.id,credential_type:$("credentialType").value,title:$("credentialTitle").value.trim(),issuer:$("credentialIssuer").value.trim(),issued_year:year,storage_path:path,verification_status:"pending"});
- btn.disabled=false;if(r.error){setMsg("credentialMessage","File uploaded privately but metadata could not be saved. Contact DCDS support; do not re-upload. "+r.error.message);return;}
+ btn.disabled=false;if(r.error){await dcdsProtectedDelete(path).catch(()=>{});setMsg("credentialMessage","File upload succeeded but its record could not be saved: "+r.error.message);return;}
  $("credentialForm").reset();setMsg("credentialMessage","✓ Credential uploaded privately and queued for DCDS review.");await loadCredentials();
 });
 async function uploadPostImage(file){
  if(!file)return null;
  if(!validFile(file,["image/jpeg","image/png","image/webp"],5*1024*1024))throw new Error("Choose a JPEG, PNG or WebP project image no larger than 5 MB.");
  if(!await verifyFileSignature(file))throw new Error("Project image content does not match its claimed file type.");
- const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";const path=uidFile(user.id,"project",ext);
- const r=await db.storage.from("dcds-community-posts").upload(path,file,{contentType:file.type,upsert:false});
- if(r.error)throw r.error;return path;
+ const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";const path=user.id+"/r2-project/"+dcdsProtectedUuid()+"."+ext;
+ await dcdsProtectedUpload(file,path);return path;
 }
 async function loadPosts(){
  const root=$("myPosts");const r=await db.from("dcds_community_posts").select("id,room_id,author_id,post_type,title,body,attachment_path,status,created_at").order("created_at",{ascending:false}).limit(60);
@@ -669,7 +712,7 @@ async function loadPosts(){
   const author=document.createElement("span");author.textContent=p.author_id===user.id?"You":(names.get(p.author_id)||"DCDS learner");
   const room=rooms.find(x=>x.id===p.room_id);meta.append(type,status,author);if(staffIds.has(p.author_id))appendOfficialBadge(meta);if(room?.room_type==="course_qna"){const channel=document.createElement("span");channel.className="pill";channel.textContent=room.title;meta.append(channel);}card.append(meta);
   addText(card,"h3",p.title);if(p.body)addText(card,"p",p.body);
-  if(p.attachment_path){const b=document.createElement("button");b.className="btn secondary";b.textContent="View project image";b.addEventListener("click",async()=>{const s=await db.storage.from("dcds-community-posts").createSignedUrl(p.attachment_path,300);if(s.error){alert("Preview unavailable: "+s.error.message);return;}window.open(s.data.signedUrl,"_blank","noopener,noreferrer");});card.appendChild(b);}
+  if(p.attachment_path){const b=document.createElement("button");b.className="btn secondary";b.textContent="View project image";b.addEventListener("click",async()=>{b.disabled=true;try{const url=await dcdsProtectedObjectUrl(p.attachment_path,"dcds-community-posts");window.open(url,"_blank","noopener,noreferrer");}catch(error){alert("Preview unavailable: "+error.message);}finally{b.disabled=false;}});card.appendChild(b);}
   if(p.status==="approved"){
    const rx=reactionsBy.get(p.id)||[];const reactionRow=document.createElement("div");reactionRow.className="actions";
    for(const [kind,label] of [["helpful","Helpful"],["celebrate","Celebrate"],["support","Support"]]){
