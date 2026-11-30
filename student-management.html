@@ -2325,6 +2325,13 @@ function dcdsShowcaseFileExtension(file) {
   };
   return ext[file.type] || "";
 }
+function dcdsShowcaseMakeUuid() {
+  if (window.crypto && typeof window.crypto.randomUUID === "function") return window.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, character => {
+    const random = Math.random() * 16 | 0;
+    return (character === "x" ? random : (random & 3 | 8)).toString(16);
+  });
+}
 function dcdsShowcaseCreateField(labelText,inputType,value,placeholder) {
   const label=document.createElement("label");
   const caption=document.createElement("span");caption.textContent=labelText;
@@ -2490,7 +2497,7 @@ async function loadDcdsCreativeShowcaseAdmin() {
       if(!accessToken)throw new Error("Your administrator session has expired. Please sign in again.");
       if(file){
         const ext=dcdsShowcaseFileExtension(file);
-        const token=(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2));
+        const token=dcdsShowcaseMakeUuid();
         newPath="r2/"+category_slug+"/"+String(slot_number)+"/"+token+"."+ext;
         await dcdsShowcaseUploadToR2(file,newPath,accessToken);
       }
