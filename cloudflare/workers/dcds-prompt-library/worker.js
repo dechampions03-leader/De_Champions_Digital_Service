@@ -273,6 +273,15 @@ export default {
   }
 
   if (req.method === "OPTIONS") return new Response("ok", { headers: responseHeaders(origin) });
+  if (req.method === "GET" && new URL(req.url).pathname === "/health") {
+    return json({
+      service: "DCDS Prompt Studio",
+      status: "online",
+      publishableKeyConfigured: Boolean(env.SUPABASE_PUBLISHABLE_KEY),
+      promptCount: total,
+      pageSize: PAGE_SIZE
+    }, 200, origin);
+  }
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405, origin);
 
   const authorization = req.headers.get("Authorization");
