@@ -57,7 +57,7 @@ authenticated student/enrolment checks.
 2. Open `/health`; the response should show both
    `bucketBindingConfigured: true` and `publishableKeyConfigured: true`.
 3. Test the migrated image:
-   `/media/graphic-design/4/42cd40a6-e958-44b6-9770-788f6ea9922b.jpg`.
+   `/media/ai-image-creativity/1/aab95e3c-cb16-4739-8724-894422a63251.png`.
 4. Test an administrator Showcase upload using an authorized DCDS admin
    account and confirm the R2 object and corresponding Supabase metadata row.
 5. Only then merge the website changes and publish the GitHub Pages update.
