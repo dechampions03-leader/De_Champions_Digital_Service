@@ -103,7 +103,7 @@
 '<footer class="footer-strip"><div class="qr-cell"><div class="qr-frame"><div id="certificateQr" role="img" aria-label="Unique certificate verification QR code"></div></div><div class="qr-copy"><strong>Verify Certificate</strong><span>Scan the QR code or visit our portal to confirm.</span><a href="__VERIFY_URL__" target="_blank" rel="noopener">Open verification portal</a></div></div>',
 '<div class="meta-cell"><div class="meta-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="3" y="6" width="26" height="22" rx="3" stroke="currentColor" stroke-width="2"/><path d="M10 3v6M22 3v6M3 12h26" stroke="currentColor" stroke-width="2"/><path d="M9 17h4v4H9zM18 17h4v4h-4z" fill="currentColor"/></svg></div><div class="meta-text"><label>Certificate No.</label><strong>__NUMBER__</strong></div></div>',
 '<div class="meta-cell"><div class="meta-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="2.5"/><path d="M16 8v9l6 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></div><div class="meta-text"><label>Date Issued</label><strong>__DATE__</strong></div></div>',
-'<div class="meta-cell"><div class="meta-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="2.5"/><path d="M16 8v9l6 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></div><div class="meta-text"><label>Training Duration</label><strong>40 Hours</strong></div></div></footer>',
+'<div class="meta-cell"><div class="meta-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="2.5"/><path d="m9 16 5 5 9-10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="meta-text"><label>Certificate Status</label><strong>__STATUS__</strong></div></div></footer>',
 '<div class="qr-error" id="qrError" hidden></div></main></div>',
 '<script>(function(){var url=__VERIFY_JSON__,qrScriptUrl=__QR_SCRIPT_JSON__;var button=document.getElementById("printCertificate"),qrHost=document.getElementById("certificateQr"),error=document.getElementById("qrError"),ready=false,libraryPromise=null;function fail(message){ready=false;button.disabled=false;button.textContent="Retry QR code";error.hidden=false;error.textContent=message;}function loadLibrary(){if(typeof window.QRCode==="function")return Promise.resolve();if(!libraryPromise){libraryPromise=new Promise(function(resolve,reject){var script=document.createElement("script");script.src=qrScriptUrl;script.async=true;script.onload=function(){if(typeof window.QRCode==="function")resolve();else{libraryPromise=null;reject(new Error("QR generator did not initialise."));}};script.onerror=function(){script.remove();libraryPromise=null;reject(new Error("The local QR generator could not be loaded."));};document.head.appendChild(script);});}return libraryPromise;}function makeQrSvg(matrix){var ns="http://www.w3.org/2000/svg",count=matrix.getModuleCount(),parts=[],svg=document.createElementNS(ns,"svg");for(var y=0;y<count;y++)for(var x=0;x<count;x++)if(matrix.isDark(y,x))parts.push("M"+x+" "+y+"h1v1h-1z");svg.setAttribute("viewBox","0 0 "+count+" "+count);svg.setAttribute("width","100%");svg.setAttribute("height","100%");svg.setAttribute("preserveAspectRatio","xMidYMid meet");svg.setAttribute("role","img");svg.setAttribute("aria-label","Unique certificate verification QR code");svg.setAttribute("shape-rendering","crispEdges");var bg=document.createElementNS(ns,"rect");bg.setAttribute("width",String(count));bg.setAttribute("height",String(count));bg.setAttribute("fill","#fff");var path=document.createElementNS(ns,"path");path.setAttribute("d",parts.join(""));path.setAttribute("fill","#32104f");svg.appendChild(bg);svg.appendChild(path);return new XMLSerializer().serializeToString(svg);}async function prepare(){ready=false;button.disabled=true;button.textContent="Preparing verification code…";error.hidden=true;qrHost.innerHTML="";try{await loadLibrary();var canvasPrototype=window.HTMLCanvasElement&&window.HTMLCanvasElement.prototype,nativeToDataURL=canvasPrototype&&canvasPrototype.toDataURL,qrInstance;try{if(canvasPrototype&&nativeToDataURL)canvasPrototype.toDataURL=function(){return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+nJpwAAAAASUVORK5CYII=";};qrInstance=new window.QRCode(qrHost,{text:url,width:240,height:240,colorDark:"#32104f",colorLight:"#ffffff",correctLevel:window.QRCode.CorrectLevel.H});}finally{if(canvasPrototype&&nativeToDataURL)canvasPrototype.toDataURL=nativeToDataURL;}if(!qrInstance||!qrInstance._oQRCode)throw new Error("QR matrix could not be created.");qrHost.innerHTML=makeQrSvg(qrInstance._oQRCode);await new Promise(function(resolve){window.setTimeout(resolve,40);});if(!qrHost.querySelector("svg"))throw new Error("The verification QR code is not ready.");ready=true;button.disabled=false;button.textContent="Print / Save as PDF";}catch(err){console.error("DCDS QR generation failed:",err);fail("The verification QR code could not be prepared. Refresh the certificate and try again.");}}window.addEventListener("load",prepare,{once:true});button.addEventListener("click",async function(){if(!ready){prepare();return;}button.disabled=true;button.textContent="Opening print options…";try{if(document.fonts&&document.fonts.ready)await document.fonts.ready;window.print();}finally{button.disabled=false;button.textContent="Print / Save as PDF";}});})();<\/script>','</body></html>'
     ].join("");
@@ -163,11 +163,8 @@
       '<div class="download-wrap">',
       '<button type="button" class="download-trigger" id="dcds-download-trigger" aria-haspopup="true" aria-expanded="false">Download Certificate ▾</button>',
       '<div class="download-menu" id="dcds-download-menu" role="menu" hidden>',
-      '<button type="button" class="format-option" data-format="pdf" role="menuitem"><span>Download PDF</span><small>Landscape document</small></button>',
-      '<button type="button" class="format-option" data-format="svg" role="menuitem"><span>Download SVG</span><small>Scalable artwork</small></button>',
-      '<button type="button" class="format-option" data-format="png" role="menuitem"><span>Download PNG</span><small>High-resolution image</small></button>',
-      '<button type="button" class="format-option" data-format="jpg" role="menuitem"><span>Download JPG</span><small>High-quality image</small></button>',
-      '<button type="button" class="format-option" data-format="webp" role="menuitem"><span>Download WebP</span><small>Smaller image file</small></button>',
+      '<button type="button" class="format-option" data-format="pdf" role="menuitem"><span>Save as PDF</span><small>Open your phone’s print options</small></button>',
+      '<button type="button" class="format-option" data-format="svg" role="menuitem"><span>Download SVG</span><small>Scalable certificate artwork</small></button>',
       '</div></div>',
       '<button type="button" class="close-trigger" id="dcds-certificate-close" aria-label="Close certificate preview">×</button>',
       '</div></div>',
@@ -183,7 +180,7 @@
     var menu = overlay.querySelector("#dcds-download-menu");
     var status = overlay.querySelector("#dcds-certificate-status");
     var baseTag = '<base href="' + esc(window.location.href) + '">';
-    var hiddenToolbar = '<style>html,body{width:100%!important;height:100%!important;min-height:100%!important;margin:0!important;padding:0!important}body{display:flex!important;justify-content:center!important;align-items:center!important;overflow:auto!important}.toolbar{display:none!important}.stage{width:min(1536px,calc(100vw - 16px),calc((100vh - 16px)*1.5))!important;max-width:none!important;margin:0 auto!important}.certificate{width:100%!important;height:auto!important;aspect-ratio:3/2!important}</style>';
+    var hiddenToolbar = '<style>html,body{width:100%!important;height:100%!important;min-height:100%!important;margin:0!important;padding:0!important}body{display:flex!important;justify-content:center!important;align-items:center!important;overflow:auto!important}.toolbar{display:none!important}.stage{width:min(1536px,calc(100vw - 16px),calc((100vh - 16px)*1.5))!important;max-width:none!important;margin:0 auto!important}.certificate{width:100%!important;height:auto!important;aspect-ratio:3/2!important}@media print{@page{size:297mm 198mm;margin:0}html,body{width:297mm!important;height:198mm!important;min-height:198mm!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#fff!important}body{display:block!important}.stage{width:297mm!important;height:198mm!important;margin:0!important;padding:0!important}.certificate{width:297mm!important;height:198mm!important;aspect-ratio:auto!important}}</style>';
     var srcdoc = html.replace("</head>", baseTag + hiddenToolbar + "</head>");
 
     function closeViewer() {
@@ -255,56 +252,6 @@
       return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="1536" height="1024" viewBox="0 0 1536 1024"><foreignObject x="0" y="0" width="1536" height="1024"><div xmlns="http://www.w3.org/1999/xhtml" style="width:1536px;height:1024px;overflow:hidden"><style><![CDATA['+styleText+"\n"+exportOverrides+']]></style>'+serialized+'</div></foreignObject></svg>';
     }
 
-    function svgToCanvas(svgText) {
-      return new Promise(function(resolve,reject){
-        var blob=new Blob([svgText],{type:"image/svg+xml;charset=utf-8"});
-        var objectUrl=URL.createObjectURL(blob);
-        var image=new Image();
-        image.onload=function(){
-          var canvas=document.createElement("canvas");
-          canvas.width=3072;canvas.height=2048;
-          var context=canvas.getContext("2d");
-          if(!context){URL.revokeObjectURL(objectUrl);reject(new Error("Image export is not available in this browser."));return;}
-          context.fillStyle="#ffffff";context.fillRect(0,0,canvas.width,canvas.height);
-          try{context.drawImage(image,0,0,canvas.width,canvas.height);}catch(drawError){URL.revokeObjectURL(objectUrl);reject(drawError);return;}
-          URL.revokeObjectURL(objectUrl);
-          resolve(canvas);
-        };
-        image.onerror=function(){URL.revokeObjectURL(objectUrl);reject(new Error("This browser could not render the self-contained certificate artwork."));};
-        image.src=objectUrl;
-      });
-    }
-
-    function canvasToBlob(canvas,mime,quality){
-      return new Promise(function(resolve,reject){
-        if(!canvas||typeof canvas.toBlob!=="function"){reject(new Error("This browser does not support direct image downloads."));return;}
-        try{
-          canvas.toBlob(function(blob){if(blob)resolve(blob);else reject(new Error("The browser could not encode this certificate image."));},mime,quality);
-        }catch(error){reject(error);}
-      });
-    }
-
-    function pdfFromJpegBytes(jpegBytes,width,height){
-      var jpeg=jpegBytes instanceof Uint8Array?jpegBytes:new Uint8Array(jpegBytes);
-      var encoder=new TextEncoder(),chunks=[],length=0;
-      function pushBytes(bytes){chunks.push(bytes);length+=bytes.length;}
-      function pushText(value){pushBytes(encoder.encode(value));}
-      var offsets=[0];
-      pushText("%PDF-1.4\n%DCDS\n");
-      function startObject(number){offsets[number]=length;pushText(number+" 0 obj\n");}
-      function endObject(){pushText("\nendobj\n");}
-      startObject(1);pushText("<< /Type /Catalog /Pages 2 0 R >>");endObject();
-      startObject(2);pushText("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");endObject();
-      startObject(3);pushText("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 900 600] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>");endObject();
-      startObject(4);pushText("<< /Type /XObject /Subtype /Image /Width "+width+" /Height "+height+" /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length "+jpeg.length+" >>\nstream\n");pushBytes(jpeg);pushText("\nendstream");endObject();
-      var stream="q\n900 0 0 600 0 0 cm\n/Im0 Do\nQ";
-      startObject(5);pushText("<< /Length "+encoder.encode(stream).length+" >>\nstream\n"+stream+"\nendstream");endObject();
-      var xrefOffset=length;pushText("xref\n0 6\n0000000000 65535 f \n");
-      for(var objectNumber=1;objectNumber<=5;objectNumber++)pushText(String(offsets[objectNumber]).padStart(10,"0")+" 00000 n \n");
-      pushText("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xrefOffset+"\n%%EOF");
-      return new Blob(chunks,{type:"application/pdf"});
-    }
-
     function saveBlob(blob, extension) {
       var safeNumber = String(certificateNumber || "certificate").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
       var anchor = document.createElement("a");
@@ -322,27 +269,28 @@
       menu.hidden = true;
       trigger.setAttribute("aria-expanded", "false");
       button.disabled = true;
-      status.textContent = "Preparing " + format.toUpperCase() + "…";
+      status.textContent = format === "pdf"
+        ? "Preparing the certificate for Save as PDF…"
+        : "Preparing the certificate SVG…";
       try {
         var child = await waitForQr();
         if (child.fonts && child.fonts.ready) await child.fonts.ready;
-        var svgText = makeCertificateSvg(child);
         if (format === "svg") {
+          var svgText = makeCertificateSvg(child);
           saveBlob(new Blob([svgText], {type:"image/svg+xml;charset=utf-8"}), "svg");
-        } else {
-          var canvas = await svgToCanvas(svgText);
-          if (format === "pdf") {
-            var jpegBlob = await canvasToBlob(canvas, "image/jpeg", 0.97);
-            var jpegBytes = new Uint8Array(await jpegBlob.arrayBuffer());
-            saveBlob(pdfFromJpegBytes(jpegBytes, canvas.width, canvas.height), "pdf");
-          } else {
-            var mime = format === "jpg" ? "image/jpeg" : format === "webp" ? "image/webp" : "image/png";
-            var extension = format === "jpg" ? "jpg" : format;
-            var quality = format === "png" ? undefined : 0.96;
-            saveBlob(await canvasToBlob(canvas, mime, quality), extension);
+          status.textContent = "Your certificate SVG has been downloaded.";
+        } else if (format === "pdf") {
+          var printWindow = child.defaultView;
+          if (!printWindow || typeof printWindow.print !== "function") {
+            throw new Error("Print to PDF is not available in this browser. Download the SVG certificate instead.");
           }
+          status.textContent = "In the print options, choose Save as PDF.";
+          printWindow.focus();
+          printWindow.print();
+          status.textContent = "Choose Save as PDF in your phone’s print options to save the certificate.";
+        } else {
+          throw new Error("Unsupported download format. Choose PDF or SVG.");
         }
-        status.textContent = "Your " + format.toUpperCase() + " certificate has been downloaded.";
       } catch (error) {
         console.error("DCDS certificate export failed:", error);
         status.textContent = error && error.message ? error.message : "The export could not be completed. Please try again.";
