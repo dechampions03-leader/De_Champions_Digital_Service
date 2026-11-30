@@ -25,6 +25,23 @@ function validKey(key) {
     /^r2\/[a-z0-9]+(?:-[a-z0-9]+)*\/[1-9][0-9]{0,2}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|gif|avif|mp4|webm|mov)$/i.test(key);
 }
 
+async function isPublishedShowcasePath(key, apiKey) {
+  if (!apiKey) return { ok: false, published: false };
+  try {
+    const lookup = new URL(SUPABASE_URL + "/rest/v1/dcds_showcase_items");
+    lookup.searchParams.set("select", "media_path");
+    lookup.searchParams.set("media_path", "eq." + key);
+    lookup.searchParams.set("is_published", "eq.true");
+    lookup.searchParams.set("limit", "1");
+    const response = await fetch(lookup, { headers: { apikey: apiKey } });
+    if (!response.ok) return { ok: false, published: false };
+    const rows = await response.json();
+    return { ok: true, published: Array.isArray(rows) && rows.some(row => row.media_path === key) };
+  } catch {
+    return { ok: false, published: false };
+  }
+}
+
 async function verifyAdmin(request, env) {
   const authorization = request.headers.get("Authorization") || "";
   const apiKey = env.SUPABASE_PUBLISHABLE_KEY || "";
@@ -139,6 +156,29 @@ export default {
       }
     }
 
+    // Authenticated administrator preview for unpublished/draft Showcase media.
+    // The response is fetched as a Blob by the admin page; it is never a public URL.
+    if (url.pathname === "/admin/media" && (request.method === "GET" || request.method === "HEAD")) {
+      const auth = await verifyAdmin(request, env);
+      if (!auth.ok) return json({ success: false, error: auth.error }, auth.status);
+      const key = url.searchParams.get("key") || "";
+      if (!validKey(key)) return json({ success: false, error: "Invalid DCDS Showcase object path." }, 400);
+      try {
+        const object = request.method === "HEAD"
+          ? await env.MEDIA_BUCKET.head(key)
+          : await env.MEDIA_BUCKET.get(key);
+        if (!object) return new Response("Media not found", { status: 404, headers: CORS });
+        const headers = new Headers(CORS);
+        object.writeHttpMetadata(headers);
+        headers.set("Content-Length", String(object.size));
+        headers.set("Cache-Control", "private, no-store");
+        headers.set("X-Content-Type-Options", "nosniff");
+        return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
+      } catch {
+        return json({ success: false, error: "Draft media could not be read from R2." }, 502);
+      }
+    }
+
     if (request.method !== "GET" && request.method !== "HEAD") {
       return new Response("Method not allowed", { status: 405, headers: { ...CORS, Allow: "GET, HEAD, POST, DELETE, OPTIONS" } });
     }
@@ -155,6 +195,12 @@ export default {
     if (key.split("/").some(part => part === "." || part === ".." || part.includes("\\"))) {
       return new Response("Invalid media path", { status: 400, headers: CORS });
     }
+
+    // Only publish Showcase objects whose Supabase metadata row is published.
+    // If Supabase cannot confirm the published state, fail closed.
+    const publishedCheck = await isPublishedShowcasePath(key, env.SUPABASE_PUBLISHABLE_KEY);
+    if (!publishedCheck.ok) return new Response("Showcase publication status could not be verified", { status: 503, headers: CORS });
+    if (!publishedCheck.published) return new Response("Media not found", { status: 404, headers: CORS });
 
     try {
       let object;
