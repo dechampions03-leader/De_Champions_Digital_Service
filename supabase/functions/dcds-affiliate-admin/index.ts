@@ -86,7 +86,7 @@ async function isDesignatedSuperintendent(db: any, userId: string) {
     owner.data?.is_active === true &&
     role.data?.role === "super_admin" &&
     membership.data?.user_id === userId &&
-    user?.email !== null && user?.email !== undefined && Boolean(user?.email_confirmed_at)
+    Boolean(user?.email_confirmed_at || user?.phone_confirmed_at)
   );
 }
 function emptyCurrency(currency: string) {
