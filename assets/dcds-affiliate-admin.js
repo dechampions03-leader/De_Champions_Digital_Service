@@ -1,7 +1,7 @@
 (() => {
   if (window.__dcdsAffiliateAdminInstalled) return;
   window.__dcdsAffiliateAdminInstalled = true;
-  const state = { data: null, loading: false, loaded: false, filtered: [] };
+  const state = { data: null, loading: false, loaded: false, filtered: [], payoutReviewLoading: false };
   const $ = id => document.getElementById(id);
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
@@ -295,9 +295,157 @@
       line.append(el("strong", "", status.replaceAll("_", " ").toUpperCase()), el("span", "aa-course-metrics", number(count) + " request(s)"));
       withdrawalRoot.appendChild(line);
     });
+    const isSuperintendent = data.is_superintendent_admin === true;
     const link = $("affiliateAdminPayoutReviewLink");
-    if (link) link.hidden = !data.is_superintendent_admin;
+    const reviewPanel = $("affiliateAdminPayoutReview");
+    if (link) link.hidden = !isSuperintendent;
+    if (reviewPanel) reviewPanel.hidden = !isSuperintendent;
+    if (isSuperintendent) loadAdminAffiliatePayouts();
   };
+  const setPayoutStatus = (message, isError = false) => {
+    const node = $("affiliateAdminPayoutStatus");
+    if (!node) return;
+    node.textContent = message || "";
+    node.classList.toggle("error", Boolean(isError));
+  };
+  const createPayoutInput = (placeholder, maxLength = 500) => {
+    const input = el("input", "aa-payout-input");
+    input.type = "text";
+    input.placeholder = placeholder;
+    input.maxLength = maxLength;
+    input.autocomplete = "off";
+    input.setAttribute("aria-label", placeholder);
+    return input;
+  };
+  async function submitAffiliatePayoutAction(request, nextStatus, note, reference) {
+    if (!request?.id) throw new Error("Select a valid affiliate withdrawal request.");
+    if (nextStatus === "rejected" && String(note || "").trim().length < 8) {
+      throw new Error("Enter a clear rejection reason of at least 8 characters.");
+    }
+    if (nextStatus === "paid" && !String(reference || "").trim()) {
+      throw new Error("Enter the confirmed bank transfer reference after sending the money.");
+    }
+    const prompts = {
+      approved: "Approve this affiliate withdrawal for manual payment? This does not transfer money.",
+      rejected: "Reject this affiliate withdrawal? Its reserved commission balance will be released.",
+      paid: "Confirm the bank transfer has already succeeded and record its reference? Do not mark it paid before the money is sent."
+    };
+    if (!window.confirm(prompts[nextStatus] || "Confirm this payout review action?")) return false;
+    const { data, error } = await db.functions.invoke("dcds-affiliate-payouts", {
+      body: {
+        action: "admin_action",
+        withdrawal_id: request.id,
+        next_status: nextStatus,
+        admin_note: String(note || "").trim() || undefined,
+        transfer_reference: String(reference || "").trim() || undefined
+      }
+    });
+    if (error || !data?.success) {
+      throw new Error(data?.error || error?.message || "The affiliate payout review could not be saved.");
+    }
+    setPayoutStatus(
+      "Request updated: " + nextStatus.replaceAll("_", " ") + ". Refreshing the affiliate reporting and review queue…"
+    );
+    await load(true);
+    return true;
+  }
+  const renderAffiliatePayoutQueue = rows => {
+    const root = $("affiliateAdminPayoutQueue");
+    if (!root) return;
+    root.replaceChildren();
+    const meta = $("affiliateAdminPayoutMeta");
+    if (meta) meta.textContent = number(rows.length) + " open request(s) · requested, approved or manual review";
+    if (!rows.length) {
+      root.appendChild(el("div", "aa-empty", "There are currently no affiliate payout requests awaiting review. New submissions will appear here automatically when the dashboard is refreshed or reopened."));
+      return;
+    }
+    rows.forEach(request => {
+      const card = el("article", "aa-payout-card");
+      const top = el("div", "aa-payout-card-top");
+      const identity = el("div", "");
+      identity.append(
+        el("strong", "", (request.affiliate_code || "DCDS Affiliate") + " · " + money(request.amount, request.currency || "NGN")),
+        el("small", "", "Submitted " + date(request.requested_at) + " · Request " + String(request.id || "").slice(0, 8))
+      );
+      const status = el("span", "aa-status-pill " + String(request.status || ""), String(request.status || "unknown").replaceAll("_", " "));
+      top.append(identity, status);
+      const account = request.account || {};
+      const bank = el("div", "aa-payout-beneficiary");
+      bank.append(
+        el("strong", "", account.bank_name || "Bank details unavailable"),
+        el("span", "", "Account holder: " + (account.account_name || "Not available")),
+        el("span", "", "Account number: " + (account.account_number || ("•••• " + (account.account_number_last4 || "----")))),
+        el("span", "", "Affiliate code: " + (request.affiliate_code || "Not available"))
+      );
+      if (!account.account_number) {
+        bank.appendChild(el("small", "aa-payout-warning", "The complete encrypted account number could not be retrieved. Do not approve until the beneficiary is independently verified."));
+      }
+      const note = createPayoutInput("Administrator note (required for rejection)", 500);
+      const reference = createPayoutInput("Confirmed bank transfer reference (required after payment)", 120);
+      const actions = el("div", "aa-payout-actions");
+      const button = (label, variant, action) => {
+        const control = el("button", "aa-payout-action " + variant, label);
+        control.type = "button";
+        control.addEventListener("click", async () => {
+          control.disabled = true;
+          try {
+            const changed = await action();
+            if (!changed) control.disabled = false;
+          } catch (error) {
+            setPayoutStatus(error?.message || "The payout action failed.", true);
+            control.disabled = false;
+          }
+        });
+        return control;
+      };
+      if (request.status === "requested" || request.status === "manual_review") {
+        actions.appendChild(button("Approve for payment", "approve", () =>
+          submitAffiliatePayoutAction(request, "approved", note.value, "")
+        ));
+      }
+      if (request.status === "approved") {
+        actions.appendChild(button("Mark as paid", "paid", () =>
+          submitAffiliatePayoutAction(request, "paid", note.value, reference.value)
+        ));
+      }
+      if (["requested", "approved", "manual_review"].includes(request.status)) {
+        actions.appendChild(button("Reject request", "reject", () =>
+          submitAffiliatePayoutAction(request, "rejected", note.value, "")
+        ));
+      }
+      card.append(top, bank, note, reference, actions);
+      root.appendChild(card);
+    });
+  };
+  async function loadAdminAffiliatePayouts() {
+    if (state.payoutReviewLoading || !state.data?.is_superintendent_admin) return;
+    state.payoutReviewLoading = true;
+    const refresh = $("refreshAffiliateAdminPayouts");
+    if (refresh) { refresh.disabled = true; refresh.textContent = "Refreshing…"; }
+    setPayoutStatus("Loading private beneficiary information and submitted payout requests…");
+    try {
+      const { data, error } = await db.functions.invoke("dcds-affiliate-payouts", {
+        body: { action: "dashboard" }
+      });
+      if (error || !data?.success) {
+        throw new Error(data?.error || error?.message || "Affiliate payout requests could not be loaded.");
+      }
+      if (data.is_superintendent_admin !== true) {
+        const panel = $("affiliateAdminPayoutReview");
+        if (panel) panel.hidden = true;
+        throw new Error("Only the verified designated Superintendent Admin can access payout beneficiary details.");
+      }
+      const rows = Array.isArray(data.admin_withdrawals) ? data.admin_withdrawals : [];
+      renderAffiliatePayoutQueue(rows);
+      setPayoutStatus("Secure payout review is available. Each request must be checked individually; approvals do not initiate bank transfers.");
+    } catch (error) {
+      console.error("DCDS affiliate payout review failed:", error);
+      setPayoutStatus(error?.message || "Affiliate payout requests could not be loaded.", true);
+    } finally {
+      state.payoutReviewLoading = false;
+      if (refresh) { refresh.disabled = false; refresh.textContent = "↻ Refresh requests"; }
+    }
+  }
   const render = data => {
     renderKpis(data);
     renderFunnel(data);
@@ -356,6 +504,7 @@
     const viewButton = event.target.closest('[data-admin-view="affiliates"]');
     if (viewButton) window.setTimeout(() => load(false), 0);
     if (event.target.closest("#refreshAffiliateAdmin")) load(true);
+    if (event.target.closest("#refreshAffiliateAdminPayouts")) loadAdminAffiliatePayouts();
     if (event.target.closest("#exportAffiliateAdminCsv")) exportCsv();
   });
   document.addEventListener("input", event => {
