@@ -1663,7 +1663,7 @@ async function dcdsProtectedDelete(path){
   return result;
 }
 async function dcdsProtectedObjectUrl(path,legacyBucket){
-  if(String(path||"").startsWith("r2-receipts/")){
+  if(String(path||"").split("/")[1]==="r2-receipt"){
     const token=await dcdsProtectedToken();
     const response=await fetch(DCDS_PROTECTED_FILES_WORKER+"/file?key="+encodeURIComponent(path),{
       headers:{"Authorization":"Bearer "+token}
@@ -1796,7 +1796,7 @@ function renderAdminPaymentOrders(rows){
         let path="";
         try{
           const ext=(file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
-          path="r2-receipts/"+order.order_id+"/"+dcdsProtectedUuid()+"."+ext;
+          path=order.order_id+"/r2-receipt/"+dcdsProtectedUuid()+"."+ext;
           await dcdsProtectedUpload(file,path);
           const {data,error}=await db.rpc("admin_record_payment_receipt",{
             p_order_id:order.order_id,p_receipt_path:path,p_bank_reference:bankRef.value.trim(),
@@ -1804,7 +1804,7 @@ function renderAdminPaymentOrders(rows){
             p_claimed_amount:Number(amount.value),p_claimed_currency:currency.value,p_admin_note:note.value.trim()||null
           });
           if(error)throw error;
-          if(order.receipt_path&&order.receipt_path!==path&&String(order.receipt_path).startsWith("r2-receipts/")){
+          if(order.receipt_path&&order.receipt_path!==path&&String(order.receipt_path).split("/")[1]==="r2-receipt"){
             try{await dcdsProtectedDelete(order.receipt_path);}
             catch(removeError){console.warn("Previous R2 receipt cleanup needs review:",removeError.message);}
           }else if(order.receipt_path&&order.receipt_path!==path){
@@ -1813,7 +1813,7 @@ function renderAdminPaymentOrders(rows){
           alert("Receipt evidence saved securely. It has not been approved or marked as paid.");
           await loadAdminPaymentOps();
         }catch(error){
-          if(path&&path.startsWith("r2-receipts/"))await dcdsProtectedDelete(path).catch(()=>{});
+          if(path&&path.split("/")[1]==="r2-receipt")await dcdsProtectedDelete(path).catch(()=>{});
           alert("Could not save receipt: "+error.message);
         }finally{saveEvidence.disabled=false;saveEvidence.textContent="Save receipt evidence";}
       });
