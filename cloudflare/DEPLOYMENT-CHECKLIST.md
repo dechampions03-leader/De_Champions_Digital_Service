@@ -37,14 +37,14 @@ The public media route checks the Supabase `dcds_showcase_items` row and only se
 
 Create a new R2 bucket named `dcds-protected-learning` and leave public access disabled.
 
-Deploy source:
+Create a separate Worker named `dcds-protected-files` and deploy this source:
 
 `cloudflare/workers/dcds-protected-files/worker.js`
 
 Cloudflare configuration:
 
 - Worker name: `dcds-protected-files`
-- Production R2 binding name: `PRIVATE_FILES`
+- Production R2 binding name: `PROTECTED_BUCKET`
 - Selected R2 bucket: `dcds-protected-learning`
 - Production text variable: `SUPABASE_PUBLISHABLE_KEY` (same DCDS Production publishable key)
 
