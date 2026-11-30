@@ -184,9 +184,9 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
     if (request.method === "GET" && url.pathname === "/health") {
-      return json({ service: "DCDS Protected Files", status: "online", privateBucketConfigured: Boolean(env.PRIVATE_FILES), publishableKeyConfigured: Boolean(env.SUPABASE_PUBLISHABLE_KEY) });
+      return json({ service: "DCDS Protected Files", status: "online", privateBucketConfigured: Boolean(env.PROTECTED_BUCKET), publishableKeyConfigured: Boolean(env.SUPABASE_PUBLISHABLE_KEY) });
     }
-    if (!env.PRIVATE_FILES) return json({ success: false, error: "R2 binding PRIVATE_FILES is not configured." }, 503);
+    if (!env.PROTECTED_BUCKET) return json({ success: false, error: "R2 binding PROTECTED_BUCKET is not configured." }, 503);
 
     const auth = await verifyUser(request, env);
     if (!auth.ok) return json({ success: false, error: auth.error }, auth.status);
@@ -213,11 +213,11 @@ export default {
         const bytes = new Uint8Array(await request.arrayBuffer());
         if (bytes.length !== size) return json({ success: false, error: "The received file size does not match the upload declaration." }, 400);
         if (!matchesSignature(bytes, mime)) return json({ success: false, error: "The file contents do not match the selected file type." }, 415);
-        await env.PRIVATE_FILES.put(key, bytes, {
+        await env.PROTECTED_BUCKET.put(key, bytes, {
           httpMetadata: { contentType: mime, cacheControl: "private, no-store" },
           customMetadata: { ownerId: String(auth.user.id), uploadedAt: new Date().toISOString(), source: "DCDS protected upload" }
         });
-        const saved = await env.PRIVATE_FILES.head(key);
+        const saved = await env.PROTECTED_BUCKET.head(key);
         if (!saved || saved.size !== size) return json({ success: false, error: "Private R2 upload verification failed." }, 502);
         return json({ success: true, key, size: saved.size, contentType: mime }, 201);
       } catch {
@@ -237,7 +237,7 @@ export default {
         return json({ success: false, error: "You cannot delete another user's private file." }, 403);
       }
       try {
-        await env.PRIVATE_FILES.delete(key);
+        await env.PROTECTED_BUCKET.delete(key);
         return json({ success: true, deleted: true });
       } catch {
         return json({ success: false, error: "Cloudflare could not delete the private file." }, 502);
@@ -258,8 +258,8 @@ export default {
 
       try {
         const object = request.method === "HEAD"
-          ? await env.PRIVATE_FILES.head(key)
-          : await env.PRIVATE_FILES.get(key);
+          ? await env.PROTECTED_BUCKET.head(key)
+          : await env.PROTECTED_BUCKET.get(key);
         if (!object) return json({ success: false, error: "Private file not found." }, 404);
         const headers = new Headers(CORS);
         object.writeHttpMetadata(headers);
