@@ -8,7 +8,7 @@ This branch prepares the DCDS Home Showcase to use the dedicated
 Create/deploy the Worker named `dcds-public-media` and attach the Production
 R2 binding:
 
-- Binding variable: `PUBLIC_MEDIA`
+- Binding variable: `MEDIA_BUCKET`
 - R2 bucket: `dcds-public-media`
 
 The matching Worker source is stored at
@@ -32,7 +32,7 @@ Then test the first migrated image:
 
 The browser must display the actual JPEG. If it returns 404, inspect the exact
 R2 object key before merging the website change. If it returns 503, the R2
-binding name is not attached as `PUBLIC_MEDIA`.
+binding name is not attached as `MEDIA_BUCKET`.
 
 ## Website behavior
 
