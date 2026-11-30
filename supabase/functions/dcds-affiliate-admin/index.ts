@@ -57,10 +57,12 @@ const currencyBucket = (map: Map<string, any>, currencyValue: unknown) => {
   }
   return map.get(currency);
 };
-async function fetchAll(db: any, table: string, columns: string, pageSize = 1000) {
+async function fetchAll(db: any, table: string, columns: string, orderColumn: string, pageSize = 1000) {
   const rows: Array<Record<string, any>> = [];
   for (let offset = 0; offset < 20000; offset += pageSize) {
-    const { data, error } = await db.from(table).select(columns).range(offset, offset + pageSize - 1);
+    const { data, error } = await db.from(table).select(columns)
+      .order(orderColumn, { ascending: true })
+      .range(offset, offset + pageSize - 1);
     if (error) throw new Error("Affiliate administration could not read " + table + ".");
     const page = data || [];
     rows.push(...page);
@@ -84,7 +86,7 @@ async function isDesignatedSuperintendent(db: any, userId: string) {
     owner.data?.is_active === true &&
     role.data?.role === "super_admin" &&
     membership.data?.user_id === userId &&
-    (user?.email_confirmed_at || user?.phone_confirmed_at)
+    user?.email !== null && user?.email !== undefined && Boolean(user?.email_confirmed_at)
   );
 }
 function emptyCurrency(currency: string) {
@@ -120,19 +122,19 @@ Deno.serve(async (req: Request) => {
       profiles, clicks, commissions, badges, badgeCatalog, annualAwards,
       memberships, withdrawals, courses, orders, ownerIdentities, superAdmins, adminMembers,
     ] = await Promise.all([
-      fetchAll(db, "dcds_affiliate_profiles", "user_id,affiliate_code,membership_status,membership_exempt,membership_started_at,membership_expires_at,created_at,commission_rate,commission_rate_unlocked_at,supreme_championship_count,public_display_name,leaderboard_visible"),
-      fetchAll(db, "dcds_affiliate_clicks", "affiliate_user_id,course_id,visitor_id,created_at,expires_at,converted_order_id"),
-      fetchAll(db, "dcds_affiliate_commissions", "id,order_id,affiliate_user_id,course_id,gross_amount,affiliate_commission,dcds_share,currency,commission_rate,dcds_rate,status,created_at,updated_at"),
-      fetchAll(db, "dcds_affiliate_badges", "user_id,season_year,badge_code,status,earned_at"),
-      fetchAll(db, "dcds_affiliate_badge_catalog", "badge_code,badge_name,badge_symbol,description,required_verified_sales,display_order"),
-      fetchAll(db, "dcds_affiliate_annual_awards", "season_year,winner_user_id,verified_sales,total_ngn_sales,awarded_rate,finalized_at,notes"),
-      fetchAll(db, "dcds_affiliate_membership_payments", "user_id,amount,currency,status,created_at,paid_at"),
-      fetchAll(db, "dcds_affiliate_withdrawals", "user_id,amount,currency,status,requested_at,processed_at"),
-      fetchAll(db, "courses", "id,slug,title"),
-      fetchAll(db, "orders", "id,user_id"),
-      fetchAll(db, "dcds_verified_owner_identities", "user_id,is_active"),
-      fetchAll(db, "admin_users", "user_id,role"),
-      fetchAll(db, "dcds_admins", "user_id"),
+      fetchAll(db, "dcds_affiliate_profiles", "user_id,affiliate_code,membership_status,membership_exempt,membership_started_at,membership_expires_at,created_at,commission_rate,commission_rate_unlocked_at,supreme_championship_count,public_display_name,leaderboard_visible", "user_id"),
+      fetchAll(db, "dcds_affiliate_clicks", "affiliate_user_id,course_id,visitor_id,created_at,expires_at,converted_order_id", "created_at"),
+      fetchAll(db, "dcds_affiliate_commissions", "id,order_id,affiliate_user_id,course_id,gross_amount,affiliate_commission,dcds_share,currency,commission_rate,dcds_rate,status,created_at,updated_at", "created_at"),
+      fetchAll(db, "dcds_affiliate_badges", "user_id,season_year,badge_code,status,earned_at", "earned_at"),
+      fetchAll(db, "dcds_affiliate_badge_catalog", "badge_code,badge_name,badge_symbol,description,required_verified_sales,display_order", "display_order"),
+      fetchAll(db, "dcds_affiliate_annual_awards", "season_year,winner_user_id,verified_sales,total_ngn_sales,awarded_rate,finalized_at,notes", "season_year"),
+      fetchAll(db, "dcds_affiliate_membership_payments", "user_id,amount,currency,status,created_at,paid_at", "created_at"),
+      fetchAll(db, "dcds_affiliate_withdrawals", "user_id,amount,currency,status,requested_at,processed_at", "requested_at"),
+      fetchAll(db, "courses", "id,slug,title", "title"),
+      fetchAll(db, "orders", "id,user_id", "id"),
+      fetchAll(db, "dcds_verified_owner_identities", "user_id,is_active", "user_id"),
+      fetchAll(db, "admin_users", "user_id,role", "user_id"),
+      fetchAll(db, "dcds_admins", "user_id", "user_id"),
     ]);
 
     const activeOwnerIds = new Set((ownerIdentities || []).filter((row: any) => row.is_active).map((row: any) => row.user_id));
@@ -188,11 +190,11 @@ Deno.serve(async (req: Request) => {
         if (!seasonSalesByAffiliate.has(affiliateId)) seasonSalesByAffiliate.set(affiliateId, new Set());
         seasonSalesByAffiliate.get(affiliateId)!.add(row.order_id);
         if (row.currency === "NGN") currentYearGrossNgn.set(affiliateId, (currentYearGrossNgn.get(affiliateId) || 0) + numeric(row.gross_amount));
-      }
-      const dateMs = validDate(row.created_at)?.getTime();
-      if (dateMs !== undefined && dateMs !== null) {
-        const previous = firstSaleByAffiliate.get(affiliateId);
-        if (previous === undefined || dateMs < previous) firstSaleByAffiliate.set(affiliateId, dateMs);
+        const dateMs = validDate(row.created_at)?.getTime();
+        if (dateMs !== undefined && dateMs !== null) {
+          const previous = firstSaleByAffiliate.get(affiliateId);
+          if (previous === undefined || dateMs < previous) firstSaleByAffiliate.set(affiliateId, dateMs);
+        }
       }
       if (!financialsByAffiliate.has(affiliateId)) financialsByAffiliate.set(affiliateId, new Map());
       const financeMap = financialsByAffiliate.get(affiliateId)!;
