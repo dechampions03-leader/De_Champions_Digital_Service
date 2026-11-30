@@ -253,6 +253,38 @@ html.dcds-text-motion-ready [data-dcds-text-reveal].dcds-text-visible{
 
 const db=window.supabase.createClient("https://qxsenflgaweeadvggnyp.supabase.co","sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
+const DCDS_PROTECTED_FILES_WORKER="https://dcds-protected-files.dechampions03.workers.dev";
+function dcdsAssessmentUuid(){
+  if(window.crypto&&typeof window.crypto.randomUUID==="function")return window.crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==="x"?r:(r&3|8)).toString(16);});
+}
+async function dcdsAssessmentUpload(file,key){
+  const {data,error}=await db.auth.getSession();
+  if(error)throw error;
+  const token=data?.session?.access_token;
+  if(!token)throw new Error("Your DCDS session has expired. Please sign in again.");
+  const response=await fetch(DCDS_PROTECTED_FILES_WORKER+"/upload",{
+    method:"POST",
+    headers:{
+      "Authorization":"Bearer "+token,
+      "Content-Type":file.type,
+      "X-Object-Key":key,
+      "X-File-Size":String(file.size)
+    },
+    body:file
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.success!==true)throw new Error(result.error||"The assignment file could not be uploaded.");
+  return token;
+}
+async function dcdsAssessmentDelete(key,token){
+  const response=await fetch(DCDS_PROTECTED_FILES_WORKER+"/file?key="+encodeURIComponent(key),{
+    method:"DELETE",
+    headers:{"Authorization":"Bearer "+token}
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.success!==true)throw new Error(result.error||"Temporary assignment file cleanup failed.");
+}
 let user=null;
 const esc=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 const message=(element,text)=>{element.textContent=text;};
@@ -272,7 +304,7 @@ async function init(){
   if(quizResult.error)throw quizResult.error;
   if(assignmentResult.error)throw assignmentResult.error;
   $("quizzes").innerHTML=(quizResult.data||[]).map(quiz=>'<article class="card"><h3>'+esc(quiz.title)+'</h3><p>'+esc(quiz.description||"")+'</p><p>'+esc(quiz.instructions||"")+'</p><small>Maximum attempts: '+Number(quiz.max_attempts)+' • Pass mark: '+Number(quiz.pass_mark)+'% • '+(quiz.time_limit_seconds?Math.ceil(quiz.time_limit_seconds/60)+" minutes":"No time limit")+'</small><div id="quizbox-'+esc(quiz.id)+'"></div><button type="button" data-start="'+esc(quiz.id)+'">Start quiz</button></article>').join("")||'<div class="notice">No published quizzes are available yet.</div>';
-  $("assignments").innerHTML=(assignmentResult.data||[]).map(assignment=>'<article class="card"><h3>'+esc(assignment.title)+'</h3><p>'+esc(assignment.description||"")+'</p><p>'+esc(assignment.instructions||"")+'</p><small>Due: '+(assignment.due_at?esc(new Date(assignment.due_at).toLocaleString()):"No due date")+' • Maximum score: '+Number(assignment.max_score)+'</small><form data-assignment="'+esc(assignment.id)+'"><label>Written response</label><textarea class="field" name="submission_text" rows="4" maxlength="20000" placeholder="Write your response here"></textarea><label>Optional link to your project or file</label><input class="field" name="submission_url" type="url" maxlength="2000" placeholder="https://..."><button type="submit">Submit assignment</button></form><div id="assignment-status-'+esc(assignment.id)+'" class="muted" role="status"></div></article>').join("")||'<div class="notice">No published assignments are available yet.</div>';
+  $("assignments").innerHTML=(assignmentResult.data||[]).map(assignment=>'<article class="card"><h3>'+esc(assignment.title)+'</h3><p>'+esc(assignment.description||"")+'</p><p>'+esc(assignment.instructions||"")+'</p><small>Due: '+(assignment.due_at?esc(new Date(assignment.due_at).toLocaleString()):"No due date")+' • Maximum score: '+Number(assignment.max_score)+'</small><form data-assignment="'+esc(assignment.id)+'"><label>Written response</label><textarea class="field" name="submission_text" rows="4" maxlength="20000" placeholder="Write your response here"></textarea><label>Optional project link (or upload a file below)</label><input class="field" name="submission_url" type="url" maxlength="2000" placeholder="https://..."><label>Upload practical work (PDF, image, MP4, WebM or ZIP; maximum 50 MB)</label><input class="field" name="submission_file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,video/mp4,video/webm,application/zip"><button type="submit">Submit assignment</button></form><div id="assignment-status-'+esc(assignment.id)+'" class="muted" role="status"></div></article>').join("")||'<div class="notice">No published assignments are available yet.</div>';
   $("status").textContent="Your assessments are ready.";
   $("content").classList.remove("hidden");
 }
@@ -332,14 +364,45 @@ document.addEventListener("submit",async event=>{
   event.preventDefault();
   const submitButton=form.querySelector('button[type="submit"]'),status=$("assignment-status-"+form.dataset.assignment);
   const data=new FormData(form),written=String(data.get("submission_text")||"").trim(),url=String(data.get("submission_url")||"").trim();
-  if(!written&&!url){message(status,"Write a response or add a project link before submitting.");return;}
+  const file=form.querySelector('input[name="submission_file"]')?.files?.[0]||null;
+  if(!written&&!url&&!file){message(status,"Write a response, add a project link or upload your practical work.");return;}
+  if(url&&file){message(status,"Use either a project link or an uploaded file, not both. You can still include a written response.");return;}
   if(url){try{const parsed=new URL(url);if(!["http:","https:"].includes(parsed.protocol))throw new Error();}catch{message(status,"Enter a valid http or https project link.");return;}}
-  submitButton.disabled=true;message(status,"Submitting your assignment…");
-  const result=await db.from("assignment_submissions").insert({
-    assignment_id:form.dataset.assignment,user_id:user.id,submission_text:written||null,submission_url:url||null
-  });
-  if(result.error){message(status,"Submission was not saved: "+result.error.message);submitButton.disabled=false;return;}
-  form.reset();message(status,"Your assignment has been submitted successfully.");
+  const allowedTypes=["application/pdf","image/jpeg","image/png","image/webp","video/mp4","video/webm","application/zip"];
+  if(file&&(!allowedTypes.includes(file.type)||file.size>50*1024*1024||file.size<=0)){
+    message(status,"Choose a PDF, JPEG, PNG, WebP, MP4, WebM or ZIP file no larger than 50 MB.");return;
+  }
+  submitButton.disabled=true;message(status,file?"Uploading your work securely to DCDS storage…":"Submitting your assignment…");
+  let submissionUrl=url||null,uploadedKey=null,accessToken=null;
+  try{
+    if(file){
+      const ext={
+        "application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp",
+        "video/mp4":"mp4","video/webm":"webm","application/zip":"zip"
+      }[file.type];
+      uploadedKey=user.id+"/r2-assignment/"+form.dataset.assignment+"/"+dcdsAssessmentUuid()+"."+ext;
+      accessToken=await dcdsAssessmentUpload(file,uploadedKey);
+      submissionUrl=uploadedKey;
+    }
+    const result=await db.from("assignment_submissions").insert({
+      assignment_id:form.dataset.assignment,
+      user_id:user.id,
+      submission_text:written||null,
+      submission_url:submissionUrl,
+      original_file_name:file?file.name:null
+    });
+    if(result.error){
+      if(uploadedKey&&accessToken)await dcdsAssessmentDelete(uploadedKey,accessToken).catch(()=>{});
+      throw result.error;
+    }
+    form.reset();
+    message(status,file?"Your assignment and file were submitted successfully.":"Your assignment has been submitted successfully.");
+  }catch(error){
+    message(status,"Submission was not saved: "+(error?.message||"Please try again."));
+    submitButton.disabled=false;
+    return;
+  }
+  submitButton.disabled=false;
 });
 
 init().catch(error=>{$("status").textContent="Could not load assessments: "+error.message;});
