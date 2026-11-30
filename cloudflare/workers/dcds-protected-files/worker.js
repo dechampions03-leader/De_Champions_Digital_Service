@@ -246,7 +246,7 @@ export default {
 
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/file") {
       const parts = key.split("/");
-      const kind = key.startsWith("r2-receipts/") ? "receipt" : parts[1];
+      const kind = parts[1] === "r2-receipt" ? "receipt" : parts[1];
       let allowed = false;
 
       if (kind === "receipt") {
