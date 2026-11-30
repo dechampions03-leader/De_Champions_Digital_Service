@@ -32,7 +32,8 @@
       date: esc(dateLabel(certificate.issued_at)),
       status: certificate.status === "admin_verified" ? "ADMIN VERIFIED" : "OFFICIALLY ISSUED",
       verifyUrl: esc(verifyUrl),
-      verifyJson: JSON.stringify(verifyUrl)
+      verifyJson: JSON.stringify(verifyUrl),
+      qrScriptJson: JSON.stringify(new URL("./assets/dcds-qr-generator.min.js?v=20261130-1", window.location.href).href)
     };
     var popup = window.open("", "_blank", "width=1500,height=1000");
     if (!popup) {
@@ -44,7 +45,6 @@
 '<title>DCDS Certificate — '+data.number+'</title>',
 '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
 '<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">',
-'<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"><\/script>',
 '<style>',
 ':root{--deep:#2b084d;--purple:#7628d8;--muted:#62586e}',
 '*{box-sizing:border-box}',
@@ -86,7 +86,7 @@
 '.footer-strip{position:absolute;z-index:4;left:6.25%;bottom:2.15%;width:87.5%;height:13.45%;display:grid;grid-template-columns:1.34fr 1fr 1fr .88fr;align-items:center;padding:.65cqw .7cqw;border:1px solid #b995d4;border-radius:2.1cqw;background:rgba(255,255,255,.78);box-shadow:0 4px 16px rgba(71,25,105,.04)}',
 '.qr-cell{min-width:0;height:100%;display:flex;align-items:center;gap:1.1cqw;padding-right:.85cqw}',
 '.qr-frame{width:34%;height:92%;flex:0 0 34%;padding:.35cqw;display:grid;place-items:center;border:2px solid #6a258f;border-radius:1.15cqw;background:#fff}',
-'#certificateQr{width:100%;height:100%;display:block}.qr-copy{min-width:0;text-align:left}',
+'#certificateQr{width:100%;height:100%;display:grid;place-items:center;overflow:hidden}#certificateQr canvas,#certificateQr img{width:100%!important;height:100%!important;display:block!important;object-fit:contain;image-rendering:pixelated}#certificateQr table{width:100%;height:100%;border-collapse:collapse}#certificateQr td{padding:0}.qr-copy{min-width:0;text-align:left}',
 '.qr-copy strong{display:block;color:#67268f;font-size:1.38cqw;font-weight:800;line-height:1.18}.qr-copy span{display:block;margin-top:.38cqw;color:#4f465d;font-size:1.05cqw;line-height:1.3}',
 '.qr-copy a{display:inline-block;margin-top:.38cqw;color:#6b2593;font-size:.92cqw;font-weight:800;line-height:1.2;overflow-wrap:anywhere;text-decoration:none}',
 '.meta-cell{min-width:0;height:67%;padding-left:1.6cqw;border-left:1px solid #b99bce;display:flex;align-items:center;gap:1.15cqw}',
@@ -103,12 +103,12 @@
 '<section class="recipient"><h2 class="student-name">__STUDENT__</h2><p class="completion-line">has successfully completed the learning requirements for</p><div class="course-title">__COURSE__</div><p class="description">and has demonstrated the knowledge, practical skills and creativity required to excel in this course.</p></section>',
 '<section class="signatures" aria-label="Certificate authorisation"><div class="signer"><div class="signer-line"></div><strong>Jeremiah Chuks Godspower</strong><span>Founder &amp; Chief Executive</span></div><div class="signer"><div class="signer-line"></div><strong>Course Instructor</strong><span>DCDS Academy</span></div></section>',
 '<aside class="academy-ribbon" aria-label="DCDS Academy"><div class="academy-inner"><div class="academy-cap"><svg viewBox="0 0 150 120" role="img" aria-label="Graduation cap" fill="none"><path d="M5 35 75 4l70 31-70 31L5 35Z" fill="#fff"/><path d="M35 53v34c25 17 55 17 80 0V53L75 72 35 53Z" fill="#fff"/><path d="M143 39v43" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="143" cy="87" r="7" fill="#fff"/></svg></div><div class="academy-name">DCDS</div><div class="academy-label">ACADEMY</div><div class="academy-stars">★ ★ ★</div></div></aside>',
-'<footer class="footer-strip"><div class="qr-cell"><div class="qr-frame"><canvas id="certificateQr" width="240" height="240" aria-label="Unique certificate verification QR code"></canvas></div><div class="qr-copy"><strong>Verify Certificate</strong><span>Scan the QR code or visit our portal to confirm.</span><a href="__VERIFY_URL__" target="_blank" rel="noopener">Open verification portal</a></div></div>',
+'<footer class="footer-strip"><div class="qr-cell"><div class="qr-frame"><div id="certificateQr" role="img" aria-label="Unique certificate verification QR code"></div></div><div class="qr-copy"><strong>Verify Certificate</strong><span>Scan the QR code or visit our portal to confirm.</span><a href="__VERIFY_URL__" target="_blank" rel="noopener">Open verification portal</a></div></div>',
 '<div class="meta-cell"><div class="meta-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="3" y="6" width="26" height="22" rx="3" stroke="currentColor" stroke-width="2"/><path d="M10 3v6M22 3v6M3 12h26" stroke="currentColor" stroke-width="2"/><path d="M9 17h4v4H9zM18 17h4v4h-4z" fill="currentColor"/></svg></div><div class="meta-text"><label>Certificate No.</label><strong>__NUMBER__</strong></div></div>',
 '<div class="meta-cell"><div class="meta-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="2.5"/><path d="M16 8v9l6 4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></div><div class="meta-text"><label>Date Issued</label><strong>__DATE__</strong></div></div>',
 '<div class="meta-cell"><div class="meta-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" stroke="currentColor" stroke-width="2.5"/><path d="m9 16 5 5 9-10" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="meta-text"><label>Certificate Status</label><strong>__STATUS__</strong></div></div></footer>',
 '<div class="qr-error" id="qrError" hidden></div></main></div>',
-'<script>(function(){var url=__VERIFY_JSON__;var button=document.getElementById("printCertificate");var canvas=document.getElementById("certificateQr");var error=document.getElementById("qrError");function fail(message){button.disabled=true;button.textContent="Verification code unavailable";error.hidden=false;error.textContent=message;}function prepare(){if(!window.QRCode||typeof window.QRCode.toCanvas!=="function"){fail("The QR generator could not load. Connect to the internet and reopen this certificate; no unverified QR code will be printed.");return;}window.QRCode.toCanvas(canvas,url,{width:240,margin:1,errorCorrectionLevel:"H",color:{dark:"#32104f",light:"#ffffff"}},function(err){if(err){fail("The verification QR code could not be generated. Reopen the certificate and try again.");return;}button.disabled=false;button.textContent="Print / Save as PDF";});}window.addEventListener("load",prepare,{once:true});button.addEventListener("click",async function(){if(button.disabled)return;if(document.fonts&&document.fonts.ready)await document.fonts.ready;window.print();});})();<\/script>',
+'<script>(function(){var url=__VERIFY_JSON__;var qrScriptUrl=__QR_SCRIPT_JSON__;var button=document.getElementById("printCertificate");var qrHost=document.getElementById("certificateQr");var error=document.getElementById("qrError");var ready=false;var libraryPromise=null;function fail(message){ready=false;button.disabled=false;button.textContent="Retry QR code";error.hidden=false;error.textContent=message;}function loadLibrary(){if(typeof window.QRCode==="function")return Promise.resolve();if(!libraryPromise){libraryPromise=new Promise(function(resolve,reject){var script=document.createElement("script");script.src=qrScriptUrl;script.async=true;script.onload=function(){if(typeof window.QRCode==="function")resolve();else{libraryPromise=null;reject(new Error("QR library loaded without its generator."));}};script.onerror=function(){script.remove();libraryPromise=null;reject(new Error("The locally hosted QR generator could not be loaded."));};document.head.appendChild(script);});}return libraryPromise;}async function prepare(){ready=false;button.disabled=true;button.textContent="Preparing verification code…";error.hidden=true;qrHost.innerHTML="";try{await loadLibrary();new window.QRCode(qrHost,{text:url,width:240,height:240,colorDark:"#32104f",colorLight:"#ffffff",correctLevel:window.QRCode.CorrectLevel.H});await new Promise(function(resolve){window.setTimeout(resolve,60);});var drawing=qrHost.querySelector("canvas,img,table");if(!drawing)throw new Error("The QR generator did not produce a scannable image.");ready=true;button.disabled=false;button.textContent="Print / Save as PDF";}catch(err){console.error("DCDS certificate QR generation failed:",err);fail("The QR code could not be prepared. Check your connection, then tap Retry QR code. The certificate will not print without a real verification code.");}}window.addEventListener("load",prepare,{once:true});button.addEventListener("click",async function(){if(!ready){prepare();return;}button.disabled=true;button.textContent="Opening print options…";if(document.fonts&&document.fonts.ready)await document.fonts.ready;window.print();button.disabled=false;button.textContent="Print / Save as PDF";});})();<\/script>',
 '</body></html>'
     ].join("");
     html = html
@@ -118,7 +118,8 @@
       .replace("__DATE__", data.date)
       .replace("__STATUS__", data.status)
       .replace("__VERIFY_URL__", data.verifyUrl)
-      .replace("__VERIFY_JSON__", data.verifyJson);
+      .replace("__VERIFY_JSON__", data.verifyJson)
+      .replace("__QR_SCRIPT_JSON__", data.qrScriptJson);
     popup.document.open();
     popup.document.write(html);
     popup.document.close();
