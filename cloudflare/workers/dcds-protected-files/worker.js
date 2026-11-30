@@ -11,8 +11,16 @@ const MIME_EXTENSIONS = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
-  "application/pdf": "pdf"
+  "application/pdf": "pdf",
+  "video/mp4": "mp4",
+  "video/webm": "webm",
+  "application/zip": "zip",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx"
 };
+const MAX_ASSIGNMENT_BYTES = 50 * 1024 * 1024;
+const MAX_COURSE_RESOURCE_BYTES = 50 * 1024 * 1024;
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -23,9 +31,12 @@ function json(body, status = 200) {
 
 function validKey(key) {
   if (typeof key !== "string") return false;
-  const community = /^[0-9a-f-]{36}\/r2-(avatar|project|credential)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|pdf)$/i;
-  const receipt = /^[0-9a-f-]{36}\/r2-receipt\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|pdf)$/i;
-  return community.test(key) || receipt.test(key);
+  const uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+  const community = new RegExp("^" + uuid + "/r2-(avatar|project|credential)/" + uuid + "\\.(jpg|png|webp|pdf)$", "i");
+  const receipt = new RegExp("^" + uuid + "/r2-receipt/" + uuid + "\\.(jpg|png|webp|pdf)$", "i");
+  const assignment = new RegExp("^" + uuid + "/r2-assignment/" + uuid + "/" + uuid + "\\.(jpg|png|webp|pdf|mp4|webm|zip)$", "i");
+  const course = new RegExp("^r2-course/" + uuid + "/" + uuid + "\\.(jpg|png|webp|pdf|mp4|webm|zip|docx|xlsx|pptx)$", "i");
+  return community.test(key) || receipt.test(key) || assignment.test(key) || course.test(key);
 }
 
 async function verifyUser(request, env) {
@@ -85,6 +96,55 @@ async function activeCommunityAccess(auth) {
     if (!response.ok) return false;
     const rows = await response.json();
     return Array.isArray(rows) && rows.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+
+async function canReadPrivateFile(auth, key) {
+  const parts = key.split("/");
+  if (parts[0] === "r2-course") {
+    return (await isAdmin(auth)) ||
+      rowVisible(auth, "course_materials", "google_drive_url", key);
+  }
+  if (parts[1] === "r2-assignment") {
+    if (parts[0] !== auth.user.id && !(await isAdmin(auth))) return false;
+    return rowVisible(auth, "assignment_submissions", "submission_url", key);
+  }
+  return canReadCommunityFile(auth, key);
+}
+
+async function assignmentUploadAllowed(auth, assignmentId) {
+  try {
+    const assignmentUrl = new URL(SUPABASE_URL + "/rest/v1/assignments");
+    assignmentUrl.searchParams.set("select", "id,course_id,due_at,allow_late_submissions");
+    assignmentUrl.searchParams.set("id", "eq." + assignmentId);
+    assignmentUrl.searchParams.set("status", "eq.published");
+    assignmentUrl.searchParams.set("limit", "1");
+    const assignmentResponse = await fetch(assignmentUrl, {
+      headers: { apikey: auth.apiKey, Authorization: auth.authorization }
+    });
+    if (!assignmentResponse.ok) return false;
+    const assignments = await assignmentResponse.json();
+    const assignment = Array.isArray(assignments) ? assignments[0] : null;
+    if (!assignment) return false;
+
+    if (assignment.due_at && new Date(assignment.due_at).getTime() < Date.now() && assignment.allow_late_submissions !== true) {
+      return false;
+    }
+
+    const enrollmentUrl = new URL(SUPABASE_URL + "/rest/v1/enrollments");
+    enrollmentUrl.searchParams.set("select", "id");
+    enrollmentUrl.searchParams.set("user_id", "eq." + auth.user.id);
+    enrollmentUrl.searchParams.set("course_id", "eq." + assignment.course_id);
+    enrollmentUrl.searchParams.set("limit", "1");
+    const enrollmentResponse = await fetch(enrollmentUrl, {
+      headers: { apikey: auth.apiKey, Authorization: auth.authorization }
+    });
+    if (!enrollmentResponse.ok) return false;
+    const enrollments = await enrollmentResponse.json();
+    return Array.isArray(enrollments) && enrollments.length > 0;
   } catch {
     return false;
   }
@@ -155,23 +215,80 @@ function matchesSignature(bytes, mime) {
   if (mime === "image/png") return bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
   if (mime === "image/webp") return bytes.length >= 12 && String.fromCharCode(...bytes.slice(0,4)) === "RIFF" && String.fromCharCode(...bytes.slice(8,12)) === "WEBP";
   if (mime === "application/pdf") return bytes.length >= 5 && String.fromCharCode(...bytes.slice(0,5)) === "%PDF-";
+  if (mime === "video/mp4") return bytes.length >= 8 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp";
+  if (mime === "video/webm") return bytes.length >= 4 && bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3;
+  if (mime === "application/zip" || mime.startsWith("application/vnd.openxmlformats-officedocument.")) {
+    return bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04;
+  }
   return false;
+}
+
+async function readPrefixAndRebuild(body, mime) {
+  const reader = body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (total < 16) {
+      const item = await reader.read();
+      if (item.done) break;
+      chunks.push(item.value);
+      total += item.value.byteLength;
+    }
+    const prefix = new Uint8Array(Math.min(total, 16));
+    let offset = 0;
+    for (const chunk of chunks) {
+      const take = Math.min(chunk.byteLength, prefix.length - offset);
+      if (take > 0) prefix.set(chunk.subarray(0, take), offset);
+      offset += take;
+      if (offset >= prefix.length) break;
+    }
+    if (!matchesSignature(prefix, mime)) {
+      await reader.cancel();
+      return { ok: false };
+    }
+    const rebuilt = new ReadableStream({
+      async pull(controller) {
+        if (chunks.length) {
+          controller.enqueue(chunks.shift());
+          return;
+        }
+        const item = await reader.read();
+        if (item.done) {
+          controller.close();
+          try { reader.releaseLock(); } catch {}
+        } else {
+          controller.enqueue(item.value);
+        }
+      },
+      async cancel(reason) {
+        await reader.cancel(reason);
+      }
+    });
+    return { ok: true, body: rebuilt };
+  } catch {
+    try { await reader.cancel(); } catch {}
+    return { ok: false };
+  }
 }
 
 function uploadPolicy(key, mime, size) {
   const parts = key.split("/");
-  const kind = parts[1] === "r2-receipt" ? "receipt" : parts[1];
+  const kind = parts[1] === "r2-receipt" ? "receipt" : parts[0] === "r2-course" ? "course" : parts[1];
   const limits = {
     "r2-avatar": 3 * 1024 * 1024,
     "r2-project": 5 * 1024 * 1024,
     "r2-credential": 8 * 1024 * 1024,
-    receipt: 8 * 1024 * 1024
+    receipt: 8 * 1024 * 1024,
+    "r2-assignment": MAX_ASSIGNMENT_BYTES,
+    course: MAX_COURSE_RESOURCE_BYTES
   };
   const allowed = {
     "r2-avatar": ["image/jpeg", "image/png", "image/webp"],
     "r2-project": ["image/jpeg", "image/png", "image/webp"],
     "r2-credential": ["application/pdf", "image/jpeg", "image/png"],
-    receipt: ["application/pdf", "image/jpeg", "image/png", "image/webp"]
+    receipt: ["application/pdf", "image/jpeg", "image/png", "image/webp"],
+    "r2-assignment": ["application/pdf", "image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "application/zip"],
+    course: ["application/pdf", "image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "application/zip", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation"]
   };
   if (!limits[kind] || !allowed[kind] || !allowed[kind].includes(mime)) return { ok: false, error: "This file type is not allowed for this DCDS private upload." };
   if (!Number.isSafeInteger(size) || size <= 0 || size > limits[kind]) return { ok: false, error: "The file exceeds the allowed size for this private upload." };
@@ -203,6 +320,11 @@ export default {
       const parts = key.split("/");
       if (policy.kind === "receipt") {
         if (!(await isAdmin(auth))) return json({ success: false, error: "Only authorized DCDS administrators can upload payment receipt evidence." }, 403);
+      } else if (policy.kind === "course") {
+        if (!(await isAdmin(auth))) return json({ success: false, error: "Only authorized DCDS administrators can upload course resources." }, 403);
+      } else if (policy.kind === "r2-assignment") {
+        if (parts[0] !== auth.user.id) return json({ success: false, error: "You can only upload files to your own private folder." }, 403);
+        if (!(await assignmentUploadAllowed(auth, parts[2]))) return json({ success: false, error: "You must be enrolled in this published assignment and within its submission window." }, 403);
       } else {
         if (parts[0] !== auth.user.id) return json({ success: false, error: "You can only upload files to your own private folder." }, 403);
         if (!(await activeCommunityAccess(auth))) return json({ success: false, error: "Active DCDS Community access is required for this upload." }, 403);
@@ -210,12 +332,16 @@ export default {
 
       if (!request.body) return json({ success: false, error: "The upload body is empty." }, 400);
       try {
-        const bytes = new Uint8Array(await request.arrayBuffer());
-        if (bytes.length !== size) return json({ success: false, error: "The received file size does not match the upload declaration." }, 400);
-        if (!matchesSignature(bytes, mime)) return json({ success: false, error: "The file contents do not match the selected file type." }, 415);
-        await env.PROTECTED_BUCKET.put(key, bytes, {
+        const inspected = await readPrefixAndRebuild(request.body, mime);
+        if (!inspected.ok) return json({ success: false, error: "The file contents do not match the selected file type." }, 415);
+        await env.PROTECTED_BUCKET.put(key, inspected.body, {
           httpMetadata: { contentType: mime, cacheControl: "private, no-store" },
-          customMetadata: { ownerId: String(auth.user.id), uploadedAt: new Date().toISOString(), source: "DCDS protected upload" }
+          customMetadata: {
+            ownerId: String(auth.user.id),
+            uploadedAt: new Date().toISOString(),
+            source: "DCDS protected upload",
+            fileSize: String(size)
+          }
         });
         const saved = await env.PROTECTED_BUCKET.head(key);
         if (!saved || saved.size !== size) return json({ success: false, error: "Private R2 upload verification failed." }, 502);
@@ -230,8 +356,9 @@ export default {
 
     if (request.method === "DELETE" && url.pathname === "/file") {
       const parts = key.split("/");
-      const kind = parts[1] === "r2-receipt" ? "receipt" : parts[1];
-      if (kind === "receipt") {
+      const kind = parts[1] === "r2-receipt" ? "receipt" :
+        parts[0] === "r2-course" ? "course" : parts[1];
+      if (kind === "receipt" || kind === "course") {
         if (!(await isAdmin(auth))) return json({ success: false, error: "Administrator access is required." }, 403);
       } else if (parts[0] !== auth.user.id && !(await isAdmin(auth))) {
         return json({ success: false, error: "You cannot delete another user's private file." }, 403);
@@ -246,11 +373,16 @@ export default {
 
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname === "/file") {
       const parts = key.split("/");
-      const kind = parts[1] === "r2-receipt" ? "receipt" : parts[1];
+      const kind = parts[1] === "r2-receipt" ? "receipt" :
+        parts[0] === "r2-course" ? "course" : parts[1];
       let allowed = false;
 
       if (kind === "receipt") {
         allowed = await isAdmin(auth);
+      } else if (kind === "course") {
+        allowed = await isAdmin(auth) || await rowVisible(auth, "course_materials", "google_drive_url", key);
+      } else if (kind === "r2-assignment") {
+        allowed = await canReadPrivateFile(auth, key);
       } else {
         allowed = await canReadCommunityFile(auth, key);
       }
