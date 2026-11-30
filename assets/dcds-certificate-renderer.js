@@ -35,16 +35,11 @@
       verifyJson: JSON.stringify(verifyUrl),
       qrScriptJson: JSON.stringify(new URL("./assets/dcds-qr-generator.min.js?v=20261130-1", window.location.href).href)
     };
-    var popup = window.open("", "_blank", "width=1500,height=1000");
-    if (!popup) {
-      window.alert("Please allow pop-ups for this site so you can open and print your certificate.");
-      return;
-    }
     var html = [
 '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
 '<title>DCDS Certificate — '+data.number+'</title>',
 '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>',
-'<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">',
+'<link href="https://fonts.googleapis.com/css2?family=Allura&family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">',
 '<style>',
 ':root{--deep:#2b084d;--purple:#7628d8;--muted:#62586e}',
 '*{box-sizing:border-box}',
@@ -74,7 +69,7 @@
 '.course-title{display:flex;align-items:center;justify-content:center;width:43%;min-height:7.15cqw;margin:.4cqw auto .8cqw;padding:.5cqw 2cqw;border-radius:999px;background:linear-gradient(105deg,#6d11a4,#8418bb 52%,#7020a6);color:#fff;font:700 3.55cqw/1.12 Playfair Display,Georgia,serif;box-shadow:0 4px 14px rgba(87,14,130,.10);overflow-wrap:anywhere}',
 '.description{max-width:78%;margin:0 auto;color:#5f566b;font-size:1.72cqw;line-height:1.35}',
 '.signatures{position:absolute;z-index:1;left:18%;width:64%;top:68.1%;display:grid;grid-template-columns:1fr 1fr;gap:10%;text-align:center}',
-'.signer{min-width:0}.signer-line{width:84%;height:2.65cqw;margin:0 auto .55cqw;border-bottom:1px solid #6d3a91}',
+'.signer{min-width:0}.signature-mark{position:relative;width:84%;height:4.6cqw;margin:0 auto .12cqw;color:#32104f;font-family:Allura,cursive;line-height:1}.founder-mark .sig-lucky{position:absolute;left:27%;top:1.05cqw;font-size:4.35cqw;transform:rotate(-8deg);white-space:nowrap}.founder-mark .sig-chuks{position:absolute;left:45%;top:-.52cqw;font-size:3.55cqw;transform:rotate(-10deg);white-space:nowrap}.dcds-mark span{position:absolute;left:27%;top:.28cqw;font:italic 700 3.9cqw/1 Allura,cursive;letter-spacing:.04em;transform:rotate(-7deg)}.dcds-mark i{position:absolute;left:17%;top:2.25cqw;width:68%;border-top:1.35px solid #32104f;transform:rotate(-17deg)}.signer-line{width:84%;height:1px;margin:0 auto .55cqw;border-bottom:1px solid #6d3a91}',
 '.signer strong{display:block;color:#3b155b;font:800 1.6cqw/1.2 DM Sans,Arial,sans-serif}.signer span{display:block;margin-top:.22cqw;color:#4f465c;font-size:1.33cqw;line-height:1.25}',
 '.academy-ribbon{position:absolute;z-index:3;top:0;right:4.75%;width:13.15%;height:46.7%;display:flex;align-items:flex-start;justify-content:center;padding-top:10.5%;color:#fff;text-align:center;background:linear-gradient(150deg,#9325c0 0%,#7312a8 52%,#4e087f 100%);clip-path:polygon(0 0,100% 0,100% 82%,51% 100%,0 83%)}',
 '.academy-ribbon:before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,rgba(255,255,255,.08),transparent 42%,rgba(25,0,46,.12))}',
@@ -101,7 +96,7 @@
 '<section class="title-block"><h1>Certificate of Completion</h1><div class="title-rule"></div></section>',
 '<p class="intro">This is to certify that</p>',
 '<section class="recipient"><h2 class="student-name">__STUDENT__</h2><p class="completion-line">has successfully completed the learning requirements for</p><div class="course-title">__COURSE__</div><p class="description">and has demonstrated the knowledge, practical skills and creativity required to excel in this course.</p></section>',
-'<section class="signatures" aria-label="Certificate authorisation"><div class="signer"><div class="signer-line"></div><strong>Jeremiah Chuks Godspower</strong><span>Founder &amp; Chief Executive</span></div><div class="signer"><div class="signer-line"></div><strong>Course Instructor</strong><span>DCDS Academy</span></div></section>',
+'<section class="signatures" aria-label="Certificate authorisation"><div class="signer"><div class="signature-mark founder-mark" aria-label="Stylised founder signature"><span class="sig-lucky">Lucky</span><span class="sig-chuks">Chuks</span></div><div class="signer-line"></div><strong>Jeremiah Chuks Godspower</strong><span>Founder &amp; Chief Executive</span></div><div class="signer"><div class="signature-mark dcds-mark" aria-label="Stylised DCDS instructor signature"><span>DCDS</span><i aria-hidden="true"></i></div><div class="signer-line"></div><strong>Course Instructor</strong><span>DCDS Academy</span></div></section>',
 '<aside class="academy-ribbon" aria-label="DCDS Academy"><div class="academy-inner"><div class="academy-cap"><svg viewBox="0 0 150 120" role="img" aria-label="Graduation cap" fill="none"><path d="M5 35 75 4l70 31-70 31L5 35Z" fill="#fff"/><path d="M35 53v34c25 17 55 17 80 0V53L75 72 35 53Z" fill="#fff"/><path d="M143 39v43" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="143" cy="87" r="7" fill="#fff"/></svg></div><div class="academy-name">DCDS</div><div class="academy-label">ACADEMY</div><div class="academy-stars">★ ★ ★</div></div></aside>',
 '<footer class="footer-strip"><div class="qr-cell"><div class="qr-frame"><div id="certificateQr" role="img" aria-label="Unique certificate verification QR code"></div></div><div class="qr-copy"><strong>Verify Certificate</strong><span>Scan the QR code or visit our portal to confirm.</span><a href="__VERIFY_URL__" target="_blank" rel="noopener">Open verification portal</a></div></div>',
 '<div class="meta-cell"><div class="meta-icon" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><rect x="3" y="6" width="26" height="22" rx="3" stroke="currentColor" stroke-width="2"/><path d="M10 3v6M22 3v6M3 12h26" stroke="currentColor" stroke-width="2"/><path d="M9 17h4v4H9zM18 17h4v4h-4z" fill="currentColor"/></svg></div><div class="meta-text"><label>Certificate No.</label><strong>__NUMBER__</strong></div></div>',
@@ -120,9 +115,277 @@
       .replace("__VERIFY_URL__", data.verifyUrl)
       .replace("__VERIFY_JSON__", data.verifyJson)
       .replace("__QR_SCRIPT_JSON__", data.qrScriptJson);
-    popup.document.open();
-    popup.document.write(html);
-    popup.document.close();
+    openCertificateViewer(html, data.number);
+  }
+
+  function openCertificateViewer(html, certificateNumber) {
+    var old = document.getElementById("dcds-certificate-viewer");
+    if (old) old.remove();
+    if (!document.getElementById("dcds-certificate-viewer-styles")) {
+      var style = document.createElement("style");
+      style.id = "dcds-certificate-viewer-styles";
+      style.textContent = [
+        "#dcds-certificate-viewer{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;gap:10px;padding:12px;background:rgba(22,7,39,.97);color:#fff;font-family:'DM Sans',Arial,sans-serif}",
+        "#dcds-certificate-viewer *{box-sizing:border-box}",
+        "#dcds-certificate-viewer .viewer-toolbar{width:min(1536px,100%);margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}",
+        "#dcds-certificate-viewer .viewer-brand{font-size:12px;font-weight:800;letter-spacing:.08em;color:#f3eaff}",
+        "#dcds-certificate-viewer .viewer-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+        "#dcds-certificate-viewer button{font:800 12px 'DM Sans',Arial,sans-serif;cursor:pointer}",
+        "#dcds-certificate-viewer .download-wrap{position:relative}",
+        "#dcds-certificate-viewer .download-trigger{min-height:42px;padding:0 16px;border:1px solid #b88ae0;border-radius:12px;background:linear-gradient(110deg,#9635d6,#50107d);color:#fff;box-shadow:0 7px 18px #0002}",
+        "#dcds-certificate-viewer .close-trigger{width:42px;height:42px;border:1px solid #62427d;border-radius:12px;background:#2d1743;color:#fff;font-size:23px;line-height:1}",
+        "#dcds-certificate-viewer .download-menu{position:absolute;z-index:5;top:calc(100% + 8px);right:0;width:210px;padding:7px;border:1px solid #e1d1f1;border-radius:14px;background:#fff;box-shadow:0 18px 42px #0004}",
+        "#dcds-certificate-viewer .download-menu[hidden]{display:none!important}",
+        "#dcds-certificate-viewer .format-option{display:flex;width:100%;align-items:center;justify-content:space-between;min-height:42px;padding:0 12px;border:0;border-radius:9px;background:#fff;color:#351052;text-align:left}",
+        "#dcds-certificate-viewer .format-option:hover{background:#f3e9fb}",
+        "#dcds-certificate-viewer .format-option small{font-size:10px;font-weight:600;color:#8b789c}",
+        "#dcds-certificate-viewer .viewer-status{max-width:48vw;color:#dfccef;font-size:11px;line-height:1.4;text-align:right}",
+        "#dcds-certificate-viewer .viewer-frame-wrap{width:min(1536px,100%);min-height:0;flex:1;margin:0 auto;overflow:hidden;border:1px solid #51336a;border-radius:16px;background:#f6effb}",
+        "#dcds-certificate-viewer iframe{display:block;width:100%;height:100%;min-height:300px;border:0;background:#f6effb}",
+        "@media(max-width:560px){#dcds-certificate-viewer{padding:8px;gap:8px}#dcds-certificate-viewer .viewer-brand{display:none}#dcds-certificate-viewer .viewer-toolbar{justify-content:flex-end}#dcds-certificate-viewer .viewer-status{max-width:100%;width:100%;order:3;text-align:left}#dcds-certificate-viewer .viewer-frame-wrap{border-radius:10px}#dcds-certificate-viewer .download-trigger{min-height:40px}#dcds-certificate-viewer .close-trigger{width:40px;height:40px}}"
+      ].join("\n");
+      document.head.appendChild(style);
+    }
+
+    var overlay = document.createElement("div");
+    overlay.id = "dcds-certificate-viewer";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", "DCDS certificate preview and downloads");
+    overlay.innerHTML = [
+      '<div class="viewer-toolbar">',
+      '<div class="viewer-brand">DCDS ACADEMY · CERTIFICATE PREVIEW</div>',
+      '<div class="viewer-actions">',
+      '<span class="viewer-status" id="dcds-certificate-status">Preparing your verified certificate…</span>',
+      '<div class="download-wrap">',
+      '<button type="button" class="download-trigger" id="dcds-download-trigger" aria-haspopup="true" aria-expanded="false">Download Certificate ▾</button>',
+      '<div class="download-menu" id="dcds-download-menu" role="menu" hidden>',
+      '<button type="button" class="format-option" data-format="pdf" role="menuitem"><span>Download PDF</span><small>Landscape document</small></button>',
+      '<button type="button" class="format-option" data-format="svg" role="menuitem"><span>Download SVG</span><small>Scalable artwork</small></button>',
+      '<button type="button" class="format-option" data-format="png" role="menuitem"><span>Download PNG</span><small>High-resolution image</small></button>',
+      '<button type="button" class="format-option" data-format="jpg" role="menuitem"><span>Download JPG</span><small>High-quality image</small></button>',
+      '<button type="button" class="format-option" data-format="webp" role="menuitem"><span>Download WebP</span><small>Smaller image file</small></button>',
+      '</div></div>',
+      '<button type="button" class="close-trigger" id="dcds-certificate-close" aria-label="Close certificate preview">×</button>',
+      '</div></div>',
+      '<div class="viewer-frame-wrap"><iframe id="dcds-certificate-frame" title="DCDS Academy Certificate Preview"></iframe></div>'
+    ].join("");
+
+    var previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.body.appendChild(overlay);
+
+    var frame = overlay.querySelector("#dcds-certificate-frame");
+    var trigger = overlay.querySelector("#dcds-download-trigger");
+    var menu = overlay.querySelector("#dcds-download-menu");
+    var status = overlay.querySelector("#dcds-certificate-status");
+    var baseTag = '<base href="' + esc(window.location.href) + '">';
+    var hiddenToolbar = '<style>.toolbar{display:none!important}body{padding:4px!important}.stage{width:100%!important;max-width:none!important;margin:4px auto!important}.certificate{width:100%!important}</style>';
+    var srcdoc = html.replace("</head>", baseTag + hiddenToolbar + "</head>");
+
+    function closeViewer() {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = previousOverflow;
+      overlay.remove();
+    }
+    function onKeyDown(event) {
+      if (event.key === "Escape") closeViewer();
+    }
+    overlay.querySelector("#dcds-certificate-close").addEventListener("click", closeViewer);
+    document.addEventListener("keydown", onKeyDown);
+    overlay.addEventListener("click", function(event) {
+      if (event.target === overlay) closeViewer();
+    });
+    trigger.addEventListener("click", function() {
+      var opening = menu.hidden;
+      menu.hidden = !opening;
+      trigger.setAttribute("aria-expanded", opening ? "true" : "false");
+    });
+    document.addEventListener("click", function closeMenu(event) {
+      if (!overlay.isConnected) {
+        document.removeEventListener("click", closeMenu);
+        return;
+      }
+      if (!event.target.closest("#dcds-certificate-viewer .download-wrap")) {
+        menu.hidden = true;
+        trigger.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    function waitForQr() {
+      return new Promise(function(resolve, reject) {
+        var started = Date.now();
+        function check() {
+          if (!overlay.isConnected) { reject(new Error("Certificate preview was closed.")); return; }
+          var child = frame.contentDocument;
+          var button = child && child.getElementById("printCertificate");
+          if (button && !button.disabled && button.textContent.trim() === "Print / Save as PDF") {
+            resolve(child);
+            return;
+          }
+          if (button && button.textContent.trim() === "Retry QR code") {
+            reject(new Error("The QR code could not be prepared. Reopen the certificate and retry."));
+            return;
+          }
+          if (Date.now() - started > 18000) {
+            reject(new Error("The certificate is taking too long to prepare. Please close it and open it again."));
+            return;
+          }
+          window.setTimeout(check, 120);
+        }
+        check();
+      });
+    }
+
+    function makeCertificateSvg(child) {
+      var certificate = child.querySelector(".certificate");
+      if (!certificate) throw new Error("The certificate artwork could not be found.");
+      var clone = certificate.cloneNode(true);
+      var sourceQr = child.getElementById("certificateQr");
+      var clonedQr = clone.querySelector("#certificateQr");
+      var qrCanvas = sourceQr && sourceQr.querySelector("canvas");
+      var qrImage = sourceQr && sourceQr.querySelector("img");
+      if (qrCanvas && qrCanvas.width && qrCanvas.height) {
+        var img = child.createElement("img");
+        img.setAttribute("src", qrCanvas.toDataURL("image/png"));
+        img.setAttribute("alt", "Certificate verification QR code");
+        clonedQr.replaceChildren(img);
+      } else if (qrImage && qrImage.src) {
+        var imageClone = child.createElement("img");
+        imageClone.setAttribute("src", qrImage.src);
+        imageClone.setAttribute("alt", "Certificate verification QR code");
+        clonedQr.replaceChildren(imageClone);
+      } else {
+        throw new Error("The scannable verification QR code is not ready.");
+      }
+      var styleText = Array.from(child.querySelectorAll("style")).map(function(node) {
+        return node.textContent || "";
+      }).join("\n");
+      var fontImport = "@import url('https://fonts.googleapis.com/css2?family=Allura&family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap');";
+      var exportOverrides = ".certificate{width:1536px!important;height:1024px!important;aspect-ratio:auto!important;max-width:none!important}.qr-frame img{display:block;width:100%;height:100%;object-fit:contain}.qr-error{display:none!important}";
+      var serialized = new XMLSerializer().serializeToString(clone);
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xhtml="http://www.w3.org/1999/xhtml" width="1536" height="1024" viewBox="0 0 1536 1024">' +
+        '<foreignObject x="0" y="0" width="1536" height="1024">' +
+        '<div xmlns="http://www.w3.org/1999/xhtml" style="width:1536px;height:1024px;overflow:hidden">' +
+        '<style><![CDATA[' + fontImport + "\n" + styleText + "\n" + exportOverrides + ']]></style>' +
+        serialized +
+        '</div></foreignObject></svg>';
+      return svg;
+    }
+
+    function svgToCanvas(svgText) {
+      return new Promise(function(resolve, reject) {
+        var blob = new Blob([svgText], {type:"image/svg+xml;charset=utf-8"});
+        var objectUrl = URL.createObjectURL(blob);
+        var image = new Image();
+        image.onload = function() {
+          var canvas = document.createElement("canvas");
+          canvas.width = 3072;
+          canvas.height = 2048;
+          var context = canvas.getContext("2d");
+          if (!context) { URL.revokeObjectURL(objectUrl); reject(new Error("Image export is not available in this browser.")); return; }
+          context.fillStyle = "#ffffff";
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          URL.revokeObjectURL(objectUrl);
+          resolve(canvas);
+        };
+        image.onerror = function() {
+          URL.revokeObjectURL(objectUrl);
+          reject(new Error("This browser could not render the SVG export. Try SVG or PDF directly."));
+        };
+        image.src = objectUrl;
+      });
+    }
+
+    function pdfFromJpeg(dataUrl, width, height) {
+      var base64 = dataUrl.split(",")[1];
+      var binary = atob(base64);
+      var jpeg = new Uint8Array(binary.length);
+      for (var i = 0; i < binary.length; i++) jpeg[i] = binary.charCodeAt(i);
+      var encoder = new TextEncoder();
+      var chunks = [];
+      var length = 0;
+      function pushBytes(bytes) { chunks.push(bytes); length += bytes.length; }
+      function pushText(value) { pushBytes(encoder.encode(value)); }
+      var offsets = [0];
+      pushText("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
+      function startObject(number) { offsets[number] = length; pushText(number + " 0 obj\n"); }
+      function endObject() { pushText("\nendobj\n"); }
+      startObject(1); pushText("<< /Type /Catalog /Pages 2 0 R >>"); endObject();
+      startObject(2); pushText("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"); endObject();
+      startObject(3); pushText("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 900 600] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>"); endObject();
+      startObject(4);
+      pushText("<< /Type /XObject /Subtype /Image /Width " + width + " /Height " + height + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpeg.length + " >>\nstream\n");
+      pushBytes(jpeg);
+      pushText("\nendstream");
+      endObject();
+      var stream = "q\n900 0 0 600 0 0 cm\n/Im0 Do\nQ";
+      startObject(5); pushText("<< /Length " + encoder.encode(stream).length + " >>\nstream\n" + stream + "\nendstream"); endObject();
+      var xrefOffset = length;
+      pushText("xref\n0 6\n0000000000 65535 f \n");
+      for (var objectNumber = 1; objectNumber <= 5; objectNumber++) {
+        pushText(String(offsets[objectNumber]).padStart(10, "0") + " 00000 n \n");
+      }
+      pushText("trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n" + xrefOffset + "\n%%EOF");
+      return new Blob(chunks, {type:"application/pdf"});
+    }
+
+    function saveBlob(blob, extension) {
+      var safeNumber = String(certificateNumber || "certificate").replace(/[^a-zA-Z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+      var anchor = document.createElement("a");
+      var url = URL.createObjectURL(blob);
+      anchor.href = url;
+      anchor.download = "DCDS-Certificate-" + (safeNumber || "certificate") + "." + extension;
+      anchor.style.display = "none";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(function() { URL.revokeObjectURL(url); }, 30000);
+    }
+
+    async function exportFormat(format, button) {
+      menu.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+      button.disabled = true;
+      status.textContent = "Preparing " + format.toUpperCase() + "…";
+      try {
+        var child = await waitForQr();
+        if (child.fonts && child.fonts.ready) await child.fonts.ready;
+        var svgText = makeCertificateSvg(child);
+        if (format === "svg") {
+          saveBlob(new Blob([svgText], {type:"image/svg+xml;charset=utf-8"}), "svg");
+        } else {
+          var canvas = await svgToCanvas(svgText);
+          if (format === "pdf") {
+            var jpeg = canvas.toDataURL("image/jpeg", 0.97);
+            saveBlob(pdfFromJpeg(jpeg, canvas.width, canvas.height), "pdf");
+          } else {
+            var mime = format === "jpg" ? "image/jpeg" : format === "webp" ? "image/webp" : "image/png";
+            var extension = format === "jpg" ? "jpg" : format;
+            var quality = format === "png" ? undefined : 0.96;
+            var dataUrl = canvas.toDataURL(mime, quality);
+            var response = await fetch(dataUrl);
+            saveBlob(await response.blob(), extension);
+          }
+        }
+        status.textContent = "Your " + format.toUpperCase() + " certificate has been downloaded.";
+      } catch (error) {
+        console.error("DCDS certificate export failed:", error);
+        status.textContent = error && error.message ? error.message : "The export could not be completed. Please try again.";
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    menu.querySelectorAll("[data-format]").forEach(function(button) {
+      button.addEventListener("click", function() {
+        exportFormat(button.dataset.format, button);
+      });
+    });
+
+    frame.srcdoc = srcdoc;
+    status.textContent = "Loading your certificate and unique QR verification code…";
   }
   window.DCDSCertificateRenderer = { open: open };
 })(window);
