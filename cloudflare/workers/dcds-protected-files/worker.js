@@ -24,7 +24,7 @@ function json(body, status = 200) {
 function validKey(key) {
   if (typeof key !== "string") return false;
   const community = /^[0-9a-f-]{36}\/r2-(avatar|project|credential)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|pdf)$/i;
-  const receipt = /^[0-9a-f-]{36}\\/r2-receipt\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png|webp|pdf)$/i;
+  const receipt = /^[0-9a-f-]{36}\/r2-receipt\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|pdf)$/i;
   return community.test(key) || receipt.test(key);
 }
 
