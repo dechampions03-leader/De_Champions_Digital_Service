@@ -72,7 +72,7 @@ Cloudflare configuration:
 
 Live checks:
 
-1. Verify the frontend's protected prompt request.
+1. Open `/health`; it should report `status: online`, `publishableKeyConfigured: true`, `promptCount: 60000` and `pageSize: 16`.
 2. Confirm the generator reports 60,000 combinations and 16 items per page.
 3. Verify an enrolled verified student can browse/search/filter the library.
 4. Verify a verified but non-enrolled user receives 403.
