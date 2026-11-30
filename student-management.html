@@ -2424,6 +2424,18 @@ async function dcdsShowcaseDeleteFromR2(objectKey, accessToken) {
   }
   return result;
 }
+async function dcdsShowcaseAdminMediaUrl(path) {
+  if (!String(path || "").startsWith("r2/")) return dcdsShowcasePublicUrl(path);
+  const {data:{session},error} = await db.auth.getSession();
+  if (error) throw error;
+  if (!session?.access_token) throw new Error("Your administrator session has expired.");
+  const response = await fetch(
+    DCDS_PUBLIC_MEDIA_WORKER + "/admin/media?key=" + encodeURIComponent(path),
+    { headers: { "Authorization": "Bearer " + session.access_token } }
+  );
+  if (!response.ok) throw new Error("Cloudflare could not prepare this private draft preview.");
+  return URL.createObjectURL(await response.blob());
+}
 function dcdsShowcaseSlotParts(slotId) {
   const match=String(slotId||"").match(/^(.+)-(\d{2})$/);
   if(!match)return null;
@@ -2447,16 +2459,29 @@ function dcdsShowcaseRenderSlot(card,row) {
 
   if(row?.media_path){
     const preview=document.createElement("div");preview.className="dcds-admin-showcase-slot-preview";
-    const url=dcdsShowcasePublicUrl(row.media_path);
-    const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener";
+    const link=document.createElement("a");link.target="_blank";link.rel="noopener";
+    let mediaElement;
     if(row.media_type==="video"){
-      const video=document.createElement("video");video.src=url;video.muted=true;video.playsInline=true;video.preload="metadata";link.append(video);
+      mediaElement=document.createElement("video");mediaElement.muted=true;mediaElement.playsInline=true;mediaElement.preload="metadata";link.append(mediaElement);
     }else{
-      const img=document.createElement("img");img.src=url;img.alt=row.title||"Showcase project preview";img.loading="lazy";link.append(img);
+      mediaElement=document.createElement("img");mediaElement.alt=row.title||"Showcase project preview";mediaElement.loading="lazy";link.append(mediaElement);
     }
     preview.append(link);card.insertBefore(preview,title);
-    const mediaLink=document.createElement("a");mediaLink.className="dcds-admin-showcase-item-link";mediaLink.href=url;mediaLink.target="_blank";mediaLink.rel="noopener";mediaLink.textContent="Open uploaded media ↗";
+    const mediaLink=document.createElement("a");mediaLink.className="dcds-admin-showcase-item-link";mediaLink.target="_blank";mediaLink.rel="noopener";mediaLink.textContent=row.is_published?"Open uploaded media ↗":"Open private draft preview ↗";
     status.insertAdjacentElement("afterend",mediaLink);
+    const isR2=String(row.media_path).startsWith("r2/");
+    if(isR2){
+      mediaElement.alt=mediaElement.alt||"Private DCDS draft media preview";
+      dcdsShowcaseAdminMediaUrl(row.media_path).then(url=>{
+        link.href=url;mediaElement.src=url;mediaLink.href=url;
+      }).catch(error=>{
+        preview.textContent="Private preview unavailable. "+(error?.message||"Please refresh and try again.");
+        mediaLink.hidden=true;
+      });
+    }else{
+      const url=dcdsShowcasePublicUrl(row.media_path);
+      link.href=url;mediaElement.src=url;mediaLink.href=url;
+    }
   }
 
   const details=document.createElement("details");details.className="dcds-admin-showcase-editor";
