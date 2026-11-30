@@ -537,7 +537,7 @@ document.addEventListener("click",async event=>{
   if(button.dataset.submissions){
     const id=button.dataset.submissions,box=$("subs-"+id);box.textContent="Loading submissions…";
     const [submissions,assignment]=await Promise.all([
-      db.from("assignment_submissions").select("id,user_id,submission_text,submission_url,submitted_at,status,score,feedback").eq("assignment_id",id).order("submitted_at",{ascending:false}),
+      db.from("assignment_submissions").select("id,user_id,submission_text,submission_url,original_file_name,submitted_at,status,score,feedback").eq("assignment_id",id).order("submitted_at",{ascending:false}),
       db.from("assignments").select("max_score").eq("id",id).single()
     ]);
     if(submissions.error||assignment.error){box.textContent=(submissions.error||assignment.error).message;return;}
