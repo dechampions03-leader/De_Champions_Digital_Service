@@ -2493,7 +2493,7 @@ const DCDS_SHOWCASE_CATEGORIES = new Set(["graphic-design","video-editing","ai-v
 function dcdsShowcaseSlotParts(value) {
   // Admin slot IDs use the stable form <category-slug>-01 through -06.
   // Parse only the final two-digit suffix so category slugs may contain hyphens.
-  const match = /^(.+)-(\\d{2})$/.exec(String(value || "").trim());
+  const match = /^(.+)-(\d{2})$/.exec(String(value || "").trim());
   if (!match) return null;
   const category_slug = match[1];
   const slot_number = Number(match[2]);
