@@ -2428,14 +2428,56 @@ async function dcdsShowcaseVerifyAndFreeSupabaseMedia(button) {
       alert("No Supabase copies were deleted. None of the legacy files passed Cloudflare size-and-type verification.");
       return;
     }
-    const totalBytes=verified.reduce((sum,item)=>sum+item.size,0);
+    const checkSupabaseObject=async path=>{
+      try{
+        const publicUrl=new URL(dcdsShowcasePublicUrl(path));
+        publicUrl.searchParams.set("dcds-cleanup-check",Date.now()+"-"+Math.random().toString(36).slice(2));
+        const response=await fetch(publicUrl.toString(),{method:"HEAD",cache:"no-store"});
+        return response.status===404?"missing":response.ok?"present":"unknown";
+      }catch(error){
+        console.warn("Could not independently verify Supabase object state:",path,error);
+        return "unknown";
+      }
+    };
+    // First make sure the legacy duplicate still exists in Supabase. This avoids
+    // counting an earlier deletion as storage newly freed in this run.
+    const beforeChecks=await Promise.all(verified.map(async item=>({
+      ...item,
+      supabaseBefore:await checkSupabaseObject(item.path)
+    })));
+    const alreadyMissing=beforeChecks.filter(item=>item.supabaseBefore==="missing").length;
+    const uncertainBefore=beforeChecks.filter(item=>item.supabaseBefore==="unknown").length;
+    if(uncertainBefore){
+      alert("Cleanup stopped before deleting anything: Supabase could not independently verify "+uncertainBefore+" file(s). Please retry after refreshing the administrator page.");
+      return;
+    }
+    const toDelete=beforeChecks.filter(item=>item.supabaseBefore==="present");
+    if(!toDelete.length){
+      alert("All "+alreadyMissing+" verified duplicate copies are already absent from Supabase. No additional storage needs to be deleted.");
+      return;
+    }
+    const totalBytes=toDelete.reduce((sum,item)=>sum+item.size,0);
     const totalMiB=(totalBytes/1024/1024).toFixed(2);
-    const prompt="Cloudflare R2 verified "+verified.length+" of "+candidates.length+" legacy Showcase files by exact byte size and MIME type ("+totalMiB+" MiB).\n\nDelete only those verified duplicate copies from Supabase Storage?\n\nStudent records, Showcase database rows, and Cloudflare R2 copies will remain unchanged.";
+    const prompt="Cloudflare R2 verified "+verified.length+" of "+candidates.length+" legacy Showcase files by exact byte size and MIME type.\n\n"+toDelete.length+" duplicate file(s) ("+totalMiB+" MiB) are still present in Supabase. Delete only these verified copies?\n\nStudent records, Showcase database rows, and Cloudflare R2 copies will remain unchanged.";
     if(!confirm(prompt))return;
-    button.textContent="Freeing Supabase Storage…";
-    const {error:removeError}=await db.storage.from(DCDS_SHOWCASE_BUCKET).remove(verified.map(item=>item.path));
+    button.textContent="Deleting and verifying Supabase copies…";
+    const {data:removedData,error:removeError}=await db.storage.from(DCDS_SHOWCASE_BUCKET).remove(toDelete.map(item=>item.path));
     if(removeError)throw removeError;
-    alert("Supabase Showcase cleanup complete. Deleted "+verified.length+" verified duplicate file(s), freeing approximately "+totalMiB+" MiB."+(skipped?" "+skipped+" file(s) were skipped because verification did not match.":"")+" Cloudflare copies and all database records were kept.");
+    const confirmedRemoved=await Promise.all(toDelete.map(async item=>({
+      ...item,
+      supabaseAfter:await checkSupabaseObject(item.path)
+    })));
+    const stillPresent=confirmedRemoved.filter(item=>item.supabaseAfter==="present");
+    const uncertainAfter=confirmedRemoved.filter(item=>item.supabaseAfter==="unknown");
+    const returnedDeleteCount=Array.isArray(removedData)?removedData.length:0;
+    if(stillPresent.length||uncertainAfter.length){
+      const details=[];
+      if(stillPresent.length)details.push(stillPresent.length+" file(s) still return from Supabase Storage");
+      if(uncertainAfter.length)details.push(uncertainAfter.length+" file(s) could not be independently checked");
+      alert("Supabase has NOT been confirmed clear. The Storage API reported "+returnedDeleteCount+" deleted entr"+(returnedDeleteCount===1?"y":"ies")+", but "+details.join(" and ")+". No space-saving success will be reported. Please keep the Cloudflare copies; the database records were not changed.");
+      return;
+    }
+    alert("Supabase Showcase cleanup verified. "+toDelete.length+" duplicate file(s) are now absent from Supabase, freeing approximately "+totalMiB+" MiB. Cloudflare copies and all database records were kept."+(alreadyMissing?" "+alreadyMissing+" previously removed duplicate(s) were already absent.":"")+(skipped?" "+skipped+" R2 file(s) were skipped because verification did not match.":""));
     await loadDcdsCreativeShowcaseAdmin();
   }catch(error){
     console.error("DCDS Showcase R2 verification/cleanup failed:",error);
