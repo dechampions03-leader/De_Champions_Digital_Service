@@ -458,6 +458,8 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 <link rel="stylesheet" href="./assets/dcds-mobile-fit.css?v=1">
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
+<link rel="stylesheet" href="./assets/dcds-community-pulse.css?v=20261201-1">
+<script src="./assets/dcds-community-pulse.js?v=20261201-1" defer></script>
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261201-4">
 <script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
@@ -474,7 +476,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 
   <header class="topbar"><div class="container nav">
   <a class="brand dcds-header-brand" href="#home" aria-label="De Champions Digital Services home"><img class="dcds-header-mark" src="./assets/dcds-splash-icon-v4-192.png" alt="DCDS logo" width="192" height="192"><span class="dcds-header-wordmark"><strong>DE CHAMPIONS</strong><small>DIGITAL SERVICES</small></span></a>
-  <nav class="nav-links" aria-label="Main navigation"><a href="#courses">Courses</a><a href="#services">Our Services</a><a href="#why">Why DCDS</a><a href="#founder">Founder</a><a href="#how">How it works</a><a href="ai-learning-assistant.html?source=main-dashboard">AI Assistant</a></nav>
+  <nav class="nav-links" aria-label="Main navigation"><a href="#courses">Courses</a><a href="student-community.html">Community</a><a href="#services">Our Services</a><a href="#why">Why DCDS</a><a href="#founder">Founder</a><a href="#how">How it works</a><a href="ai-learning-assistant.html?source=main-dashboard">AI Assistant</a></nav>
  <div class="nav-actions">
   <div class="notification-wrap" id="notificationWrap" hidden>   <button class="icon-action notification-trigger" id="notificationBtn" type="button" aria-label="Open student notifications" aria-expanded="false" aria-controls="notificationPanel"><span aria-hidden="true">🔔</span><i class="notification-dot" aria-hidden="true"></i></button>
    <section class="notification-panel" id="notificationPanel" hidden aria-label="Student announcements">
@@ -491,6 +493,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
  </div>
  <nav class="mobile-nav-panel" id="mobileNavPanel" aria-label="Mobile navigation" hidden>
   <a class="mobile-dashboard-link" href="student-dashboard.html"><span aria-hidden="true">▦</span><span>MY DASHBOARD <small style="display:block;color:#79658f;font-size:10px;font-weight:650">Your personal learning space</small></span><span style="margin-left:auto">→</span></a>
+  <a class="mobile-community-link" href="student-community.html"><span aria-hidden="true">👥</span><span>DCDS COMMUNITY</span><span style="margin-left:auto">→</span></a>
   <a href="#courses">Courses <span>→</span></a><a href="#services">Our Services <span>→</span></a><a href="#why">Why DCDS <span>→</span></a><a href="#founder">Founder <span>→</span></a><a href="#how">How it works <span>→</span></a>
   <a class="mobile-coming" href="ai-learning-assistant.html?source=main-dashboard" style="text-decoration:none"><span>🤖</span><div><strong>DCDS AI Learning Assistant</strong><small>Student access · Live</small></div></a>
   <div class="mobile-coming"><span>📱</span><div><strong>DCDS Mobile App</strong><small>In development</small></div></div>
@@ -1842,6 +1845,7 @@ const SUPABASE_URL = "https://qxsenflgaweeadvggnyp.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP";
 let supabaseClient = null;
 try { if (window.supabase?.createClient) supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }); } catch (e) { console.error('DCDS account client could not initialise', e); }
+window.dcdsSupabaseClient = supabaseClient;
 
 // Navigation is public; the notification bell is shown only to authenticated students.
 const notificationBtn=document.getElementById('notificationBtn');
