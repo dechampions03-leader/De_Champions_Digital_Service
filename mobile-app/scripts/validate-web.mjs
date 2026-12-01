@@ -81,9 +81,8 @@ const signatureSoundStyles = await readFile(
   path.join(outputDirectory, "assets", "dcds-signature-sound.css"),
   "utf8"
 );
-assert.match(
-  signatureSoundStyles,
-  /html\\.dcds-app-loading #dcds-signature-sound-control/,
+assert.ok(
+  signatureSoundStyles.includes("html.dcds-app-loading #dcds-signature-sound-control"),
   "The speaker control must stay hidden during the native launch intro"
 );
 assert.doesNotMatch(mobileHome, /dcds-native-launch-screen/, "Do not create a duplicate native splash overlay");
