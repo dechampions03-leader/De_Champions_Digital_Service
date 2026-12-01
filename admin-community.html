@@ -161,6 +161,21 @@ const IS_DCDS_PRODUCTION=DCDS_PRODUCTION_HOSTS.includes(window.location.hostname
 const SUPABASE_URL=IS_DCDS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
 const SUPABASE_KEY=IS_DCDS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+
+const DCDS_PRIVATE_MEDIA_API="https://dcds-public-media.dechampions03.workers.dev";
+async function dcdsAdminPrivateMediaUrl(path,legacyBucket){
+ const {data,error}=await db.auth.getSession();
+ if(error)throw error;
+ const token=data?.session?.access_token;
+ if(!token)throw new Error("Your administrator session has expired. Please sign in again.");
+ const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+ if(response.ok)return URL.createObjectURL(await response.blob());
+ if(response.status!==404){let payload={};try{payload=await response.json();}catch(_){}throw new Error(payload.error||"You are not authorised to open this private file.");}
+ const legacy=await db.storage.from(legacyBucket).createSignedUrl(path,180);
+ if(legacy.error)throw legacy.error;
+ return legacy.data.signedUrl;
+}
+
 const $=id=>document.getElementById(id);
 const setMsg=(id,t)=>$(id).textContent=t;
 const safeDate=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?"Time unavailable":d.toLocaleString();};
@@ -363,7 +378,7 @@ async function loadCredentials(){
  if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No private professional credentials have been submitted.");return;}
  for(const x of r.data){
   const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(cardStatus(x.verification_status),make("span",x.credential_type.replaceAll("_"," ")));card.append(meta,make("h3",x.title),make("p",[x.issuer,x.issued_year].filter(Boolean).join(" · ")),make("div","Student "+x.user_id.slice(0,8)+" · "+safeDate(x.created_at),"small"));
-  const view=actionButton("Open private credential file","secondary",async()=>{const s=await db.storage.from("dcds-community-credentials").createSignedUrl(x.storage_path,180);if(s.error)throw s.error;window.open(s.data.signedUrl,"_blank","noopener,noreferrer");});card.append(view);
+  const view=actionButton("Open private credential file","secondary",async()=>{const url=await dcdsAdminPrivateMediaUrl(x.storage_path,"dcds-community-credentials");window.open(url,"_blank","noopener,noreferrer");});card.append(view);
   if(x.verification_status==="pending"){
    const note=make("textarea");note.className="inline";note.placeholder="Private reviewer note (max 500 characters)";note.maxLength=500;card.append(note);
    addActions(card,[
