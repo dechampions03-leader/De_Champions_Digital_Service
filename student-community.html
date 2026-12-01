@@ -361,13 +361,17 @@ const tagArray=v=>[...new Set(String(v||"").split(",").map(x=>x.trim()).filter(B
 const setMsg=(id,v)=>$(id).textContent=v;
 const showNotice=(node,v)=>{node.replaceChildren();const el=document.createElement("div");el.className="notice";el.textContent=v;node.appendChild(el);};
 const addText=(node,tag,text,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=text;node.appendChild(el);return el;};
-let user=null,access=null,ageRequest=null,profile=null,rooms=[],currentRoom=null,chatChannel=null,feedChannel=null,guardianRequests=[],registrations=new Set(),directoryProfiles=[],directoryAvatarCache=new Map();
+let user=null,access=null,ageRequest=null,profile=null,rooms=[],currentRoom=null,chatChannel=null,feedChannel=null,guardianRequests=[],registrations=new Set(),directoryProfiles=[],directoryAvatarCache=new Map(),communityHighlightMembers=[],communityHighlightAchievements=[];
 
 function setTab(tab){
  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
  document.querySelectorAll("[id^=tab-]").forEach(p=>p.hidden=p.id!=="tab-"+tab);
 }
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{setTab(b.dataset.tab);if(b.dataset.tab==="directory")loadDirectory().catch(err=>{console.error("DCDS directory",err);setMsg("directoryStatus","The directory could not be loaded. Your privacy settings have not been changed.");});}));
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{
+ setTab(b.dataset.tab);
+ if(b.dataset.tab==="directory")loadDirectory().catch(err=>{console.error("DCDS directory",err);setMsg("directoryStatus","The directory could not be loaded. Your privacy settings have not been changed.");});
+ if(b.dataset.tab==="highlights")loadCommunityHighlights().catch(err=>{console.error("DCDS community highlights",err);setMsg("highlightsStatus","Community highlights could not be refreshed. Please try again.");});
+}));
 $("ageBand").addEventListener("change",()=>{$("guardianField").hidden=$("ageBand").value!=="13_17";});
 async function requireStudent(){
  const {data:{session},error}=await db.auth.getSession();if(error)throw error;
@@ -529,7 +533,8 @@ async function initializeCommunity(){
  }
  $("communityTerms").hidden=true;$("communityTabs").hidden=false;
  const requestedTab=new URLSearchParams(window.location.search).get("tab");
- setTab(requestedTab==="profile"?"profile":"chat");
+ setTab(requestedTab==="profile"?"profile":requestedTab==="highlights"?"highlights":"chat");
+ if(requestedTab==="highlights")await loadCommunityHighlights();
  const membershipRows=await db.from("dcds_community_memberships").select("room_id").eq("user_id",user.id).eq("status","active");
  if(membershipRows.error)throw membershipRows.error;
  const roomIds=(membershipRows.data||[]).map(x=>x.room_id);
@@ -711,6 +716,128 @@ async function loadDirectory(){
 }
 $("directorySearch").addEventListener("input",renderDirectory);
 $("directoryRefresh").addEventListener("click",()=>loadDirectory().catch(err=>{console.error("DCDS directory refresh",err);setMsg("directoryStatus","Refresh failed. Please try again.");}));
+function highlightInitials(name){
+ return String(name||"DCDS").trim().split(/\\s+/).filter(Boolean).slice(0,2).map(part=>part.charAt(0)).join("").toUpperCase()||"D";
+}
+function highlightDate(value){
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?"Recently joined":date.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+}
+function highlightEmpty(root,message){
+ root.replaceChildren();
+ const box=document.createElement("div");box.className="highlight-empty";box.textContent=message;root.append(box);
+}
+function highlightMemberCard(member,subtitle,roleLabel){
+ const card=document.createElement("article");card.className="highlight-member";
+ const avatar=document.createElement("img");avatar.className="highlight-avatar";avatar.alt="";
+ avatar.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 88 88"><rect width="88" height="88" rx="44" fill="#eee4fb"/><text x="44" y="52" text-anchor="middle" font-family="Arial,sans-serif" font-size="27" font-weight="700" fill="#451078">'+highlightInitials(member.display_name).replace(/[<>&"']/g,"")+'</text></svg>');
+ const copy=document.createElement("div");copy.className="highlight-member-copy";
+ addText(copy,"strong",member.display_name||"DCDS learner");
+ addText(copy,"small",subtitle||member.headline||"DCDS community member");
+ if(roleLabel)addText(copy,"span",roleLabel,"highlight-role");
+ card.append(avatar,copy);
+ if(member.avatar_path){
+  let media=directoryAvatarCache.get(member.avatar_path);
+  if(!media){
+   media=dcdsPrivateMediaUrl(member.avatar_path,"dcds-community-avatars").catch(error=>{console.warn("Community highlight avatar unavailable:",error);return null;});
+   directoryAvatarCache.set(member.avatar_path,media);
+  }
+  media.then(url=>{if(url&&avatar.isConnected)avatar.src=url;});
+ }
+ return card;
+}
+function openAchievementComposer(type){
+ setTab("lounge");
+ $("postType").value=type||"achievement";
+ $("postType").dispatchEvent(new Event("change",{bubbles:true}));
+ $("postTitle").focus();
+ $("postForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function renderCommunityHighlights(){
+ const newMembers=$("highlightNewMembers");
+ const creators=$("highlightTopCreators");
+ const achievements=$("highlightAchievements");
+ const leaders=$("highlightLeaders");
+
+ const recent=[...communityHighlightMembers].sort((a,b)=>new Date(b.member_since||0)-new Date(a.member_since||0)).slice(0,6);
+ if(!recent.length)highlightEmpty(newMembers,"No approved public profiles are available in your cohort yet. Members can complete a profile and request DCDS approval.");
+ else{
+  newMembers.replaceChildren();
+  recent.forEach(member=>newMembers.append(highlightMemberCard(member,"Joined "+highlightDate(member.member_since),member.leader_title||"")));
+ }
+
+ const ranked=communityHighlightMembers
+  .map(member=>({...member,creator_score:Number(member.approved_posts||0)*3+Number(member.appreciations||0)}))
+  .filter(member=>member.creator_score>0)
+  .sort((a,b)=>b.creator_score-a.creator_score||Number(b.approved_posts||0)-Number(a.approved_posts||0)||String(a.display_name).localeCompare(String(b.display_name)))
+  .slice(0,6);
+ if(!ranked.length){
+  highlightEmpty(creators,"The creator board will appear here after DCDS approves members' project or achievement posts. Reactions to approved posts count as peer appreciation.");
+  const compose=document.createElement("button");compose.type="button";compose.className="btn secondary";compose.textContent="Share a project";
+  compose.addEventListener("click",()=>openAchievementComposer("project"));creators.append(compose);
+ }else{
+  creators.replaceChildren();
+  ranked.forEach((member,index)=>{
+   const card=highlightMemberCard(member,Number(member.approved_posts||0)+" approved projects / achievements · "+Number(member.appreciations||0)+" appreciations",member.leader_title||"");
+   const rank=document.createElement("span");rank.className="highlight-stat";rank.textContent="#"+(index+1)+" Creator";
+   card.querySelector(".highlight-member-copy").append(rank);creators.append(card);
+  });
+ }
+
+ if(!communityHighlightAchievements.length){
+  highlightEmpty(achievements,"No achievements have been published yet. Approved achievements shared in the Community Lounge will appear here.");
+  const compose=document.createElement("button");compose.type="button";compose.className="btn secondary";compose.textContent="Share an achievement";
+  compose.addEventListener("click",()=>openAchievementComposer("achievement"));achievements.append(compose);
+ }else{
+  achievements.replaceChildren();
+  communityHighlightAchievements.slice(0,8).forEach(item=>{
+   const card=document.createElement("article");card.className="highlight-achievement";
+   addText(card,"h4",item.title);
+   if(item.body)addText(card,"p",item.body.length>340?item.body.slice(0,337)+"…":item.body);
+   const meta=document.createElement("div");meta.className="highlight-achievement-meta";
+   addText(meta,"span",item.display_name||"DCDS learner");
+   addText(meta,"span",item.room_title||"Community");
+   addText(meta,"span",highlightDate(item.created_at));
+   card.append(meta);achievements.append(card);
+  });
+ }
+
+ const appointed=communityHighlightMembers.filter(member=>member.leader_title);
+ if(!appointed.length)highlightEmpty(leaders,"DCDS administrators may appoint community leaders from active members who have an approved cohort-visible profile. Appointments are limited to your cohort.");
+ else{
+  leaders.replaceChildren();
+  appointed.forEach(member=>leaders.append(highlightMemberCard(member,member.headline||"Recognised DCDS community member",member.leader_title)));
+ }
+}
+async function loadCommunityHighlights(){
+ const refresh=$("refreshHighlights");
+ if(refresh)refresh.disabled=true;
+ setMsg("highlightsStatus","Loading approved members, creator activity, achievements and leadership appointments…");
+ try{
+  const [memberResult,achievementResult]=await Promise.all([
+   db.rpc("dcds_community_highlight_members",{p_limit:100}),
+   db.rpc("dcds_community_highlight_achievements",{p_limit:12})
+  ]);
+  if(memberResult.error){
+   communityHighlightMembers=[];
+   ["highlightNewMembers","highlightTopCreators","highlightLeaders"].forEach(id=>highlightEmpty($(id),"Community highlights are temporarily unavailable. Please refresh or contact DCDS support."));
+  }else communityHighlightMembers=memberResult.data||[];
+  if(achievementResult.error){
+   communityHighlightAchievements=[];
+   highlightEmpty($("highlightAchievements"),"Approved achievements are temporarily unavailable. Please refresh or contact DCDS support.");
+  }else communityHighlightAchievements=achievementResult.data||[];
+  if(!memberResult.error)renderCommunityHighlights();
+  const memberCount=communityHighlightMembers.length;
+  const achievementCount=communityHighlightAchievements.length;
+  setMsg("highlightsStatus",memberResult.error||achievementResult.error
+   ?"Some community highlights could not be loaded. Other sections may still be available."
+   :"Showing "+memberCount+" approved cohort profile"+(memberCount===1?"":"s")+" and "+achievementCount+" approved achievement"+(achievementCount===1?"":"s")+".");
+ }finally{
+  if(refresh)refresh.disabled=false;
+ }
+}
+$("refreshHighlights").addEventListener("click",()=>loadCommunityHighlights().catch(error=>{console.error("DCDS highlights refresh",error);setMsg("highlightsStatus","Refresh failed. Please try again.");}));
+
 async function loadCredentials(){
  const root=$("credentialList");const r=await db.from("dcds_community_credentials").select("id,credential_type,title,issuer,issued_year,storage_path,verification_status,review_note,created_at").eq("user_id",user.id).order("created_at",{ascending:false});
  if(r.error){showNotice(root,"Private credentials could not be loaded: "+r.error.message);return;}
