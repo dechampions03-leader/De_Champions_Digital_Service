@@ -14,6 +14,12 @@
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#fff}
 #dcdsAppFrame{display:block;width:100%;height:100%;height:100dvh;border:0;margin:0;padding:0;background:#fff}
+html.dcds-shell-loading #dcds-signature-sound-control,
+html.dcds-launch-active #dcds-signature-sound-control{
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+}
 </style>
 
 </head>
@@ -24,7 +30,8 @@ html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;backgr
   "use strict";
   const base=new URL("./",window.location.href);
   const frameId="dcdsAppFrame";
-  let frame;
+  let frame, launchObserver=null;
+  document.documentElement.classList.add("dcds-shell-loading");
   function decodeRoute(){
     let raw="";
     try{raw=decodeURIComponent(window.location.hash.slice(1));}catch(_){}
@@ -49,6 +56,27 @@ html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;backgr
       const title=frame.contentDocument?.title;
       if(title)document.title=title+" | DCDS";
     }catch(_){}
+  }
+  function syncLaunchSoundVisibility(){
+    if(launchObserver){launchObserver.disconnect();launchObserver=null;}
+    try{
+      const innerDocument=frame.contentDocument;
+      const innerRoot=innerDocument&&innerDocument.documentElement;
+      const splashActive=!!(innerRoot&&innerRoot.classList.contains("dcds-app-loading"));
+      document.documentElement.classList.toggle("dcds-launch-active",splashActive);
+      document.documentElement.classList.remove("dcds-shell-loading");
+      if(splashActive&&innerRoot&&"MutationObserver" in window){
+        launchObserver=new MutationObserver(function(){
+          if(!innerRoot.classList.contains("dcds-app-loading")){
+            document.documentElement.classList.remove("dcds-launch-active");
+            if(launchObserver){launchObserver.disconnect();launchObserver=null;}
+          }
+        });
+        launchObserver.observe(innerRoot,{attributes:true,attributeFilter:["class"]});
+      }
+    }catch(_){
+      document.documentElement.classList.remove("dcds-shell-loading","dcds-launch-active");
+    }
   }
   function prepareFrameDocument(){
     try{
@@ -89,7 +117,7 @@ html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;backgr
     }catch(_){}
   }
   frame=document.getElementById(frameId);
-  frame.addEventListener("load",function(){prepareFrameDocument();syncAddress();});
+  frame.addEventListener("load",function(){prepareFrameDocument();syncAddress();syncLaunchSoundVisibility();});
   window.addEventListener("hashchange",function(){
     const target=decodeRoute();
     let current="";
