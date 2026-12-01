@@ -11,10 +11,10 @@
   // its iframe must not create a second player that would pause on navigation.
   if (window.top !== window.self) return;
 
-  var AUDIO_URL = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev/DE%20CHAMPIONS%20MEDITATION%20.mp3';
+  var AUDIO_URL = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev/DCDS-OFFICIAL-ANTHEM.mp3';
   var AUDIO_ORIGIN = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev';
   var ENABLED_KEY = 'dcdsSignatureSoundEnabledV1';
-  var POSITION_KEY = 'dcdsSignatureSoundPositionV1';
+  var POSITION_KEY = 'dcdsOfficialAnthemPositionV1';
   var enabled = false;
   var unavailable = false;
   var lastSavedSecond = -1;
@@ -80,13 +80,13 @@
   button.type = 'button';
   button.className = 'dcds-signature-sound-control';
   button.setAttribute('aria-pressed', 'false');
-  button.setAttribute('aria-label', 'Enable DCDS signature sound');
-  button.title = 'Enable DCDS signature sound';
+  button.setAttribute('aria-label', 'Enable DCDS official anthem');
+  button.title = 'Enable DCDS official anthem';
 
   var status = document.createElement('span');
   status.className = 'dcds-signature-sound-sr-only';
   status.setAttribute('aria-live', 'polite');
-  status.textContent = 'DCDS signature sound is muted.';
+  status.textContent = 'DCDS official anthem is muted.';
 
   function speakerIcon(isMuted) {
     if (isMuted) {
@@ -100,9 +100,9 @@
       button.disabled = true;
       button.dataset.state = 'unavailable';
       button.setAttribute('aria-pressed', 'false');
-      button.setAttribute('aria-label', 'DCDS signature sound is unavailable');
-      button.title = 'The DCDS signature sound file is not available yet.';
-      status.textContent = 'DCDS signature sound is unavailable.';
+      button.setAttribute('aria-label', 'DCDS official anthem is unavailable');
+      button.title = 'The DCDS official anthem file is not available yet.';
+      status.textContent = 'DCDS official anthem is unavailable.';
       button.innerHTML = speakerIcon(true);
       button.appendChild(status);
       return;
@@ -112,16 +112,16 @@
     var playing = enabled && !audio.paused && !audio.muted;
     var state = playing ? 'playing' : (enabled ? 'resume' : 'muted');
     var label = playing
-      ? 'Mute DCDS signature sound'
-      : (enabled ? 'Resume DCDS signature sound' : 'Enable DCDS signature sound');
+      ? 'Mute DCDS official anthem'
+      : (enabled ? 'Resume DCDS official anthem' : 'Enable DCDS official anthem');
 
     button.dataset.state = state;
     button.setAttribute('aria-pressed', playing ? 'true' : 'false');
     button.setAttribute('aria-label', label);
     button.title = label;
     status.textContent = playing
-      ? 'DCDS signature sound is playing.'
-      : (enabled ? 'DCDS signature sound is preparing or paused. Tap to resume.' : 'DCDS signature sound is muted.');
+      ? 'DCDS official anthem is playing.'
+      : (enabled ? 'DCDS official anthem is preparing or paused. Tap to resume.' : 'DCDS official anthem is muted.');
     button.innerHTML = speakerIcon(!playing);
     button.appendChild(status);
   }
