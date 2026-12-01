@@ -63,8 +63,20 @@ for (const relativePath of publicFiles) {
     const nativePlatform = window.Capacitor?.isNativePlatform?.() === true
       || (location.hostname === "localhost" && location.protocol !== "https:");
     if (standalone || nativePlatform) {
-      document.documentElement.classList.add("dcds-app-loading");
-      window.__dcdsLaunchStartedAt = Date.now();
+      const sessionKey = "dcdsLaunchShownInAppSessionV1";
+      let showLaunch = true;
+      try {
+        showLaunch = window.sessionStorage.getItem(sessionKey) !== "1";
+        if (showLaunch) window.sessionStorage.setItem(sessionKey, "1");
+      } catch (_) {
+        // Keep the normal launch experience if WebView storage is unavailable.
+        showLaunch = true;
+      }
+
+      if (showLaunch) {
+        document.documentElement.classList.add("dcds-app-loading", "dcds-launch-active");
+        window.__dcdsLaunchStartedAt = Date.now();
+      }
     }
   } catch (_) {}
 })();
