@@ -16,8 +16,8 @@
 })();
 </script>
 <meta name="theme-color" content="#2c104b">
-<meta name="description" content="The DCDS Prompt Studio: 60,000 tailored prompt combinations for writing, music, business, AI image and video creation.">
-<title>DCDS Prompt Studio | 60,000 AI Prompt Combinations</title>
+<meta name="description" content="The DCDS Prompt Studio: 80,000 tailored prompt combinations for writing, music, business, AI image and video creation.">
+<title>DCDS Prompt Studio | 80,000 AI Prompt Combinations</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -137,16 +137,16 @@ main{width:min(1180px,calc(100% - 32px));margin:auto;padding:28px 0 64px}
     <h1>Prompt <span>Studio</span></h1>
     <p>Explore specialist prompts for music, writing, business, AI images, reference-image creation, text-to-image, AI video, image-to-video, presentations, websites and more. Each card belongs to one AI platform only. Copy a prompt, replace the bracketed details with your own brief, and paste it into the platform shown at the top of that card.</p>
     <div class="stats">
-      <div class="stat"><strong>60,000</strong><span>Prompt combinations</span></div>
-      <div class="stat"><strong>60</strong><span>Specialist prompt families</span></div>
+      <div class="stat"><strong>80,000</strong><span>Prompt combinations</span></div>
+      <div class="stat"><strong>80</strong><span>Specialist prompt families</span></div>
       <div class="stat"><strong>4</strong><span>Separate AI platforms</span></div>
     </div>
   </section>
 
   <section aria-labelledby="platformCollectionsHeading">
     <div class="intro-row">
-      <div><h2 id="platformCollectionsHeading">Choose your AI prompt collection</h2><p>Each platform has its own dedicated library of 15,000 individually numbered prompt cards. Select one platform to browse its collection without mixing platforms inside a prompt card.</p></div>
-      <div class="hint">4 separate libraries · 15,000 cards each · 60,000 in total</div>
+      <div><h2 id="platformCollectionsHeading">Choose your AI prompt collection</h2><p>Each platform has its own dedicated library of 20,000 individually numbered prompt cards. Select one platform to browse its collection without mixing platforms inside a prompt card.</p></div>
+      <div class="hint">4 separate libraries · 20,000 cards each · 80,000 in total</div>
     </div>
     <div id="platformCollections" class="collection-grid" aria-label="Separate AI platform prompt libraries"></div>
   </section>
@@ -263,7 +263,7 @@ function populateFilters(categories,directions){
 }
 
 function renderPlatformCollections(){
-  const perPlatform=15000;
+  const perPlatform=20000;
   collections.innerHTML=platformCards.map(function(provider){
     return '<button type="button" class="collection-choice" data-collection-provider="'+escapeHtml(provider.name)+'" style="--collection-bg:'+provider.colour+'">'+
       '<span class="collection-top"><span class="collection-logo"><img src="'+escapeHtml(provider.logo)+'" alt="'+escapeHtml(provider.name)+' logo"></span><span class="collection-name">'+escapeHtml(provider.name)+'</span></span>'+
@@ -290,7 +290,7 @@ function cardMarkup(item){
   return '<article class="prompt-card"><div class="card-inner">'+
     '<div class="provider-header '+escapeHtml(provider.css||'')+'"'+styleVars+'><span class="provider-logo"><img src="'+escapeHtml(logo)+'" alt="'+escapeHtml(provider.name)+' logo"></span><span><span class="provider-name">'+escapeHtml(provider.name)+'</span><span class="provider-sub">Dedicated prompt · '+escapeHtml(provider.name)+'</span></span></div>'+
     '<div class="down-arrow" aria-hidden="true" style="--provider-arrow:'+arrow+'">↓</div>'+
-    '<div class="prompt-index">PROMPT '+String(item.promptNumber).padStart(5,'0')+' OF 15,000 · '+escapeHtml(String(provider.name||'').toUpperCase())+'</div>'+
+    '<div class="prompt-index">PROMPT '+String(item.promptNumber).padStart(5,'0')+' OF 20,000 · '+escapeHtml(String(provider.name||'').toUpperCase())+'</div>'+
     '<div class="card-tags"><span class="tag">'+escapeHtml(item.task.category)+'</span><span class="tag gold">'+escapeHtml(item.direction.name)+'</span></div>'+
     '<h3>'+escapeHtml(item.task.title)+'</h3>'+
     '<p class="purpose"><strong>What it does:</strong> '+escapeHtml(item.task.purpose)+' This variation is tailored for '+escapeHtml(item.context.name.toLowerCase())+'.</p>'+
