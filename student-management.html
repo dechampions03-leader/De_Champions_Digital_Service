@@ -2500,6 +2500,173 @@ async function dcdsShowcaseVerifyAndFreeSupabaseMedia(button) {
     button.textContent=originalText;
   }
 }
+
+function dcdsShowcaseRenderSlot(card,row) {
+  const parts=dcdsShowcaseSlotParts(card.dataset.adminShowcaseSlot);
+  if(!parts)return;
+  const title=card.querySelector("h5");
+  const description=card.querySelector("p");
+  const status=card.querySelector(".dcds-admin-showcase-slot-status");
+  card.querySelector(".dcds-admin-showcase-slot-preview")?.remove();
+  card.querySelector(".dcds-admin-showcase-editor")?.remove();
+  card.querySelector(".dcds-admin-showcase-item-link")?.remove();
+  title.textContent=row?.title||("Project "+parts.slot_number);
+  description.textContent=row?.description||("Add a project from the "+parts.category_slug.replaceAll("-"," ")+" category.");
+  status.textContent=row?(row.is_published?"Published · visible on Home":"Saved as draft · hidden from visitors"):"Empty · ready for your project";
+  status.classList.toggle("is-published",!!row&&row.is_published);
+  status.classList.toggle("is-draft",!!row&&!row.is_published);
+  status.classList.toggle("is-empty",!row);
+
+  if(row?.media_path && (row.is_published || !dcdsShowcaseIsR2Path(row.media_path))){
+    const preview=document.createElement("div");preview.className="dcds-admin-showcase-slot-preview";
+    const url=dcdsShowcasePublicUrl(row.media_path);
+    const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener";
+    if(row.media_type==="video"){
+      const video=document.createElement("video");video.src=url;video.muted=true;video.playsInline=true;video.preload="metadata";link.append(video);
+    }else{
+      const img=document.createElement("img");img.src=url;img.alt=row.title||"Showcase project preview";img.loading="lazy";link.append(img);
+    }
+    preview.append(link);card.insertBefore(preview,title);
+    const mediaLink=document.createElement("a");mediaLink.className="dcds-admin-showcase-item-link";mediaLink.href=url;mediaLink.target="_blank";mediaLink.rel="noopener";mediaLink.textContent="Open uploaded media ↗";
+    status.insertAdjacentElement("afterend",mediaLink);
+  }
+
+  const details=document.createElement("details");details.className="dcds-admin-showcase-editor";
+  const summary=document.createElement("summary");summary.textContent=row?"Edit or replace this project":"＋ Add a project to this space";details.append(summary);
+  const form=document.createElement("form");form.className="dcds-admin-showcase-editor-form";
+  const titleField=dcdsShowcaseCreateField("Project title","text",row?.title||"","Give this project a clear title");
+  titleField.input.maxLength=120;titleField.input.required=true;
+  const descriptionField=dcdsShowcaseCreateField("Short description","textarea",row?.description||"","Describe the work (up to 600 characters)");
+  descriptionField.input.maxLength=600;
+  const fileField=dcdsShowcaseCreateField(row?"Replace image or video (optional)":"Choose image or video","file");
+  fileField.input.accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime";
+  fileField.input.required=!row;
+  const publishLabel=document.createElement("label");publishLabel.className="dcds-admin-showcase-publish-row";
+  const publish=document.createElement("input");publish.type="checkbox";publish.checked=row?row.is_published:true;
+  const publishText=document.createElement("span");publishText.textContent="Publish on the public Home showcase";
+  publishLabel.append(publish,publishText);
+  const message=document.createElement("div");message.className="dcds-admin-showcase-editor-message";message.setAttribute("role","status");message.setAttribute("aria-live","polite");
+  const actions=document.createElement("div");actions.className="dcds-admin-showcase-editor-actions";
+  const save=document.createElement("button");save.type="submit";save.className="btn gold";save.textContent=row?"Save changes":"Upload project";
+  const remove=document.createElement("button");remove.type="button";remove.className="btn ghost";remove.textContent="Remove project";remove.hidden=!row;
+  actions.append(save,remove);
+  form.append(titleField.label,descriptionField.label,fileField.label,publishLabel,message,actions);
+  form.dataset.categorySlug=parts.category_slug;form.dataset.slotNumber=String(parts.slot_number);form.dataset.oldPath=row?.media_path||"";
+  details.append(form);card.append(details);
+}
+
+async function loadDcdsCreativeShowcaseAdmin() {
+  const panel=document.getElementById("creativeShowcaseAdminPanel");
+  if(!panel)return;
+  let toolbar=panel.querySelector(".dcds-admin-showcase-manager-toolbar");
+  if(!toolbar){
+    toolbar=document.createElement("div");toolbar.className="dcds-admin-showcase-manager-toolbar";
+    toolbar.innerHTML='<div><strong id="dcdsShowcaseAdminCount">Loading showcase media…</strong><small>Uploads up to 100 MB are stored in Cloudflare R2; Supabase keeps project records and admin controls.</small></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="dcdsShowcaseVerifyR2Cleanup" type="button">Verify R2 &amp; free Supabase space</button><button class="btn ghost" id="dcdsShowcaseAdminRefresh" type="button">↻ Refresh media</button></div>';
+    const note=panel.querySelector(".dcds-admin-showcase-note");if(note)note.insertAdjacentElement("afterend",toolbar);
+    toolbar.querySelector("#dcdsShowcaseVerifyR2Cleanup").addEventListener("click",event=>dcdsShowcaseVerifyAndFreeSupabaseMedia(event.currentTarget));
+    toolbar.querySelector("#dcdsShowcaseAdminRefresh").addEventListener("click",()=>{
+      const button=toolbar.querySelector("#dcdsShowcaseAdminRefresh");button.disabled=true;
+      loadDcdsCreativeShowcaseAdmin().catch(error=>{console.error(error);const count=panel.querySelector("#dcdsShowcaseAdminCount");if(count)count.textContent="Could not refresh showcase items.";}).finally(()=>{button.disabled=false;});
+    });
+  }
+  const {data,error}=await db.from("dcds_showcase_items")
+    .select("category_slug,slot_number,title,description,media_type,media_path,mime_type,file_size_bytes,is_published,updated_at");
+  if(error)throw error;
+  const records=new Map((data||[]).map(row=>[row.category_slug+"-"+String(row.slot_number).padStart(2,"0"),row]));
+  panel.querySelectorAll("[data-admin-showcase-slot]").forEach(card=>dcdsShowcaseRenderSlot(card,records.get(card.dataset.adminShowcaseSlot)||null));
+  const published=(data||[]).filter(row=>row.is_published).length;
+  const count=panel.querySelector("#dcdsShowcaseAdminCount");
+  if(count)count.textContent=published+" published · "+(data||[]).length+" filled · 72 total spaces";
+
+  if(panel.dataset.showcaseManagerBound)return;
+  panel.dataset.showcaseManagerBound="true";
+  panel.addEventListener("submit",async event=>{
+    const form=event.target.closest(".dcds-admin-showcase-editor-form");
+    if(!form||!panel.contains(form))return;
+    event.preventDefault();
+    const card=form.closest("[data-admin-showcase-slot]");
+    const message=form.querySelector(".dcds-admin-showcase-editor-message");
+    const save=form.querySelector('button[type="submit"]');
+    const title=form.querySelector('input[type="text"]')?.value.trim()||"";
+    const description=form.querySelector("textarea")?.value.trim()||"";
+    const file=form.querySelector('input[type="file"]')?.files?.[0]||null;
+    const publish=form.querySelector('input[type="checkbox"]')?.checked===true;
+    const oldPath=form.dataset.oldPath||"";
+    const category_slug=form.dataset.categorySlug;
+    const slot_number=Number(form.dataset.slotNumber);
+    if(!title){message.textContent="Enter a title for this project.";return;}
+    if(description.length>600){message.textContent="Keep the description within 600 characters.";return;}
+    if(!oldPath&&!file){message.textContent="Choose an image or video for this empty space.";return;}
+    if(file){
+      if(!DCDS_SHOWCASE_ALLOWED_MIME.has(file.type)){message.textContent="Choose JPG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV.";return;}
+      if(file.size<=0||file.size>DCDS_SHOWCASE_MAX_BYTES){message.textContent="File must be 100 MB or smaller.";return;}
+    }
+    save.disabled=true;save.textContent=file?"Uploading…":"Saving…";message.textContent="Saving your showcase item…";
+    let newPath=null,metadataSaved=false,accessToken="";
+    try{
+      const {data:{user},error:userError}=await db.auth.getUser();
+      if(userError)throw userError;
+      if(!user)throw new Error("Your admin session has expired. Please sign in again.");
+      accessToken=await dcdsShowcaseGetAccessToken();
+      if(file){
+        const ext=dcdsShowcaseFileExtension(file);
+        if(!ext)throw new Error("This file type is not supported.");
+        if(!window.crypto||typeof crypto.randomUUID!=="function")throw new Error("Secure file naming is unavailable in this browser. Please update your browser and retry.");
+        const token=crypto.randomUUID();
+        newPath="r2/"+category_slug+"/"+String(slot_number)+"/"+token+"."+ext;
+        await dcdsShowcaseUploadToR2(newPath,file,accessToken);
+      }
+      const payload={title,description,is_published:publish,updated_at:new Date().toISOString()};
+      let saved;
+      if(file){
+        Object.assign(payload,{category_slug,slot_number,media_type:file.type.startsWith("video/")?"video":"image",media_path:newPath,mime_type:file.type,file_size_bytes:file.size,created_by:user.id});
+        const result=await db.from("dcds_showcase_items").upsert(payload,{onConflict:"category_slug,slot_number"}).select().single();
+        if(result.error)throw result.error;saved=result.data;
+      }else{
+        const result=await db.from("dcds_showcase_items").update(payload).eq("category_slug",category_slug).eq("slot_number",slot_number).select().single();
+        if(result.error)throw result.error;saved=result.data;
+      }
+      metadataSaved=true;
+      let oldCleanupPending=false;
+      if(file&&oldPath&&oldPath!==newPath){
+        try{await dcdsShowcaseDeleteMedia(oldPath,accessToken);}
+        catch(removeOldError){oldCleanupPending=true;console.warn("DCDS showcase saved, but previous media cleanup needs review:",removeOldError);}
+      }
+      message.textContent=(saved.is_published?"Saved and published on Home.":"Saved as draft; hidden from public visitors.")+(oldCleanupPending?" Previous media cleanup needs review.":"");
+      await loadDcdsCreativeShowcaseAdmin();
+    }catch(error){
+      if(newPath&&!metadataSaved&&accessToken){try{await dcdsShowcaseDeleteR2Object(newPath,accessToken);}catch(cleanupError){console.warn("Uncommitted R2 upload cleanup failed:",cleanupError);}}
+      console.error("DCDS showcase save failed:",error);
+      message.textContent=error?.message||"The project could not be saved. Please try again.";
+    }finally{
+      if(save.isConnected){save.disabled=false;save.textContent=oldPath?"Save changes":"Upload project";}
+    }
+  });
+  panel.addEventListener("click",async event=>{
+    const removeButton=event.target.closest(".dcds-admin-showcase-editor-actions button[type=button]");
+    if(!removeButton||!panel.contains(removeButton))return;
+    const form=removeButton.closest(".dcds-admin-showcase-editor-form");
+    if(!form)return;
+    const oldPath=form.dataset.oldPath;if(!oldPath)return;
+    if(!confirm("Remove this project from the public showcase? The uploaded media file will also be deleted."))return;
+    removeButton.disabled=true;removeButton.textContent="Removing…";
+    const message=form.querySelector(".dcds-admin-showcase-editor-message");
+    try{
+      const category_slug=form.dataset.categorySlug,slot_number=Number(form.dataset.slotNumber);
+      const accessToken=await dcdsShowcaseGetAccessToken();
+      const {error}=await db.from("dcds_showcase_items").delete().eq("category_slug",category_slug).eq("slot_number",slot_number);
+      if(error)throw error;
+      try{await dcdsShowcaseDeleteMedia(oldPath,accessToken);}
+      catch(storageError){console.warn("Showcase record removed; media cleanup needs review:",storageError);message.textContent="Project removed, but the old media object needs cleanup: "+(storageError?.message||"unknown error");}
+      await loadDcdsCreativeShowcaseAdmin();
+    }catch(error){
+      console.error("DCDS showcase removal failed:",error);
+      message.textContent=error?.message||"The project could not be removed.";
+      removeButton.disabled=false;removeButton.textContent="Remove project";
+    }
+  });
+}
+
 async function initialize() {
   $("adminApp").hidden = true;
   const {data:{session},error:sessionError} = await db.auth.getSession();
