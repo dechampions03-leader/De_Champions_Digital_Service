@@ -33,20 +33,27 @@ Live checks:
 
 ## 2. Protected Files Worker
 
-Deploy source:
+Source:
 
 `cloudflare/workers/dcds-protected-files/worker.js`
 
-Cloudflare configuration:
+Deployment status (December 1, 2026):
 
-- Worker name: `dcds-protected-files`
-- Production R2 binding name: `PROTECTED_BUCKET`
-- Selected R2 bucket: `dcds-protected-learning`
-- Production text variable: `SUPABASE_PUBLISHABLE_KEY` (same DCDS Production publishable key)
+- Uploaded and deployed to Worker `dcds-protected-files` through the Cloudflare API.
+- Latest deployment version: `854a3fd5-b77a-4aa4-9c2c-8deac5a60643` (100% traffic).
+- Production R2 binding `PROTECTED_BUCKET` is configured for `dcds-protected-learning`.
+- Production `secret_text` binding `SUPABASE_PUBLISHABLE_KEY` is present. Cloudflare does not return the secret value through settings APIs; confirm runtime availability using the health endpoint.
+- Workers.dev is enabled for this Worker at `https://dcds-protected-files.dechampions03.workers.dev`.
 - This Worker does not need `MEDIA_BUCKET`; keep the public bucket binding on `dcds-public-media` only.
-- Remove the obsolete shared-token `MIGRATION_TOKEN` from this Worker after replacing any earlier generic migration code. Keep `MIGRATION_TOKEN` only on `dcds-media-migration`.
+- Do not add a Supabase service-role key. Do not move `MIGRATION_TOKEN` into this Worker.
 
-Live checks:
+Upload safeguards:
+
+- Actual streamed bytes are counted and checked against the declared size and per-file limit.
+- `FixedLengthStream` gives R2 the known stream length it requires; a failed or mismatched upload is cleaned up.
+- Assignment and course-resource uploads are capped at 50 MiB.
+
+Live checks (still pending):
 
 1. Open `/health`; it should report `privateBucketConfigured: true` and `publishableKeyConfigured: true`.
 2. Test community avatar, post image and credential uploads/reads with active Community access.
