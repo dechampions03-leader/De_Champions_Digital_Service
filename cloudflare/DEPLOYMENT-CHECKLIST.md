@@ -21,7 +21,7 @@ Deployment status (December 1, 2026):
 - Full DCDS source uploaded and deployed to `dcds-public-media`; latest version `9ab4c99a-7f88-4c20-8ea1-8d1580df2d30` receives 100% traffic.
 - `MEDIA_BUCKET` is connected to `dcds-public-media`.
 - Workers.dev is enabled.
-- The Production `SUPABASE_PUBLISHABLE_KEY` secret is not yet configured. The service cannot verify publication status or authorize administrator operations until this is added.
+- The Production `SUPABASE_PUBLISHABLE_KEY` binding is now present as a plain-text variable. This is the Supabase publishable key (not a service-role/secret key), so it is designed to be publishable; the Worker can read it as `env.SUPABASE_PUBLISHABLE_KEY`.
 - Public upload uses `FixedLengthStream` and removes failed/mismatched writes.
 
 Live checks:
@@ -79,7 +79,7 @@ Deployment status (December 1, 2026):
 - Full DCDS Prompt Studio source (75,571 bytes) uploaded and deployed as `dcds-prompt-library`; latest version `ba47ac43-cd7c-463b-bcb0-1e1ce7325add` receives 100% traffic.
 - Workers.dev is enabled at `https://dcds-prompt-library.dechampions03.workers.dev`.
 - No R2 binding is needed for the dynamically generated prompt combinations.
-- The Production `SUPABASE_PUBLISHABLE_KEY` secret is not yet configured. Health and authenticated prompt requests remain incomplete until this is added.
+- The Production `SUPABASE_PUBLISHABLE_KEY` secret binding is now present. Health and authenticated prompt requests can now read it as `env.SUPABASE_PUBLISHABLE_KEY`.
 
 Live checks:
 
