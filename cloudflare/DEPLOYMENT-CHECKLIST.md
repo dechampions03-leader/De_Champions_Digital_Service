@@ -10,6 +10,34 @@ Do not merge the website changes until each deployed Worker passes its live test
 - Keep the 26 copied Showcase objects in the private `dcds-public-media` bucket.
 - Do not delete any Supabase Storage originals in this rollout.
 
+## Storage inventory and cleanup hold (December 1, 2026)
+
+Supabase Storage inventory from the Production database:
+
+| Supabase bucket | Objects | Stored size |
+|---|---:|---:|
+| `dcds-creative-showcase` | 26 | 208.76 MiB |
+| `dcds-community-avatars` | 1 | 2.01 MiB |
+| `dcds-community-credentials` | 0 | 0 MiB |
+| `dcds-community-posts` | 0 | 0 MiB |
+| `dcds-payment-receipts` | 0 | 0 MiB |
+| **Total** | **27** | **210.77 MiB** |
+
+R2 inventory at the same audit:
+
+| R2 bucket | Objects | Stored size |
+|---|---:|---:|
+| `dcds-public-media` | 26 | 208.76 MiB |
+| `dcds-protected-learning` | 0 | 0 MiB |
+| `dcds-signature-audio` | 1 | 27.43 MiB |
+| **Total** | **27** | **236.19 MiB** |
+
+The 26 Showcase source keys all exist in R2 with matching object sizes and matching key names. 21 source ETags match the R2 ETags; five source videos have Supabase multipart ETags (suffix `-2`), so these ETags are not directly comparable to the single-part R2 ETags. Run content-hash verification for those five objects before deleting the Supabase originals.
+
+One private community avatar (2.01 MiB) remains in Supabase and has not yet been copied to `dcds-protected-learning`. The other three private Supabase buckets are empty.
+
+**Cleanup hold:** Do not delete any Supabase Storage objects until the website PR is published, the public media and protected-file user flows pass, all copied files have been verified (including content hashes for the five multipart-source videos), and a recoverable backup is retained. Supabase database rows, student work metadata, course records, payment evidence records, enrolments, grades, certificates and user accounts must remain intact.
+
 ## 1. Public Showcase Worker
 
 Source:
@@ -18,7 +46,7 @@ Source:
 
 Deployment status (December 1, 2026):
 
-- Full DCDS source uploaded and deployed to `dcds-public-media`; latest version `9ab4c99a-7f88-4c20-8ea1-8d1580df2d30` receives 100% traffic.
+- Full DCDS source uploaded and deployed to `dcds-public-media`; latest version `d84b46e8-cf27-4398-9269-1099a0ff85cd` receives 100% traffic.
 - `MEDIA_BUCKET` is connected to `dcds-public-media`.
 - Workers.dev is enabled.
 - The Production `SUPABASE_PUBLISHABLE_KEY` binding is now present as a plain-text variable. This is the Supabase publishable key (not a service-role/secret key), so it is designed to be publishable; the Worker can read it as `env.SUPABASE_PUBLISHABLE_KEY`.
@@ -76,7 +104,7 @@ Source:
 
 Deployment status (December 1, 2026):
 
-- Full DCDS Prompt Studio source (75,571 bytes) uploaded and deployed as `dcds-prompt-library`; latest version `ba47ac43-cd7c-463b-bcb0-1e1ce7325add` receives 100% traffic.
+- Full DCDS Prompt Studio source (75,571 bytes) uploaded and deployed as `dcds-prompt-library`; latest version `313a5142-5052-448b-8cf2-acd17f38426a` receives 100% traffic.
 - Workers.dev is enabled at `https://dcds-prompt-library.dechampions03.workers.dev`.
 - No R2 binding is needed for the dynamically generated prompt combinations.
 - The Production `SUPABASE_PUBLISHABLE_KEY` secret binding is now present. Health and authenticated prompt requests can now read it as `env.SUPABASE_PUBLISHABLE_KEY`.
