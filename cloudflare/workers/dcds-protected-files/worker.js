@@ -271,6 +271,45 @@ async function readPrefixAndRebuild(body, mime) {
   }
 }
 
+function enforceUploadSize(body, expectedSize, maximumSize, onInvalidSize) {
+  const reader = body.getReader();
+  let received = 0;
+
+  return new ReadableStream({
+    async pull(controller) {
+      try {
+        const item = await reader.read();
+
+        if (item.done) {
+          if (received !== expectedSize) {
+            onInvalidSize();
+            controller.error(new Error("The uploaded byte count does not match the declared file size."));
+          } else {
+            controller.close();
+          }
+          try { reader.releaseLock(); } catch {}
+          return;
+        }
+
+        received += item.value.byteLength;
+        if (received > expectedSize || received > maximumSize) {
+          onInvalidSize();
+          try { await reader.cancel(); } catch {}
+          controller.error(new Error("The upload exceeds its declared or permitted size."));
+          return;
+        }
+
+        controller.enqueue(item.value);
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      await reader.cancel(reason);
+    }
+  });
+}
+
 function uploadPolicy(key, mime, size) {
   const parts = key.split("/");
   const kind = parts[1] === "r2-receipt" ? "receipt" : parts[0] === "r2-course" ? "course" : parts[1];
@@ -293,7 +332,7 @@ function uploadPolicy(key, mime, size) {
   if (!limits[kind] || !allowed[kind] || !allowed[kind].includes(mime)) return { ok: false, error: "This file type is not allowed for this DCDS private upload." };
   if (!Number.isSafeInteger(size) || size <= 0 || size > limits[kind]) return { ok: false, error: "The file exceeds the allowed size for this private upload." };
   if (MIME_EXTENSIONS[mime] !== key.slice(key.lastIndexOf(".") + 1).toLowerCase()) return { ok: false, error: "The file extension does not match its content type." };
-  return { ok: true, kind };
+  return { ok: true, kind, maxBytes: limits[kind] };
 }
 
 export default {
@@ -334,7 +373,15 @@ export default {
       try {
         const inspected = await readPrefixAndRebuild(request.body, mime);
         if (!inspected.ok) return json({ success: false, error: "The file contents do not match the selected file type." }, 415);
-        await env.PROTECTED_BUCKET.put(key, inspected.body, {
+        let invalidBodySize = false;
+        const sizeCheckedBody = enforceUploadSize(
+          inspected.body,
+          size,
+          policy.maxBytes,
+          () => { invalidBodySize = true; }
+        );
+
+        await env.PROTECTED_BUCKET.put(key, sizeCheckedBody, {
           httpMetadata: { contentType: mime, cacheControl: "private, no-store" },
           customMetadata: {
             ownerId: String(auth.user.id),
@@ -344,10 +391,19 @@ export default {
           }
         });
         const saved = await env.PROTECTED_BUCKET.head(key);
-        if (!saved || saved.size !== size) return json({ success: false, error: "Private R2 upload verification failed." }, 502);
+        if (!saved || saved.size !== size) {
+          await env.PROTECTED_BUCKET.delete(key);
+          return json({ success: false, error: "Private R2 upload verification failed." }, 502);
+        }
         return json({ success: true, key, size: saved.size, contentType: mime }, 201);
       } catch {
-        return json({ success: false, error: "Cloudflare could not store the private file. Please retry." }, 502);
+        try { await env.PROTECTED_BUCKET.delete(key); } catch {}
+        return json({
+          success: false,
+          error: invalidBodySize
+            ? "The actual uploaded file size does not match the declared size or exceeds the permitted limit."
+            : "Cloudflare could not store the private file. Please retry."
+        }, invalidBodySize ? 413 : 502);
       }
     }
 
