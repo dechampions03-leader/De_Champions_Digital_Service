@@ -134,7 +134,7 @@ returns table (
 )
 language plpgsql
 stable
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
@@ -146,7 +146,11 @@ begin
     raise exception 'Sign in to view community highlights.' using errcode = '42501';
   end if;
 
-  if not coalesce((select private.dcds_community_has_current_rules()), false) then
+  if not exists (
+    select 1 from public.dcds_community_rule_acceptances accepted
+    where accepted.user_id = v_user_id
+      and accepted.rules_version = '2026-11-17-v1'
+  ) then
     raise exception 'Accept the current DCDS Community Rules before viewing highlights.'
       using errcode = '42501';
   end if;
@@ -195,19 +199,15 @@ begin
     p.skill_tags,
     p.interest_tags,
     p.avatar_path,
-    a.created_at as member_since,
+    p.created_at as member_since,
     coalesce(ma.approved_posts, 0)::bigint,
     coalesce(ma.appreciations, 0)::bigint,
     cl.role_label
   from public.dcds_community_profiles p
-  join public.dcds_community_access a
-    on a.user_id = p.user_id
-   and a.cohort = v_cohort
-   and a.status = 'active'
   left join member_activity ma on ma.author_id = p.user_id
   left join current_leaders cl on cl.user_id = p.user_id
   where p.visibility = 'cohort'
-  order by a.created_at desc, lower(p.display_name)
+  order by p.created_at desc, lower(p.display_name)
   limit v_limit;
 end;
 $$;
@@ -227,7 +227,7 @@ returns table (
 )
 language plpgsql
 stable
-security definer
+security invoker
 set search_path = ''
 as $$
 declare
@@ -239,7 +239,11 @@ begin
     raise exception 'Sign in to view community achievements.' using errcode = '42501';
   end if;
 
-  if not coalesce((select private.dcds_community_has_current_rules()), false) then
+  if not exists (
+    select 1 from public.dcds_community_rule_acceptances accepted
+    where accepted.user_id = v_user_id
+      and accepted.rules_version = '2026-11-17-v1'
+  ) then
     raise exception 'Accept the current DCDS Community Rules before viewing achievements.'
       using errcode = '42501';
   end if;
@@ -266,10 +270,6 @@ begin
     on room.id = post.room_id
    and room.cohort = v_cohort
    and room.is_active
-  join public.dcds_community_access member_access
-    on member_access.user_id = post.author_id
-   and member_access.cohort = v_cohort
-   and member_access.status = 'active'
   join public.dcds_community_profiles profile
     on profile.user_id = post.author_id
    and profile.visibility = 'cohort'
