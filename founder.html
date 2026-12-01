@@ -3,6 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script id="dcds-persistent-shell-guard">
+(function(){
+  "use strict";
+  if(window.top!==window.self)return;
+  const current=new URL(window.location.href);
+  const base=new URL("./",current);
+  const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
+  const shell=new URL("app-shell.html",base);
+  shell.hash=encodeURIComponent(route||"index.html");
+  window.location.replace(shell.href);
+})();
+</script>
 <meta name="theme-color" content="#451078">
 <title>Jeremiah Chuks Godspower (De Champions) | Founder of DCDS</title>
 <meta name="description" content="Meet Jeremiah Chuks Godspower, known as De Champions: founder of De Champions Digital Services, shaped by faith, creativity, resilience and a mission to empower people through digital skills.">
@@ -122,7 +134,7 @@ footer p{font-size:12px;color:#cbb9df;margin:0}footer a{font-size:12px;font-weig
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
-<script src="./assets/dcds-signature-sound.js?v=20261201-2" defer></script>
+<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
 </head>
 <body>
 <header class="site-header"><div class="container nav">

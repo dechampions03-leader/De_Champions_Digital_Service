@@ -2,7 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#ffffff">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script id="dcds-persistent-shell-guard">
+(function(){
+  "use strict";
+  if(window.top!==window.self)return;
+  const current=new URL(window.location.href);
+  const base=new URL("./",current);
+  const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
+  const shell=new URL("app-shell.html",base);
+  shell.hash=encodeURIComponent(route||"index.html");
+  window.location.replace(shell.href);
+})();
+</script><meta name="theme-color" content="#ffffff">
 <meta name="description" content="Request deletion of your De Champions Digital Services account and personal information.">
 <link rel="manifest" href="./manifest-v4.webmanifest"><link rel="icon" href="./assets/dcds-splash-icon-v4-192.png" type="image/png" sizes="192x192">
 <title>Account Deletion | DCDS</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -32,7 +44,7 @@ small{color:var(--muted)}.hidden{display:none!important}footer{text-align:center
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
-<script src="./assets/dcds-signature-sound.js?v=20261201-2" defer></script>
+<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
 </head>
 <body>
 <header><nav class="nav"><div class="brand">DCDS · DE CHAMPIONS DIGITAL SERVICES<small>CREATE • LEARN • INNOVATE • EARN.</small></div><a href="index.html">Back to DCDS</a></nav></header>

@@ -3,6 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script id="dcds-persistent-shell-guard">
+(function(){
+  "use strict";
+  if(window.top!==window.self)return;
+  const current=new URL(window.location.href);
+  const base=new URL("./",current);
+  const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
+  const shell=new URL("app-shell.html",base);
+  shell.hash=encodeURIComponent(route||"index.html");
+  window.location.replace(shell.href);
+})();
+</script>
 <meta name="theme-color" content="#ffffff">
 <title>My Learning Hub | DCDS</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -65,7 +77,7 @@ h1{font:800 clamp(29px,5vw,42px)/1.1 'Playfair Display',serif;margin:10px 0}
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
-<script src="./assets/dcds-signature-sound.js?v=20261201-2" defer></script>
+<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
 </head>
 <body>
 <main class="wrap">

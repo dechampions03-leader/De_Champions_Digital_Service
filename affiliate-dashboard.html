@@ -3,6 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script id="dcds-persistent-shell-guard">
+(function(){
+  "use strict";
+  if(window.top!==window.self)return;
+  const current=new URL(window.location.href);
+  const base=new URL("./",current);
+  const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
+  const shell=new URL("app-shell.html",base);
+  shell.hash=encodeURIComponent(route||"index.html");
+  window.location.replace(shell.href);
+})();
+</script>
 <meta name="theme-color" content="#35105f">
 <meta name="description" content="DCDS Affiliate Marketing Portal. Promote individual DCDS courses with your own tracked links.">
 <title>DCDS Affiliate Marketing Portal</title>
@@ -122,7 +134,7 @@ body{padding-bottom:0}
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
-<script src="./assets/dcds-signature-sound.js?v=20261201-2" defer></script>
+<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -674,7 +686,7 @@ $('activateButton').addEventListener('click',async()=>{
   if(error)throw error;
   if(data?.exempt||data?.active){notice(data.message||'Your affiliate access is active.','success');await loadPortal();return;}
   if(!data?.success||!data?.payment_link)throw new Error(data?.error||'Membership checkout could not be started.');
-  window.location.assign(data.payment_link);
+  window.top.location.assign(data.payment_link);
  }catch(error){notice(error.message||'Unable to start membership payment.','error');$('activateButton').disabled=false;$('activateButton').textContent='Try membership payment again · ₦3,000';}
 });
 async function verifyMembershipReturn(){
