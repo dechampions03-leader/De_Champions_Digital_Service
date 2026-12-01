@@ -394,7 +394,9 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 .dcds-admin-showcase-slot-preview img,.dcds-admin-showcase-slot-preview video{display:block;width:100%;height:100%;object-fit:cover}
 .dcds-admin-showcase-slot-preview a{display:block;width:100%;height:100%}
 .dcds-admin-showcase-editor{margin-top:13px;border-top:1px solid #eee5f7;padding-top:11px}
-.dcds-admin-showcase-editor summary{cursor:pointer;color:#5d2c87;font-size:11px;font-weight:900;padding:7px 0}
+.dcds-admin-showcase-editor summary{display:flex;align-items:center;justify-content:center;min-height:40px;cursor:pointer;color:#fff;background:linear-gradient(110deg,#8d3bdb,#54168e);border:0;border-radius:10px;font-size:12px;font-weight:900;padding:10px 12px;text-align:center;list-style:none;box-shadow:0 5px 14px rgba(84,22,142,.14)}
+.dcds-admin-showcase-editor summary::-webkit-details-marker{display:none}
+.dcds-admin-showcase-editor[open] summary{background:#f1e5ff;color:#451078;border:1px solid #eadff5;box-shadow:none}
 .dcds-admin-showcase-editor-form{display:grid;gap:9px;margin-top:9px}
 .dcds-admin-showcase-editor-form label{display:grid;gap:5px;color:#5f5070;font-size:10px;font-weight:850}
 .dcds-admin-showcase-editor-form input[type=text],.dcds-admin-showcase-editor-form textarea,.dcds-admin-showcase-editor-form input[type=file]{width:100%;min-width:0;padding:9px;border:1px solid #e4d7f0;border-radius:9px;background:#fff;color:#31164b;font:600 11px/1.45 inherit}
@@ -525,7 +527,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
       <button class="admin-shortcut" type="button" data-admin-view="pricing"><span class="admin-shortcut-icon">▤</span><span><strong>Course pricing</strong><small>Manage regional rates</small></span><span class="admin-shortcut-arrow">↗</span></button>
       <button class="admin-shortcut" type="button" data-admin-view="payouts"><span class="admin-shortcut-icon">⇧</span><span><strong>Payout management</strong><small>Review withdrawal activity</small></span><span class="admin-shortcut-arrow">↗</span></button>
       <button class="admin-shortcut" type="button" data-admin-view="affiliates"><span class="admin-shortcut-icon">★</span><span><strong>Affiliate Administration</strong><small>Track sales, commissions, marketing reach and top sellers</small></span><span class="admin-shortcut-arrow">↗</span></button>
-      <button class="admin-shortcut" type="button" data-admin-view="showcase"><span class="admin-shortcut-icon">✦</span><span><strong>Creative Showcase</strong><small>View 12 empty project spaces</small></span><span class="admin-shortcut-arrow">↗</span></button>
+      <button class="admin-shortcut" type="button" data-admin-view="showcase"><span class="admin-shortcut-icon">✦</span><span><strong>Creative Showcase</strong><small>Upload and manage projects across 12 categories</small></span><span class="admin-shortcut-arrow">↗</span></button>
       <a class="admin-shortcut" href="admin-learning-centre.html" aria-label="Open Professional Learning Centre" title="Professional Learning Centre" style="text-decoration:none"><span class="admin-shortcut-icon">▤</span><span><strong>Professional Learning</strong><small>Pathways, discussions, projects, workshops and rubrics</small></span><span class="admin-shortcut-arrow">↗</span></a>
       <a class="admin-shortcut" href="admin-career-centre.html" aria-label="Open Career and Mentorship Centre" title="Career &amp; Mentorship Centre" style="text-decoration:none"><span class="admin-shortcut-icon">✦</span><span><strong>Career &amp; Mentorship</strong><small>Mentors, opportunities, applications and graduate outcomes</small></span><span class="admin-shortcut-arrow">↗</span></a>
       <a class="admin-shortcut" href="admin-community.html" aria-label="Open Community and Safety Centre" title="Community &amp; Safety" style="text-decoration:none"><span class="admin-shortcut-icon">🛡</span><span><strong>Community &amp; Safety</strong><small>Age review, chat moderation, reports and live events</small></span><span class="admin-shortcut-arrow">↗</span></a>
@@ -814,7 +816,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
   <section class="panel" id="creativeShowcaseAdminPanel" data-admin-view-panel="showcase" style="margin:18px 0">
     <div class="dcds-admin-showcase">
       <div class="dcds-admin-showcase-intro">
-        <div><span class="admin-eyebrow">12 CATEGORIES · 72 PROJECT SPACES</span><h3>🎨 DCDS Creative Showcase</h3><p>Manage the public showcase by creative category. Every category has six matching project spaces, ready for content to be added in a later stage.</p></div>
+        <div><span class="admin-eyebrow">12 CATEGORIES · 72 PROJECT SPACES</span><h3>🎨 DCDS Creative Showcase</h3><p>Upload, edit, replace or remove portfolio projects across all 12 creative categories. Each category has six spaces, and only published projects appear on the public Home showcase.</p></div>
       </div>
       <div class="dcds-admin-showcase-note" role="status"><strong>Upload manager ready.</strong> Each category has six project spaces. Only published items appear on the public Home showcase. Maximum file size: 100 MB per item; accepted formats include JPG, PNG, WebP, GIF, AVIF, MP4, WebM and MOV.</div>
       <section class="dcds-admin-showcase-group" id="admin-showcase-graphic-design" aria-labelledby="adminShowcaseHeading01">
@@ -2487,6 +2489,18 @@ async function dcdsShowcaseVerifyAndFreeSupabaseMedia(button) {
     button.textContent=originalText;
   }
 }
+const DCDS_SHOWCASE_CATEGORIES = new Set(["graphic-design","video-editing","ai-video-creativity","ai-tools-prompts","ai-image-creativity","whiteboard-animation","website-designing","app-building","kids-nursery-rhymes","advanced-3d-cartoon-animation","affiliate-marketing","social-media-management"]);
+function dcdsShowcaseSlotParts(value) {
+  // Admin slot IDs use the stable form <category-slug>-01 through -06.
+  // Parse only the final two-digit suffix so category slugs may contain hyphens.
+  const match = /^(.+)-(\d{2})$/.exec(String(value || "").trim());
+  if (!match) return null;
+  const category_slug = match[1];
+  const slot_number = Number(match[2]);
+  if (!DCDS_SHOWCASE_CATEGORIES.has(category_slug) || !Number.isInteger(slot_number) || slot_number < 1 || slot_number > 6) return null;
+  return { category_slug, slot_number };
+}
+
 function dcdsShowcaseRenderSlot(card,row) {
   const parts=dcdsShowcaseSlotParts(card.dataset.adminShowcaseSlot);
   if(!parts)return;
@@ -2518,7 +2532,7 @@ function dcdsShowcaseRenderSlot(card,row) {
   }
 
   const details=document.createElement("details");details.className="dcds-admin-showcase-editor";
-  const summary=document.createElement("summary");summary.textContent=row?"Edit or replace this project":"＋ Add a project to this space";details.append(summary);
+  const summary=document.createElement("summary");summary.textContent=row?"Manage or replace project":"＋ Upload project";details.append(summary);
   const form=document.createElement("form");form.className="dcds-admin-showcase-editor-form";
   const titleField=dcdsShowcaseCreateField("Project title","text",row?.title||"","Give this project a clear title");
   titleField.input.maxLength=120;titleField.input.required=true;
