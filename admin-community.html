@@ -428,7 +428,7 @@ async function loadPosts(){
  for(const p of r.data){
   const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(cardStatus(p.status),make("span","Submitted "+safeDate(p.created_at)));card.append(meta,make("h3",(p.post_type||"project").replaceAll("_"," ")+" · "+p.title),make("p",p.body),make("div","Student "+p.author_id.slice(0,8),"small"));
   if(p.attachment_path){
-   const view=actionButton("Open private image preview","secondary",async()=>{const s=await db.storage.from("dcds-community-posts").createSignedUrl(p.attachment_path,300);if(s.error)throw s.error;window.open(s.data.signedUrl,"_blank","noopener,noreferrer");});card.append(view);
+   const view=actionButton("Open private image preview","secondary",async()=>{const url=await dcdsAdminPrivateMediaUrl(p.attachment_path,"dcds-community-posts");const tab=window.open(url,"_blank","noopener,noreferrer");if(!tab&&url.startsWith("blob:"))URL.revokeObjectURL(url);});card.append(view);
   }
   if(p.status==="pending"){
    addActions(card,[
