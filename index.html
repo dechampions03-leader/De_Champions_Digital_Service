@@ -3139,10 +3139,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   "video-editing/2/94d9c393-73ed-48be-a020-08860501adab.mp4"
  ]);
  function dcdsShowcaseMediaUrl(path){
-  if(String(path||"").startsWith("r2/")||dcdsR2MigratedPaths.has(path)){
-   return dcdsR2MediaBase+String(path).split("/").map(encodeURIComponent).join("/");
-  }
-  return supabaseClient.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+  const key=String(path||"").trim();
+  if(!key)return "";
+  // Showcase media is Cloudflare-only. Never fall back to Supabase Storage.
+  return dcdsR2MediaBase+key.split("/").map(encodeURIComponent).join("/");
  }
  try{
   const {data,error}=await supabaseClient.from("dcds_showcase_items")
