@@ -1632,6 +1632,41 @@ function renderStudentRecord(record) {
 
 // DCDS Payment & Order Operations Centre
 const PAYMENT_RECEIPT_BUCKET="dcds-payment-receipts";
+const DCDS_PRIVATE_MEDIA_API="https://dcds-public-media.dechampions03.workers.dev";
+async function dcdsPrivatePaymentToken(){
+ const {data,error}=await db.auth.getSession();
+ if(error)throw error;
+ const token=data?.session?.access_token;
+ if(!token)throw new Error("Your administrator session has expired. Please sign in again.");
+ return token;
+}
+async function dcdsPrivatePaymentUpload(path,file){
+ const token=await dcdsPrivatePaymentToken();
+ const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/upload",{
+  method:"POST",
+  headers:{"Authorization":"Bearer "+token,"Content-Type":file.type,"X-Object-Key":path,"X-File-Size":String(file.size)},
+  body:file
+ });
+ let result={};try{result=await response.json();}catch(_){}
+ if(!response.ok||result.success!==true)throw new Error(result.error||"Cloudflare could not store the payment evidence.");
+ if(Number(result.size)!==file.size)throw new Error("Cloudflare payment evidence size verification failed.");
+ return result;
+}
+async function dcdsPrivatePaymentUrl(path){
+ const token=await dcdsPrivatePaymentToken();
+ const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+ if(response.ok)return URL.createObjectURL(await response.blob());
+ if(response.status!==404){let payload={};try{payload=await response.json();}catch(_){}throw new Error(payload.error||"Payment evidence could not be opened.");}
+ const legacy=await db.storage.from(PAYMENT_RECEIPT_BUCKET).createSignedUrl(path,90);
+ if(legacy.error)throw legacy.error;
+ return legacy.data.signedUrl;
+}
+async function dcdsPrivatePaymentDelete(path){
+ const token=await dcdsPrivatePaymentToken();
+ const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":path}});
+ let result={};try{result=await response.json();}catch(_){}
+ if(!response.ok||result.success!==true)throw new Error(result.error||"Private payment evidence cleanup could not be confirmed.");
+}
 let paymentOrders=[];
 let paymentStatusFilter="pending";
 let paymentCurrencyFilter="";
@@ -1710,9 +1745,8 @@ function renderAdminPaymentOrders(rows){
       const view=paymentActionButton("View private receipt",async()=>{
         view.disabled=true;view.textContent="Preparing secure link…";
         try{
-          const {data,error}=await db.storage.from(PAYMENT_RECEIPT_BUCKET).createSignedUrl(order.receipt_path,90);
-          if(error)throw error;
-          const a=document.createElement("a");a.href=data.signedUrl;a.target="_blank";a.rel="noopener noreferrer";a.click();
+          const url=await dcdsPrivatePaymentUrl(order.receipt_path);
+          const a=document.createElement("a");a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.click();
         }catch(e){alert("Could not open receipt: "+e.message);}
         finally{view.disabled=false;view.textContent="View private receipt";}
       },"btn ghost");
@@ -1753,10 +1787,9 @@ function renderAdminPaymentOrders(rows){
         saveEvidence.disabled=true;saveEvidence.textContent="Uploading receipt…";
         let path="";
         try{
-          const ext=(file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
+          const ext=file.type==="application/pdf"?"pdf":file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";
           path=order.order_id+"/"+crypto.randomUUID()+"."+ext;
-          const {error:uploadError}=await db.storage.from(PAYMENT_RECEIPT_BUCKET).upload(path,file,{contentType:file.type,upsert:false});
-          if(uploadError)throw uploadError;
+          await dcdsPrivatePaymentUpload(path,file);
           const {data,error}=await db.rpc("admin_record_payment_receipt",{
             p_order_id:order.order_id,p_receipt_path:path,p_bank_reference:bankRef.value.trim(),
             p_payment_channel:channel.value,p_payer_name:payer.value.trim()||null,
@@ -1764,13 +1797,14 @@ function renderAdminPaymentOrders(rows){
           });
           if(error)throw error;
           if(order.receipt_path&&order.receipt_path!==path){
-            const {error:removeError}=await db.storage.from(PAYMENT_RECEIPT_BUCKET).remove([order.receipt_path]);
-            if(removeError)console.warn("Previous private receipt could not be cleaned up:",removeError.message);
+            try{await dcdsPrivatePaymentDelete(order.receipt_path);}catch(removeError){console.warn("Previous R2 receipt cleanup needs review:",removeError.message);}
+            const {error:legacyRemoveError}=await db.storage.from(PAYMENT_RECEIPT_BUCKET).remove([order.receipt_path]);
+            if(legacyRemoveError)console.warn("Legacy Supabase receipt cleanup needs review:",legacyRemoveError.message);
           }
           alert("Receipt evidence saved securely. It has not been approved or marked as paid.");
           await loadAdminPaymentOps();
         }catch(error){
-          if(path)await db.storage.from(PAYMENT_RECEIPT_BUCKET).remove([path]).catch(()=>{});
+          if(path){try{await dcdsPrivatePaymentDelete(path);}catch(cleanupError){console.warn("Unlinked payment receipt needs cleanup:",cleanupError);}}
           alert("Could not save receipt: "+error.message);
         }finally{saveEvidence.disabled=false;saveEvidence.textContent="Save receipt evidence";}
       });
