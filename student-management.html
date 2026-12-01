@@ -1790,12 +1790,14 @@ function renderAdminPaymentOrders(rows){
         const file=fileInput.files?.[0];
         if(!file){alert("Choose the receipt image or PDF first.");return;}
         if(!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type)){alert("Only JPG, PNG, WEBP and PDF receipts are supported.");return;}
-        if(file.size>8*1024*1024){alert("The receipt must be 8 MB or smaller.");return;}
+        if(file.size<=0||file.size>8*1024*1024){alert("The receipt must be greater than 0 bytes and 8 MB or smaller.");return;}
         if(!bankRef.value.trim()||Number(amount.value)<=0){alert("Enter the receipt reference and a valid amount.");return;}
         saveEvidence.disabled=true;saveEvidence.textContent="Uploading receipt…";
         let path="";
         try{
-          const ext=(file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"")||"bin";
+          const extByMime={"application/pdf":"pdf","image/jpeg":"jpg","image/png":"png","image/webp":"webp"};
+          const ext=extByMime[file.type];
+          if(!ext)throw new Error("Choose a PDF, JPEG, PNG or WebP receipt.");
           path=order.order_id+"/r2-receipt/"+dcdsProtectedUuid()+"."+ext;
           await dcdsProtectedUpload(file,path);
           const {data,error}=await db.rpc("admin_record_payment_receipt",{
