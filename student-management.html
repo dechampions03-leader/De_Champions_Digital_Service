@@ -2430,11 +2430,7 @@ async function dcdsShowcaseVerifyAndFreeSupabaseMedia(button) {
     }
     const totalBytes=verified.reduce((sum,item)=>sum+item.size,0);
     const totalMiB=(totalBytes/1024/1024).toFixed(2);
-    const prompt="Cloudflare R2 verified "+verified.length+" of "+candidates.length+" legacy Showcase files by exact byte size and MIME type ("+totalMiB+" MiB).
-
-Delete only those verified duplicate copies from Supabase Storage?
-
-Student records, Showcase database rows, and Cloudflare R2 copies will remain unchanged.";
+    const prompt="Cloudflare R2 verified "+verified.length+" of "+candidates.length+" legacy Showcase files by exact byte size and MIME type ("+totalMiB+" MiB).\n\nDelete only those verified duplicate copies from Supabase Storage?\n\nStudent records, Showcase database rows, and Cloudflare R2 copies will remain unchanged.";
     if(!confirm(prompt))return;
     button.textContent="Freeing Supabase Storage…";
     const {error:removeError}=await db.storage.from(DCDS_SHOWCASE_BUCKET).remove(verified.map(item=>item.path));
