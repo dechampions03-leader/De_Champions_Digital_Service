@@ -81,6 +81,23 @@
     }
   }catch(_){}
   refreshMembers().catch(()=>{total.textContent='Member count unavailable';});
+  try{
+    const client=window.dcdsSupabaseClient;
+    if(client&&typeof client.channel==='function'){
+      client.channel('dcds-community-pulse-member-count')
+        .on('postgres_changes',{
+          event:'UPDATE',
+          schema:'public',
+          table:'dcds_community_pulse_metrics',
+          filter:'metric_key=eq.verified_members'
+        },payload=>{
+          if(payload.new&&payload.new.metric_value!==undefined)animateCount(payload.new.metric_value);
+        })
+        .subscribe(status=>{
+          if(status==='SUBSCRIBED')refreshMembers().catch(()=>{});
+        });
+    }
+  }catch(error){console.warn('DCDS member count live updates unavailable; timed refresh remains active.',error);}
   window.setInterval(()=>{
     if(document.visibilityState==='visible')refreshMembers().catch(()=>{});
   },60000);
