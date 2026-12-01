@@ -10,6 +10,28 @@ Do not merge the website changes until each deployed Worker passes its live test
 - Keep the 26 copied Showcase objects in the private `dcds-public-media` bucket.
 - Do not delete any Supabase Storage originals in this rollout.
 
+## Supabase quota trace (last 24 hours: November 30 04:00 to December 1 04:00 UTC)
+
+The Production organization is on the Free plan. The Supabase production project is `ACTIVE_HEALTHY`; the PostgreSQL database is approximately 21.3 MiB, well below the Free-plan 500 MiB database-size allowance. File objects in Supabase Storage total approximately 210.77 MiB, below the 1 GiB file-storage allowance.
+
+The unified edge logs show the strongest likely cause of the quota warning is cached Storage egress from the public Creative Showcase bucket:
+
+- 433 total GET requests for Showcase media were logged.
+- 429 of the 433 were CDN cache hits; 4 were cache misses.
+- Summing recorded response Content-Length values gives approximately 2,953.66 MiB (about 2.88 GiB) of cached responses in that 24-hour sample, plus approximately 3.22 MiB from cache misses.
+- Most transferred bytes came from HTTP 206 video range responses, showing repeated video streaming/seeking reads, rather than database size growth.
+- Supabase documents 5 GB/month cached egress and 5 GB/month uncached egress on Free. This is an approximate log-derived sample, not the invoice's official usage counter; compare against the Organization Usage page for exact billing-cycle totals.
+
+Other operational signals in the same window:
+
+- 1,084 PostgREST requests; 0 server errors and one 401 to the bare `/rest/v1/` endpoint from an unauthenticated Python client.
+- 111 Edge Function invocations; 0 logged error events or HTTP failures.
+- 0 logged Storage API responses with status 400 or higher.
+- Supabase Health issue checks: no health findings.
+- This points to a quota/egress problem, not a current database outage.
+
+The decisive mitigation is to switch every Showcase media read to the deployed `dcds-public-media` Worker after its live media test passes. Copying an object to R2 without changing the live URL would not reduce Supabase egress.
+
 ## Storage inventory and cleanup hold (December 1, 2026)
 
 Supabase Storage inventory from the Production database:
