@@ -9,7 +9,7 @@
 <link rel="icon" href="./assets/dcds-splash-icon-v4-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="./assets/dcds-splash-icon-v4-192.png">
 <title>De Champions Digital Services</title>
-<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261201-4">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#fff}
@@ -25,6 +25,8 @@ html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;backgr
   const base=new URL("./",window.location.href);
   const frameId="dcdsAppFrame";
   let frame;
+  let launchObserver=null;
+  let launchObservedDocument=null;
   function decodeRoute(){
     let raw="";
     try{raw=decodeURIComponent(window.location.hash.slice(1));}catch(_){}
@@ -44,9 +46,30 @@ html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;backgr
     try{
       const current=new URL(frame.contentWindow.location.href);
       if(current.origin!==base.origin||!current.pathname.startsWith(base.pathname))return;
+
+      // The signature-sound control belongs to the app UI, not the opening
+      // brand animation. Reveal it as soon as that animation has finished.
+      const innerDocument=frame.contentDocument;
+      const isHome=current.pathname===new URL("index.html",base).pathname;
+      const launchActive=isHome&&!!(innerDocument&&innerDocument.documentElement&&innerDocument.documentElement.classList.contains("dcds-app-loading"));
+      document.body.dataset.dcdsSoundVisible=launchActive?"false":"true";
+
+      if(launchActive&&innerDocument&&innerDocument.documentElement){
+        if(launchObservedDocument!==innerDocument){
+          if(launchObserver)launchObserver.disconnect();
+          launchObservedDocument=innerDocument;
+          launchObserver=new MutationObserver(syncAddress);
+          launchObserver.observe(innerDocument.documentElement,{attributes:true,attributeFilter:["class"]});
+        }
+      }else if(launchObserver){
+        launchObserver.disconnect();
+        launchObserver=null;
+        launchObservedDocument=null;
+      }
+
       const next=routeHash(current);
       if(window.location.hash!==next)history.replaceState({dcdsPersistentShell:true},"",next);
-      const title=frame.contentDocument?.title;
+      const title=innerDocument?.title;
       if(title)document.title=title+" | DCDS";
     }catch(_){}
   }
@@ -106,6 +129,6 @@ html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;backgr
   frame.src=decodeRoute().href;
 })();
 </script>
-<script src="./assets/dcds-signature-sound.js?v=20261201-3"></script>
+<script src="./assets/dcds-signature-sound.js?v=20261201-4"></script>
 </body>
 </html>
