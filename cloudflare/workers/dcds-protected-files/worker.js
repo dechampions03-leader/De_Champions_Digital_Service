@@ -370,10 +370,10 @@ export default {
       }
 
       if (!request.body) return json({ success: false, error: "The upload body is empty." }, 400);
+      let invalidBodySize = false;
       try {
         const inspected = await readPrefixAndRebuild(request.body, mime);
         if (!inspected.ok) return json({ success: false, error: "The file contents do not match the selected file type." }, 415);
-        let invalidBodySize = false;
         const sizeCheckedBody = enforceUploadSize(
           inspected.body,
           size,
