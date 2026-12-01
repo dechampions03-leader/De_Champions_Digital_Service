@@ -3,6 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>id="dcds-persistent-shell-guard">
+(function(){
+  "use strict";
+  if(window.top!==window.self)return;
+  const current=new URL(window.location.href);
+  const base=new URL("./",current);
+  const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
+  const shell=new URL("app-shell.html",base);
+  shell.hash=encodeURIComponent(route||"index.html");
+  window.location.replace(shell.href);
+})();
+</script>
 <meta name="theme-color" content="#35105f">
 <meta name="description" content="DCDS Affiliate Marketing Portal. Promote individual DCDS courses with your own tracked links.">
 <title>DCDS Affiliate Marketing Portal</title>
