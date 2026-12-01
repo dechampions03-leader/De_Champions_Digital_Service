@@ -593,11 +593,13 @@ $("profileForm").addEventListener("submit",async e=>{
  const visibility=$("profileVisibilitySelect").value;
  const payload={user_id:user.id,display_name:name,headline:$("profileHeadline").value.trim(),bio:$("profileBio").value.trim(),skill_tags:tagArray($("profileSkills").value),interest_tags:tagArray($("profileInterests").value),avatar_path:avatarPath,visibility,updated_at:new Date().toISOString()};
  const r=await db.from("dcds_community_profiles").upsert(payload,{onConflict:"user_id"});btn.disabled=false;
- if(r.error){setMsg("profileMessage","Profile could not be saved: "+r.error.message);return;}
+ if(r.error){if(avatarPath&&avatarPath!==(profile?.avatar_path||null)){try{await dcdsPrivateDelete(avatarPath);}catch(cleanupError){console.warn("Unlinked R2 avatar needs cleanup:",cleanupError);}}setMsg("profileMessage","Profile could not be saved: "+r.error.message);return;}
  const oldAvatarPath=profile?.avatar_path||null;
  profile=payload;
  if(oldAvatarPath&&oldAvatarPath!==avatarPath){
-  try{await dcdsPrivateDelete(oldAvatarPath);}catch(_){try{await db.storage.from("dcds-community-avatars").remove([oldAvatarPath]);}catch(cleanupError){console.warn("Previous community avatar cleanup needs review:",cleanupError);}}
+  try{await dcdsPrivateDelete(oldAvatarPath);}catch(cleanupError){console.warn("Previous R2 avatar cleanup needs review:",cleanupError);}
+  const {error:legacyAvatarError}=await db.storage.from("dcds-community-avatars").remove([oldAvatarPath]);
+  if(legacyAvatarError)console.warn("Previous Supabase avatar cleanup needs review:",legacyAvatarError);
  }
  setMsg("profileMessage",visibility==="pending_review"?"✓ Saved. Cohort visibility is pending DCDS approval.":"✓ Profile saved with private visibility.");
  await loadProfile();
