@@ -2375,11 +2375,10 @@ function dcdsShowcaseIsR2Path(path) {
   return key.startsWith("r2/")||DCDS_SHOWCASE_R2_MIGRATED_PATHS.has(key);
 }
 function dcdsShowcasePublicUrl(path) {
-  const key=String(path||"");
-  if(dcdsShowcaseIsR2Path(key)){
-    return DCDS_SHOWCASE_MEDIA_WORKER_BASE+"/media/"+key.split("/").map(encodeURIComponent).join("/");
-  }
-  return db.storage.from(DCDS_SHOWCASE_BUCKET).getPublicUrl(key).data.publicUrl;
+  const key=String(path||"").trim();
+  if(!key) return "";
+  // All Showcase media is served by Cloudflare R2, including admin previews.
+  return DCDS_SHOWCASE_MEDIA_WORKER_BASE+"/media/"+key.split("/").map(encodeURIComponent).join("/");
 }
 async function dcdsShowcaseGetAccessToken() {
   const {data,error}=await db.auth.getSession();
