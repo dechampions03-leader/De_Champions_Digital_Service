@@ -149,6 +149,23 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <section class="panel" id="tab-members" hidden>
 <h2>Community Membership Controls</h2>
 <p class="sub">Suspend a user's access when necessary. This suspends their active community room memberships. Reinstate only after the safety issue has been reviewed and resolved.</p>
+<div class="card" id="communityLeaderAdminCard">
+  <h3>Appoint Community Leaders</h3>
+  <p class="sub">Recognise active members who have a DCDS-approved cohort-visible profile. These titles are for community recognition only; they do not grant administrator, moderation, safeguarding-review or access-approval permissions.</p>
+  <form id="communityLeaderForm" class="form">
+    <label>Approved community member<select id="communityLeaderMember" required><option value="">Loading eligible members…</option></select></label>
+    <label>Recognition title<select id="communityLeaderRole" required>
+      <option value="Community Leader">Community Leader</option>
+      <option value="Community Ambassador">Community Ambassador</option>
+      <option value="Study Group Leader">Study Group Leader</option>
+      <option value="Project Mentor">Project Mentor</option>
+    </select></label>
+    <button class="btn" type="submit" id="appointCommunityLeader">Appoint community leader</button>
+    <div id="communityLeaderMessage" class="status-line" role="status" aria-live="polite"></div>
+  </form>
+  <h3>Current appointments</h3>
+  <div id="communityLeaderList" class="stack"><div class="notice">Loading community appointments…</div></div>
+</div>
 <div id="memberList" class="stack"><div class="notice">Loading members…</div></div>
 </section>
 
