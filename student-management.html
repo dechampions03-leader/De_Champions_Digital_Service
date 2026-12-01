@@ -804,7 +804,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
       <div class="dcds-admin-showcase-intro">
         <div><span class="admin-eyebrow">12 CATEGORIES · 72 PROJECT SPACES</span><h3>🎨 DCDS Creative Showcase</h3><p>Manage the public showcase by creative category. Every category has six matching project spaces, ready for content to be added in a later stage.</p></div>
       </div>
-      <div class="dcds-admin-showcase-note" role="status"><strong>Upload manager ready.</strong> Each category has six project spaces. Only published items appear on the public Home showcase. Maximum file size: 50 MB per item; accepted formats include JPG, PNG, WebP, GIF, AVIF, MP4, WebM and MOV.</div>
+      <div class="dcds-admin-showcase-note" role="status"><strong>Upload manager ready.</strong> Each category has six project spaces. Only published items appear on the public Home showcase. Maximum file size: 100 MB per item; accepted formats include JPG, PNG, WebP, GIF, AVIF, MP4, WebM and MOV.</div>
       <section class="dcds-admin-showcase-group" id="admin-showcase-graphic-design" aria-labelledby="adminShowcaseHeading01">
         <div class="dcds-admin-showcase-heading"><h4 id="adminShowcaseHeading01">✦ Graphic Design</h4><span>6 PROJECT SPACES</span></div>
         <div class="dcds-admin-showcase-grid">
@@ -2311,7 +2311,9 @@ function loadAiAccessPolicy(){
 
 /* DCDS Creative Showcase media manager — protected by the existing admin gate and Supabase RLS. */
 const DCDS_SHOWCASE_BUCKET = "dcds-creative-showcase";
-const DCDS_SHOWCASE_MAX_BYTES = 50 * 1024 * 1024;
+const DCDS_SHOWCASE_MEDIA_WORKER_BASE = "https://dcds-public-media.dechampions03.workers.dev";
+const DCDS_SHOWCASE_MAX_BYTES = 100_000_000;
+const DCDS_SHOWCASE_R2_MIGRATED_PATHS = new Set(["advanced-3d-cartoon-animation/1/f2281ccc-3857-4272-977d-efda4644de50.mp4","advanced-3d-cartoon-animation/2/a8d0a601-3ce9-4eaa-88b3-637bc5e3347d.mp4","ai-image-creativity/1/aab95e3c-cb16-4739-8724-894422a63251.png","ai-image-creativity/2/3b63fde7-89c2-4d4e-aadb-c754a98cecec.png","ai-image-creativity/3/bfb56d52-da6b-477e-a7ca-097c38e50165.png","ai-image-creativity/4/905bbde6-89bb-40ad-b874-46c06a129424.png","ai-image-creativity/5/500a8623-92ac-4ee0-8661-30b7d9d4e536.png","ai-image-creativity/6/4ced7dec-ba98-4a13-8253-ea55bb460bfb.png","ai-video-creativity/1/8e250a57-f445-4984-820f-0c64df208191.mp4","ai-video-creativity/2/9b724f3c-e022-4b2a-8d60-ebc0e87b5286.mp4","ai-video-creativity/3/8181a1be-ff59-4205-898d-6f1daa97b8fb.mp4","ai-video-creativity/4/93e80bd7-bd66-42f7-bcf9-7092ee358970.mp4","ai-video-creativity/5/f0a91f1a-f851-46fe-a761-b1be8968c2a6.mp4","ai-video-creativity/6/8d1d33f9-1369-4b3c-9c80-25249c68d758.mp4","graphic-design/1/e9006e07-3c90-4fca-80cf-ea79b9e33a28.png","graphic-design/2/bfde00c2-e387-4e10-8152-75d0c1f80753.png","graphic-design/3/3e91f492-daa2-4945-b16d-c0ba644279f2.png","graphic-design/4/42cd40a6-e958-44b6-9770-788f6ea9922b.jpg","graphic-design/4/b705d1cd-90d5-40af-856f-b5a05f5b9435.png","graphic-design/5/95aba1e3-4dc1-4b1b-9b05-c13fc806de09.png","graphic-design/6/1828f15e-990b-49c8-bf23-728d0d424f86.png","kids-nursery-rhymes/1/3eb29fed-21a7-4d05-a5c5-062b5f7a5062.mp4","kids-nursery-rhymes/2/9131a909-e706-4387-87d0-caf70aae047d.mp4","kids-nursery-rhymes/3/4c100e07-b8a8-4e82-bb5e-cb647385136f.mp4","video-editing/1/eeac2b73-58e4-4ab1-923c-78e838e4a7d4.mp4","video-editing/2/94d9c393-73ed-48be-a020-08860501adab.mp4"]);
 const DCDS_SHOWCASE_ALLOWED_MIME = new Set([
   "image/jpeg","image/png","image/webp","image/gif","image/avif",
   "video/mp4","video/webm","video/quicktime"
@@ -2334,8 +2336,118 @@ function dcdsShowcaseCreateField(labelText,inputType,value,placeholder) {
   label.append(caption,input);
   return {label,input};
 }
+function dcdsShowcaseIsR2Path(path) {
+  const key=String(path||"");
+  return key.startsWith("r2/")||DCDS_SHOWCASE_R2_MIGRATED_PATHS.has(key);
+}
 function dcdsShowcasePublicUrl(path) {
-  return db.storage.from(DCDS_SHOWCASE_BUCKET).getPublicUrl(path).data.publicUrl;
+  const key=String(path||"");
+  if(dcdsShowcaseIsR2Path(key)){
+    return DCDS_SHOWCASE_MEDIA_WORKER_BASE+"/media/"+key.split("/").map(encodeURIComponent).join("/");
+  }
+  return db.storage.from(DCDS_SHOWCASE_BUCKET).getPublicUrl(key).data.publicUrl;
+}
+async function dcdsShowcaseGetAccessToken() {
+  const {data,error}=await db.auth.getSession();
+  if(error)throw error;
+  const token=data?.session?.access_token;
+  if(!token)throw new Error("Your administrator session has expired. Please sign in again.");
+  return token;
+}
+async function dcdsShowcaseUploadToR2(path,file,accessToken) {
+  const response=await fetch(DCDS_SHOWCASE_MEDIA_WORKER_BASE+"/admin/upload",{
+    method:"POST",
+    headers:{
+      "Authorization":"Bearer "+accessToken,
+      "Content-Type":file.type,
+      "X-Object-Key":path,
+      "X-File-Size":String(file.size)
+    },
+    body:file
+  });
+  let result={};
+  try{result=await response.json();}catch{}
+  if(!response.ok||result.success!==true)throw new Error(result.error||"Cloudflare could not store this Showcase file.");
+  if(Number(result.size)!==file.size)throw new Error("Cloudflare file-size verification did not match the selected file.");
+  return result;
+}
+async function dcdsShowcaseDeleteR2Object(path,accessToken) {
+  const response=await fetch(DCDS_SHOWCASE_MEDIA_WORKER_BASE+"/admin/object",{
+    method:"DELETE",
+    headers:{"Authorization":"Bearer "+accessToken,"X-Object-Key":path}
+  });
+  let result={};
+  try{result=await response.json();}catch{}
+  if(!response.ok||result.success!==true)throw new Error(result.error||"Cloudflare could not remove the old Showcase object.");
+}
+async function dcdsShowcaseDeleteMedia(path,accessToken) {
+  const key=String(path||"");
+  if(!key)return;
+  if(DCDS_SHOWCASE_R2_MIGRATED_PATHS.has(key)){
+    const {error}=await db.storage.from(DCDS_SHOWCASE_BUCKET).remove([key]);
+    if(error)throw error;
+    await dcdsShowcaseDeleteR2Object(key,accessToken);
+    return;
+  }
+  if(key.startsWith("r2/")){
+    await dcdsShowcaseDeleteR2Object(key,accessToken);
+    return;
+  }
+  const {error}=await db.storage.from(DCDS_SHOWCASE_BUCKET).remove([key]);
+  if(error)throw error;
+}
+async function dcdsShowcaseVerifyAndFreeSupabaseMedia(button) {
+  const originalText=button.textContent;
+  button.disabled=true;
+  button.textContent="Verifying Cloudflare copies…";
+  try{
+    const accessToken=await dcdsShowcaseGetAccessToken();
+    const {data,error}=await db.from("dcds_showcase_items")
+      .select("media_path,file_size_bytes,mime_type");
+    if(error)throw error;
+    const candidates=(data||[]).filter(row=>DCDS_SHOWCASE_R2_MIGRATED_PATHS.has(row.media_path));
+    if(!candidates.length){
+      alert("No legacy Showcase copies are currently linked. New uploads are stored directly in Cloudflare R2.");
+      return;
+    }
+    const checks=await Promise.all(candidates.map(async row=>{
+      try{
+        const url=DCDS_SHOWCASE_MEDIA_WORKER_BASE+"/admin/media?key="+encodeURIComponent(row.media_path);
+        const response=await fetch(url,{method:"HEAD",headers:{"Authorization":"Bearer "+accessToken}});
+        if(!response.ok)return {path:row.media_path,ok:false};
+        const actualSize=Number(response.headers.get("Content-Length"));
+        const actualType=(response.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
+        const expectedSize=Number(row.file_size_bytes);
+        const expectedType=String(row.mime_type||"").toLowerCase();
+        return {path:row.media_path,size:expectedSize,ok:Number.isFinite(actualSize)&&actualSize===expectedSize&&actualType===expectedType};
+      }catch{return {path:row.media_path,ok:false};}
+    }));
+    const verified=checks.filter(item=>item.ok);
+    const skipped=checks.length-verified.length;
+    if(!verified.length){
+      alert("No Supabase copies were deleted. None of the legacy files passed Cloudflare size-and-type verification.");
+      return;
+    }
+    const totalBytes=verified.reduce((sum,item)=>sum+item.size,0);
+    const totalMiB=(totalBytes/1024/1024).toFixed(2);
+    const prompt="Cloudflare R2 verified "+verified.length+" of "+candidates.length+" legacy Showcase files by exact byte size and MIME type ("+totalMiB+" MiB).
+
+Delete only those verified duplicate copies from Supabase Storage?
+
+Student records, Showcase database rows, and Cloudflare R2 copies will remain unchanged.";
+    if(!confirm(prompt))return;
+    button.textContent="Freeing Supabase Storage…";
+    const {error:removeError}=await db.storage.from(DCDS_SHOWCASE_BUCKET).remove(verified.map(item=>item.path));
+    if(removeError)throw removeError;
+    alert("Supabase Showcase cleanup complete. Deleted "+verified.length+" verified duplicate file(s), freeing approximately "+totalMiB+" MiB."+(skipped?" "+skipped+" file(s) were skipped because verification did not match.":"")+" Cloudflare copies and all database records were kept.");
+    await loadDcdsCreativeShowcaseAdmin();
+  }catch(error){
+    console.error("DCDS Showcase R2 verification/cleanup failed:",error);
+    alert("No unverified files were deleted. Cleanup stopped: "+(error?.message||"Unknown error"));
+  }finally{
+    button.disabled=false;
+    button.textContent=originalText;
+  }
 }
 function dcdsShowcaseSlotParts(slotId) {
   const match=String(slotId||"").match(/^(.+)-(\d{2})$/);
@@ -2358,7 +2470,7 @@ function dcdsShowcaseRenderSlot(card,row) {
   status.classList.toggle("is-draft",!!row&&!row.is_published);
   status.classList.toggle("is-empty",!row);
 
-  if(row?.media_path){
+  if(row?.media_path && (row.is_published || !dcdsShowcaseIsR2Path(row.media_path))){
     const preview=document.createElement("div");preview.className="dcds-admin-showcase-slot-preview";
     const url=dcdsShowcasePublicUrl(row.media_path);
     const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener";
@@ -2402,8 +2514,9 @@ async function loadDcdsCreativeShowcaseAdmin() {
   let toolbar=panel.querySelector(".dcds-admin-showcase-manager-toolbar");
   if(!toolbar){
     toolbar=document.createElement("div");toolbar.className="dcds-admin-showcase-manager-toolbar";
-    toolbar.innerHTML='<div><strong id="dcdsShowcaseAdminCount">Loading showcase media…</strong><small>Choose any slot to upload an image/video, edit its details or change its public status.</small></div><button class="btn ghost" id="dcdsShowcaseAdminRefresh" type="button">↻ Refresh media</button>';
+    toolbar.innerHTML='<div><strong id="dcdsShowcaseAdminCount">Loading showcase media…</strong><small>Uploads up to 100 MB are stored in Cloudflare R2; Supabase keeps project records and admin controls.</small></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="dcdsShowcaseVerifyR2Cleanup" type="button">Verify R2 &amp; free Supabase space</button><button class="btn ghost" id="dcdsShowcaseAdminRefresh" type="button">↻ Refresh media</button></div>';
     const note=panel.querySelector(".dcds-admin-showcase-note");if(note)note.insertAdjacentElement("afterend",toolbar);
+    toolbar.querySelector("#dcdsShowcaseVerifyR2Cleanup").addEventListener("click",event=>dcdsShowcaseVerifyAndFreeSupabaseMedia(event.currentTarget));
     toolbar.querySelector("#dcdsShowcaseAdminRefresh").addEventListener("click",()=>{
       const button=toolbar.querySelector("#dcdsShowcaseAdminRefresh");button.disabled=true;
       loadDcdsCreativeShowcaseAdmin().catch(error=>{console.error(error);const count=panel.querySelector("#dcdsShowcaseAdminCount");if(count)count.textContent="Could not refresh showcase items.";}).finally(()=>{button.disabled=false;});
@@ -2439,20 +2552,22 @@ async function loadDcdsCreativeShowcaseAdmin() {
     if(!oldPath&&!file){message.textContent="Choose an image or video for this empty space.";return;}
     if(file){
       if(!DCDS_SHOWCASE_ALLOWED_MIME.has(file.type)){message.textContent="Choose JPG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV.";return;}
-      if(file.size<=0||file.size>DCDS_SHOWCASE_MAX_BYTES){message.textContent="File must be 50 MB or smaller.";return;}
+      if(file.size<=0||file.size>DCDS_SHOWCASE_MAX_BYTES){message.textContent="File must be 100 MB or smaller.";return;}
     }
     save.disabled=true;save.textContent=file?"Uploading…":"Saving…";message.textContent="Saving your showcase item…";
-    let newPath=null,metadataSaved=false;
+    let newPath=null,metadataSaved=false,accessToken="";
     try{
       const {data:{user},error:userError}=await db.auth.getUser();
       if(userError)throw userError;
       if(!user)throw new Error("Your admin session has expired. Please sign in again.");
+      accessToken=await dcdsShowcaseGetAccessToken();
       if(file){
         const ext=dcdsShowcaseFileExtension(file);
-        const token=(window.crypto&&crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+"-"+Math.random().toString(36).slice(2));
-        newPath=category_slug+"/"+String(slot_number)+"/"+token+"."+ext;
-        const {error:uploadError}=await db.storage.from(DCDS_SHOWCASE_BUCKET).upload(newPath,file,{cacheControl:"3600",contentType:file.type,upsert:false});
-        if(uploadError)throw uploadError;
+        if(!ext)throw new Error("This file type is not supported.");
+        if(!window.crypto||typeof crypto.randomUUID!=="function")throw new Error("Secure file naming is unavailable in this browser. Please update your browser and retry.");
+        const token=crypto.randomUUID();
+        newPath="r2/"+category_slug+"/"+String(slot_number)+"/"+token+"."+ext;
+        await dcdsShowcaseUploadToR2(newPath,file,accessToken);
       }
       const payload={title,description,is_published:publish,updated_at:new Date().toISOString()};
       let saved;
@@ -2465,14 +2580,15 @@ async function loadDcdsCreativeShowcaseAdmin() {
         if(result.error)throw result.error;saved=result.data;
       }
       metadataSaved=true;
+      let oldCleanupPending=false;
       if(file&&oldPath&&oldPath!==newPath){
-        const {error:removeOldError}=await db.storage.from(DCDS_SHOWCASE_BUCKET).remove([oldPath]);
-        if(removeOldError)console.warn("DCDS showcase saved, but previous media cleanup needs review:",removeOldError);
+        try{await dcdsShowcaseDeleteMedia(oldPath,accessToken);}
+        catch(removeOldError){oldCleanupPending=true;console.warn("DCDS showcase saved, but previous media cleanup needs review:",removeOldError);}
       }
-      message.textContent=saved.is_published?"Saved and published on Home.":"Saved as draft; hidden from public visitors.";
+      message.textContent=(saved.is_published?"Saved and published on Home.":"Saved as draft; hidden from public visitors.")+(oldCleanupPending?" Previous media cleanup needs review.":"");
       await loadDcdsCreativeShowcaseAdmin();
     }catch(error){
-      if(newPath&&!metadataSaved)await db.storage.from(DCDS_SHOWCASE_BUCKET).remove([newPath]).catch(()=>{});
+      if(newPath&&!metadataSaved&&accessToken){try{await dcdsShowcaseDeleteR2Object(newPath,accessToken);}catch(cleanupError){console.warn("Uncommitted R2 upload cleanup failed:",cleanupError);}}
       console.error("DCDS showcase save failed:",error);
       message.textContent=error?.message||"The project could not be saved. Please try again.";
     }finally{
@@ -2490,10 +2606,11 @@ async function loadDcdsCreativeShowcaseAdmin() {
     const message=form.querySelector(".dcds-admin-showcase-editor-message");
     try{
       const category_slug=form.dataset.categorySlug,slot_number=Number(form.dataset.slotNumber);
+      const accessToken=await dcdsShowcaseGetAccessToken();
       const {error}=await db.from("dcds_showcase_items").delete().eq("category_slug",category_slug).eq("slot_number",slot_number);
       if(error)throw error;
-      const {error:storageError}=await db.storage.from(DCDS_SHOWCASE_BUCKET).remove([oldPath]);
-      if(storageError)console.warn("Showcase record removed; media cleanup needs review:",storageError);
+      try{await dcdsShowcaseDeleteMedia(oldPath,accessToken);}
+      catch(storageError){console.warn("Showcase record removed; media cleanup needs review:",storageError);message.textContent="Project removed, but the old media object needs cleanup: "+(storageError?.message||"unknown error");}
       await loadDcdsCreativeShowcaseAdmin();
     }catch(error){
       console.error("DCDS showcase removal failed:",error);
