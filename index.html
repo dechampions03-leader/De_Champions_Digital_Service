@@ -19,7 +19,24 @@
 </script>
 <meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="./manifest-v4.webmanifest">
-<script id="dcds-launch-bootstrap">(()=>{try{if(window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===true){document.documentElement.classList.add("dcds-app-loading");window.__dcdsLaunchStartedAt=Date.now();}}catch(_){}})();</script>
+<script id="dcds-launch-bootstrap">
+(()=> {
+  try {
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    if (!isStandalone) return;
+
+    // The persistent app shell survives internal page navigation. Remember
+    // that this app opening has already shown its splash so returning Home
+    // does not replay the launch animation.
+    const appShell = window.top || window;
+    if (appShell !== window && appShell.__DCDSInitialSplashShown === true) return;
+    if (appShell !== window) appShell.__DCDSInitialSplashShown = true;
+
+    document.documentElement.classList.add("dcds-app-loading");
+    window.__dcdsLaunchStartedAt = Date.now();
+  } catch (_) {}
+})();
+</script>
 
 
 <link rel="icon" href="./assets/dcds-splash-icon-v4-192.png" type="image/png" sizes="192x192">
