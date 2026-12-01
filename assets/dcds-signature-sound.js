@@ -11,7 +11,7 @@
   // its iframe must not create a second player that would pause on navigation.
   if (window.top !== window.self) return;
 
-  var AUDIO_URL = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev/DCDS-OFFICIAL-ANTHEM.mp3';
+  var AUDIO_URL = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev/DCDS-OFFICIAL-ANTHEM.mp3/DCDS%20ANTHEM/DREAMS%20BEGIN%20AT%20DCDS%20(1).mp3';
   var AUDIO_ORIGIN = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev';
   var ENABLED_KEY = 'dcdsSignatureSoundEnabledV1';
   var POSITION_KEY = 'dcdsOfficialAnthemPositionV1';
