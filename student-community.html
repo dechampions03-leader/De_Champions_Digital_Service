@@ -99,6 +99,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
+<link rel="stylesheet" href="./assets/dcds-community-highlights.css?v=20261201-1">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
@@ -170,12 +171,40 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 </section>
 <nav class="tabs" id="communityTabs" aria-label="Community sections">
 <button type="button" data-tab="lounge" aria-selected="true">📚 Community Lounge</button>
+<button type="button" data-tab="highlights" aria-selected="false">✨ Highlights</button>
 <button type="button" data-tab="directory" aria-selected="false">🌐 Professional Directory</button>
 <button type="button" data-tab="chat" aria-selected="false">💬 Group Chat</button>
 <button type="button" data-tab="profile" aria-selected="false">👤 My Profile</button>
 <button type="button" data-tab="credentials" aria-selected="false">📄 Credentials</button>
 <button type="button" data-tab="events" aria-selected="false">🎥 Live Events</button>
 </nav>
+
+<section class="panel" id="tab-highlights" hidden>
+<div class="highlight-heading">
+  <div><span class="kicker">YOUR COHORT · YOUR COMMUNITY</span><h2>Community Highlights</h2><p class="sub">Celebrate new members, approved creative contributions, learner achievements and DCDS-appointed community leaders in your own age cohort.</p></div>
+  <button class="btn secondary" type="button" id="refreshHighlights">Refresh highlights</button>
+</div>
+<div id="highlightsStatus" class="status-line" role="status" aria-live="polite">Loading your community highlights…</div>
+<div class="highlight-grid">
+  <article class="highlight-panel">
+    <div class="highlight-panel-title"><span>🌱</span><div><h3>New Members</h3><p>Recently approved community profiles</p></div></div>
+    <div id="highlightNewMembers" class="highlight-list"><div class="notice">Loading new members…</div></div>
+  </article>
+  <article class="highlight-panel">
+    <div class="highlight-panel-title"><span>🏆</span><div><h3>Top Creators</h3><p>Approved projects, achievements and peer appreciation</p></div></div>
+    <div id="highlightTopCreators" class="highlight-list"><div class="notice">Loading creator activity…</div></div>
+  </article>
+  <article class="highlight-panel">
+    <div class="highlight-panel-title"><span>🌟</span><div><h3>Student Achievements</h3><p>Latest achievements approved by DCDS</p></div></div>
+    <div id="highlightAchievements" class="highlight-list"><div class="notice">Loading approved achievements…</div></div>
+  </article>
+  <article class="highlight-panel">
+    <div class="highlight-panel-title"><span>🎖️</span><div><h3>Community Leaders</h3><p>Recognition appointments from DCDS administrators</p></div></div>
+    <div id="highlightLeaders" class="highlight-list"><div class="notice">Loading community leaders…</div></div>
+  </article>
+</div>
+<div class="notice highlight-safety-note">All lists are restricted to your approved DCDS age cohort. Creator totals include only approved project and achievement posts and reactions to approved posts. Community titles are recognition only and do not grant moderation or administrator permissions.</div>
+</section>
 
 <section class="panel" id="tab-directory" hidden>
 <h2>DCDS Professional Directory</h2>
