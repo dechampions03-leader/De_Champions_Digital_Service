@@ -7,6 +7,9 @@
   'use strict';
 
   if (!document.body || document.getElementById('dcds-signature-sound-control')) return;
+  // The persistent top-level DCDS shell owns the one shared player. Pages inside
+  // its iframe must not create a second player that would pause on navigation.
+  if (window.top !== window.self) return;
 
   var AUDIO_URL = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev/DE%20CHAMPIONS%20MEDITATION%20.mp3';
   var AUDIO_ORIGIN = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev';
