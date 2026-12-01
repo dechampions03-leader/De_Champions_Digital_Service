@@ -304,7 +304,17 @@ async function dcdsPrivateMediaUrl(path,legacyBucket){
  // Legacy fallback is retained during migration for older files still in Supabase Storage.
  const legacy=await db.storage.from(legacyBucket).createSignedUrl(path,300);
  if(legacy.error)throw legacy.error;
- return legacy.data.signedUrl;
+ const legacyResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
+ if(!legacyResponse.ok)throw new Error("The older private file could not be downloaded from Supabase.");
+ const blob=await legacyResponse.blob();
+ // Migrate only the signed-in user's own files. Files belonging to another
+ // approved cohort member are read-only and remain under their owner's control.
+ if(user?.id&&path.startsWith(user.id+"/")){
+  await dcdsPrivateUpload(path,blob);
+  const {error:removeError}=await db.storage.from(legacyBucket).remove([path]);
+  if(removeError)console.warn("Verified R2 copy exists, but the legacy Supabase object still needs cleanup:",removeError.message);
+ }
+ return URL.createObjectURL(blob);
 }
 const tagArray=v=>[...new Set(String(v||"").split(",").map(x=>x.trim()).filter(Boolean))].slice(0,20);
 const setMsg=(id,v)=>$(id).textContent=v;
