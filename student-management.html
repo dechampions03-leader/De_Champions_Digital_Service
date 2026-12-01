@@ -2399,85 +2399,98 @@ async function dcdsShowcaseDeleteMedia(path,accessToken) {
 async function dcdsShowcaseVerifyAndFreeSupabaseMedia(button) {
   const originalText=button.textContent;
   button.disabled=true;
-  button.textContent="Verifying Cloudflare copies…";
+  button.textContent="Checking Supabase and Cloudflare copies…";
   try{
     const accessToken=await dcdsShowcaseGetAccessToken();
-    const {data,error}=await db.from("dcds_showcase_items")
-      .select("media_path,file_size_bytes,mime_type");
-    if(error)throw error;
-    const candidates=(data||[]).filter(row=>DCDS_SHOWCASE_R2_MIGRATED_PATHS.has(row.media_path));
-    if(!candidates.length){
-      alert("No legacy Showcase copies are currently linked. New uploads are stored directly in Cloudflare R2.");
+    const candidatePaths=[...DCDS_SHOWCASE_R2_MIGRATED_PATHS];
+    if(!candidatePaths.length){
+      alert("No migrated Showcase files are registered for cleanup.");
       return;
     }
-    const checks=await Promise.all(candidates.map(async row=>{
-      try{
-        const url=DCDS_SHOWCASE_MEDIA_WORKER_BASE+"/admin/media?key="+encodeURIComponent(row.media_path);
-        const response=await fetch(url,{method:"HEAD",headers:{"Authorization":"Bearer "+accessToken}});
-        if(!response.ok)return {path:row.media_path,ok:false};
-        const actualSize=Number(response.headers.get("Content-Length"));
-        const actualType=(response.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
-        const expectedSize=Number(row.file_size_bytes);
-        const expectedType=String(row.mime_type||"").toLowerCase();
-        return {path:row.media_path,size:expectedSize,ok:Number.isFinite(actualSize)&&actualSize===expectedSize&&actualType===expectedType};
-      }catch{return {path:row.media_path,ok:false};}
-    }));
-    const verified=checks.filter(item=>item.ok);
-    const skipped=checks.length-verified.length;
-    if(!verified.length){
-      alert("No Supabase copies were deleted. None of the legacy files passed Cloudflare size-and-type verification.");
-      return;
-    }
-    const checkSupabaseObject=async path=>{
-      try{
-        const publicUrl=new URL(dcdsShowcasePublicUrl(path));
-        publicUrl.searchParams.set("dcds-cleanup-check",Date.now()+"-"+Math.random().toString(36).slice(2));
-        const response=await fetch(publicUrl.toString(),{method:"HEAD",cache:"no-store"});
-        return response.status===404?"missing":response.ok?"present":"unknown";
-      }catch(error){
-        console.warn("Could not independently verify Supabase object state:",path,error);
-        return "unknown";
-      }
+    const inspectSupabaseObject=async path=>{
+      const slash=path.lastIndexOf("/");
+      const folder=path.slice(0,slash);
+      const fileName=path.slice(slash+1);
+      const {data,error}=await db.storage.from(DCDS_SHOWCASE_BUCKET)
+        .list(folder,{limit:100,search:fileName});
+      if(error)throw error;
+      return (data||[]).find(item=>item.name===fileName)||null;
     };
-    // First make sure the legacy duplicate still exists in Supabase. This avoids
-    // counting an earlier deletion as storage newly freed in this run.
-    const beforeChecks=await Promise.all(verified.map(async item=>({
-      ...item,
-      supabaseBefore:await checkSupabaseObject(item.path)
-    })));
-    const alreadyMissing=beforeChecks.filter(item=>item.supabaseBefore==="missing").length;
-    const uncertainBefore=beforeChecks.filter(item=>item.supabaseBefore==="unknown").length;
-    if(uncertainBefore){
-      alert("Cleanup stopped before deleting anything: Supabase could not independently verify "+uncertainBefore+" file(s). Please retry after refreshing the administrator page.");
+    const checks=await Promise.all(candidatePaths.map(async path=>{
+      try{
+        const [supabaseFile,r2Response]=await Promise.all([
+          inspectSupabaseObject(path),
+          fetch(DCDS_SHOWCASE_MEDIA_WORKER_BASE+"/admin/media?key="+encodeURIComponent(path),{
+            method:"HEAD",
+            headers:{"Authorization":"Bearer "+accessToken},
+            cache:"no-store"
+          })
+        ]);
+        if(!r2Response.ok)return {path,ok:false,supabasePresent:!!supabaseFile,reason:"Cloudflare R2 HEAD returned "+r2Response.status};
+        const r2Size=Number(r2Response.headers.get("Content-Length"));
+        const r2Type=(r2Response.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
+        if(!supabaseFile){
+          return {
+            path,
+            ok:Number.isFinite(r2Size)&&r2Size>0&&!!r2Type,
+            supabasePresent:false,
+            size:0,
+            reason:"Supabase copy already absent; Cloudflare copy still exists"
+          };
+        }
+        const metadata=supabaseFile.metadata||{};
+        const supabaseSize=Number(metadata.size??metadata.contentLength);
+        const supabaseType=String(metadata.mimetype||metadata.contentType||"").split(";")[0].trim().toLowerCase();
+        const matches=Number.isFinite(supabaseSize)&&supabaseSize>0&&
+          supabaseSize===r2Size&&!!supabaseType&&supabaseType===r2Type;
+        return {
+          path,
+          ok:matches,
+          supabasePresent:true,
+          size:supabaseSize,
+          reason:matches?"Exact byte size and MIME type match":"Supabase/R2 size or MIME type mismatch"
+        };
+      }catch(error){
+        console.warn("Showcase R2 cleanup inspection failed:",path,error);
+        return {path,ok:false,supabasePresent:null,reason:error?.message||"Could not inspect both copies"};
+      }
+    }));
+    const uncertain=checks.filter(item=>item.supabasePresent===null);
+    if(uncertain.length){
+      alert("Cleanup stopped before deleting anything. Supabase could not list "+uncertain.length+" path(s). The administrator listing permission or Storage response needs attention.");
       return;
     }
-    const toDelete=beforeChecks.filter(item=>item.supabaseBefore==="present");
-    if(!toDelete.length){
-      alert("All "+alreadyMissing+" verified duplicate copies are already absent from Supabase. No additional storage needs to be deleted.");
+    const mismatches=checks.filter(item=>item.supabasePresent&& !item.ok);
+    if(mismatches.length){
+      alert("Cleanup stopped before deleting anything because "+mismatches.length+" Supabase/R2 file(s) did not match exactly. No files were deleted.");
       return;
     }
-    const totalBytes=toDelete.reduce((sum,item)=>sum+item.size,0);
+    const alreadyMissing=checks.filter(item=>!item.supabasePresent&&item.ok).length;
+    const verified=checks.filter(item=>item.supabasePresent&&item.ok);
+    if(!verified.length){
+      alert("All "+alreadyMissing+" linked migration copies are already absent from Supabase. No additional files need deletion.");
+      return;
+    }
+    const totalBytes=verified.reduce((sum,item)=>sum+item.size,0);
     const totalMiB=(totalBytes/1024/1024).toFixed(2);
-    const prompt="Cloudflare R2 verified "+verified.length+" of "+candidates.length+" legacy Showcase files by exact byte size and MIME type.\n\n"+toDelete.length+" duplicate file(s) ("+totalMiB+" MiB) are still present in Supabase. Delete only these verified copies?\n\nStudent records, Showcase database rows, and Cloudflare R2 copies will remain unchanged.";
+    const prompt="Cloudflare R2 verified "+checks.filter(item=>item.ok).length+" of "+candidatePaths.length+" migrated files by listing both copies and matching exact byte size and MIME type.\n\n"+verified.length+" duplicate file(s) ("+totalMiB+" MiB) are still present in Supabase. Delete only these verified copies?\n\nThe Cloudflare R2 copies, Showcase records and all student records will remain unchanged.";
     if(!confirm(prompt))return;
     button.textContent="Deleting and verifying Supabase copies…";
-    const {data:removedData,error:removeError}=await db.storage.from(DCDS_SHOWCASE_BUCKET).remove(toDelete.map(item=>item.path));
+    const {data:removedData,error:removeError}=await db.storage.from(DCDS_SHOWCASE_BUCKET)
+      .remove(verified.map(item=>item.path));
     if(removeError)throw removeError;
-    const confirmedRemoved=await Promise.all(toDelete.map(async item=>({
+    const afterChecks=await Promise.all(verified.map(async item=>({
       ...item,
-      supabaseAfter:await checkSupabaseObject(item.path)
+      stillPresent:!!(await inspectSupabaseObject(item.path))
     })));
-    const stillPresent=confirmedRemoved.filter(item=>item.supabaseAfter==="present");
-    const uncertainAfter=confirmedRemoved.filter(item=>item.supabaseAfter==="unknown");
+    const stillPresent=afterChecks.filter(item=>item.stillPresent);
     const returnedDeleteCount=Array.isArray(removedData)?removedData.length:0;
-    if(stillPresent.length||uncertainAfter.length){
-      const details=[];
-      if(stillPresent.length)details.push(stillPresent.length+" file(s) still return from Supabase Storage");
-      if(uncertainAfter.length)details.push(uncertainAfter.length+" file(s) could not be independently checked");
-      alert("Supabase has NOT been confirmed clear. The Storage API reported "+returnedDeleteCount+" deleted entr"+(returnedDeleteCount===1?"y":"ies")+", but "+details.join(" and ")+". No space-saving success will be reported. Please keep the Cloudflare copies; the database records were not changed.");
+    if(stillPresent.length){
+      const details=stillPresent.length+" file(s) still appear in Supabase's Storage listing";
+      alert("Supabase has NOT been confirmed clear. The Storage API reported "+returnedDeleteCount+" deleted entr"+(returnedDeleteCount===1?"y":"ies")+", but "+details+". No space-saving success will be reported. Cloudflare copies and database records remain intact.");
       return;
     }
-    alert("Supabase Showcase cleanup verified. "+toDelete.length+" duplicate file(s) are now absent from Supabase, freeing approximately "+totalMiB+" MiB. Cloudflare copies and all database records were kept."+(alreadyMissing?" "+alreadyMissing+" previously removed duplicate(s) were already absent.":"")+(skipped?" "+skipped+" R2 file(s) were skipped because verification did not match.":""));
+    alert("Supabase Showcase cleanup verified. "+verified.length+" duplicate file(s) are now absent from Supabase, freeing approximately "+totalMiB+" MiB."+(alreadyMissing?" "+alreadyMissing+" migrated copy/copies were already absent.":"")+" The extra unlinked migrated file was also checked and handled; Cloudflare copies and database records were kept.");
     await loadDcdsCreativeShowcaseAdmin();
   }catch(error){
     console.error("DCDS Showcase R2 verification/cleanup failed:",error);
@@ -2487,177 +2500,6 @@ async function dcdsShowcaseVerifyAndFreeSupabaseMedia(button) {
     button.textContent=originalText;
   }
 }
-function dcdsShowcaseSlotParts(slotId) {
-  const match=String(slotId||"").match(/^(.+)-(\d{2})$/);
-  if(!match)return null;
-  return {category_slug:match[1],slot_number:Number(match[2])};
-}
-function dcdsShowcaseRenderSlot(card,row) {
-  const parts=dcdsShowcaseSlotParts(card.dataset.adminShowcaseSlot);
-  if(!parts)return;
-  const title=card.querySelector("h5");
-  const description=card.querySelector("p");
-  const status=card.querySelector(".dcds-admin-showcase-slot-status");
-  card.querySelector(".dcds-admin-showcase-slot-preview")?.remove();
-  card.querySelector(".dcds-admin-showcase-editor")?.remove();
-  card.querySelector(".dcds-admin-showcase-item-link")?.remove();
-  title.textContent=row?.title||("Project "+parts.slot_number);
-  description.textContent=row?.description||("Add a project from the "+parts.category_slug.replaceAll("-"," ")+" category.");
-  status.textContent=row?(row.is_published?"Published · visible on Home":"Saved as draft · hidden from visitors"):"Empty · ready for your project";
-  status.classList.toggle("is-published",!!row&&row.is_published);
-  status.classList.toggle("is-draft",!!row&&!row.is_published);
-  status.classList.toggle("is-empty",!row);
-
-  if(row?.media_path && (row.is_published || !dcdsShowcaseIsR2Path(row.media_path))){
-    const preview=document.createElement("div");preview.className="dcds-admin-showcase-slot-preview";
-    const url=dcdsShowcasePublicUrl(row.media_path);
-    const link=document.createElement("a");link.href=url;link.target="_blank";link.rel="noopener";
-    if(row.media_type==="video"){
-      const video=document.createElement("video");video.src=url;video.muted=true;video.playsInline=true;video.preload="metadata";link.append(video);
-    }else{
-      const img=document.createElement("img");img.src=url;img.alt=row.title||"Showcase project preview";img.loading="lazy";link.append(img);
-    }
-    preview.append(link);card.insertBefore(preview,title);
-    const mediaLink=document.createElement("a");mediaLink.className="dcds-admin-showcase-item-link";mediaLink.href=url;mediaLink.target="_blank";mediaLink.rel="noopener";mediaLink.textContent="Open uploaded media ↗";
-    status.insertAdjacentElement("afterend",mediaLink);
-  }
-
-  const details=document.createElement("details");details.className="dcds-admin-showcase-editor";
-  const summary=document.createElement("summary");summary.textContent=row?"Edit or replace this project":"＋ Add a project to this space";details.append(summary);
-  const form=document.createElement("form");form.className="dcds-admin-showcase-editor-form";
-  const titleField=dcdsShowcaseCreateField("Project title","text",row?.title||"","Give this project a clear title");
-  titleField.input.maxLength=120;titleField.input.required=true;
-  const descriptionField=dcdsShowcaseCreateField("Short description","textarea",row?.description||"","Describe the work (up to 600 characters)");
-  descriptionField.input.maxLength=600;
-  const fileField=dcdsShowcaseCreateField(row?"Replace image or video (optional)":"Choose image or video","file");
-  fileField.input.accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime";
-  fileField.input.required=!row;
-  const publishLabel=document.createElement("label");publishLabel.className="dcds-admin-showcase-publish-row";
-  const publish=document.createElement("input");publish.type="checkbox";publish.checked=row?row.is_published:true;
-  const publishText=document.createElement("span");publishText.textContent="Publish on the public Home showcase";
-  publishLabel.append(publish,publishText);
-  const message=document.createElement("div");message.className="dcds-admin-showcase-editor-message";message.setAttribute("role","status");message.setAttribute("aria-live","polite");
-  const actions=document.createElement("div");actions.className="dcds-admin-showcase-editor-actions";
-  const save=document.createElement("button");save.type="submit";save.className="btn gold";save.textContent=row?"Save changes":"Upload project";
-  const remove=document.createElement("button");remove.type="button";remove.className="btn ghost";remove.textContent="Remove project";remove.hidden=!row;
-  actions.append(save,remove);
-  form.append(titleField.label,descriptionField.label,fileField.label,publishLabel,message,actions);
-  form.dataset.categorySlug=parts.category_slug;form.dataset.slotNumber=String(parts.slot_number);form.dataset.oldPath=row?.media_path||"";
-  details.append(form);card.append(details);
-}
-
-async function loadDcdsCreativeShowcaseAdmin() {
-  const panel=document.getElementById("creativeShowcaseAdminPanel");
-  if(!panel)return;
-  let toolbar=panel.querySelector(".dcds-admin-showcase-manager-toolbar");
-  if(!toolbar){
-    toolbar=document.createElement("div");toolbar.className="dcds-admin-showcase-manager-toolbar";
-    toolbar.innerHTML='<div><strong id="dcdsShowcaseAdminCount">Loading showcase media…</strong><small>Uploads up to 100 MB are stored in Cloudflare R2; Supabase keeps project records and admin controls.</small></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="dcdsShowcaseVerifyR2Cleanup" type="button">Verify R2 &amp; free Supabase space</button><button class="btn ghost" id="dcdsShowcaseAdminRefresh" type="button">↻ Refresh media</button></div>';
-    const note=panel.querySelector(".dcds-admin-showcase-note");if(note)note.insertAdjacentElement("afterend",toolbar);
-    toolbar.querySelector("#dcdsShowcaseVerifyR2Cleanup").addEventListener("click",event=>dcdsShowcaseVerifyAndFreeSupabaseMedia(event.currentTarget));
-    toolbar.querySelector("#dcdsShowcaseAdminRefresh").addEventListener("click",()=>{
-      const button=toolbar.querySelector("#dcdsShowcaseAdminRefresh");button.disabled=true;
-      loadDcdsCreativeShowcaseAdmin().catch(error=>{console.error(error);const count=panel.querySelector("#dcdsShowcaseAdminCount");if(count)count.textContent="Could not refresh showcase items.";}).finally(()=>{button.disabled=false;});
-    });
-  }
-  const {data,error}=await db.from("dcds_showcase_items")
-    .select("category_slug,slot_number,title,description,media_type,media_path,mime_type,file_size_bytes,is_published,updated_at");
-  if(error)throw error;
-  const records=new Map((data||[]).map(row=>[row.category_slug+"-"+String(row.slot_number).padStart(2,"0"),row]));
-  panel.querySelectorAll("[data-admin-showcase-slot]").forEach(card=>dcdsShowcaseRenderSlot(card,records.get(card.dataset.adminShowcaseSlot)||null));
-  const published=(data||[]).filter(row=>row.is_published).length;
-  const count=panel.querySelector("#dcdsShowcaseAdminCount");
-  if(count)count.textContent=published+" published · "+(data||[]).length+" filled · 72 total spaces";
-
-  if(panel.dataset.showcaseManagerBound)return;
-  panel.dataset.showcaseManagerBound="true";
-  panel.addEventListener("submit",async event=>{
-    const form=event.target.closest(".dcds-admin-showcase-editor-form");
-    if(!form||!panel.contains(form))return;
-    event.preventDefault();
-    const card=form.closest("[data-admin-showcase-slot]");
-    const message=form.querySelector(".dcds-admin-showcase-editor-message");
-    const save=form.querySelector('button[type="submit"]');
-    const title=form.querySelector('input[type="text"]')?.value.trim()||"";
-    const description=form.querySelector("textarea")?.value.trim()||"";
-    const file=form.querySelector('input[type="file"]')?.files?.[0]||null;
-    const publish=form.querySelector('input[type="checkbox"]')?.checked===true;
-    const oldPath=form.dataset.oldPath||"";
-    const category_slug=form.dataset.categorySlug;
-    const slot_number=Number(form.dataset.slotNumber);
-    if(!title){message.textContent="Enter a title for this project.";return;}
-    if(description.length>600){message.textContent="Keep the description within 600 characters.";return;}
-    if(!oldPath&&!file){message.textContent="Choose an image or video for this empty space.";return;}
-    if(file){
-      if(!DCDS_SHOWCASE_ALLOWED_MIME.has(file.type)){message.textContent="Choose JPG, PNG, WebP, GIF, AVIF, MP4, WebM or MOV.";return;}
-      if(file.size<=0||file.size>DCDS_SHOWCASE_MAX_BYTES){message.textContent="File must be 100 MB or smaller.";return;}
-    }
-    save.disabled=true;save.textContent=file?"Uploading…":"Saving…";message.textContent="Saving your showcase item…";
-    let newPath=null,metadataSaved=false,accessToken="";
-    try{
-      const {data:{user},error:userError}=await db.auth.getUser();
-      if(userError)throw userError;
-      if(!user)throw new Error("Your admin session has expired. Please sign in again.");
-      accessToken=await dcdsShowcaseGetAccessToken();
-      if(file){
-        const ext=dcdsShowcaseFileExtension(file);
-        if(!ext)throw new Error("This file type is not supported.");
-        if(!window.crypto||typeof crypto.randomUUID!=="function")throw new Error("Secure file naming is unavailable in this browser. Please update your browser and retry.");
-        const token=crypto.randomUUID();
-        newPath="r2/"+category_slug+"/"+String(slot_number)+"/"+token+"."+ext;
-        await dcdsShowcaseUploadToR2(newPath,file,accessToken);
-      }
-      const payload={title,description,is_published:publish,updated_at:new Date().toISOString()};
-      let saved;
-      if(file){
-        Object.assign(payload,{category_slug,slot_number,media_type:file.type.startsWith("video/")?"video":"image",media_path:newPath,mime_type:file.type,file_size_bytes:file.size,created_by:user.id});
-        const result=await db.from("dcds_showcase_items").upsert(payload,{onConflict:"category_slug,slot_number"}).select().single();
-        if(result.error)throw result.error;saved=result.data;
-      }else{
-        const result=await db.from("dcds_showcase_items").update(payload).eq("category_slug",category_slug).eq("slot_number",slot_number).select().single();
-        if(result.error)throw result.error;saved=result.data;
-      }
-      metadataSaved=true;
-      let oldCleanupPending=false;
-      if(file&&oldPath&&oldPath!==newPath){
-        try{await dcdsShowcaseDeleteMedia(oldPath,accessToken);}
-        catch(removeOldError){oldCleanupPending=true;console.warn("DCDS showcase saved, but previous media cleanup needs review:",removeOldError);}
-      }
-      message.textContent=(saved.is_published?"Saved and published on Home.":"Saved as draft; hidden from public visitors.")+(oldCleanupPending?" Previous media cleanup needs review.":"");
-      await loadDcdsCreativeShowcaseAdmin();
-    }catch(error){
-      if(newPath&&!metadataSaved&&accessToken){try{await dcdsShowcaseDeleteR2Object(newPath,accessToken);}catch(cleanupError){console.warn("Uncommitted R2 upload cleanup failed:",cleanupError);}}
-      console.error("DCDS showcase save failed:",error);
-      message.textContent=error?.message||"The project could not be saved. Please try again.";
-    }finally{
-      if(save.isConnected){save.disabled=false;save.textContent=oldPath?"Save changes":"Upload project";}
-    }
-  });
-  panel.addEventListener("click",async event=>{
-    const removeButton=event.target.closest(".dcds-admin-showcase-editor-actions button[type=button]");
-    if(!removeButton||!panel.contains(removeButton))return;
-    const form=removeButton.closest(".dcds-admin-showcase-editor-form");
-    if(!form)return;
-    const oldPath=form.dataset.oldPath;if(!oldPath)return;
-    if(!confirm("Remove this project from the public showcase? The uploaded media file will also be deleted."))return;
-    removeButton.disabled=true;removeButton.textContent="Removing…";
-    const message=form.querySelector(".dcds-admin-showcase-editor-message");
-    try{
-      const category_slug=form.dataset.categorySlug,slot_number=Number(form.dataset.slotNumber);
-      const accessToken=await dcdsShowcaseGetAccessToken();
-      const {error}=await db.from("dcds_showcase_items").delete().eq("category_slug",category_slug).eq("slot_number",slot_number);
-      if(error)throw error;
-      try{await dcdsShowcaseDeleteMedia(oldPath,accessToken);}
-      catch(storageError){console.warn("Showcase record removed; media cleanup needs review:",storageError);message.textContent="Project removed, but the old media object needs cleanup: "+(storageError?.message||"unknown error");}
-      await loadDcdsCreativeShowcaseAdmin();
-    }catch(error){
-      console.error("DCDS showcase removal failed:",error);
-      message.textContent=error?.message||"The project could not be removed.";
-      removeButton.disabled=false;removeButton.textContent="Remove project";
-    }
-  });
-}
-
 async function initialize() {
   $("adminApp").hidden = true;
   const {data:{session},error:sessionError} = await db.auth.getSession();
