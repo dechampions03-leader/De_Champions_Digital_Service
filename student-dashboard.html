@@ -214,17 +214,78 @@ header a{background:white;border:1px solid var(--line);color:var(--dark);font-si
 }
 
 @media(max-width:650px) {
+  /* Stack the portal identity above the actions so the header never exceeds
+     the phone width when administrator-only controls are visible. */
   .dashboard-header {
-    align-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .dashboard-header > .brand {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
 
   .dashboard-header .header-actions {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
     gap: 7px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
-  .dashboard-header .header-actions a {
-    padding: 9px;
+  .dashboard-header .notification-bell {
+    flex: 0 0 45px;
+    width: 45px;
+    height: 45px;
+    align-self: center;
+    padding: 0;
+  }
+
+  .dashboard-header .header-actions > a {
+    display: flex;
+    flex: 1 1 88px;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 50px;
+    padding: 8px 6px;
     font-size: 11px;
+    line-height: 1.25;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media(max-width:380px) {
+  .dashboard-header .header-actions {
+    gap: 5px;
+  }
+
+  .dashboard-header .notification-bell {
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .dashboard-header .header-actions > a {
+    flex-basis: 74px;
+    min-height: 48px;
+    padding: 7px 4px;
+    font-size: 10px;
   }
 }/* Keep private dashboard content hidden until Supabase confirms a verified student session. */
   /* Keep the public dashboard shell visible while private student data remains hidden in #dashboard until authentication succeeds. */
