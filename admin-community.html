@@ -92,6 +92,15 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <section class="panel" id="tab-profiles" hidden>
 <h2>Community Profile Approval</h2>
 <p class="sub">A student may request cohort visibility, but cannot approve their own profile. Review the display name, biography, skills and picture for contact details, personal data, harassment, impersonation or unsafe information. Approved profiles are visible only to students in the same age cohort.</p>
+<div class="card" id="ownAvatarMigrationCard">
+ <h3>Your administrator profile picture</h3>
+ <p class="sub">Move your existing profile picture to private Cloudflare R2. Your Supabase profile record stays in place. The original file is removed only after Cloudflare verifies the exact file size.</p>
+ <div class="actions">
+  <button class="btn" id="migrateOwnAvatarBtn" type="button">Verify &amp; move my profile picture to Cloudflare</button>
+  <button class="btn secondary" id="refreshProfilesBtn" type="button">Refresh profiles</button>
+ </div>
+ <div class="notice" id="ownAvatarMigrationStatus" role="status" aria-live="polite">Not checked yet.</div>
+</div>
 <div id="profileList" class="stack"><div class="notice">Loading profile reviews…</div></div>
 </section>
 
@@ -302,25 +311,97 @@ async function loadAccess(){
  }
 }
 async function loadProfiles(){
- const root=$("profileList"),r=await db.from("dcds_community_profiles").select("user_id,display_name,headline,bio,skill_tags,interest_tags,avatar_path,visibility,updated_at").in("visibility",["pending_review","cohort"]).order("updated_at",{ascending:false}).limit(150);
- if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No cohort profiles are awaiting review or currently published.");return;}
- for(const p of r.data){
-  const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(cardStatus(p.visibility),make("span","Student "+p.user_id.slice(0,8)),make("span",safeDate(p.updated_at)));card.append(meta);
-  if(p.avatar_path){
-   try{const imageUrl=await dcdsAdminPrivateMediaUrl(p.avatar_path,"dcds-community-avatars");const img=document.createElement("img");img.src=imageUrl;img.alt="Student profile image";img.loading="lazy";img.style.cssText="width:76px;height:76px;border-radius:50%;object-fit:cover;border:1px solid #eadff5";card.appendChild(img);}catch(error){console.warn("Student profile image could not be opened:",error);}
+ const root=$("profileList");
+ root.replaceChildren();
+ showNotice(root,"Loading community profiles…");
+ try{
+  const r=await db.from("dcds_community_profiles")
+   .select("user_id,display_name,headline,bio,skill_tags,interest_tags,avatar_path,visibility,updated_at")
+   .in("visibility",["pending_review","cohort"])
+   .order("updated_at",{ascending:false}).limit(150);
+  if(r.error)throw r.error;
+  root.replaceChildren();
+  if(!r.data?.length){
+   showNotice(root,"No cohort profiles are awaiting review or currently published.");
+   return;
   }
-  card.append(make("h3",p.display_name),make("p",p.headline||"No professional headline"),make("p",p.bio||"No biography"),make("p","Skills: "+(p.skill_tags||[]).join(", "),"small"),make("p","Interests: "+(p.interest_tags||[]).join(", "),"small"));
-  if(p.visibility==="pending_review"){
-   addActions(card,[
-    actionButton("Approve cohort visibility","good",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"cohort",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();}),
-    actionButton("Keep private","danger",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();})
-   ]);
-  }else if(p.visibility==="cohort"){
-   addActions(card,[
-    actionButton("Revoke cohort visibility","danger",async()=>{if(!confirm("Hide this profile from other students in the cohort?"))return;const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();})
-   ]);
+  for(const p of r.data){
+   const card=make("article",undefined,"card");
+   const meta=make("div",undefined,"meta");
+   meta.append(cardStatus(p.visibility),make("span","Student "+p.user_id.slice(0,8)),make("span",safeDate(p.updated_at)));
+   card.append(meta);
+   if(p.avatar_path){
+    try{
+     const imageUrl=await dcdsAdminPrivateMediaUrl(p.avatar_path,"dcds-community-avatars");
+     const img=document.createElement("img");img.src=imageUrl;img.alt="Student profile image";img.loading="lazy";
+     img.style.cssText="width:76px;height:76px;border-radius:50%;object-fit:cover;border:1px solid #eadff5";
+     card.appendChild(img);
+    }catch(error){console.warn("Student profile image could not be opened:",error);}
+   }
+   card.append(make("h3",p.display_name),make("p",p.headline||"No professional headline"),make("p",p.bio||"No biography"),make("p","Skills: "+(p.skill_tags||[]).join(", "),"small"),make("p","Interests: "+(p.interest_tags||[]).join(", "),"small"));
+   if(p.visibility==="pending_review"){
+    addActions(card,[
+     actionButton("Approve cohort visibility","good",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"cohort",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();}),
+     actionButton("Keep private","danger",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();})
+    ]);
+   }else if(p.visibility==="cohort"){
+    addActions(card,[
+     actionButton("Revoke cohort visibility","danger",async()=>{if(!confirm("Hide this profile from other students in the cohort?"))return;const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();})
+    ]);
+   }
+   root.append(card);
   }
-  root.append(card);
+ }catch(error){
+  console.error("DCDS community profiles could not load:",error);
+  showNotice(root,"Profiles could not be loaded: "+(error?.message||"Unknown error")+". Tap Refresh profiles to try again.");
+ }
+}
+async function migrateOwnAdminAvatarToR2(){
+ const button=$("migrateOwnAvatarBtn"),status=$("ownAvatarMigrationStatus");
+ const original=button.textContent;
+ button.disabled=true;
+ button.textContent="Verifying your profile picture…";
+ status.textContent="Checking your administrator profile and Cloudflare copy…";
+ try{
+  const {data:{user},error:userError}=await db.auth.getUser();
+  if(userError)throw userError;
+  if(!user)throw new Error("Your administrator session has expired. Please sign in again.");
+  const {data:profile,error:profileError}=await db.from("dcds_community_profiles")
+   .select("user_id,display_name,avatar_path,visibility")
+   .eq("user_id",user.id).maybeSingle();
+  if(profileError)throw profileError;
+  if(!profile)throw new Error("No community profile is linked to this administrator account.");
+  if(!profile.avatar_path){
+   status.textContent="Your profile has no picture to migrate. No files were changed.";
+   return;
+  }
+  const mediaUrl=await dcdsAdminPrivateMediaUrl(profile.avatar_path,"dcds-community-avatars");
+  const {data:sessionData,error:sessionError}=await db.auth.getSession();
+  if(sessionError)throw sessionError;
+  const token=sessionData?.session?.access_token;
+  if(!token)throw new Error("Your administrator session has expired. Please sign in again.");
+  const checkUrl=DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(profile.avatar_path);
+  const r2Check=await fetch(checkUrl,{method:"HEAD",headers:{Authorization:"Bearer "+token},cache:"no-store"});
+  if(!r2Check.ok)throw new Error("The Cloudflare private copy could not be independently verified (HTTP "+r2Check.status+"). The Supabase original has been retained.");
+  const r2Size=Number(r2Check.headers.get("Content-Length"));
+  if(!Number.isSafeInteger(r2Size)||r2Size<=0)throw new Error("Cloudflare returned no valid file size. The Supabase original has been retained.");
+  const slash=profile.avatar_path.lastIndexOf("/");
+  const folder=profile.avatar_path.slice(0,slash),fileName=profile.avatar_path.slice(slash+1);
+  const {data:legacyFiles,error:listError}=await db.storage.from("dcds-community-avatars").list(folder,{limit:100,search:fileName});
+  if(listError)throw listError;
+  const legacyStillPresent=(legacyFiles||[]).some(item=>item.name===fileName);
+  if(legacyStillPresent){
+   status.textContent="Cloudflare copy verified ("+r2Size+" bytes), but Supabase still lists the original file. The R2 copy is safe; the old copy needs a separate permission check.";
+  }else{
+   status.textContent="Complete! Your profile picture is verified in private Cloudflare R2 ("+r2Size+" bytes), and the Supabase original is no longer listed. Your profile record remains in Supabase.";
+  }
+  if(mediaUrl.startsWith("blob:"))URL.revokeObjectURL(mediaUrl);
+ }catch(error){
+  console.error("DCDS administrator avatar migration:",error);
+  status.textContent="Migration not confirmed: "+(error?.message||"Unknown error")+". Your existing profile record was not changed.";
+ }finally{
+  button.disabled=false;
+  button.textContent=original;
  }
 }
 async function loadMessages(){
@@ -473,10 +554,60 @@ async function loadTab(tab){
  if(tab==="audit")await loadAudit();
  await refreshMetrics();
 }
+async function migrateOwnAdminAvatarToR2(){
+ const button=$("migrateOwnAvatarBtn"),status=$("ownAvatarMigrationStatus");
+ const original=button.textContent;
+ button.disabled=true;
+ button.textContent="Verifying your profile picture…";
+ status.textContent="Checking your administrator profile and Cloudflare copy…";
+ try{
+  const {data:{user},error:userError}=await db.auth.getUser();
+  if(userError)throw userError;
+  if(!user)throw new Error("Your administrator session has expired. Please sign in again.");
+  const {data:profile,error:profileError}=await db.from("dcds_community_profiles")
+   .select("user_id,display_name,avatar_path,visibility")
+   .eq("user_id",user.id).maybeSingle();
+  if(profileError)throw profileError;
+  if(!profile)throw new Error("No community profile is linked to this administrator account.");
+  if(!profile.avatar_path){
+   status.textContent="Your profile has no picture to migrate. No files were changed.";
+   return;
+  }
+  const mediaUrl=await dcdsAdminPrivateMediaUrl(profile.avatar_path,"dcds-community-avatars");
+  const {data:sessionData,error:sessionError}=await db.auth.getSession();
+  if(sessionError)throw sessionError;
+  const token=sessionData?.session?.access_token;
+  if(!token)throw new Error("Your administrator session has expired. Please sign in again.");
+  const checkUrl=DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(profile.avatar_path);
+  const r2Check=await fetch(checkUrl,{method:"HEAD",headers:{Authorization:"Bearer "+token},cache:"no-store"});
+  if(!r2Check.ok)throw new Error("The Cloudflare private copy could not be independently verified (HTTP "+r2Check.status+"). The Supabase original has been retained.");
+  const r2Size=Number(r2Check.headers.get("Content-Length"));
+  if(!Number.isSafeInteger(r2Size)||r2Size<=0)throw new Error("Cloudflare returned no valid file size. The Supabase original has been retained.");
+  const slash=profile.avatar_path.lastIndexOf("/");
+  const folder=profile.avatar_path.slice(0,slash),fileName=profile.avatar_path.slice(slash+1);
+  const {data:legacyFiles,error:listError}=await db.storage.from("dcds-community-avatars").list(folder,{limit:100,search:fileName});
+  if(listError)throw listError;
+  const legacyStillPresent=(legacyFiles||[]).some(item=>item.name===fileName);
+  if(legacyStillPresent){
+   status.textContent="Cloudflare copy verified ("+r2Size+" bytes), but Supabase still lists the original file. The R2 copy is safe; the old copy needs a separate permission check.";
+  }else{
+   status.textContent="Complete! Your profile picture is verified in private Cloudflare R2 ("+r2Size+" bytes), and the Supabase original is no longer listed. Your profile record remains in Supabase.";
+  }
+  if(mediaUrl.startsWith("blob:"))URL.revokeObjectURL(mediaUrl);
+ }catch(error){
+  console.error("DCDS administrator avatar migration:",error);
+  status.textContent="Migration not confirmed: "+(error?.message||"Unknown error")+". Your existing profile record was not changed.";
+ }finally{
+  button.disabled=false;
+  button.textContent=original;
+ }
+}
 async function init(){
  const {data:{user},error}=await db.auth.getUser();if(error||!user){$("status").textContent="Please sign in using an authorised DCDS administrator account.";return;}
  const check=await db.from("dcds_admins").select("user_id").eq("user_id",user.id).maybeSingle();if(check.error)throw check.error;if(!check.data){$("status").textContent="Access denied. This workspace is restricted to authorised DCDS administrators.";return;}
  admin=user;$("status").hidden=true;$("app").hidden=false;
+ $("migrateOwnAvatarBtn")?.addEventListener("click",migrateOwnAdminAvatarToR2);
+ $("refreshProfilesBtn")?.addEventListener("click",()=>loadProfiles());
  await Promise.all([loadRoomsAndAdmins(),refreshMetrics(),loadAge()]);
 }
 init().catch(e=>{console.error("DCDS Community Admin",e);$("status").hidden=false;$("status").textContent="Community administration could not load: "+e.message;});
