@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#21083f">
+<meta name="description" content="De Champions Digital Services">
+<link rel="manifest" href="./manifest-v4.webmanifest">
+<link rel="icon" href="./assets/dcds-splash-icon-v4-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="./assets/dcds-splash-icon-v4-192.png">
+<title>De Champions Digital Services</title>
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;background:#fff}
+#dcdsAppFrame{display:block;width:100%;height:100%;height:100dvh;border:0;margin:0;padding:0;background:#fff}
+</style>
+<script>
+(function(){
+  "use strict";
+  const base=new URL("./",window.location.href);
+  const frameId="dcdsAppFrame";
+  const frame=document.getElementById(frameId);
+  function decodeRoute(){
+    let raw="";
+    try{raw=decodeURIComponent(window.location.hash.slice(1));}catch(_){}
+    if(!raw)raw="index.html";
+    let target;
+    try{target=new URL(raw,base);}catch(_){target=new URL("index.html",base);}
+    if(target.origin!==base.origin||!target.pathname.startsWith(base.pathname)||!/\.html$/i.test(target.pathname)||target.pathname.endsWith("/app-shell.html")){
+      target=new URL("index.html",base);
+    }
+    return target;
+  }
+  function routeHash(url){
+    const relative=url.pathname.slice(base.pathname.length)+url.search+url.hash;
+    return "#"+encodeURIComponent(relative||"index.html");
+  }
+  function syncAddress(){
+    try{
+      const current=new URL(frame.contentWindow.location.href);
+      if(current.origin!==base.origin||!current.pathname.startsWith(base.pathname))return;
+      const next=routeHash(current);
+      if(window.location.hash!==next)history.replaceState({dcdsPersistentShell:true},"",next);
+      const title=frame.contentDocument?.title;
+      if(title)document.title=title+" | DCDS";
+    }catch(_){}
+  }
+  function prepareFrameDocument(){
+    try{
+      const win=frame.contentWindow,doc=frame.contentDocument;
+      if(!win||!doc||win.location.origin!==base.origin)return;
+      if(doc.documentElement.dataset.dcdsShellBound==="1")return;
+      doc.documentElement.dataset.dcdsShellBound="1";
+      doc.addEventListener("click",function(event){
+        const anchor=event.target&&event.target.closest?event.target.closest("a[href]"):null;
+        if(!anchor||anchor.hasAttribute("download"))return;
+        const targetName=(anchor.getAttribute("target")||"").toLowerCase();
+        if(targetName==="_blank")return;
+        let destination;
+        try{destination=new URL(anchor.href,win.location.href);}catch(_){return;}
+        if(!/^https?:$/.test(destination.protocol))return;
+        const outside=destination.origin!==base.origin||!destination.pathname.startsWith(base.pathname);
+        if(outside){
+          event.preventDefault();
+          event.stopPropagation();
+          window.location.assign(destination.href);
+        }
+      },true);
+      doc.addEventListener("submit",function(event){
+        const form=event.target;
+        if(!form||!form.action)return;
+        let destination;
+        try{destination=new URL(form.action,win.location.href);}catch(_){return;}
+        if(destination.origin!==base.origin||!destination.pathname.startsWith(base.pathname)){
+          form.target="_top";
+        }
+      },true);
+      win.addEventListener("hashchange",syncAddress);
+      syncAddress();
+    }catch(_){}
+  }
+  frame=document.getElementById(frameId);
+  frame.addEventListener("load",function(){prepareFrameDocument();syncAddress();});
+  window.addEventListener("hashchange",function(){
+    const target=decodeRoute();
+    let current="";
+    try{current=frame.contentWindow.location.href;}catch(_){}
+    if(current!==target.href)frame.src=target.href;
+  });
+  window.addEventListener("popstate",function(){
+    const target=decodeRoute();
+    let current="";
+    try{current=frame.contentWindow.location.href;}catch(_){}
+    if(current!==target.href)frame.src=target.href;
+  });
+  frame.name=frameId;
+  frame.src=decodeRoute().href;
+})();
+</script>
+</head>
+<body>
+<iframe id="dcdsAppFrame" name="dcdsAppFrame" title="De Champions Digital Services" allow="autoplay; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+<script src="./assets/dcds-signature-sound.js?v=20261201-3"></script>
+</body>
+</html>
