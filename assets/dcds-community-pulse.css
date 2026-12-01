@@ -1,0 +1,96 @@
+/* DCDS Community Pulse — compact companion to Meet Deyriva */
+#dcds-deyriva-global-launcher.dcds-home-pulse-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  width:min(100%,1180px);
+  margin:9px auto 13px;
+}
+#dcds-community-pulse{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+  max-width:100%;
+  padding:5px 10px 5px 6px;
+  border:1px solid #e8dcf5;
+  border-radius:999px;
+  background:linear-gradient(135deg,#fff,#faf5ff);
+  color:#351052;
+  box-shadow:0 3px 12px rgba(53,16,82,.06);
+  text-decoration:none;
+  transition:box-shadow .18s ease,border-color .18s ease,transform .18s ease;
+}
+#dcds-community-pulse:hover{
+  border-color:#cdb2e8;
+  box-shadow:0 6px 18px rgba(53,16,82,.1);
+  transform:translateY(-1px);
+}
+#dcds-community-pulse .dcds-pulse-faces{
+  display:flex;
+  align-items:center;
+  flex:0 0 auto;
+  padding-left:2px;
+}
+#dcds-community-pulse .dcds-pulse-avatar{
+  width:27px;
+  height:27px;
+  display:grid;
+  place-items:center;
+  margin-left:-4px;
+  border:2px solid #fff;
+  border-radius:50%;
+  color:#fff;
+  background:linear-gradient(145deg,#9860d8,#4b167c);
+  box-shadow:0 1px 4px rgba(38,12,65,.16);
+}
+#dcds-community-pulse .dcds-pulse-avatar:nth-child(2){background:linear-gradient(145deg,#e0bd65,#a87825)}
+#dcds-community-pulse .dcds-pulse-avatar:nth-child(3){background:linear-gradient(145deg,#b68add,#6b359a)}
+#dcds-community-pulse .dcds-pulse-avatar:nth-child(4){background:linear-gradient(145deg,#8d6dba,#342052)}
+#dcds-community-pulse .dcds-pulse-avatar svg{width:17px;height:17px;display:block}
+#dcds-community-pulse .dcds-pulse-copy{display:flex;flex-direction:column;gap:1px;min-width:0}
+#dcds-community-pulse .dcds-pulse-total{
+  display:block;
+  color:#351052;
+  font:850 12px/1.2 'DM Sans',Arial,sans-serif;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+#dcds-community-pulse .dcds-pulse-online{
+  display:flex;
+  align-items:center;
+  gap:5px;
+  color:#6d5c7e;
+  font:650 9px/1.25 'DM Sans',Arial,sans-serif;
+  white-space:nowrap;
+}
+#dcds-community-pulse .dcds-pulse-dot{
+  width:6px;height:6px;flex:0 0 6px;border-radius:50%;
+  background:#1eaa63;box-shadow:0 0 0 3px rgba(30,170,99,.12);
+}
+#dcds-community-pulse .dcds-pulse-arrow{
+  display:grid;place-items:center;flex:0 0 21px;width:21px;height:21px;
+  border-radius:50%;background:#f2e8fb;color:#57218b;font-size:12px;font-weight:900;
+}
+#dcds-community-pulse .dcds-pulse-total.is-updating{animation:dcdsPulseCount .36s ease}
+@keyframes dcdsPulseCount{0%{opacity:.45;transform:translateY(3px)}100%{opacity:1;transform:translateY(0)}}
+@media(max-width:560px){
+  #dcds-deyriva-global-launcher.dcds-home-pulse-row{gap:6px;margin:7px auto 10px;padding:0 9px}
+  #dcds-community-pulse{gap:6px;padding:4px 7px 4px 5px}
+  #dcds-community-pulse .dcds-pulse-avatar{width:23px;height:23px;margin-left:-4px}
+  #dcds-community-pulse .dcds-pulse-avatar svg{width:14px;height:14px}
+  #dcds-community-pulse .dcds-pulse-total{font-size:10px}
+  #dcds-community-pulse .dcds-pulse-online{font-size:8px}
+  #dcds-community-pulse .dcds-pulse-arrow{width:18px;height:18px;flex-basis:18px;font-size:10px}
+  #dcds-deyriva-global-launcher.dcds-home-pulse-row .dcds-deyriva-launcher-link{gap:6px}
+}
+@media(max-width:390px){
+  #dcds-community-pulse .dcds-pulse-avatar{width:20px;height:20px}
+  #dcds-community-pulse .dcds-pulse-total{font-size:9px}
+  #dcds-community-pulse .dcds-pulse-online{font-size:7.5px}
+  #dcds-community-pulse{gap:5px}
+}
+@media(prefers-reduced-motion:reduce){
+  #dcds-community-pulse,#dcds-community-pulse .dcds-pulse-total{animation:none!important;transition:none!important}
+}
