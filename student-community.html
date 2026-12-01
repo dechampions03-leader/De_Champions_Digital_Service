@@ -510,6 +510,7 @@ async function initializeCommunity(){
  const general=document.createElement("option");general.value="";general.textContent="General Study Help";courseSelect.append(general);
  rooms.filter(x=>x.room_type==="course_qna").forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title;courseSelect.append(o);});
  await Promise.all([loadProfile(),loadPosts(),loadCredentials(),loadEvents()]);
+ if(requestedTab==="profile")requestAnimationFrame(()=>$("tab-profile").scrollIntoView({behavior:"smooth",block:"start"}));
  await subscribeCommunityFeed();
  renderRooms();
  if(rooms.length)await selectRoom(rooms[0].id);
