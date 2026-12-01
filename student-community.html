@@ -717,7 +717,7 @@ async function loadDirectory(){
 $("directorySearch").addEventListener("input",renderDirectory);
 $("directoryRefresh").addEventListener("click",()=>loadDirectory().catch(err=>{console.error("DCDS directory refresh",err);setMsg("directoryStatus","Refresh failed. Please try again.");}));
 function highlightInitials(name){
- return String(name||"DCDS").trim().split(/\\s+/).filter(Boolean).slice(0,2).map(part=>part.charAt(0)).join("").toUpperCase()||"D";
+ return String(name||"DCDS").trim().split(/\s+/).filter(Boolean).slice(0,2).map(part=>part.charAt(0)).join("").toUpperCase()||"D";
 }
 function highlightDate(value){
  const date=new Date(value);
