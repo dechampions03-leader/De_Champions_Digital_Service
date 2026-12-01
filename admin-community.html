@@ -173,7 +173,27 @@ async function dcdsAdminPrivateMediaUrl(path,legacyBucket){
  if(response.status!==404){let payload={};try{payload=await response.json();}catch(_){}throw new Error(payload.error||"You are not authorised to open this private file.");}
  const legacy=await db.storage.from(legacyBucket).createSignedUrl(path,180);
  if(legacy.error)throw legacy.error;
- return legacy.data.signedUrl;
+ const legacyResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
+ if(!legacyResponse.ok)throw new Error("The older private file could not be downloaded from Supabase.");
+ const blob=await legacyResponse.blob();
+ const {data:userData,error:userError}=await db.auth.getUser();
+ if(userError)throw userError;
+ // Migrate this legacy avatar automatically only when the signed-in administrator
+ // owns the path. Other students' assets remain read-only under their RLS rules.
+ if(userData?.user?.id&&path.startsWith(userData.user.id+"/avatar-")){
+  const upload=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/upload",{
+   method:"POST",
+   headers:{"Authorization":"Bearer "+token,"Content-Type":blob.type||"image/png","X-Object-Key":path,"X-File-Size":String(blob.size)},
+   body:blob
+  });
+  let saved={};try{saved=await upload.json();}catch(_){}
+  if(!upload.ok||saved.success!==true||Number(saved.size)!==blob.size){
+   throw new Error(saved.error||"Cloudflare could not verify the new avatar copy. The Supabase original was retained.");
+  }
+  const {error:removeError}=await db.storage.from(legacyBucket).remove([path]);
+  if(removeError)console.warn("The Cloudflare avatar copy is verified, but Supabase cleanup still needs review:",removeError);
+ }
+ return URL.createObjectURL(blob);
 }
 
 const $=id=>document.getElementById(id);
