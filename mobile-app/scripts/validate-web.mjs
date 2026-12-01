@@ -65,6 +65,26 @@ assert.match(mobileHome, /DIGITAL SERVICES/);
 assert.match(mobileHome, /CREATE/);
 assert.match(mobileHome, /INNOVATE/);
 assert.match(mobileHome, /minimumVisibleMs=10000/, "Existing DCDS launch timing should be preserved");
+assert.ok(
+  mobileHome.includes("dcdsLaunchShownInAppSessionV1"),
+  "Native launch intro must be limited to the first homepage load in an app session"
+);
+assert.ok(
+  mobileHome.includes('classList.add("dcds-app-loading", "dcds-launch-active")'),
+  "The sound control must be hidden while the native launch intro is active"
+);
+assert.ok(
+  mobileHome.includes('classList.remove("dcds-app-loading","dcds-launch-active")'),
+  "The launch-only state must be cleared when the intro finishes"
+);
+const signatureSoundStyles = await readFile(
+  path.join(outputDirectory, "assets", "dcds-signature-sound.css"),
+  "utf8"
+);
+assert.ok(
+  signatureSoundStyles.includes("html.dcds-app-loading #dcds-signature-sound-control"),
+  "The speaker control must stay hidden during the native launch intro"
+);
 assert.doesNotMatch(mobileHome, /dcds-native-launch-screen/, "Do not create a duplicate native splash overlay");
 assert.doesNotMatch(
   mobileHome,
