@@ -49,6 +49,15 @@
     const approved = regionalAmount(slug);
     return approved ? formatValue(approved.amount, currency) : format(amount);
   }
+  function formatCourseRatio(amount, slug, referenceAmount) {
+    const approved = regionalAmount(slug);
+    const base = Number(amount);
+    const reference = Number(referenceAmount);
+    if (approved && Number.isFinite(base) && Number.isFinite(reference) && reference > 0) {
+      return formatValue(approved.amount * (base / reference), currency);
+    }
+    return format(base);
+  }
   function canCheckout(slug) {
     return currency === "NGN" || !!regionalAmount(slug);
   }
@@ -60,7 +69,10 @@
       const base = Number(node.dataset.dcdsBaseNgn);
       if (!Number.isFinite(base)) return;
       const slug = node.dataset.dcdsCourseSlug || "";
-      node.textContent = slug ? formatCourse(base, slug) : format(base);
+      const ratioBase = Number(node.dataset.dcdsRelativeToBaseNgn || 0);
+      node.textContent = slug
+        ? (ratioBase > 0 ? formatCourseRatio(base, slug, ratioBase) : formatCourse(base, slug))
+        : format(base);
       if (slug && currency !== "NGN" && !canCheckout(slug)) {
         node.title = "Indicative conversion only. This course does not yet have an approved " + currency + " checkout price.";
       } else {
@@ -103,6 +115,7 @@
     window.DCDSGlobalCurrency = {
       format,
       formatCourse,
+      formatCourseRatio,
       canCheckout,
       get currency(){return currency;},
       get rates(){return {...rates};},
