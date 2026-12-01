@@ -2,7 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#ffffff">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>id="dcds-persistent-shell-guard">
+(function(){
+  "use strict";
+  if(window.top!==window.self)return;
+  const current=new URL(window.location.href);
+  const base=new URL("./",current);
+  const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
+  const shell=new URL("app-shell.html",base);
+  shell.hash=encodeURIComponent(route||"index.html");
+  window.location.replace(shell.href);
+})();
+</script><meta name="theme-color" content="#ffffff">
 <title>Account Deletion Review | DCDS Admin</title><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 :root{--purple:#7628d8;--deep:#21083f;--ink:#28183a;--muted:#756783;--line:#eadff5;--red:#a61b1b}
