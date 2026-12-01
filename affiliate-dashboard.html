@@ -686,7 +686,7 @@ $('activateButton').addEventListener('click',async()=>{
   if(error)throw error;
   if(data?.exempt||data?.active){notice(data.message||'Your affiliate access is active.','success');await loadPortal();return;}
   if(!data?.success||!data?.payment_link)throw new Error(data?.error||'Membership checkout could not be started.');
-  window.location.assign(data.payment_link);
+  window.top.location.assign(data.payment_link);
  }catch(error){notice(error.message||'Unable to start membership payment.','error');$('activateButton').disabled=false;$('activateButton').textContent='Try membership payment again · ₦3,000';}
 });
 async function verifyMembershipReturn(){
