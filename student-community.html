@@ -498,7 +498,9 @@ async function initializeCommunity(){
   document.querySelectorAll("#communityArea .panel[id^='tab-']").forEach(p=>p.hidden=true);
   return;
  }
- $("communityTerms").hidden=true;$("communityTabs").hidden=false;setTab("chat");
+ $("communityTerms").hidden=true;$("communityTabs").hidden=false;
+ const requestedTab=new URLSearchParams(window.location.search).get("tab");
+ setTab(requestedTab==="profile"?"profile":"chat");
  const membershipRows=await db.from("dcds_community_memberships").select("room_id").eq("user_id",user.id).eq("status","active");
  if(membershipRows.error)throw membershipRows.error;
  const roomIds=(membershipRows.data||[]).map(x=>x.room_id);
