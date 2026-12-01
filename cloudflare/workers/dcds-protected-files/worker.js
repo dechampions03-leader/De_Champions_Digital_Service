@@ -381,7 +381,10 @@ export default {
           () => { invalidBodySize = true; }
         );
 
-        await env.PROTECTED_BUCKET.put(key, sizeCheckedBody, {
+        // R2 requires a known-length stream. FixedLengthStream preserves the
+        // declared length while the upstream stream verifies the actual bytes.
+        const fixedLength = new FixedLengthStream(size);
+        const uploadPromise = env.PROTECTED_BUCKET.put(key, fixedLength.readable, {
           httpMetadata: { contentType: mime, cacheControl: "private, no-store" },
           customMetadata: {
             ownerId: String(auth.user.id),
@@ -390,6 +393,11 @@ export default {
             fileSize: String(size)
           }
         });
+        uploadPromise.catch(() => {});
+        await sizeCheckedBody.pipeTo(fixedLength.writable);
+        const uploaded = await uploadPromise;
+        if (!uploaded) throw new Error("R2 did not confirm the private object upload.");
+
         const saved = await env.PROTECTED_BUCKET.head(key);
         if (!saved || saved.size !== size) {
           await env.PROTECTED_BUCKET.delete(key);
