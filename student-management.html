@@ -2399,111 +2399,48 @@ async function dcdsShowcaseDeleteMedia(path,accessToken) {
 async function dcdsShowcaseVerifyAndFreeSupabaseMedia(button) {
   const originalText=button.textContent;
   button.disabled=true;
-  button.textContent="Checking Supabase and Cloudflare copies…";
+  button.textContent="Checking Cloudflare copies…";
   try{
     const accessToken=await dcdsShowcaseGetAccessToken();
-    const candidatePaths=[...DCDS_SHOWCASE_R2_MIGRATED_PATHS];
-    if(!candidatePaths.length){
-      alert("No migrated Showcase files are registered for cleanup.");
-      return;
+    // The server performs the authoritative admin check, compares every fixed
+    // R2 manifest object to Supabase Storage, and verifies every deletion.
+    const approved=confirm(
+      "The secure DCDS cleanup service will inspect all 26 migrated Showcase files.\n\n" +
+      "It will remove only Supabase copies whose Cloudflare R2 counterparts match in exact byte size and MIME type.\n\n" +
+      "Your Cloudflare media, Showcase records, student records and other Supabase buckets will remain unchanged.\n\n" +
+      "Continue with the verified cleanup?"
+    );
+    if(!approved)return;
+    button.textContent="Verifying and freeing Supabase storage…";
+    const {data,error}=await db.functions.invoke("dcds-cleanup-showcase-r2-duplicates",{
+      method:"POST",
+      headers:{Authorization:"Bearer "+accessToken}
+    });
+    if(error)throw error;
+    if(!data||data.success!==true){
+      throw new Error(data?.error||data?.message||"Supabase cleanup was not confirmed.");
     }
-    const inspectSupabaseObject=async path=>{
-      const slash=path.lastIndexOf("/");
-      const folder=path.slice(0,slash);
-      const fileName=path.slice(slash+1);
-      const {data,error}=await db.storage.from(DCDS_SHOWCASE_BUCKET)
-        .list(folder,{limit:100,search:fileName});
-      if(error)throw error;
-      return (data||[]).find(item=>item.name===fileName)||null;
-    };
-    const checks=await Promise.all(candidatePaths.map(async path=>{
-      try{
-        const [supabaseFile,r2Response]=await Promise.all([
-          inspectSupabaseObject(path),
-          fetch(DCDS_SHOWCASE_MEDIA_WORKER_BASE+"/admin/media?key="+encodeURIComponent(path),{
-            method:"HEAD",
-            headers:{"Authorization":"Bearer "+accessToken},
-            cache:"no-store"
-          })
-        ]);
-        if(!r2Response.ok)return {path,ok:false,supabasePresent:!!supabaseFile,reason:"Cloudflare R2 HEAD returned "+r2Response.status};
-        const r2Size=Number(r2Response.headers.get("Content-Length"));
-        const r2Type=(r2Response.headers.get("Content-Type")||"").split(";")[0].trim().toLowerCase();
-        if(!supabaseFile){
-          return {
-            path,
-            ok:Number.isFinite(r2Size)&&r2Size>0&&!!r2Type,
-            supabasePresent:false,
-            size:0,
-            reason:"Supabase copy already absent; Cloudflare copy still exists"
-          };
-        }
-        const metadata=supabaseFile.metadata||{};
-        const supabaseSize=Number(metadata.size??metadata.contentLength);
-        const supabaseType=String(metadata.mimetype||metadata.contentType||"").split(";")[0].trim().toLowerCase();
-        const matches=Number.isFinite(supabaseSize)&&supabaseSize>0&&
-          supabaseSize===r2Size&&!!supabaseType&&supabaseType===r2Type;
-        return {
-          path,
-          ok:matches,
-          supabasePresent:true,
-          size:supabaseSize,
-          reason:matches?"Exact byte size and MIME type match":"Supabase/R2 size or MIME type mismatch"
-        };
-      }catch(error){
-        console.warn("Showcase R2 cleanup inspection failed:",path,error);
-        return {path,ok:false,supabasePresent:null,reason:error?.message||"Could not inspect both copies"};
-      }
-    }));
-    const uncertain=checks.filter(item=>item.supabasePresent===null);
-    if(uncertain.length){
-      alert("Cleanup stopped before deleting anything. Supabase could not list "+uncertain.length+" path(s). The administrator listing permission or Storage response needs attention.");
-      return;
+    const freed=Number(data.freed_mib||0).toFixed(2);
+    if(Number(data.deleted_count||0)>0){
+      alert(
+        "Verified Supabase Showcase cleanup complete.\n\n" +
+        "Cloudflare R2 copies verified: "+Number(data.verified_r2_count||0)+"\n" +
+        "Supabase duplicate files deleted: "+Number(data.deleted_count||0)+"\n" +
+        "Storage freed: approximately "+freed+" MiB\n" +
+        "Already absent: "+Number(data.already_missing_count||0)+"\n\n" +
+        "All Showcase database records and Cloudflare R2 media were preserved."
+      );
+    }else{
+      alert(data.message||"The migrated Showcase copies are already absent from Supabase. No additional storage needed to be removed.");
     }
-    const mismatches=checks.filter(item=>item.supabasePresent&& !item.ok);
-    if(mismatches.length){
-      alert("Cleanup stopped before deleting anything because "+mismatches.length+" Supabase/R2 file(s) did not match exactly. No files were deleted.");
-      return;
-    }
-    const alreadyMissing=checks.filter(item=>!item.supabasePresent&&item.ok).length;
-    const verified=checks.filter(item=>item.supabasePresent&&item.ok);
-    if(!verified.length){
-      alert("All "+alreadyMissing+" linked migration copies are already absent from Supabase. No additional files need deletion.");
-      return;
-    }
-    const totalBytes=verified.reduce((sum,item)=>sum+item.size,0);
-    const totalMiB=(totalBytes/1024/1024).toFixed(2);
-    const prompt="Cloudflare R2 verified "+checks.filter(item=>item.ok).length+" of "+candidatePaths.length+" migrated files by listing both copies and matching exact byte size and MIME type.\n\n"+verified.length+" duplicate file(s) ("+totalMiB+" MiB) are still present in Supabase. Delete only these verified copies?\n\nThe Cloudflare R2 copies, Showcase records and all student records will remain unchanged.";
-    if(!confirm(prompt))return;
-    button.textContent="Deleting and verifying Supabase copies…";
-    const {data:removedData,error:removeError}=await db.storage.from(DCDS_SHOWCASE_BUCKET)
-      .remove(verified.map(item=>item.path));
-    if(removeError)throw removeError;
-    const afterChecks=await Promise.all(verified.map(async item=>({
-      ...item,
-      stillPresent:!!(await inspectSupabaseObject(item.path))
-    })));
-    const stillPresent=afterChecks.filter(item=>item.stillPresent);
-    const returnedDeleteCount=Array.isArray(removedData)?removedData.length:0;
-    if(stillPresent.length){
-      const details=stillPresent.length+" file(s) still appear in Supabase's Storage listing";
-      alert("Supabase has NOT been confirmed clear. The Storage API reported "+returnedDeleteCount+" deleted entr"+(returnedDeleteCount===1?"y":"ies")+", but "+details+". No space-saving success will be reported. Cloudflare copies and database records remain intact.");
-      return;
-    }
-    alert("Supabase Showcase cleanup verified. "+verified.length+" duplicate file(s) are now absent from Supabase, freeing approximately "+totalMiB+" MiB."+(alreadyMissing?" "+alreadyMissing+" migrated copy/copies were already absent.":"")+" The extra unlinked migrated file was also checked and handled; Cloudflare copies and database records were kept.");
     await loadDcdsCreativeShowcaseAdmin();
   }catch(error){
-    console.error("DCDS Showcase R2 verification/cleanup failed:",error);
-    alert("No unverified files were deleted. Cleanup stopped: "+(error?.message||"Unknown error"));
+    console.error("DCDS secure Showcase cleanup failed:",error);
+    alert("Supabase cleanup was not confirmed. No success will be reported.\n\n"+(error?.message||"Please retry after checking administrator access."));
   }finally{
     button.disabled=false;
     button.textContent=originalText;
   }
-}
-function dcdsShowcaseSlotParts(slotId) {
-  const match=String(slotId||"").match(/^(.+)-(\d{2})$/);
-  if(!match)return null;
-  return {category_slug:match[1],slot_number:Number(match[2])};
 }
 function dcdsShowcaseRenderSlot(card,row) {
   const parts=dcdsShowcaseSlotParts(card.dataset.adminShowcaseSlot);
