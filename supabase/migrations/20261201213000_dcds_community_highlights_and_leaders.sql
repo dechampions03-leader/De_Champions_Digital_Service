@@ -177,6 +177,7 @@ begin
      and room.cohort = v_cohort
     left join public.dcds_community_post_reactions r
       on r.post_id = p.id
+     and r.user_id <> p.author_id
      and not exists (
        select 1
        from public.dcds_community_blocks b
