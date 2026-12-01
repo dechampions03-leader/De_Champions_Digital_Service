@@ -12,16 +12,17 @@ Do not merge the website changes until each deployed Worker passes its live test
 
 ## 1. Public Showcase Worker
 
-Deploy source:
+Source:
 
 `cloudflare/workers/dcds-public-media/worker.js`
 
-Cloudflare configuration:
+Deployment status (December 1, 2026):
 
-- Worker name: `dcds-public-media`
-- Production R2 binding name: `MEDIA_BUCKET`
-- Selected R2 bucket: `dcds-public-media`
-- Production text variable: `SUPABASE_PUBLISHABLE_KEY` (the existing DCDS Production publishable key for project `qxsenflgaweeadvggnyp`)
+- Full DCDS source uploaded and deployed to `dcds-public-media`; latest version `9ab4c99a-7f88-4c20-8ea1-8d1580df2d30` receives 100% traffic.
+- `MEDIA_BUCKET` is connected to `dcds-public-media`.
+- Workers.dev is enabled.
+- The Production `SUPABASE_PUBLISHABLE_KEY` secret is not yet configured. The service cannot verify publication status or authorize administrator operations until this is added.
+- Public upload uses `FixedLengthStream` and removes failed/mismatched writes.
 
 Live checks:
 
@@ -40,20 +41,22 @@ Source:
 Deployment status (December 1, 2026):
 
 - Uploaded and deployed to Worker `dcds-protected-files` through the Cloudflare API.
-- Latest deployment version: `854a3fd5-b77a-4aa4-9c2c-8deac5a60643` (100% traffic).
+- Latest deployment version: `dc85b0f8-d9d5-4fbf-afb8-de33037ac3fd` (100% traffic).
 - Production R2 binding `PROTECTED_BUCKET` is configured for `dcds-protected-learning`.
-- Production `secret_text` binding `SUPABASE_PUBLISHABLE_KEY` is present. Cloudflare does not return the secret value through settings APIs; confirm runtime availability using the health endpoint.
+- Production `secret_text` binding `SUPABASE_PUBLISHABLE_KEY` is present.
+- Founder opened the live `/health` endpoint on December 1, 2026; screenshot confirmed `status: online`, `privateBucketConfigured: true` and `publishableKeyConfigured: true`.
 - Workers.dev is enabled for this Worker at `https://dcds-protected-files.dechampions03.workers.dev`.
 - This Worker does not need `MEDIA_BUCKET`; keep the public bucket binding on `dcds-public-media` only.
 - Do not add a Supabase service-role key. Do not move `MIGRATION_TOKEN` into this Worker.
 
-Upload safeguards:
+Upload and delivery safeguards:
 
 - Actual streamed bytes are counted and checked against the declared size and per-file limit.
 - `FixedLengthStream` gives R2 the known stream length it requires; a failed or mismatched upload is cleaned up.
+- The byte-range expression is corrected so protected video seeking can parse normal `bytes=start-end` requests.
 - Assignment and course-resource uploads are capped at 50 MiB.
 
-Live checks (still pending):
+Live checks still pending: authenticated uploads/reads, role separation, and byte-range playback.
 
 1. Open `/health`; it should report `privateBucketConfigured: true` and `publishableKeyConfigured: true`.
 2. Test community avatar, post image and credential uploads/reads with active Community access.
@@ -67,15 +70,16 @@ The upload cap is 50 MiB for assignment files and new course resources in this f
 
 ## 3. Prompt Studio Worker
 
-Deploy source:
+Source:
 
 `cloudflare/workers/dcds-prompt-library/worker.js`
 
-Cloudflare configuration:
+Deployment status (December 1, 2026):
 
-- Worker name: `dcds-prompt-library`
-- Production text variable: `SUPABASE_PUBLISHABLE_KEY` (same DCDS Production publishable key)
+- Full DCDS Prompt Studio source (75,571 bytes) uploaded and deployed as `dcds-prompt-library`; latest version `ba47ac43-cd7c-463b-bcb0-1e1ce7325add` receives 100% traffic.
+- Workers.dev is enabled at `https://dcds-prompt-library.dechampions03.workers.dev`.
 - No R2 binding is needed for the dynamically generated prompt combinations.
+- The Production `SUPABASE_PUBLISHABLE_KEY` secret is not yet configured. Health and authenticated prompt requests remain incomplete until this is added.
 
 Live checks:
 
