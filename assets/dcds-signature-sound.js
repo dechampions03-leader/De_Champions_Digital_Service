@@ -1,7 +1,7 @@
-/* DCDS Signature Sound Experience — production release candidate
- * One ambient audio controller shared across DCDS pages.
- * Default: muted. No autoplay unless the visitor previously enabled sound.
- * Cross-page navigation restores the last playback position for the same tab.
+/* DCDS Signature Sound Experience — continuous cross-page resume.
+ * Default: muted. A saved opt-in resumes automatically where browser policy allows.
+ * Full document navigation still replaces the HTMLAudioElement; this controller
+ * preloads early and restores the exact saved position before resuming playback.
  */
 (function () {
   'use strict';
@@ -9,12 +9,17 @@
   if (!document.body || document.getElementById('dcds-signature-sound-control')) return;
 
   var AUDIO_URL = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev/DE%20CHAMPIONS%20MEDITATION%20.mp3';
+  var AUDIO_ORIGIN = 'https://pub-effcb85dcb2441739851bd36e448136e.r2.dev';
   var ENABLED_KEY = 'dcdsSignatureSoundEnabledV1';
   var POSITION_KEY = 'dcdsSignatureSoundPositionV1';
   var enabled = false;
   var unavailable = false;
   var lastSavedSecond = -1;
   var restorePosition = 0;
+  var audioLoaded = false;
+  var audioMetadataReady = false;
+  var restoreApplied = false;
+  var playRequested = false;
 
   function getStorage(name) {
     try { return window[name]; } catch (_) { return null; }
@@ -43,9 +48,22 @@
   var storedPosition = Number(readStorage(sessionStore, POSITION_KEY, '0'));
   restorePosition = Number.isFinite(storedPosition) && storedPosition > 0 ? storedPosition : 0;
 
+  // Start the connection early. The media itself is preloaded only when the
+  // visitor has explicitly enabled the soundtrack.
+  try {
+    if (document.head && !document.querySelector('link[data-dcds-audio-preconnect]')) {
+      var preconnect = document.createElement('link');
+      preconnect.rel = 'preconnect';
+      preconnect.href = AUDIO_ORIGIN;
+      preconnect.crossOrigin = 'anonymous';
+      preconnect.setAttribute('data-dcds-audio-preconnect', '');
+      document.head.appendChild(preconnect);
+    }
+  } catch (_) {}
+
   var audio = document.createElement('audio');
   audio.id = 'dcds-signature-sound-audio';
-  audio.preload = 'none';
+  audio.preload = enabled ? 'auto' : 'none';
   audio.loop = true;
   audio.volume = 1;
   audio.muted = true;
@@ -53,7 +71,6 @@
   audio.playsInline = true;
   audio.setAttribute('aria-hidden', 'true');
   audio.setAttribute('tabindex', '-1');
-  var audioLoaded = false;
 
   var button = document.createElement('button');
   button.id = 'dcds-signature-sound-control';
@@ -101,58 +118,101 @@
     button.title = label;
     status.textContent = playing
       ? 'DCDS signature sound is playing.'
-      : (enabled ? 'DCDS signature sound is paused. Tap to resume.' : 'DCDS signature sound is muted.');
+      : (enabled ? 'DCDS signature sound is preparing or paused. Tap to resume.' : 'DCDS signature sound is muted.');
     button.innerHTML = speakerIcon(!playing);
     button.appendChild(status);
   }
 
   function savePosition() {
     if (Number.isFinite(audio.currentTime) && audio.currentTime >= 0) {
-      writeStorage(sessionStore, POSITION_KEY, Math.floor(audio.currentTime));
+      // Keep milliseconds so a page transition does not jump back by several seconds.
+      writeStorage(sessionStore, POSITION_KEY, audio.currentTime.toFixed(3));
     }
   }
 
-  function attemptPlayback() {
-    if (unavailable || !enabled) return;
-    if (!audioLoaded) {
-      audioLoaded = true;
-      // Assigning src starts the media fetch. Do not call load() here:
-      // load() can reset the pending play request on mobile browsers.
-      audio.src = new URL(AUDIO_URL, document.baseURI).href;
+  function playWhenPositionIsRestored() {
+    if (unavailable || !enabled || !playRequested || !audioMetadataReady) return;
+
+    if (!restoreApplied) {
+      restoreApplied = true;
+      var target = restorePosition;
+      restorePosition = 0;
+
+      if (target > 0 && Number.isFinite(audio.duration) && audio.duration > 0) {
+        target = Math.min(target, Math.max(0, audio.duration - 0.5));
+        if (Math.abs(audio.currentTime - target) > 0.75) {
+          try {
+            audio.currentTime = target;
+            if (audio.seeking) {
+              updateControl();
+              return;
+            }
+          } catch (error) {
+            console.warn('DCDS signature audio could not restore its last position:', error);
+          }
+        }
+      }
     }
+
+    if (audio.seeking) return;
+    playRequested = false;
     audio.muted = false;
     audio.volume = 1;
 
     try {
       var promise = audio.play();
       if (promise && typeof promise.then === 'function') {
-        promise.then(function () {
-          // The "playing" event is the authoritative UI state; this also
-          // avoids showing an active speaker while the stream is buffering.
-          updateControl();
-        }).catch(function (error) {
-          console.warn('DCDS signature audio could not start:', error);
+        promise.then(updateControl).catch(function (error) {
+          console.warn('DCDS signature audio could not resume:', error);
           updateControl();
         });
       } else {
         updateControl();
       }
     } catch (error) {
-      console.warn('DCDS signature audio could not start:', error);
+      console.warn('DCDS signature audio could not resume:', error);
+      updateControl();
+    }
+  }
+
+  function prepareAudio() {
+    if (audioLoaded) return;
+    audioLoaded = true;
+    audio.preload = 'auto';
+    // Setting src starts loading as soon as this page is ready; do not call
+    // load(), which can cancel a pending play request on mobile browsers.
+    audio.src = new URL(AUDIO_URL, document.baseURI).href;
+  }
+
+  function attemptPlayback() {
+    if (unavailable || !enabled) return;
+    playRequested = true;
+    prepareAudio();
+    audio.muted = false;
+    audio.volume = 1;
+
+    if (audio.readyState >= 1) {
+      audioMetadataReady = true;
+      playWhenPositionIsRestored();
+    } else {
       updateControl();
     }
   }
 
   audio.addEventListener('loadedmetadata', function () {
-    if (restorePosition > 0 && Number.isFinite(audio.duration) && audio.duration > 0) {
-      audio.currentTime = Math.min(restorePosition, Math.max(0, audio.duration - 1));
-    }
-    if (enabled && audio.paused) attemptPlayback();
+    audioMetadataReady = true;
+    playWhenPositionIsRestored();
+  });
+
+  // Wait for the seek to finish before starting playback. This prevents a
+  // brief restart from the beginning before the saved position is restored.
+  audio.addEventListener('seeked', function () {
+    playWhenPositionIsRestored();
   });
 
   audio.addEventListener('timeupdate', function () {
     var second = Math.floor(audio.currentTime);
-    if (second >= 0 && second - lastSavedSecond >= 5) {
+    if (second >= 0 && second !== lastSavedSecond) {
       lastSavedSecond = second;
       savePosition();
     }
@@ -168,6 +228,7 @@
   audio.addEventListener('error', function () {
     unavailable = true;
     enabled = false;
+    playRequested = false;
     writeStorage(localStore, ENABLED_KEY, '0');
     updateControl();
   });
@@ -177,8 +238,10 @@
 
     if (enabled && !audio.paused && !audio.muted) {
       enabled = false;
+      playRequested = false;
       audio.pause();
       audio.muted = true;
+      audio.preload = 'metadata';
       writeStorage(localStore, ENABLED_KEY, '0');
       savePosition();
       updateControl();
@@ -186,7 +249,6 @@
     }
 
     enabled = true;
-    audio.muted = false;
     writeStorage(localStore, ENABLED_KEY, '1');
     attemptPlayback();
     updateControl();
@@ -199,6 +261,7 @@
   document.body.appendChild(audio);
   updateControl();
 
-  // A visitor's saved preference may resume automatically where browser policy permits.
+  // If sound was enabled on the previous DCDS page, prepare it immediately
+  // rather than waiting for the destination dashboard's data to finish loading.
   if (enabled) attemptPlayback();
 })();
