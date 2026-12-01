@@ -3109,6 +3109,41 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
  const root=document.getElementById("creative-showcase");
  if(!root||!supabaseClient)return;
  const bucket="dcds-creative-showcase";
+ const dcdsR2MediaBase="https://dcds-public-media.dechampions03.workers.dev/media/";
+ const dcdsR2MigratedPaths=new Set([
+  "advanced-3d-cartoon-animation/1/f2281ccc-3857-4272-977d-efda4644de50.mp4",
+  "advanced-3d-cartoon-animation/2/a8d0a601-3ce9-4eaa-88b3-637bc5e3347d.mp4",
+  "ai-image-creativity/1/aab95e3c-cb16-4739-8724-894422a63251.png",
+  "ai-image-creativity/2/3b63fde7-89c2-4d4e-aadb-c754a98cecec.png",
+  "ai-image-creativity/3/bfb56d52-da6b-477e-a7ca-097c38e50165.png",
+  "ai-image-creativity/4/905bbde6-89bb-40ad-b874-46c06a129424.png",
+  "ai-image-creativity/5/500a8623-92ac-4ee0-8661-30b7d9d4e536.png",
+  "ai-image-creativity/6/4ced7dec-ba98-4a13-8253-ea55bb460bfb.png",
+  "ai-video-creativity/1/8e250a57-f445-4984-820f-0c64df208191.mp4",
+  "ai-video-creativity/2/9b724f3c-e022-4b2a-8d60-ebc0e87b5286.mp4",
+  "ai-video-creativity/3/8181a1be-ff59-4205-898d-6f1daa97b8fb.mp4",
+  "ai-video-creativity/4/93e80bd7-bd66-42f7-bcf9-7092ee358970.mp4",
+  "ai-video-creativity/5/f0a91f1a-f851-46fe-a761-b1be8968c2a6.mp4",
+  "ai-video-creativity/6/8d1d33f9-1369-4b3c-9c80-25249c68d758.mp4",
+  "graphic-design/1/e9006e07-3c90-4fca-80cf-ea79b9e33a28.png",
+  "graphic-design/2/bfde00c2-e387-4e10-8152-75d0c1f80753.png",
+  "graphic-design/3/3e91f492-daa2-4945-b16d-c0ba644279f2.png",
+  "graphic-design/4/42cd40a6-e958-44b6-9770-788f6ea9922b.jpg",
+  "graphic-design/4/b705d1cd-90d5-40af-856f-b5a05f5b9435.png",
+  "graphic-design/5/95aba1e3-4dc1-4b1b-9b05-c13fc806de09.png",
+  "graphic-design/6/1828f15e-990b-49c8-bf23-728d0d424f86.png",
+  "kids-nursery-rhymes/1/3eb29fed-21a7-4d05-a5c5-062b5f7a5062.mp4",
+  "kids-nursery-rhymes/2/9131a909-e706-4387-87d0-caf70aae047d.mp4",
+  "kids-nursery-rhymes/3/4c100e07-b8a8-4e82-bb5e-cb647385136f.mp4",
+  "video-editing/1/eeac2b73-58e4-4ab1-923c-78e838e4a7d4.mp4",
+  "video-editing/2/94d9c393-73ed-48be-a020-08860501adab.mp4"
+ ]);
+ function dcdsShowcaseMediaUrl(path){
+  if(String(path||"").startsWith("r2/") || dcdsR2MigratedPaths.has(path)){
+   return dcdsR2MediaBase+path.split("/").map(encodeURIComponent).join("/");
+  }
+  return supabaseClient.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+ }
  try{
   const {data,error}=await supabaseClient.from("dcds_showcase_items")
    .select("category_slug,slot_number,title,description,media_type,media_path,is_published")
@@ -3118,7 +3153,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
    const slot=row.category_slug+"-"+String(row.slot_number).padStart(2,"0");
    const card=root.querySelector('[data-showcase-slot="'+slot+'"]');
    if(!card)return;
-   const url=supabaseClient.storage.from(bucket).getPublicUrl(row.media_path).data.publicUrl;
+   const url=dcdsShowcaseMediaUrl(row.media_path);
    card.dataset.showcaseMediaUrl=url;
    card.dataset.showcaseMediaType=row.media_type;
    card.dataset.showcaseTitle=row.title||("Project "+row.slot_number);
