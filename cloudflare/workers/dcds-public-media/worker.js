@@ -125,12 +125,23 @@ export default {
       if (!request.body) return json({ success: false, error: "The upload body is empty." }, 400);
 
       try {
-        await env.MEDIA_BUCKET.put(key, request.body, {
+        // R2 needs a known-length stream. FixedLengthStream enforces the
+        // declared size and fails if the client sends too few or too many bytes.
+        const fixedLength = new FixedLengthStream(size);
+        const uploadPromise = env.MEDIA_BUCKET.put(key, fixedLength.readable, {
           httpMetadata: { contentType, cacheControl: "public, max-age=86400" },
           customMetadata: { uploadedBy: String(auth.user.id), source: "DCDS administrator Showcase", uploadSize: String(size) }
         });
+        uploadPromise.catch(() => {});
+        await request.body.pipeTo(fixedLength.writable);
+        const uploaded = await uploadPromise;
+        if (!uploaded) throw new Error("R2 did not confirm the Showcase upload.");
+
         const saved = await env.MEDIA_BUCKET.head(key);
-        if (!saved || saved.size !== size) return json({ success: false, error: "R2 upload verification did not match the uploaded file size." }, 502);
+        if (!saved || saved.size !== size) {
+          await env.MEDIA_BUCKET.delete(key);
+          return json({ success: false, error: "R2 upload verification did not match the uploaded file size." }, 502);
+        }
         return json({
           success: true,
           key,
@@ -139,6 +150,7 @@ export default {
           publicUrl: url.origin + "/media/" + key.split("/").map(encodeURIComponent).join("/")
         }, 201);
       } catch {
+        try { await env.MEDIA_BUCKET.delete(key); } catch {}
         return json({ success: false, error: "Cloudflare R2 could not store this file. Please retry." }, 502);
       }
     }
