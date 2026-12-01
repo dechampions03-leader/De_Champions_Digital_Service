@@ -82,8 +82,8 @@ jobs:
                   source = "".join(self.parts)
                   if source.strip():
                       self.count += 1
-                      name = re.sub(r"[^a-z0-9_-]+", "-", self.page.lower())
-                      Path(f"/tmp/{name}-{self.count}.js").write_text(source, encoding="utf-8")
+                      name = re.sub(r"[^a-z0-9_-]+", "-", Path(self.page).stem.lower())
+                      Path(f"/tmp/{name}-{self.count}.inline.js").write_text(source, encoding="utf-8")
                   self.active = False
                   self.external = False
                   self.parts = []
@@ -98,7 +98,7 @@ jobs:
               total += parser.count
               print(f"{page}: extracted {parser.count} inline script(s)")
 
-          for path in sorted(Path("/tmp").glob("*.html-*js")):
+          for path in sorted(Path("/tmp").glob("*.inline.js")):
               print(path)
           print(f"Extracted {total} inline script(s) for syntax validation.")
           PY
@@ -112,7 +112,7 @@ jobs:
             found=1
             echo "Checking $script"
             node --check "$script"
-          done < <(find /tmp -maxdepth 1 -type f -name '*.html-*js' -print | sort)
+          done < <(find /tmp -maxdepth 1 -type f -name '*.inline.js' -print | sort)
           test "$found" -eq 1
 
       - name: Check standalone community JavaScript
