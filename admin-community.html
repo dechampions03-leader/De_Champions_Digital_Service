@@ -287,8 +287,7 @@ async function loadProfiles(){
  for(const p of r.data){
   const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(cardStatus(p.visibility),make("span","Student "+p.user_id.slice(0,8)),make("span",safeDate(p.updated_at)));card.append(meta);
   if(p.avatar_path){
-   const s=await db.storage.from("dcds-community-avatars").createSignedUrl(p.avatar_path,180);
-   if(!s.error){const img=document.createElement("img");img.src=s.data.signedUrl;img.alt="Student profile image";img.loading="lazy";img.style.cssText="width:76px;height:76px;border-radius:50%;object-fit:cover;border:1px solid #eadff5";card.appendChild(img);}
+   try{const imageUrl=await dcdsAdminPrivateMediaUrl(p.avatar_path,"dcds-community-avatars");const img=document.createElement("img");img.src=imageUrl;img.alt="Student profile image";img.loading="lazy";img.style.cssText="width:76px;height:76px;border-radius:50%;object-fit:cover;border:1px solid #eadff5";card.appendChild(img);}catch(error){console.warn("Student profile image could not be opened:",error);}
   }
   card.append(make("h3",p.display_name),make("p",p.headline||"No professional headline"),make("p",p.bio||"No biography"),make("p","Skills: "+(p.skill_tags||[]).join(", "),"small"),make("p","Interests: "+(p.interest_tags||[]).join(", "),"small"));
   if(p.visibility==="pending_review"){
