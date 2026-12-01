@@ -240,7 +240,7 @@ const safeDate=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?"Time un
 const showNotice=(node,t)=>{node.replaceChildren();const n=document.createElement("div");n.className="notice";n.textContent=t;node.append(n);};
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const validMeetingUrl=v=>{try{const u=new URL(v);const h=u.hostname.toLowerCase();return u.protocol==="https:"&&(h==="meet.google.com"||h==="zoom.us"||h.endsWith(".zoom.us")||h==="teams.microsoft.com"||h==="webex.com"||h.endsWith(".webex.com")||h==="meet.jit.si");}catch(_){return false}};
-let admin=null,rooms=[],admins=[];
+let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
 function setTab(tab){
  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
  document.querySelectorAll("[id^=tab-]").forEach(s=>s.hidden=s.id!=="tab-"+tab);
@@ -519,15 +519,98 @@ async function loadCredentials(){
  }
 }
 async function loadMembers(){
- const root=$("memberList"),r=await db.from("dcds_community_access").select("user_id,cohort,status,approved_by,approved_at,updated_at").order("approved_at",{ascending:false}).limit(200);
- if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No approved community members yet.");return;}
- r.data.forEach(x=>{
-  const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(cardStatus(x.status),make("span",x.cohort.replaceAll("_"," ")));card.append(meta,make("h3","Member "+x.user_id.slice(0,8)),make("p","Approved "+safeDate(x.approved_at)));
-  if(x.status==="active")card.append(actionButton("Suspend community access","danger",async()=>{if(!confirm("Suspend all community room memberships for this account?"))return;const u=await db.from("dcds_community_access").update({status:"suspended",updated_at:new Date().toISOString()}).eq("user_id",x.user_id);if(u.error)throw u.error;await loadMembers();}));
-  else card.append(actionButton("Restore community access","good",async()=>{if(!confirm("Restore this member's age-cohort rooms? Ensure the original age and guardian approval remains valid."))return;const u=await db.from("dcds_community_access").update({status:"active",updated_at:new Date().toISOString()}).eq("user_id",x.user_id);if(u.error)throw u.error;await loadMembers();}));
+ const root=$("memberList");
+ const [accessResult,leaderResult]=await Promise.all([
+  db.from("dcds_community_access").select("user_id,cohort,status,approved_by,approved_at,updated_at").order("approved_at",{ascending:false}).limit(200),
+  db.from("dcds_community_leader_appointments").select("id,user_id,cohort,role_label,status,appointed_at").eq("status","active").order("appointed_at",{ascending:false}).limit(100)
+ ]);
+ if(accessResult.error)throw accessResult.error;
+ if(leaderResult.error)throw leaderResult.error;
+ const memberRows=accessResult.data||[];
+ const userIds=[...new Set(memberRows.map(x=>x.user_id))];
+ const profileResult=userIds.length
+  ?await db.from("dcds_community_profiles").select("user_id,display_name,headline,visibility").in("user_id",userIds).eq("visibility","cohort")
+  :{data:[],error:null};
+ if(profileResult.error)throw profileResult.error;
+ const profiles=new Map((profileResult.data||[]).map(p=>[p.user_id,p]));
+ communityLeaderCandidates=memberRows
+  .filter(x=>x.status==="active"&&profiles.has(x.user_id))
+  .map(x=>({user_id:x.user_id,cohort:x.cohort,display_name:profiles.get(x.user_id).display_name}))
+  .sort((a,b)=>a.display_name.localeCompare(b.display_name));
+
+ const select=$("communityLeaderMember");select.replaceChildren();
+ const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent=communityLeaderCandidates.length?"Choose an approved profile":"No eligible members with approved cohort profiles";select.append(placeholder);
+ communityLeaderCandidates.forEach(member=>{
+  const option=document.createElement("option");option.value=member.user_id;
+  option.textContent=member.display_name+" · "+member.cohort.replaceAll("_"," ");
+  select.append(option);
+ });
+ $("appointCommunityLeader").disabled=communityLeaderCandidates.length===0;
+
+ const leaderRoot=$("communityLeaderList");leaderRoot.replaceChildren();
+ const activeLeaders=leaderResult.data||[];
+ if(!activeLeaders.length)showNotice(leaderRoot,"No active community leader appointments yet.");
+ activeLeaders.forEach(appointment=>{
+  const profile=profiles.get(appointment.user_id);
+  const card=make("article",undefined,"card");
+  const meta=make("div",undefined,"meta");meta.append(cardStatus("active"),make("span",appointment.cohort.replaceAll("_"," ")));
+  card.append(meta,make("h3",profile?.display_name||"Member "+appointment.user_id.slice(0,8)),make("p",appointment.role_label),make("div","Appointed "+safeDate(appointment.appointed_at),"small"));
+  card.append(actionButton("End appointment","danger",async()=>{
+   if(!confirm("End this community recognition appointment? This will remove the title from the cohort highlights."))return;
+   const u=await db.from("dcds_community_leader_appointments").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",appointment.id);
+   if(u.error)throw u.error;
+   await loadMembers();
+  }));
+  leaderRoot.append(card);
+ });
+
+ root.replaceChildren();
+ if(!memberRows.length){showNotice(root,"No approved community members yet.");return;}
+ memberRows.forEach(x=>{
+  const profile=profiles.get(x.user_id);
+  const card=make("article",undefined,"card");
+  const meta=make("div",undefined,"meta");meta.append(cardStatus(x.status),make("span",x.cohort.replaceAll("_"," ")));
+  const title=profile?.display_name||"Member "+x.user_id.slice(0,8);
+  card.append(meta,make("h3",title));
+  if(profile?.headline)card.append(make("p",profile.headline));
+  card.append(make("p","Approved "+safeDate(x.approved_at)));
+  if(x.status==="active")card.append(actionButton("Suspend community access","danger",async()=>{
+   if(!confirm("Suspend all community room memberships for this account?"))return;
+   const u=await db.from("dcds_community_access").update({status:"suspended",updated_at:new Date().toISOString()}).eq("user_id",x.user_id);
+   if(u.error)throw u.error;await loadMembers();
+  }));
+  else card.append(actionButton("Restore community access","good",async()=>{
+   if(!confirm("Restore this member's age-cohort rooms? Ensure the original age and guardian approval remains valid."))return;
+   const u=await db.from("dcds_community_access").update({status:"active",updated_at:new Date().toISOString()}).eq("user_id",x.user_id);
+   if(u.error)throw u.error;await loadMembers();
+  }));
   root.append(card);
  });
 }
+$("communityLeaderForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const member=communityLeaderCandidates.find(x=>x.user_id===$("communityLeaderMember").value);
+ if(!member){setMsg("communityLeaderMessage","Choose an active member with an approved cohort-visible profile.");return;}
+ const button=$("appointCommunityLeader");button.disabled=true;
+ setMsg("communityLeaderMessage","Saving the DCDS leadership appointment…");
+ const result=await db.from("dcds_community_leader_appointments").insert({
+  user_id:member.user_id,
+  cohort:member.cohort,
+  role_label:$("communityLeaderRole").value,
+  status:"active",
+  appointed_by:admin.id
+ });
+ button.disabled=false;
+ if(result.error){
+  setMsg("communityLeaderMessage",result.error.code==="23505"
+   ?"This member already holds this recognition title in the selected cohort."
+   :"The appointment was not saved. Confirm that the member still has active access and an approved public profile.");
+  return;
+ }
+ setMsg("communityLeaderMessage","✓ Appointment saved. The title is now visible to approved members of that cohort.");
+ $("communityLeaderMember").value="";
+ await loadMembers();
+});
 async function loadRoomsAndAdmins(){
  const [r,a]=await Promise.all([
   db.from("dcds_community_rooms").select("id,slug,title,cohort,room_type,is_active").eq("is_active",true).order("sort_order"),
