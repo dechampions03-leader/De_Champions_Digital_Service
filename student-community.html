@@ -193,8 +193,9 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <div id="highlightsStatus" class="status-line" role="status" aria-live="polite">Loading your community highlights…</div>
 <section class="highlight-milestone" aria-labelledby="dcdsMilestoneTitle">
   <div class="highlight-milestone-head"><span class="kicker">OUR COMMUNITY JOURNEY</span><h3 id="dcdsMilestoneTitle">Every member moves DCDS forward</h3><p>Live verified DCDS account milestones. We celebrate each achievement as the community grows.</p></div>
+  <div id="dcdsMilestoneCelebration" class="highlight-milestone-celebration" role="status" aria-live="polite" hidden></div>
   <div id="dcdsMilestoneRows" class="highlight-milestone-list"><div class="highlight-empty">Loading live community milestones…</div></div>
-  <small>Milestone progress is based on the verified DCDS account total, not an illustration or estimate.</small>
+  <small>Milestones continue automatically from hundreds to millions, billions and beyond. Progress uses verified DCDS accounts, not estimates.</small>
 </section>
 <div class="highlight-grid">
   <article class="highlight-panel">
@@ -855,21 +856,69 @@ function renderCommunityHighlights(){
   appointed.forEach(member=>leaders.append(highlightMemberCard(member,member.headline||"Recognised DCDS community member",member.leader_title)));
  }
 }
-function renderCommunityMilestones(total){
+function dcdsMemberMilestoneTargets(){
+ const targets=[100n,1000n];
+ // Continue with 1× and 5× each power of ten: 10K, 50K, 100K, 500K,
+ // 1M, 5M, 10M, 50M, 100M, 500M, 1B, 5B… through PostgreSQL BIGINT range.
+ for(let exponent=4n;exponent<=18n;exponent++){
+  const scale=10n**exponent;
+  targets.push(scale,5n*scale);
+ }
+ return targets;
+}
+function dcdsFormatMemberCount(value){
+ return value.toLocaleString("en-NG");
+}
+function renderMilestoneCelebration(events){
+ const root=$("dcdsMilestoneCelebration");if(!root)return;
+ root.replaceChildren();root.hidden=true;root.classList.remove("is-new");
+ if(!events||!events.length)return;
+ const event=events[0];
+ let target;
+ try{target=BigInt(String(event.target_members));}catch(_){return;}
+ const card=document.createElement("div");card.className="highlight-milestone-celebration-content";
+ const icons=document.createElement("div");icons.className="highlight-milestone-celebration-icons";icons.setAttribute("aria-hidden","true");icons.textContent="🎉 💐 🏆";
+ const title=document.createElement("strong");title.textContent="DCDS milestone unlocked: "+dcdsFormatMemberCount(target)+" verified members!";
+ const message=document.createElement("p");message.textContent="A huge thank-you to every learner, creator and supporter who helped grow the DCDS community. This achievement belongs to all of us!";
+ const date=document.createElement("small");date.textContent="Reached "+new Date(event.reached_at).toLocaleString();
+ card.append(icons,title,message,date);root.append(card);root.hidden=false;
+ try{
+  const key="dcds-milestone-celebration-"+target.toString();
+  if(sessionStorage.getItem(key)!=="seen"){
+   root.classList.add("is-new");
+   sessionStorage.setItem(key,"seen");
+  }
+ }catch(_){root.classList.add("is-new");}
+}
+function renderCommunityMilestones(totalValue,events){
  const root=$("dcdsMilestoneRows");if(!root)return;root.replaceChildren();
- if(total===null){highlightEmpty(root,"Live DCDS member milestones are temporarily unavailable.");return;}
- const milestones=[100,1000,10000];
- milestones.forEach((target,index)=>{
-  const reached=total>=target,progress=Math.min(100,(total/target)*100);
-  const row=document.createElement("div");row.className="highlight-milestone-row";
+ if(totalValue===null||totalValue===undefined){highlightEmpty(root,"Live DCDS member milestones are temporarily unavailable.");renderMilestoneCelebration(events);return;}
+ let total;
+ try{total=BigInt(String(totalValue));if(total<0n)throw new Error("Negative member count");}
+ catch(_){highlightEmpty(root,"The live DCDS member total could not be read safely.");renderMilestoneCelebration(events);return;}
+ const targets=dcdsMemberMilestoneTargets();
+ const reached=targets.filter(target=>target<=total);
+ const upcoming=targets.filter(target=>target>total).slice(0,3);
+ // Keep the latest three achievements and the next three goals visible on mobile.
+ const visible=[...reached.slice(-3),...upcoming];
+ visible.forEach(target=>{
+  const isReached=target<=total;
+  const basisPoints=isReached?10000n:(total*10000n)/target;
+  const progress=Math.min(100,Number(basisPoints)/100);
+  const row=document.createElement("div");row.className="highlight-milestone-row"+(isReached?" is-reached":"");
   const meta=document.createElement("div");meta.className="highlight-milestone-meta";
-  addText(meta,"strong",target.toLocaleString()+" members");
-  addText(meta,"span",reached?"Milestone reached":index===0?"Next milestone":"Future milestone",reached?"is-reached":"");
+  addText(meta,"strong",dcdsFormatMemberCount(target)+" members");
+  const status=isReached?"Milestone reached":target===upcoming[0]?"Next milestone":"Coming up";
+  addText(meta,"span",status,isReached?"is-reached":"");
   const track=document.createElement("div");track.className="highlight-milestone-track";
   const fill=document.createElement("span");fill.style.width=progress+"%";track.append(fill);
-  const note=document.createElement("small");note.textContent=total.toLocaleString()+" verified DCDS accounts · "+Math.round(progress)+"% of "+target.toLocaleString();
+  const note=document.createElement("small");
+  note.textContent=isReached
+   ?"🎉 Reached by "+dcdsFormatMemberCount(total)+" verified DCDS accounts"
+   :dcdsFormatMemberCount(total)+" verified accounts · "+Math.round(progress)+"% of "+dcdsFormatMemberCount(target);
   row.append(meta,track,note);root.append(row);
  });
+ renderMilestoneCelebration(events);
 }
 function renderRecognitionHall(awards){
  const root=$("dcdsRecognitionHall");if(!root)return;root.replaceChildren();
@@ -891,11 +940,12 @@ async function loadCommunityHighlights(){
  if(refresh)refresh.disabled=true;
  setMsg("highlightsStatus","Loading approved members, creator activity, achievements and leadership appointments…");
  try{
-  const [memberResult,achievementResult,awardResult,metricResult]=await Promise.all([
+  const [memberResult,achievementResult,awardResult,metricResult,milestoneResult]=await Promise.all([
    db.rpc("dcds_community_highlight_members",{p_limit:100}),
    db.rpc("dcds_community_highlight_achievements",{p_limit:12}),
    db.rpc("dcds_community_recognition_hall",{p_limit:100}),
-   db.from("dcds_community_pulse_metrics").select("metric_value").eq("metric_key","verified_members").maybeSingle()
+   db.from("dcds_community_pulse_metrics").select("metric_value").eq("metric_key","verified_members").maybeSingle(),
+   db.from("dcds_community_milestone_events").select("target_members,reached_at").order("reached_at",{ascending:false}).limit(1)
   ]);
   if(memberResult.error){
    communityHighlightMembers=[];
@@ -907,8 +957,9 @@ async function loadCommunityHighlights(){
   }else communityHighlightAchievements=achievementResult.data||[];
   if(!memberResult.error)renderCommunityHighlights();
   renderRecognitionHall(awardResult.error?[]:(awardResult.data||[]));
-  if(metricResult.error||!metricResult.data)renderCommunityMilestones(null);
-  else renderCommunityMilestones(Number(metricResult.data.metric_value)||0);
+  const milestoneEvents=milestoneResult.error?[]:(milestoneResult.data||[]);
+  if(metricResult.error||!metricResult.data)renderCommunityMilestones(null,milestoneEvents);
+  else renderCommunityMilestones(metricResult.data.metric_value,milestoneEvents);
   const memberCount=communityHighlightMembers.length;
   const achievementCount=communityHighlightAchievements.length;
   setMsg("highlightsStatus",memberResult.error||achievementResult.error
