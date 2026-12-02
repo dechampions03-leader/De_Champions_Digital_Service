@@ -263,7 +263,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 </section>
 
 <section class="panel" id="tab-profile" hidden>
-<h2>My Professional Community Profile</h2><p class="sub">Only your approved age cohort can view an approved community profile. Your email, phone, date of birth, gender and home address are not shown here.</p>
+<h2>My DCDS Public Profile</h2><p class="sub">An approved public profile is discoverable inside DCDS only by signed-in users with verified age in your same age band. Your email, phone, date of birth, gender and home address are never shown.</p>
 <div class="profile-head"><img id="profileAvatar" alt="Your profile picture" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="><div><strong id="profileDisplay">Your community profile</strong><div class="small" id="profileVisibility">Private by default</div></div></div>
 <form id="profileForm" class="form">
 <label>Display name<input id="displayName" required minlength="2" maxlength="60" placeholder="Name students should see"></label>
@@ -274,7 +274,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <div class="row"><label>Skills (comma-separated)<input id="profileSkills" maxlength="500"></label><label>Interests (comma-separated)<input id="profileInterests" maxlength="500"></label></div>
 <label>Profile picture (JPEG, PNG or WebP; max 3 MB)<input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
 <div class="row"><label class="profile-opt-in"><input type="checkbox" id="profileShowCourses"> Allow approved students in my age cohort to see my enrolled courses</label><label class="profile-opt-in"><input type="checkbox" id="profileShowCertificates"> Allow approved students in my age cohort to see my earned DCDS certificates</label></div>
-<label>Profile visibility<select id="profileVisibilitySelect"><option value="private">Private — only me and DCDS administrators</option><option value="pending_review">Request cohort visibility — admin approval required</option><option value="cohort" disabled>Already approved — keep my cohort profile visible</option></select></label>
+<label>Profile visibility<select id="profileVisibilitySelect"><option value="private">Private — only me and DCDS administrators</option><option value="pending_review">Request public age-restricted visibility — admin approval required</option><option value="public" disabled>Public age-restricted profile — approved</option></select></label>
 <button class="btn" type="submit" id="saveProfile">Save profile</button><div id="profileMessage" class="status-line"></div>
 </form>
 <div class="notice warn">Do not add age, gender, personal phone numbers, email, home address, school address, passwords, OTPs or identity numbers to your public biography.</div>
@@ -643,11 +643,11 @@ async function loadProfile(){
  $("profileHeadline").value=profile?.headline||"";$("profileBio").value=profile?.bio||"";
  $("profileSkills").value=(profile?.skill_tags||[]).join(", ");$("profileInterests").value=(profile?.interest_tags||[]).join(", ");
  $("profileShowCourses").checked=!!profile?.show_courses;$("profileShowCertificates").checked=!!profile?.show_certificates;
- $("profileVisibilitySelect").value=profile?.visibility==="pending_review"?"pending_review":profile?.visibility==="cohort"?"cohort":"private";
+ $("profileVisibilitySelect").value=profile?.visibility==="pending_review"?"pending_review":(["cohort","public"].includes(profile?.visibility)?"public":"private");
  $("profileDisplay").textContent=profile?.display_name||"Your community profile";
- $("profileVisibility").textContent=profile?.visibility==="cohort"?"Visible to your approved age cohort":profile?.visibility==="pending_review"?"Cohort visibility awaiting DCDS review":"Private profile";
- $("profileShareLinkWrap").hidden=!(profile?.visibility==="cohort"&&profile?.username);
- if(profile?.visibility==="cohort"&&profile?.username)$("profileShareLink").href="./student-profile.html?username="+encodeURIComponent(profile.username);
+ $("profileVisibility").textContent=(profile?.visibility==="cohort"||profile?.visibility==="public")?"Public inside DCDS · age-restricted":profile?.visibility==="pending_review"?"Public profile awaiting DCDS review":"Private profile";
+ $("profileShareLinkWrap").hidden=!(["cohort","public"].includes(profile?.visibility)&&profile?.username);
+ if(["cohort","public"].includes(profile?.visibility)&&profile?.username)$("profileShareLink").href="./student-profile.html?username="+encodeURIComponent(profile.username);
  if(profile?.avatar_path){try{$("profileAvatar").src=await dcdsPrivateMediaUrl(profile.avatar_path,"dcds-community-avatars");}catch(error){console.warn("Community avatar could not be opened:",error);}}
 }
 $("profileUsername").addEventListener("blur",async()=>{
@@ -677,6 +677,12 @@ $("profileForm").addEventListener("submit",async e=>{
   catch(error){btn.disabled=false;setMsg("profileMessage","Profile picture could not be uploaded: "+error.message);return;}
  }
  const visibility=$("profileVisibilitySelect").value;
+ if(visibility==="pending_review"){
+  const age=await db.from("dcds_community_age_requests").select("age_band,status,guardian_consent_status").eq("user_id",user.id).maybeSingle();
+  const verified=!!age.data&&age.data.status==="verified"&&((age.data.age_band==="18_plus"&&age.data.guardian_consent_status==="not_required")||(age.data.age_band==="13_17"&&age.data.guardian_consent_status==="verified"));
+  if(!verified){btn.disabled=false;setMsg("profileMessage","DCDS age verification must be completed before requesting a public profile.");return;}
+ }
+ if(visibility==="public"&&!["public","cohort"].includes(profile?.visibility||"")){btn.disabled=false;setMsg("profileMessage","A DCDS administrator must approve the public profile first.");return;}
  const payload={user_id:user.id,display_name:name,username,headline:$("profileHeadline").value.trim(),bio:$("profileBio").value.trim(),skill_tags:tagArray($("profileSkills").value),interest_tags:tagArray($("profileInterests").value),avatar_path:avatarPath,visibility,profile_completed_at:profile?.profile_completed_at||new Date().toISOString(),show_courses:$("profileShowCourses").checked,show_certificates:$("profileShowCertificates").checked,updated_at:new Date().toISOString()};
  const r=await db.from("dcds_community_profiles").upsert(payload,{onConflict:"user_id"});btn.disabled=false;
  if(r.error){if(avatarPath&&avatarPath!==(profile?.avatar_path||null)){try{await dcdsPrivateDelete(avatarPath);}catch(cleanupError){console.warn("Unlinked R2 avatar needs cleanup:",cleanupError);}}setMsg("profileMessage","Profile could not be saved: "+r.error.message);return;}
@@ -687,7 +693,7 @@ $("profileForm").addEventListener("submit",async e=>{
   const {error:legacyAvatarError}=await db.storage.from("dcds-community-avatars").remove([oldAvatarPath]);
   if(legacyAvatarError)console.warn("Previous Supabase avatar cleanup needs review:",legacyAvatarError);
  }
- setMsg("profileMessage",visibility==="pending_review"?"✓ Saved. Cohort visibility is pending DCDS approval.":"✓ Profile saved with private visibility.");
+ setMsg("profileMessage",visibility==="pending_review"?"✓ Saved. Public visibility is pending DCDS approval.":"✓ Profile saved privately or with its approved public setting.");
  await loadProfile();
 });
 function directoryTagList(items){
