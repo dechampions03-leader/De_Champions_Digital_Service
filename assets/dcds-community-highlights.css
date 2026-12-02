@@ -81,3 +81,70 @@
 .highlight-profile-link{display:inline-flex;margin-top:9px;color:#6c3394;font-size:10px;font-weight:850;text-decoration:none}
 .highlight-profile-link:hover{text-decoration:underline}
 @media(max-width:760px){.highlight-milestone-list{grid-template-columns:1fr}}
+
+
+/* DCDS expanding milestone roadmap and celebration wall */
+.highlight-milestone-spotlight{
+ position:relative;overflow:hidden;margin:12px 0;padding:17px;border:1px solid #d9c8ee;
+ border-radius:15px;background:radial-gradient(circle at 94% 4%,#e7d9f8,transparent 40%),linear-gradient(135deg,#fff,#f8f2ff);
+}
+.highlight-milestone-next-kicker{display:block;color:#6f35a2;font-size:9px;font-weight:950;letter-spacing:.16em}
+.highlight-milestone-next h4{margin:7px 0;color:#32134b;font:800 21px/1.25 'Playfair Display',serif}
+.highlight-milestone-next p{margin:5px 0 10px;color:#62516f;font-size:11px;line-height:1.55}
+.highlight-milestone-next-track{height:9px;background:#e8e0ef}
+.highlight-milestone-next-track span{background:linear-gradient(90deg,#7628d8,#b59ad9)}
+.highlight-milestone-following{display:block;margin-top:10px;color:#78668b;font-size:10px;line-height:1.5}
+.highlight-milestone-roadmap{
+ margin-top:12px;border:1px solid #e8dcf5;border-radius:13px;background:#fff;overflow:hidden;
+}
+.highlight-milestone-roadmap>summary{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px;
+ color:#4f1d7c;font-size:11px;font-weight:900;cursor:pointer;list-style:none;
+}
+.highlight-milestone-roadmap>summary::-webkit-details-marker{display:none}
+.highlight-milestone-roadmap>summary::after{content:"＋";font-size:16px;color:#7628d8}
+.highlight-milestone-roadmap[open]>summary::after{content:"−"}
+.highlight-milestone-roadmap>.highlight-milestone-list{
+ grid-template-columns:repeat(2,minmax(0,1fr));padding:0 12px 12px;
+}
+.highlight-milestone-row.is-reached{border-color:#c9b2e3;background:linear-gradient(145deg,#fff,#f6f0fc)}
+.highlight-milestone-row.is-reached .highlight-milestone-track span{background:linear-gradient(90deg,#7628d8,#a98bcf)}
+.highlight-milestone-row.is-next{border-color:#8c56bd;box-shadow:0 0 0 2px #7628d814}
+.highlight-milestone-summary{margin:0 0 10px;color:#745b88;font-size:10px;font-weight:850}
+.dcds-milestone-celebration{
+ position:relative;isolation:isolate;overflow:hidden;margin-top:13px;padding:17px;
+ border:1px solid #6c36a0;border-radius:16px;
+ background:radial-gradient(circle at 94% 0,#8d55bd,transparent 40%),linear-gradient(130deg,#260844,#4c1678 70%,#6e2ca2);
+ color:#fff;
+}
+.dcds-milestone-celebration[hidden],.dcds-milestone-history[hidden]{display:none!important}
+.dcds-milestone-celebration-heading{position:relative;z-index:1;display:flex;align-items:center;gap:12px}
+.dcds-milestone-celebration-emoji{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border:1px solid #ffffff55;border-radius:14px;background:#ffffff1b;font-size:27px}
+.dcds-milestone-celebration-kicker{display:block;color:#e4d0f5;font-size:9px;font-weight:950;letter-spacing:.15em}
+.dcds-milestone-celebration h4{margin:4px 0;color:#fff;font:800 18px/1.25 'Playfair Display',serif}
+.dcds-milestone-celebration p{margin:5px 0 0;color:#f0e6f8;font-size:11px;line-height:1.6}
+.dcds-milestone-celebration>small{position:relative;z-index:1;display:block;margin-top:11px;color:#ddc9ef;font-size:9px;line-height:1.5}
+.dcds-milestone-confetti-layer{position:absolute;z-index:0;inset:0;overflow:hidden;pointer-events:none}
+.dcds-milestone-confetti{
+ position:absolute;top:-16px;width:7px;height:12px;border-radius:2px;opacity:0;
+ animation:dcdsMilestoneFall 2.8s ease-in var(--fall-delay,0s) forwards;
+}
+@keyframes dcdsMilestoneFall{
+ 0%{opacity:0;transform:translateY(-12px) rotate(0)}
+ 12%{opacity:1}
+ 100%{opacity:0;transform:translateY(var(--fall-distance,160px)) rotate(var(--fall-rotation,540deg))}
+}
+.dcds-milestone-history{margin-top:12px;padding:13px;border:1px solid #e8dcf5;border-radius:14px;background:#fff}
+.dcds-milestone-history>h4{margin:0 0 9px;color:#351052;font:800 14px 'Playfair Display',serif}
+.dcds-milestone-history-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dcds-milestone-history-item{display:flex;align-items:center;gap:9px;min-width:0;padding:9px;border:1px solid #eee5f6;border-radius:11px;background:#fcf9ff}
+.dcds-milestone-history-item>span{font-size:18px}
+.dcds-milestone-history-item strong,.dcds-milestone-history-item small{display:block;overflow-wrap:anywhere}
+.dcds-milestone-history-item strong{color:#4b1b75;font-size:10px}
+.dcds-milestone-history-item small{margin-top:3px;color:#83738f;font-size:9px}
+@media(max-width:760px){
+ .highlight-milestone-roadmap>.highlight-milestone-list,.dcds-milestone-history-list{grid-template-columns:1fr}
+}
+@media(prefers-reduced-motion:reduce){
+ .dcds-milestone-confetti{animation:none!important;display:none!important}
+}
