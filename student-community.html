@@ -366,6 +366,11 @@ async function dcdsPrivateDelete(path){
  let result={};try{result=await response.json();}catch(_){}
  if(!response.ok||result.success!==true)throw new Error(result.error||"Private file cleanup could not be confirmed.");
 }
+async function dcdsCommunityImageSha256(blob){
+ if(!window.crypto||!window.crypto.subtle)throw new Error("Secure image verification is unavailable; the original Supabase image will be kept.");
+ const digest=await window.crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
+ return Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("");
+}
 async function dcdsPrivateMediaUrl(path,legacyBucket){
  const token=await dcdsPrivateSessionToken();
  const url=DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(path);
@@ -384,9 +389,16 @@ async function dcdsPrivateMediaUrl(path,legacyBucket){
  // Migrate only the signed-in user's own files. Files belonging to another
  // approved cohort member are read-only and remain under their owner's control.
  if(user?.id&&path.startsWith(user.id+"/")){
-  await dcdsPrivateUpload(path,blob);
+  const uploaded=await dcdsPrivateUpload(path,blob);
+  if(Number(uploaded.size)!==blob.size)throw new Error("Cloudflare upload size did not match the legacy image. The Supabase original is safe.");
+  const verifyResponse=await fetch(url,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+  if(!verifyResponse.ok)throw new Error("Cloudflare saved the image but its read-back check failed. The Supabase original is safe.");
+  const verified=await verifyResponse.blob();
+  if(verified.size!==blob.size||await dcdsCommunityImageSha256(verified)!==await dcdsCommunityImageSha256(blob))
+   throw new Error("The Cloudflare image did not match the original. The Supabase original is safe.");
   const {error:removeError}=await db.storage.from(legacyBucket).remove([path]);
-  if(removeError)console.warn("Verified R2 copy exists, but the legacy Supabase object still needs cleanup:",removeError.message);
+  if(removeError)console.warn("Cloudflare copy verified; the legacy Supabase object still needs cleanup:",removeError.message);
+  return URL.createObjectURL(verified);
  }
  return URL.createObjectURL(blob);
 }
