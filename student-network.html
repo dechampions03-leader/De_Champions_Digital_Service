@@ -133,13 +133,27 @@ async function hydrateAvatar(image,path){
    if(response.ok){
     url=URL.createObjectURL(await response.blob());
    }else if(response.status===404){
-    // Compatibility for avatars that have not yet been moved from the legacy
-    // Supabase private bucket into the authenticated Cloudflare R2 Worker.
+    // Copy legacy media to R2 only when the signed-in user owns the object.
     const legacy=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
     if(legacy.error)throw legacy.error;
     const legacyResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
     if(!legacyResponse.ok)throw new Error("The legacy private profile photo could not be read.");
-    url=URL.createObjectURL(await legacyResponse.blob());
+    const blob=await legacyResponse.blob();
+    const session=await db.auth.getSession(),owner=String(path).split("/")[0],viewer=session.data?.session?.user?.id;
+    if(viewer&&viewer===owner&&blob.size>0&&blob.size<=5*1024*1024&&["image/jpeg","image/png","image/webp"].includes(blob.type)){
+     const upload=await fetch(MEDIA_API+"/private/upload",{method:"POST",headers:{"Authorization":"Bearer "+accessToken,"Content-Type":blob.type,"X-Object-Key":path,"X-File-Size":String(blob.size)},body:blob});
+     let result={};try{result=await upload.json();}catch(_){}
+     if(!upload.ok||result.success!==true||Number(result.size)!==blob.size)throw new Error(result.error||"The legacy profile image could not be moved to Cloudflare.");
+     const verify=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+accessToken},cache:"no-store"});
+     if(!verify.ok)throw new Error("Cloudflare saved the image but the read-back check failed.");
+     const verified=await verify.blob();
+     if(verified.size!==blob.size)throw new Error("The Cloudflare image size did not match the original.");
+     const removed=await db.storage.from("dcds-community-avatars").remove([path]);
+     if(removed.error)console.warn("Cloudflare copy verified; legacy Supabase copy still needs cleanup:",removed.error.message);
+     url=URL.createObjectURL(verified);
+    }else{
+     url=URL.createObjectURL(blob);
+    }
    }else{
     throw new Error("Private profile photo could not be read ("+response.status+").");
    }
