@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+(function(){if(window.top!==window.self)return;const current=new URL(location.href);const base=new URL("./",current);const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;const shell=new URL("app-shell.html",base);shell.hash=encodeURIComponent(route||"student-profile.html");location.replace(shell.href);})();
+</script>
+<meta name="theme-color" content="#351052">
+<title>DCDS Student Profile</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#7628d8;--deep:#21083f;--ink:#28183a;--muted:#756783;--line:#eadff5;--surface:#f8f4fc}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(145deg,#fbf9ff,#f1e8fb);font-family:'DM Sans',sans-serif;color:var(--ink);min-height:100vh}
+.wrap{width:min(880px,calc(100% - 24px));margin:auto;padding:18px 0 50px}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:18px}
+.brand{font-size:12px;font-weight:900;letter-spacing:.06em;color:#451078}
+nav{display:flex;gap:8px;flex-wrap:wrap}
+nav a,.btn{padding:10px 13px;border-radius:11px;border:1px solid var(--line);background:white;color:#4b1c77;text-decoration:none;font-size:11px;font-weight:850}
+.hero{position:relative;overflow:hidden;padding:clamp(22px,5vw,38px);border-radius:24px;background:radial-gradient(circle at 90% 8%,#9860d8,transparent 33%),linear-gradient(125deg,#21083f,#451078 58%,#7025b7);color:white}
+.kicker{color:#f4d98e;font-size:10px;letter-spacing:.17em;font-weight:900}
+.profile-head{display:flex;align-items:center;gap:18px;margin-top:19px}
+.avatar{width:104px;height:104px;flex:0 0 104px;border-radius:50%;border:3px solid #ffffff66;background:#f0e4ff;object-fit:cover}
+h1{margin:0;font:800 clamp(28px,5vw,42px)/1.1 'Playfair Display',serif;overflow-wrap:anywhere}
+.handle{margin:7px 0 0;color:#e9dafa;font-size:13px;font-weight:700}
+.headline{margin:15px 0 0;color:#f5edfc;font-size:14px;line-height:1.7}
+.member-since{display:inline-flex;margin-top:14px;padding:7px 10px;border:1px solid #ffffff3b;border-radius:99px;color:#f7eafc;font-size:10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin-top:14px}
+.panel{min-width:0;margin-top:14px;padding:18px;border:1px solid var(--line);border-radius:17px;background:white;box-shadow:0 8px 24px #32105f0a}
+.grid .panel{margin-top:0}
+h2{margin:0 0 12px;color:#351052;font:800 20px 'Playfair Display',serif}
+.sub{margin:0;color:var(--muted);font-size:11px;line-height:1.65}
+.tags{display:flex;flex-wrap:wrap;gap:7px}
+.tag{padding:7px 10px;border-radius:99px;background:#f2e8fb;color:#5b2587;font-size:10px;font-weight:800;overflow-wrap:anywhere}
+.list{display:grid;gap:9px}
+.item{padding:12px;border:1px solid #eee5f6;border-radius:12px;background:linear-gradient(145deg,#fff,#fcf9ff)}
+.item strong{display:block;color:#3a1c55;font-size:12px;line-height:1.45}
+.item p{margin:6px 0 0;color:#665a73;font-size:11px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.item small{display:block;margin-top:7px;color:#887a94;font-size:9px}
+.badges{display:flex;gap:8px;flex-wrap:wrap}
+.badge{display:inline-flex;padding:7px 10px;border-radius:99px;background:#fff5d9;border:1px solid #ead8a7;color:#765919;font-size:10px;font-weight:900}
+.loading{padding:16px;border:1px dashed #dac9e8;border-radius:12px;color:#7b6b89;font-size:12px;line-height:1.6}
+#status{margin:16px 0;padding:14px;border-radius:13px;background:#fff;border:1px solid var(--line);color:#6a5a7a;font-size:12px;line-height:1.6}
+@media(max-width:600px){header{align-items:flex-start;flex-direction:column}.grid{grid-template-columns:1fr}.profile-head{align-items:flex-start}.avatar{width:78px;height:78px;flex-basis:78px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav><a href="student-network.html">Discover People</a><a href="student-dashboard.html">Student Dashboard</a></nav></header>
+<div id="status" role="status" aria-live="polite">Opening this DCDS student profile securely…</div>
+<section id="profile" hidden>
+  <section class="hero">
+    <span class="kicker">DCDS STUDENT IDENTITY</span>
+    <div class="profile-head"><img id="avatar" class="avatar" alt="Student profile picture"><div><h1 id="name">DCDS Student</h1><div id="handle" class="handle">@username</div></div></div>
+    <p id="headline" class="headline"></p><span id="memberSince" class="member-since"></span>
+  </section>
+  <div class="grid">
+    <section class="panel"><h2>About</h2><p id="bio" class="sub"></p></section>
+    <section class="panel"><h2>DCDS Recognition</h2><div id="roles" class="badges"></div><div id="awards" class="list" style="margin-top:9px"></div></section>
+    <section class="panel"><h2>Skills</h2><div id="skills" class="tags"></div></section>
+    <section class="panel"><h2>Interests</h2><div id="interests" class="tags"></div></section>
+  </div>
+  <section class="panel"><h2>Learning Journey</h2><p class="sub">Courses and certificates appear only when this student has chosen to share them with verified users in the same DCDS age band.</p><div id="journey" class="list" style="margin-top:11px"></div></section>
+  <section class="panel"><h2>Creative Portfolio</h2><p class="sub">A selection of projects the student has shared with DCDS and moderators have approved. Private attachments are not displayed here.</p><div id="projects" class="list" style="margin-top:11px"></div></section>
+  <section class="panel"><h2>Approved Achievements</h2><p class="sub">Only achievements reviewed and approved by DCDS are shown here.</p><div id="achievements" class="list" style="margin-top:11px"></div></section>
+</section>
+</main>
+<script>
+"use strict";
+const DCDS_PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
+const DCDS_IS_PRODUCTION=DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
+const SUPABASE_URL=DCDS_IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
+const SUPABASE_KEY=DCDS_IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
+const MEDIA_API="https://dcds-public-media.dechampions03.workers.dev";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+const dateText=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Member of the DCDS community":d.toLocaleDateString("en-NG",{day:"numeric",month:"long",year:"numeric"});};
+function setStatus(text,error=false){$("status").textContent=text;$("status").style.color=error?"#a02a3e":"#6a5a7a";}
+function empty(root,text){root.replaceChildren();const box=document.createElement("div");box.className="loading";box.textContent=text;root.append(box);}
+function addTags(root,values,emptyText){root.replaceChildren();const tags=Array.isArray(values)?values.filter(Boolean):[];if(!tags.length){empty(root,emptyText);return;}tags.forEach(value=>{const tag=document.createElement("span");tag.className="tag";tag.textContent=value;root.append(tag);});}
+function addList(root,items,emptyText,type){root.replaceChildren();if(!items?.length){empty(root,emptyText);return;}items.forEach(item=>{const card=document.createElement("article");card.className="item";const title=document.createElement("strong");title.textContent=item.display_title||item.title||item.award_type||"DCDS recognition";card.append(title);if(item.body){const p=document.createElement("p");p.textContent=item.body;card.append(p);}if(item.description){const p=document.createElement("p");p.textContent=item.description;card.append(p);}const meta=document.createElement("small");meta.textContent=item.period_label?item.period_label+" · "+dateText(item.awarded_at):item.room_title?item.room_title+" · "+dateText(item.created_at):item.item_status?item.item_status+" · "+dateText(item.activity_at):dateText(item.created_at);card.append(meta);root.append(card);});}
+async function privateAvatar(path,token){
+ const response=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+ if(!response.ok)throw new Error("Private profile image unavailable");
+ return URL.createObjectURL(await response.blob());
+}
+async function main(){
+ const username=(new URLSearchParams(location.search).get("username")||"").trim().toLowerCase();
+ if(!/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){setStatus("This profile link is not valid.",true);return;}
+ const auth=await db.auth.getUser(),user=auth.data?.user;
+ if(auth.error||!user||(!user.email_confirmed_at&&!user.phone_confirmed_at)){setStatus("Sign in with your verified DCDS account to view student profiles.",true);return;}
+ const profileResult=await db.rpc("dcds_community_profile_by_username",{p_username:username});
+ if(profileResult.error||!profileResult.data?.length){setStatus(profileResult.error?.message||"This profile is private, awaiting DCDS approval, or not available to your verified age group.",true);return;}
+ const p=profileResult.data[0];
+ $("name").textContent=p.display_name||"DCDS Student";$("handle").textContent="@"+p.username;
+ $("headline").textContent=p.headline||"DCDS learner";
+ $("bio").textContent=p.bio||"This student has not added a biography yet.";
+ $("memberSince").textContent="Member since "+dateText(p.member_since);
+ addTags($("skills"),p.skill_tags,"No public skills added yet.");
+ addTags($("interests"),p.interest_tags,"No public interests added yet.");
+ const token=(await db.auth.getSession()).data?.session?.access_token;
+ if(p.avatar_path&&token){try{$("avatar").src=await privateAvatar(p.avatar_path,token);}catch(e){console.warn("DCDS profile photo",e);}}
+ else $("avatar").src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="60" fill="#eee4fb"/><text x="60" y="72" font-size="44" text-anchor="middle" fill="#451078">'+String(p.display_name||"D").trim().charAt(0).toUpperCase()+'</text></svg>');
+ const [journey,projects,achievements,roles,awards]=await Promise.all([
+  db.rpc("dcds_community_profile_learning_journey",{p_username:username}),
+  db.rpc("dcds_community_profile_projects",{p_username:username}),
+  db.rpc("dcds_community_profile_achievements",{p_username:username}),
+  db.rpc("dcds_community_profile_roles",{p_username:username}),
+  db.rpc("dcds_community_recognition_hall",{p_limit:100})
+ ]);
+ addList($("journey"),journey.error?[]:(journey.data||[]),"This student has chosen not to display enrolled courses or certificates yet.");
+ addList($("projects"),projects.error?[]:(projects.data||[]),"No approved community projects have been added to this portfolio yet.");
+ addList($("achievements"),achievements.error?[]:(achievements.data||[]),"No approved achievements have been shared yet.");
+ $("roles").replaceChildren();(roles.data||[]).forEach(x=>{const b=document.createElement("span");b.className="badge";b.textContent=x.role_label;$("roles").append(b);});
+ if(!(roles.data||[]).length){const p=document.createElement("p");p.className="sub";p.textContent="No current DCDS leadership appointment."; $("roles").append(p);}
+ const memberAwards=(awards.data||[]).filter(x=>x.username===p.username);
+ addList($("awards"),memberAwards,"No published DCDS recognition awards yet.");
+ $("profile").hidden=false;$("status").hidden=true;
+}
+main().catch(error=>{console.error("DCDS student profile",error);setStatus("This profile could not be loaded. Refresh or return to your DCDS Community.",true);});
+</script>
+</body>
+</html>

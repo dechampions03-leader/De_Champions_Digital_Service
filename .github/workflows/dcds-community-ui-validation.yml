@@ -1,0 +1,140 @@
+name: DCDS Community UI validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "app-shell.html"
+      - "student-dashboard.html"
+      - "student-community.html"
+      - "admin-community.html"
+      - "assets/dcds-community-*.js"
+      - "assets/dcds-community-*.css"
+      - "assets/dcds-student-identity.css"
+      - "assets/dcds-student-identity-onboarding.js"
+      - "student-profile.html"
+      - "supabase/migrations/20261202*.sql"
+      - ".github/workflows/dcds-community-ui-validation.yml"
+  push:
+    branches:
+      - feature/dcds-community-pulse-profiles-20261201
+    paths:
+      - "index.html"
+      - "app-shell.html"
+      - "student-dashboard.html"
+      - "student-community.html"
+      - "admin-community.html"
+      - "assets/dcds-community-*.js"
+      - "assets/dcds-community-*.css"
+      - "assets/dcds-student-identity.css"
+      - "assets/dcds-student-identity-onboarding.js"
+      - "student-profile.html"
+      - "supabase/migrations/20261202*.sql"
+      - ".github/workflows/dcds-community-ui-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate DCDS community page scripts
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Extract inline scripts from DCDS pages
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          import re
+
+          pages = [
+              "index.html",
+              "app-shell.html",
+              "student-dashboard.html",
+              "student-community.html",
+              "student-profile.html",
+              "admin-community.html",
+          ]
+
+          class ScriptExtractor(HTMLParser):
+              def __init__(self, page):
+                  super().__init__(convert_charrefs=False)
+                  self.page = page
+                  self.active = False
+                  self.external = False
+                  self.script_type = ""
+                  self.parts = []
+                  self.count = 0
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      self.active = True
+                      attr_map = {k.lower(): (v or "").lower().split(";")[0].strip() for k, v in attrs}
+                      self.script_type = attr_map.get("type", "")
+                      javascript_types = {"", "text/javascript", "application/javascript", "module"}
+                      self.external = ("src" in attr_map) or (self.script_type not in javascript_types)
+                      self.parts = []
+
+              def handle_data(self, data):
+                  if self.active and not self.external:
+                      self.parts.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() != "script" or not self.active:
+                      return
+                  source = "".join(self.parts)
+                  if source.strip():
+                      self.count += 1
+                      name = re.sub(r"[^a-z0-9_-]+", "-", Path(self.page).stem.lower())
+                      Path(f"/tmp/{name}-{self.count}.inline.js").write_text(source, encoding="utf-8")
+                  self.active = False
+                  self.external = False
+                  self.script_type = ""
+                  self.parts = []
+
+          total = 0
+          for page in pages:
+              path = Path(page)
+              if not path.exists():
+                  continue
+              parser = ScriptExtractor(page)
+              parser.feed(path.read_text(encoding="utf-8"))
+              total += parser.count
+              print(f"{page}: extracted {parser.count} inline script(s)")
+
+          for path in sorted(Path("/tmp").glob("*.inline.js")):
+              print(path)
+          print(f"Extracted {total} inline script(s) for syntax validation.")
+          PY
+
+      - name: Check inline JavaScript syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          found=0
+          while IFS= read -r script; do
+            found=1
+            echo "Checking $script"
+            node --check "$script"
+          done < <(find /tmp -maxdepth 1 -type f -name '*.inline.js' -print | sort)
+          test "$found" -eq 1
+
+      - name: Check standalone community JavaScript
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in assets/dcds-community-*.js assets/dcds-student-identity-onboarding.js; do
+            [ -e "$script" ] || continue
+            echo "Checking $script"
+            node --check "$script"
+          done

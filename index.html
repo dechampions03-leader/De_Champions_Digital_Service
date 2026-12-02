@@ -458,6 +458,8 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 <link rel="stylesheet" href="./assets/dcds-mobile-fit.css?v=1">
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
+<link rel="stylesheet" href="./assets/dcds-community-pulse.css?v=20261202-2">
+<script src="./assets/dcds-community-pulse.js?v=20261201-1" defer></script>
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261201-4">
 <script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
@@ -474,7 +476,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 
   <header class="topbar"><div class="container nav">
   <a class="brand dcds-header-brand" href="#home" aria-label="De Champions Digital Services home"><img class="dcds-header-mark" src="./assets/dcds-splash-icon-v4-192.png" alt="DCDS logo" width="192" height="192"><span class="dcds-header-wordmark"><strong>DE CHAMPIONS</strong><small>DIGITAL SERVICES</small></span></a>
-  <nav class="nav-links" aria-label="Main navigation"><a href="#courses">Courses</a><a href="#services">Our Services</a><a href="#why">Why DCDS</a><a href="#founder">Founder</a><a href="#how">How it works</a><a href="ai-learning-assistant.html?source=main-dashboard">AI Assistant</a></nav>
+  <nav class="nav-links" aria-label="Main navigation"><a href="#courses">Courses</a><a href="student-community.html">Community</a><a href="#services">Our Services</a><a href="#why">Why DCDS</a><a href="#founder">Founder</a><a href="#how">How it works</a><a href="ai-learning-assistant.html?source=main-dashboard">AI Assistant</a></nav>
  <div class="nav-actions">
   <div class="notification-wrap" id="notificationWrap" hidden>   <button class="icon-action notification-trigger" id="notificationBtn" type="button" aria-label="Open student notifications" aria-expanded="false" aria-controls="notificationPanel"><span aria-hidden="true">🔔</span><i class="notification-dot" aria-hidden="true"></i></button>
    <section class="notification-panel" id="notificationPanel" hidden aria-label="Student announcements">
@@ -491,6 +493,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
  </div>
  <nav class="mobile-nav-panel" id="mobileNavPanel" aria-label="Mobile navigation" hidden>
   <a class="mobile-dashboard-link" href="student-dashboard.html"><span aria-hidden="true">▦</span><span>MY DASHBOARD <small style="display:block;color:#79658f;font-size:10px;font-weight:650">Your personal learning space</small></span><span style="margin-left:auto">→</span></a>
+  <a class="mobile-community-link" href="student-community.html"><span aria-hidden="true">👥</span><span>DCDS COMMUNITY</span><span style="margin-left:auto">→</span></a>
   <a href="#courses">Courses <span>→</span></a><a href="#services">Our Services <span>→</span></a><a href="#why">Why DCDS <span>→</span></a><a href="#founder">Founder <span>→</span></a><a href="#how">How it works <span>→</span></a>
   <a class="mobile-coming" href="ai-learning-assistant.html?source=main-dashboard" style="text-decoration:none"><span>🤖</span><div><strong>DCDS AI Learning Assistant</strong><small>Student access · Live</small></div></a>
   <div class="mobile-coming"><span>📱</span><div><strong>DCDS Mobile App</strong><small>In development</small></div></div>
@@ -1838,10 +1841,17 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // DCDS browser-safe Supabase configuration. Never put a service-role or secret key here.
-const SUPABASE_URL = "https://qxsenflgaweeadvggnyp.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP";
+const DCDS_PRODUCTION_HOSTS = ["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
+const DCDS_IS_PRODUCTION = DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
+const SUPABASE_URL = DCDS_IS_PRODUCTION
+  ? "https://qxsenflgaweeadvggnyp.supabase.co"
+  : "https://tjgsxbmkpvktlqulbktv.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = DCDS_IS_PRODUCTION
+  ? "sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP"
+  : "sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 let supabaseClient = null;
 try { if (window.supabase?.createClient) supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }); } catch (e) { console.error('DCDS account client could not initialise', e); }
+window.dcdsSupabaseClient = supabaseClient;
 
 // Navigation is public; the notification bell is shown only to authenticated students.
 const notificationBtn=document.getElementById('notificationBtn');
@@ -2116,8 +2126,8 @@ function authScreen(message=''){
  ${signup?'<fieldset class="field dcds-verification-choice" style="border:0;padding:0;margin:4px 0 14px"><legend style="font-weight:700;margin-bottom:9px">Choose your verification method</legend><label style="display:flex;align-items:center;gap:9px;margin:8px 0"><input type="radio" name="dcdsVerificationMethod" value="email" checked> <span>Email OTP <small style="display:block;font-weight:400">Receive your six-digit code by email.</small></span></label><label style="display:flex;align-items:center;gap:9px;margin:8px 0"><input type="radio" id="dcdsVerifySms" name="dcdsVerificationMethod" value="sms" disabled> <span>Mobile OTP (SMS) <small id="dcdsSmsStatus" style="display:block;font-weight:400">SMS provider setup is required before this option can be enabled.</small></span></label></fieldset>':''} <label class="field"><span>Password</span><div class="dcds-password-wrap"><input id="studentPassword" name="password" type="password" minlength="8" autocomplete="${signup?'new-password':'current-password'}" required><button class="dcds-password-toggle" id="toggleStudentPassword" type="button" aria-controls="studentPassword" aria-pressed="false">Show</button></div></label>
  ${signup?'<label class="field dcds-referral-field"><span>Referral code (optional)</span><input id="studentReferralCode" name="referral_code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" pattern="[A-Za-z0-9]{6,16}" value="'+escapeHtml(DCDS_REFERRAL_CODE)+'" placeholder="Enter referral code"><small>Were you invited by a DCDS ambassador? Enter their code here. Referral links also fill this in automatically.</small></label>':''}
  ${signup?'':'<div class="auth-forgot-row"><button id="forgotPasswordBtn" type="button">Forgot password?</button></div>'}
- ${dcdsCaptchaMarkup()}
- <p class="form-error" id="authError" role="alert">${escapeHtml(message)}</p><button class="button button-primary" id="authSubmit" type="submit" style="width:100%">${signup?'Create student account':'Log in'}</button></form>
+ <p class="form-error" id="authError" role="alert">${escapeHtml(message)}</p>${dcdsCaptchaMarkup()}
+ <button class="button button-primary" id="authSubmit" type="submit" style="width:100%">${signup?'Create student account':'Log in'}</button></form>
  <p class="modal-note">Every new account must include both an email address and an international mobile number. Choose email or SMS verification when available. Your course catalogue remains available without signing in.</p>`);
  document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{authMode=b.dataset.mode;authScreen()}));
  const passwordToggle=$('toggleStudentPassword');
@@ -2216,7 +2226,11 @@ async function submitAuth(e){
    await afterAuthentication(data.user);
   }
  }catch(err){
-  setAuthError(err.message||'Unable to complete account request. Please try again.');
+  const rawMessage=err?.message||'Unable to complete account request. Please try again.';
+  const invalidLogin=authMode==='login'&&(err?.code==='invalid_credentials'||/invalid login credentials/i.test(rawMessage));
+  setAuthError(invalidLogin
+   ?'We could not match that email/mobile number and password in this Development preview. Check that you are using the correct Development test-account credentials. The previous security token has been used, so complete the refreshed Cloudflare check before trying again.'
+   :rawMessage);
   if(btn){btn.disabled=dcdsCaptchaEnabled()&&!dcdsAuthCaptchaToken;btn.textContent=authMode==='signup'?'Create student account':'Log in';}
  }
 }
