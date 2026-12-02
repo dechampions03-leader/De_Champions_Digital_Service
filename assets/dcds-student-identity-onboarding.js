@@ -302,7 +302,7 @@
   }
   async function save(){
     if(busy)return;busy=true;const button=$("dcdsIdentitySave");button.disabled=true;button.textContent="Saving…";notice("Saving your DCDS identity…");
-    let newAvatarPath=null;
+    let newAvatarPath=null,newCoverPath=null;
     try{
       const name=$("dcdsIdentityName").value.trim(),username=$("dcdsIdentityUsername").value.trim().toLowerCase();
       await checkUsername();
@@ -311,7 +311,7 @@
       let avatarPath=await uploadAvatar(selectedPhoto);
       if(avatarPath&&avatarPath!==oldAvatarPath)newAvatarPath=avatarPath;
       let coverPath=await uploadCover(selectedCoverPhoto);
-      let newCoverPath=coverPath&&coverPath!==oldCoverPath?coverPath:null;
+      newCoverPath=coverPath&&coverPath!==oldCoverPath?coverPath:null;
       const selected=[...$("dcdsIdentityInterests").querySelectorAll("input:checked")].map(x=>x.value);
       const selectedVisibility=document.querySelector('input[name="dcdsIdentityVisibility"]:checked')?.value||"private";
       if(selectedVisibility==="pending_review"&&!hasAgeRequest)throw new Error("Submit a DCDS age-band review request before requesting a public profile.");
@@ -344,7 +344,7 @@
       if(newAvatarPath&&newAvatarPath!==(profile?.avatar_path||null)){
         try{await deleteIdentityImage(newAvatarPath);}catch(cleanupError){console.warn("Unlinked DCDS identity avatar needs cleanup:",cleanupError);}
       }
-      if(typeof newCoverPath!=="undefined"&&newCoverPath&&newCoverPath!==(profile?.cover_path||null)){
+      if(newCoverPath&&newCoverPath!==(profile?.cover_path||null)){
         try{await deleteIdentityImage(newCoverPath);}catch(cleanupError){console.warn("Unlinked DCDS identity cover needs cleanup:",cleanupError);}
       }
       notice(error.message||"Your profile could not be saved. Please try again.",true);
