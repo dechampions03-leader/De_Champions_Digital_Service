@@ -64,6 +64,7 @@ h2{margin:0 0 12px;color:#351052;font:800 20px 'Playfair Display',serif}
     <section class="panel"><h2>Interests</h2><div id="interests" class="tags"></div></section>
   </div>
   <section class="panel"><h2>Learning Journey</h2><p class="sub">Courses and certificates appear only when this student has chosen to share them with their approved DCDS age cohort.</p><div id="journey" class="list" style="margin-top:11px"></div></section>
+  <section class="panel"><h2>Creative Portfolio</h2><p class="sub">A selection of projects the student has shared with the DCDS Community and DCDS moderators have approved. Private attachments are not displayed here.</p><div id="projects" class="list" style="margin-top:11px"></div></section>
   <section class="panel"><h2>Approved Achievements</h2><p class="sub">Only achievements reviewed and approved by DCDS are shown here.</p><div id="achievements" class="list" style="margin-top:11px"></div></section>
 </section>
 </main>
@@ -105,13 +106,15 @@ async function main(){
  const token=(await db.auth.getSession()).data?.session?.access_token;
  if(p.avatar_path&&token){try{$("avatar").src=await privateAvatar(p.avatar_path,token);}catch(e){console.warn("DCDS profile photo",e);}}
  else $("avatar").src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="60" fill="#eee4fb"/><text x="60" y="72" font-size="44" text-anchor="middle" fill="#451078">'+String(p.display_name||"D").trim().charAt(0).toUpperCase()+'</text></svg>');
- const [journey,achievements,roles,awards]=await Promise.all([
+ const [journey,projects,achievements,roles,awards]=await Promise.all([
   db.rpc("dcds_community_profile_learning_journey",{p_username:username}),
+  db.rpc("dcds_community_profile_projects",{p_username:username}),
   db.rpc("dcds_community_profile_achievements",{p_username:username}),
   db.rpc("dcds_community_profile_roles",{p_username:username}),
   db.rpc("dcds_community_recognition_hall",{p_limit:100})
  ]);
  addList($("journey"),journey.error?[]:(journey.data||[]),"This student has chosen not to display enrolled courses or certificates yet.");
+ addList($("projects"),projects.error?[]:(projects.data||[]),"No approved community projects have been added to this portfolio yet.");
  addList($("achievements"),achievements.error?[]:(achievements.data||[]),"No approved achievements have been shared yet.");
  $("roles").replaceChildren();(roles.data||[]).forEach(x=>{const b=document.createElement("span");b.className="badge";b.textContent=x.role_label;$("roles").append(b);});
  if(!(roles.data||[]).length){const p=document.createElement("p");p.className="sub";p.textContent="No current DCDS leadership appointment."; $("roles").append(p);}
