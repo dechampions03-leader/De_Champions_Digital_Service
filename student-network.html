@@ -33,6 +33,32 @@ input[type=search]{width:100%;min-width:0;padding:12px;border:1px solid #ddcfea;
 .status{padding:12px 14px;border:1px dashed #d9c8e8;border-radius:12px;background:#fff;color:var(--muted);font-size:12px;line-height:1.65;margin:14px 0}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .card{min-width:0;padding:15px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 8px 24px #32105f09}
+.person-head{display:flex;align-items:center;gap:12px;min-width:0;margin-bottom:10px}
+.person-avatar{width:66px;height:66px;flex:0 0 66px;border-radius:50%;object-fit:cover;border:2px solid #e6d8f4;background:#f0e7fa}
+.person-title{min-width:0}
+.milestone-box{margin:16px 0;padding:15px;border:1px solid #e4d6f0;border-radius:17px;background:#fff;box-shadow:0 8px 24px #32105f08}
+.milestone-box h2{margin:4px 0 7px;color:#32134b;font:800 19px 'Playfair Display',serif}
+.milestone-copy{margin:0 0 10px;color:#756783;font-size:11px;line-height:1.6}
+.milestone-next{padding:14px;border-radius:13px;background:linear-gradient(135deg,#f7efff,#fff);border:1px solid #e5d5f3}
+.milestone-kicker{color:#6d329c;font-size:9px;font-weight:950;letter-spacing:.15em}
+.milestone-next strong{display:block;margin:5px 0;color:#32134b;font:800 18px 'Playfair Display',serif}
+.milestone-next p{margin:5px 0;color:#685675;font-size:11px;line-height:1.5}
+.milestone-track{height:8px;margin:10px 0;border-radius:99px;background:#eee6f4;overflow:hidden}
+.milestone-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#7628d8,#c0a1df)}
+.milestone-events{margin-top:10px;padding:12px;border-radius:12px;background:linear-gradient(135deg,#30104e,#59208b);color:white}
+.milestone-events strong{display:block;font:800 15px 'Playfair Display',serif}
+.milestone-events p{margin:5px 0;color:#f2e7fb;font-size:11px;line-height:1.55}
+.milestone-history{display:grid;gap:7px;margin-top:9px}
+.milestone-history-item{padding:8px 10px;border:1px solid #efe5f7;border-radius:10px;color:#57347a;font-size:10px;background:#fcf9ff}
+.milestone-empty{padding:10px;border:1px dashed #ded0ec;border-radius:10px;color:#756783;font-size:10px;line-height:1.55}
+.milestone-roadmap{margin-top:10px;border:1px solid #eee5f6;border-radius:11px}
+.milestone-roadmap summary{padding:10px 12px;color:#56207e;font-size:10px;font-weight:900;cursor:pointer}
+.milestone-roadmap-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0 10px 10px}
+.milestone-roadmap-item{padding:8px;border:1px solid #f0e9f6;border-radius:9px;font-size:9px;color:#665575}
+.milestone-roadmap-item strong{display:block;color:#4c1a74}
+.milestone-confetti{position:fixed;z-index:999;top:-12px;width:7px;height:13px;pointer-events:none;animation:networkConfettiFall 2.6s ease-in forwards}
+@keyframes networkConfettiFall{to{transform:translateY(105vh) rotate(720deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.milestone-confetti{display:none!important;animation:none!important}}
 .card h2{margin:0;color:var(--deep);font:800 17px 'Playfair Display',serif;overflow-wrap:anywhere}
 .handle{margin:4px 0 9px;color:#805e9a;font-size:11px;font-weight:800}
 .headline{margin:7px 0;color:#4d3b5c;font-size:11px;font-weight:700;line-height:1.5}
@@ -51,6 +77,7 @@ input[type=search]{width:100%;min-width:0;padding:12px;border:1px solid #ddcfea;
 <header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav><a href="student-dashboard.html">Student Dashboard</a><a href="student-community.html">Student Community</a></nav></header>
 <section class="hero"><span class="kicker">DCDS · AGE-RESTRICTED DISCOVERY</span><h1>Discover DCDS People</h1><p>Find learners and creative professionals who have chosen to share a DCDS public profile. Only signed-in accounts with verified age in the same age band can see each other's profiles.</p></section>
 <div class="safety"><strong>Privacy boundary:</strong> This is public inside DCDS, not open to the anonymous internet. Teen accounts only see teen profiles; adult accounts only see adult profiles. Email, phone, date of birth, home address and private credentials are never listed. Users can block one another and profiles can be made private.</div>
+<section class="milestone-box" aria-labelledby="networkMilestoneTitle"><span class="kicker">DCDS COMMUNITY JOURNEY</span><h2 id="networkMilestoneTitle">Every member moves us forward 🎉</h2><p class="milestone-copy">See our verified-member count, the next celebration target and recent DCDS milestones.</p><div id="networkMilestoneNext" class="milestone-next"><div class="milestone-empty">Loading the live DCDS milestone…</div></div><div id="networkMilestoneCelebrations" class="milestone-events" hidden></div><div id="networkMilestoneHistory" class="milestone-history"></div><details class="milestone-roadmap"><summary>Explore the DCDS milestone roadmap</summary><div id="networkMilestoneRoadmap" class="milestone-roadmap-list"></div></details></section>
 <div class="tools"><input id="search" type="search" maxlength="100" placeholder="Search names, skills, interests or headlines" aria-label="Search DCDS public profiles"><button class="btn" id="refresh" type="button">Refresh profiles</button></div>
 <div id="status" class="status" role="status" aria-live="polite">Checking your secure DCDS account and age access…</div>
 <div id="grid" class="grid" hidden></div>
@@ -63,7 +90,95 @@ const SUPABASE_URL=DCDS_IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co"
 const SUPABASE_KEY=DCDS_IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
-let profiles=[];
+const MEDIA_API="https://dcds-public-media.dechampions03.workers.dev";
+let profiles=[],accessToken=null;
+const avatarUrls=new Map();
+function fallbackAvatar(name){
+ const letter=String(name||"D").trim().charAt(0).toUpperCase()||"D";
+ return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="60" fill="#eee4fb"/><text x="60" y="76" font-size="52" font-family="Arial" font-weight="700" text-anchor="middle" fill="#451078">'+letter+'</text></svg>');
+}
+async function hydrateAvatar(image,path){
+ if(!path||!accessToken)return;
+ try{
+  let url=avatarUrls.get(path);
+  if(!url){
+   const response=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+accessToken},cache:"no-store"});
+   if(response.ok){
+    url=URL.createObjectURL(await response.blob());
+   }else if(response.status===404){
+    // Compatibility for avatars that have not yet been moved from the legacy
+    // Supabase private bucket into the authenticated Cloudflare R2 Worker.
+    const legacy=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+    if(legacy.error)throw legacy.error;
+    const legacyResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
+    if(!legacyResponse.ok)throw new Error("The legacy private profile photo could not be read.");
+    url=URL.createObjectURL(await legacyResponse.blob());
+   }else{
+    throw new Error("Private profile photo could not be read ("+response.status+").");
+   }
+   avatarUrls.set(path,url);
+  }
+  if(image.isConnected)image.src=url;
+ }catch(error){console.warn("DCDS directory profile photo:",error);}
+}
+function dcdsNetworkFormat(value){
+ try{return new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(BigInt(String(value??"0")));}catch(_){return "0";}
+}
+function dcdsNetworkConfetti(){
+ if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;
+ const colors=["#7628d8","#b997da","#e2d5f0","#d8b85d","#ffffff"];
+ for(let i=0;i<42;i++){
+  const piece=document.createElement("span");piece.className="milestone-confetti";
+  piece.style.left=(Math.random()*100)+"%";piece.style.background=colors[i%colors.length];
+  piece.style.animationDelay=(Math.random()*.55)+"s";piece.style.transform="rotate("+(Math.random()*360)+"deg)";
+  document.body.append(piece);setTimeout(()=>piece.remove(),3200);
+ }
+}
+function renderNetworkMilestones(totalValue,catalog,events){
+ const nextRoot=$("networkMilestoneNext"),history=$("networkMilestoneHistory"),roadmap=$("networkMilestoneRoadmap"),celebration=$("networkMilestoneCelebrations");
+ nextRoot.replaceChildren();history.replaceChildren();roadmap.replaceChildren();
+ const total=BigInt(String(totalValue??"0"));
+ const rows=(catalog||[]).filter(x=>x.is_active!==false).map(x=>({...x,target:BigInt(String(x.target_value))})).sort((a,b)=>a.target<b.target?-1:a.target>b.target?1:0);
+ const next=rows.find(x=>total<x.target);
+ if(next){
+  const bp=total>=next.target?10000n:(total*10000n)/next.target,percent=Number(bp)/100;
+  const kicker=el("span","milestone-kicker","NEXT COMMUNITY MILESTONE");
+  const label=el("strong",null,next.milestone_label);
+  const note=el("p",null,dcdsNetworkFormat(total)+" verified DCDS members · "+percent.toFixed(percent<10?1:0)+"% towards "+dcdsNetworkFormat(next.target));
+  const bar=el("div","milestone-track"),fill=el("span");fill.style.width=percent+"%";bar.append(fill);
+  const after=rows.slice(rows.indexOf(next)+1,rows.indexOf(next)+4).map(x=>x.milestone_label).join(" · ");
+  nextRoot.append(kicker,label,note,bar);if(after)nextRoot.append(el("p","milestone-copy","Coming next: "+after));
+ }else{
+  nextRoot.append(el("span","milestone-kicker","ROADMAP UPDATE"),el("strong",null,"All listed milestones reached"),el("p",null,dcdsNetworkFormat(total)+" verified DCDS members. Administrators can add the next thresholds."));
+ }
+ rows.forEach(x=>{
+  const item=el("div","milestone-roadmap-item");
+  item.append(el("strong",null,x.milestone_label),el("span",null,total>=x.target?"✓ Reached":"Target: "+dcdsNetworkFormat(x.target)));
+  roadmap.append(item);
+ });
+ const historyList=Array.isArray(events)?events:[];
+ if(historyList.length){
+  const latest=historyList[0];celebration.hidden=false;celebration.replaceChildren();
+  celebration.append(el("strong",null,(latest.celebration_emoji||"🎉")+" "+(latest.celebration_title||latest.milestone_label)));
+  celebration.append(el("p",null,latest.celebration_message||"DCDS has reached another milestone."));
+  celebration.append(el("p",null,latest.milestone_label+" · "+dcdsNetworkFormat(latest.verified_members_at_reach)+" verified members"));
+  let seen=null;try{seen=sessionStorage.getItem("dcds-network-milestone-"+latest.id);}catch(_){}
+  if(!seen){dcdsNetworkConfetti();try{sessionStorage.setItem("dcds-network-milestone-"+latest.id,"1");}catch(_){}}
+  historyList.slice(0,5).forEach(x=>history.append(el("div","milestone-history-item",(x.celebration_emoji||"🎉")+" "+x.milestone_label+" · "+new Date(x.reached_at).toLocaleDateString())));
+ }else{
+  celebration.hidden=false;celebration.replaceChildren(el("strong",null,"🎉 First celebration ahead!"),el("p",null,"The first automatic celebration begins when DCDS reaches "+(rows[0]?dcdsNetworkFormat(rows[0].target):"its next verified-member milestone")+" verified members. The current count is "+dcdsNetworkFormat(total)+"."));
+  history.append(el("div","milestone-empty","No member milestone has been reached yet. The count and celebration history update automatically as verified accounts grow."));
+ }
+}
+async function loadNetworkMilestones(){
+ const [metric,catalog,events]=await Promise.all([
+  db.from("dcds_community_pulse_metrics").select("metric_value").eq("metric_key","verified_members").maybeSingle(),
+  db.from("dcds_member_milestone_catalog").select("target_value,sort_order,milestone_label,celebration_title,celebration_message,celebration_emoji,is_active").eq("is_active",true).order("sort_order",{ascending:true}),
+  db.from("dcds_member_milestone_events").select("id,target_value,milestone_label,celebration_title,celebration_message,celebration_emoji,verified_members_at_reach,reached_at").order("reached_at",{ascending:false}).limit(20)
+ ]);
+ if(metric.error||catalog.error)throw metric.error||catalog.error;
+ renderNetworkMilestones(metric.data?.metric_value||0,catalog.data||[],events.error?[]:(events.data||[]));
+}
 function status(message,error=false){$("status").textContent=message;$("status").style.color=error?"#a02a3e":"#756783";}
 function el(tag,className,text){const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;}
 function render(){
@@ -73,12 +188,20 @@ function render(){
  status(filtered.length+" age-matched public profile"+(filtered.length===1?"":"s")+" available.");
  if(!filtered.length){const blank=el("div","empty",q?"No profiles match that search. Try another name, skill or interest.":"No approved public profiles are available in your age group yet.");root.append(blank);root.hidden=false;return;}
  filtered.forEach(p=>{
-  const card=el("article","card"),name=el("h2",null,p.display_name||"DCDS Member"),handle=el("div","handle","@"+p.username),headline=el("p","headline",p.headline||"DCDS learner"),bio=el("p","bio",p.bio||"No biography added.");
-  card.append(name,handle,headline,bio);
+  const card=el("article","card"),head=el("div","person-head"),photo=el("img","person-avatar");
+  photo.alt=(p.display_name||"DCDS member")+" profile picture";photo.loading="lazy";photo.src=fallbackAvatar(p.display_name);
+  head.append(photo);
+  const title=el("div","person-title"),name=el("h2",null,p.display_name||"DCDS Member");
+  const handle=el("div","handle",p.username?"@"+p.username:"DCDS member");
+  title.append(name,handle);head.append(title);
+  const headline=el("p","headline",p.headline||"DCDS learner"),bio=el("p","bio",p.bio||"No biography added.");
+  card.append(head,headline,bio);
+  if(p.avatar_path)hydrateAvatar(photo,p.avatar_path);
   const tagValues=[...(p.skill_tags||[]).slice(0,6),...(p.interest_tags||[]).slice(0,4)];
   if(tagValues.length){const tags=el("div","tags");tagValues.forEach(t=>tags.append(el("span","tag",t)));card.append(tags);}
-  const actions=el("div","actions"),link=el("a","open","View public profile ↗");
-  link.href="student-profile.html?username="+encodeURIComponent(p.username);actions.append(link);card.append(actions);root.append(card);
+  const actions=el("div","actions");
+  if(p.username){const link=el("a","open","View public profile ↗");link.href="student-profile.html?username="+encodeURIComponent(p.username);actions.append(link);}
+  card.append(actions);root.append(card);
  });
  root.hidden=false;
 }
@@ -87,9 +210,10 @@ async function load(){
  try{
   const auth=await db.auth.getUser(),user=auth.data?.user;
   if(auth.error||!user||(!user.email_confirmed_at&&!user.phone_confirmed_at)){profiles=[];$("grid").hidden=true;status("Sign in with your verified DCDS account to discover public profiles.",true);return;}
+  accessToken=(await db.auth.getSession()).data?.session?.access_token||null;
   const result=await db.rpc("dcds_community_directory_profiles",{p_limit:100});
   if(result.error){profiles=[];$("grid").hidden=true;status(result.error.message||"DCDS age verification is required before viewing public profiles. Complete your age review in Student Community.",true);return;}
-  profiles=result.data||[];render();
+  profiles=result.data||[];render();await loadNetworkMilestones();
  }catch(error){console.error("DCDS age-restricted profile directory",error);status(error?.message||"The DCDS directory could not load. Please refresh.",true);}
  finally{button.disabled=false;}
 }
