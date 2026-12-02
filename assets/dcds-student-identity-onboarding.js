@@ -4,7 +4,7 @@
   const API="https://dcds-public-media.dechampions03.workers.dev";
   const GENERAL_COURSE_ID="a1030000-0000-4000-8000-000000000001";
   const interests=["Graphic design","AI creativity","Video editing","Digital marketing","Programming","Content creation","Whiteboard animation","Digital business","Photography","Writing and storytelling","UI/UX design","Data and productivity"];
-  let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",communityAccessActive=false;
+  let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",communityAccessActive=false,selectedPhoto=null,photoPreviewUrl=null;
   const $=id=>document.getElementById(id);
   const escape=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const tags=value=>[...new Set(String(value||"").split(",").map(x=>x.trim()).filter(Boolean))].slice(0,20);
@@ -101,23 +101,43 @@
     $("dcdsIdentityUsernameHint").textContent=usernameState==="available"?"✓ This username is available.":"That username is already in use. Try another one.";
   }
   async function previewPhoto(){
-    const file=$("dcdsIdentityPhoto").files[0];if(!file)return;
-    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>3*1024*1024){notice("Choose a JPEG, PNG or WebP image no larger than 3 MB.",true);$("dcdsIdentityPhoto").value="";return;}
-    $("dcdsIdentityAvatar").src=URL.createObjectURL(file);
+    const input=$("dcdsIdentityPhoto"),file=input.files[0];
+    selectedPhoto=null;
+    if(!file)return;
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>3*1024*1024){
+      notice("Choose a JPEG, PNG or WebP image no larger than 3 MB.",true);input.value="";return;
+    }
+    try{
+      // Read and copy the selected image immediately while Android's picker grant is active.
+      // The browser may revoke its temporary file reference before the final Save step.
+      const buffer=await file.arrayBuffer();
+      if(!buffer||buffer.byteLength!==file.size)throw new Error("The selected image could not be read completely.");
+      selectedPhoto={bytes:new Uint8Array(buffer),type:file.type,size:file.size};
+      if(photoPreviewUrl)URL.revokeObjectURL(photoPreviewUrl);
+      photoPreviewUrl=URL.createObjectURL(new Blob([selectedPhoto.bytes],{type:selectedPhoto.type}));
+      $("dcdsIdentityAvatar").src=photoPreviewUrl;
+      notice("Profile picture ready.");
+    }catch(error){
+      selectedPhoto=null;input.value="";
+      if(photoPreviewUrl){URL.revokeObjectURL(photoPreviewUrl);photoPreviewUrl=null;}
+      notice("Your phone did not allow DCDS to read that image. Please choose it again from Gallery or Files, or continue without a profile picture.",true);
+      console.warn("DCDS profile image could not be copied from the device picker:",error);
+    }
   }
-  async function uploadAvatar(file){
-    if(!file)return profile?.avatar_path||null;
-    const bytes=new Uint8Array(await file.slice(0,12).arrayBuffer());
-    const valid=file.type==="image/jpeg"?bytes[0]===255&&bytes[1]===216:
-      file.type==="image/png"?bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71:
+  async function uploadAvatar(photo){
+    if(!photo)return profile?.avatar_path||null;
+    const bytes=photo.bytes;
+    const valid=photo.type==="image/jpeg"?bytes[0]===255&&bytes[1]===216:
+      photo.type==="image/png"?bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71:
       bytes[0]===82&&bytes[1]===73&&bytes[2]===70&&bytes[3]===70&&bytes[8]===87&&bytes[9]===69&&bytes[10]===66&&bytes[11]===80;
     if(!valid)throw new Error("The selected image file could not be verified.");
     const session=await client.auth.getSession();const token=session.data?.session?.access_token;if(!token)throw new Error("Your DCDS session expired. Please sign in again.");
-    const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";
+    const ext=photo.type==="image/jpeg"?"jpg":photo.type==="image/png"?"png":"webp";
     const key=user.id+"/identity-"+(crypto.randomUUID?crypto.randomUUID():Date.now())+"."+ext;
-    const response=await fetch(API+"/private/upload",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":file.type,"X-Object-Key":key,"X-File-Size":String(file.size)},body:file});
+    const body=new Blob([bytes],{type:photo.type});
+    const response=await fetch(API+"/private/upload",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":photo.type,"X-Object-Key":key,"X-File-Size":String(photo.size)},body});
     let result={};try{result=await response.json();}catch(_){}
-    if(!response.ok||result.success!==true||Number(result.size)!==file.size)throw new Error(result.error||"Cloudflare could not verify your profile photo.");
+    if(!response.ok||result.success!==true||Number(result.size)!==photo.size)throw new Error(result.error||"Cloudflare could not verify your profile photo.");
     return key;
   }
   async function open(force){
@@ -177,7 +197,7 @@
       await checkUsername();
       if(usernameState!=="available")throw new Error("Choose a username that is available.");
       const oldAvatarPath=profile?.avatar_path||null;
-      let avatarPath=await uploadAvatar($("dcdsIdentityPhoto").files[0]);
+      let avatarPath=await uploadAvatar(selectedPhoto);
       if(avatarPath&&avatarPath!==oldAvatarPath)newAvatarPath=avatarPath;
       const selected=[...$("dcdsIdentityInterests").querySelectorAll("input:checked")].map(x=>x.value);
       const selectedVisibility=document.querySelector('input[name="dcdsIdentityVisibility"]:checked')?.value||"private";
