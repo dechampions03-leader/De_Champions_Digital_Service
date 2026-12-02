@@ -160,7 +160,9 @@ const DCDS_PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigita
 const DCDS_IS_PRODUCTION=DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
 const SUPABASE_URL=DCDS_IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
 const SUPABASE_KEY=DCDS_IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
-const MEDIA_API="https://dcds-public-media.dechampions03.workers.dev";
+const MEDIA_API=DCDS_IS_PRODUCTION
+ ?"https://dcds-public-media.dechampions03.workers.dev"
+ :"https://dcds-dev-private-media.dechampions03.workers.dev";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const dateText=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Member of the DCDS community":d.toLocaleDateString("en-NG",{day:"numeric",month:"long",year:"numeric"});};
@@ -173,11 +175,6 @@ function avatarPlaceholder(name){
  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f3eafb"/><stop offset="1" stop-color="#d9c2ee"/></linearGradient></defs><circle cx="90" cy="90" r="90" fill="url(#g)"/><text x="90" y="116" font-size="78" font-family="Arial,sans-serif" font-weight="700" text-anchor="middle" fill="#542080">'+initial+'</text></svg>');
 }
 async function privateAvatar(path,token){
- if(!DCDS_IS_PRODUCTION){
-  const preview=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
-  if(preview.error)throw preview.error;
-  return preview.data.signedUrl;
- }
  const response=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
  if(response.ok)return URL.createObjectURL(await response.blob());
  if(response.status===404){
