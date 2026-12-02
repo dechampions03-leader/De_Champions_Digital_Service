@@ -185,6 +185,11 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
   <button class="btn secondary" type="button" id="refreshHighlights">Refresh highlights</button>
 </div>
 <div id="highlightsStatus" class="status-line" role="status" aria-live="polite">Loading your community highlights…</div>
+<section class="highlight-milestone" aria-labelledby="dcdsMilestoneTitle">
+  <div class="highlight-milestone-head"><span class="kicker">OUR COMMUNITY JOURNEY</span><h3 id="dcdsMilestoneTitle">Every member moves DCDS forward</h3><p>Live verified DCDS account milestones. We celebrate each achievement as the community grows.</p></div>
+  <div id="dcdsMilestoneRows" class="highlight-milestone-list"><div class="highlight-empty">Loading live community milestones…</div></div>
+  <small>Milestone progress is based on the verified DCDS account total, not an illustration or estimate.</small>
+</section>
 <div class="highlight-grid">
   <article class="highlight-panel">
     <div class="highlight-panel-title"><span>🌱</span><div><h3>New Members</h3><p>Recently created approved cohort profiles</p></div></div>
@@ -201,6 +206,10 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
   <article class="highlight-panel">
     <div class="highlight-panel-title"><span>🎖️</span><div><h3>Community Leaders</h3><p>Recognition appointments from DCDS administrators</p></div></div>
     <div id="highlightLeaders" class="highlight-list"><div class="notice">Loading community leaders…</div></div>
+  </article>
+  <article class="highlight-panel highlight-recognition-panel">
+    <div class="highlight-panel-title"><span>🏅</span><div><h3>Hall of Recognition</h3><p>Monthly awards and special community honours</p></div></div>
+    <div id="dcdsRecognitionHall" class="highlight-list"><div class="notice">Loading recognition archive…</div></div>
   </article>
 </div>
 <div class="notice highlight-safety-note">All lists are restricted to your approved DCDS age cohort. Creator totals include only approved project and achievement posts and reactions to approved posts. Community titles are recognition only and do not grant moderation or administrator permissions.</div>
@@ -252,11 +261,14 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <div class="profile-head"><img id="profileAvatar" alt="Your profile picture" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="><div><strong id="profileDisplay">Your community profile</strong><div class="small" id="profileVisibility">Private by default</div></div></div>
 <form id="profileForm" class="form">
 <label>Display name<input id="displayName" required minlength="2" maxlength="60" placeholder="Name students should see"></label>
+<label>Unique username<input id="profileUsername" required minlength="3" maxlength="30" pattern="[a-z0-9][a-z0-9_]{2,29}" placeholder="yourname"><small>Used for your DCDS student profile link. Lowercase letters, numbers and underscores only.</small><span id="profileUsernameMessage" class="small" role="status" aria-live="polite"></span></label>
+<div id="profileShareLinkWrap" class="notice" hidden><strong>Your DCDS profile link</strong><div><a id="profileShareLink" href="#" target="_blank" rel="noopener">Open your approved DCDS profile ↗</a></div><button type="button" class="btn secondary" id="copyProfileLink">Copy profile link</button></div>
 <label>Professional headline<input id="profileHeadline" maxlength="140" placeholder="e.g. Student Designer · Digital Creator"></label>
 <label>Short biography<textarea id="profileBio" maxlength="1200" placeholder="Share the professional interests you are comfortable showing to your cohort."></textarea></label>
 <div class="row"><label>Skills (comma-separated)<input id="profileSkills" maxlength="500"></label><label>Interests (comma-separated)<input id="profileInterests" maxlength="500"></label></div>
 <label>Profile picture (JPEG, PNG or WebP; max 3 MB)<input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
-<label>Profile visibility<select id="profileVisibilitySelect"><option value="private">Private — only me and DCDS administrators</option><option value="pending_review">Request cohort visibility — admin approval required</option></select></label>
+<div class="row"><label class="profile-opt-in"><input type="checkbox" id="profileShowCourses"> Allow approved students in my age cohort to see my enrolled courses</label><label class="profile-opt-in"><input type="checkbox" id="profileShowCertificates"> Allow approved students in my age cohort to see my earned DCDS certificates</label></div>
+<label>Profile visibility<select id="profileVisibilitySelect"><option value="private">Private — only me and DCDS administrators</option><option value="pending_review">Request cohort visibility — admin approval required</option><option value="cohort" disabled>Already approved — keep my cohort profile visible</option></select></label>
 <button class="btn" type="submit" id="saveProfile">Save profile</button><div id="profileMessage" class="status-line"></div>
 </form>
 <div class="notice warn">Do not add age, gender, personal phone numbers, email, home address, school address, passwords, OTPs or identity numbers to your public biography.</div>
@@ -618,18 +630,37 @@ async function blockUser(id){
  await loadMessages();
 }
 async function loadProfile(){
- const r=await db.from("dcds_community_profiles").select("user_id,display_name,headline,bio,skill_tags,interest_tags,avatar_path,visibility").eq("user_id",user.id).maybeSingle();
+ const r=await db.from("dcds_community_profiles").select("user_id,display_name,username,headline,bio,skill_tags,interest_tags,avatar_path,visibility,profile_completed_at,show_courses,show_certificates").eq("user_id",user.id).maybeSingle();
  if(r.error)throw r.error;profile=r.data;
  $("displayName").value=profile?.display_name||user.email?.split("@")[0]||"DCDS Student";
+ $("profileUsername").value=profile?.username||"";
  $("profileHeadline").value=profile?.headline||"";$("profileBio").value=profile?.bio||"";
  $("profileSkills").value=(profile?.skill_tags||[]).join(", ");$("profileInterests").value=(profile?.interest_tags||[]).join(", ");
- $("profileVisibilitySelect").value=profile?.visibility==="pending_review"?"pending_review":"private";
+ $("profileShowCourses").checked=!!profile?.show_courses;$("profileShowCertificates").checked=!!profile?.show_certificates;
+ $("profileVisibilitySelect").value=profile?.visibility==="pending_review"?"pending_review":profile?.visibility==="cohort"?"cohort":"private";
  $("profileDisplay").textContent=profile?.display_name||"Your community profile";
  $("profileVisibility").textContent=profile?.visibility==="cohort"?"Visible to your approved age cohort":profile?.visibility==="pending_review"?"Cohort visibility awaiting DCDS review":"Private profile";
+ $("profileShareLinkWrap").hidden=!(profile?.visibility==="cohort"&&profile?.username);
+ if(profile?.visibility==="cohort"&&profile?.username)$("profileShareLink").href="./student-profile.html?username="+encodeURIComponent(profile.username);
  if(profile?.avatar_path){try{$("profileAvatar").src=await dcdsPrivateMediaUrl(profile.avatar_path,"dcds-community-avatars");}catch(error){console.warn("Community avatar could not be opened:",error);}}
 }
+$("profileUsername").addEventListener("blur",async()=>{
+ const value=$("profileUsername").value.trim().toLowerCase();$("profileUsername").value=value;
+ if(!/^[a-z0-9][a-z0-9_]{2,29}$/.test(value)){setMsg("profileUsernameMessage","Use 3–30 lowercase letters, numbers or underscores.");return;}
+ const result=await db.rpc("dcds_student_username_available",{p_username:value});
+ setMsg("profileUsernameMessage",result.error?"Could not verify username availability.":(result.data||profile?.username===value?"✓ Username available.":"Username already in use. Try another one."));
+});
+$("copyProfileLink").addEventListener("click",async()=>{
+ const link=new URL($("profileShareLink").getAttribute("href"),location.href).href;
+ try{await navigator.clipboard.writeText(link);setMsg("profileMessage","✓ Your DCDS profile link was copied.");}
+ catch(error){setMsg("profileMessage","Copy failed. Open the profile link and copy it from your browser.");}
+});
 $("profileForm").addEventListener("submit",async e=>{
- e.preventDefault();const name=$("displayName").value.trim();if(name.length<2){setMsg("profileMessage","Enter a display name with at least 2 characters.");return;}
+ e.preventDefault();const name=$("displayName").value.trim(),username=$("profileUsername").value.trim().toLowerCase();
+ if(name.length<2){setMsg("profileMessage","Enter a display name with at least 2 characters.");return;}
+ if(!/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){setMsg("profileMessage","Choose a valid unique username (3–30 lowercase letters, numbers or underscores).");return;}
+ const available=await db.rpc("dcds_student_username_available",{p_username:username});
+ if(available.error||(!available.data&&profile?.username!==username)){setMsg("profileMessage","That username is unavailable. Choose another username.");return;}
  const btn=$("saveProfile");btn.disabled=true;setMsg("profileMessage","Saving your profile…");
  let avatarPath=profile?.avatar_path||null;const file=$("avatarFile").files[0];
  if(file){
@@ -640,7 +671,7 @@ $("profileForm").addEventListener("submit",async e=>{
   catch(error){btn.disabled=false;setMsg("profileMessage","Profile picture could not be uploaded: "+error.message);return;}
  }
  const visibility=$("profileVisibilitySelect").value;
- const payload={user_id:user.id,display_name:name,headline:$("profileHeadline").value.trim(),bio:$("profileBio").value.trim(),skill_tags:tagArray($("profileSkills").value),interest_tags:tagArray($("profileInterests").value),avatar_path:avatarPath,visibility,updated_at:new Date().toISOString()};
+ const payload={user_id:user.id,display_name:name,username,headline:$("profileHeadline").value.trim(),bio:$("profileBio").value.trim(),skill_tags:tagArray($("profileSkills").value),interest_tags:tagArray($("profileInterests").value),avatar_path:avatarPath,visibility,profile_completed_at:profile?.profile_completed_at||new Date().toISOString(),show_courses:$("profileShowCourses").checked,show_certificates:$("profileShowCertificates").checked,updated_at:new Date().toISOString()};
  const r=await db.from("dcds_community_profiles").upsert(payload,{onConflict:"user_id"});btn.disabled=false;
  if(r.error){if(avatarPath&&avatarPath!==(profile?.avatar_path||null)){try{await dcdsPrivateDelete(avatarPath);}catch(cleanupError){console.warn("Unlinked R2 avatar needs cleanup:",cleanupError);}}setMsg("profileMessage","Profile could not be saved: "+r.error.message);return;}
  const oldAvatarPath=profile?.avatar_path||null;
@@ -691,6 +722,9 @@ function renderDirectory(){
   if(interests.length){
    addText(card,"div","Interests","directory-label");const tags=document.createElement("div");tags.className="directory-tags";
    interests.forEach(value=>addText(tags,"span",value,"directory-tag"));card.append(tags);
+  }
+  if(p.username){
+   const profileLink=document.createElement("a");profileLink.className="btn secondary";profileLink.href="./student-profile.html?username="+encodeURIComponent(p.username);profileLink.textContent="View DCDS profile ↗";profileLink.style.marginTop="12px";card.append(profileLink);
   }
   root.append(card);
   if(p.avatar_path){
@@ -809,14 +843,47 @@ function renderCommunityHighlights(){
   appointed.forEach(member=>leaders.append(highlightMemberCard(member,member.headline||"Recognised DCDS community member",member.leader_title)));
  }
 }
+function renderCommunityMilestones(total){
+ const root=$("dcdsMilestoneRows");if(!root)return;root.replaceChildren();
+ if(total===null){highlightEmpty(root,"Live DCDS member milestones are temporarily unavailable.");return;}
+ const milestones=[100,1000,10000];
+ milestones.forEach((target,index)=>{
+  const reached=total>=target,progress=Math.min(100,(total/target)*100);
+  const row=document.createElement("div");row.className="highlight-milestone-row";
+  const meta=document.createElement("div");meta.className="highlight-milestone-meta";
+  addText(meta,"strong",target.toLocaleString()+" members");
+  addText(meta,"span",reached?"Milestone reached":index===0?"Next milestone":"Future milestone",reached?"is-reached":"");
+  const track=document.createElement("div");track.className="highlight-milestone-track";
+  const fill=document.createElement("span");fill.style.width=progress+"%";track.append(fill);
+  const note=document.createElement("small");note.textContent=total.toLocaleString()+" verified DCDS accounts · "+Math.round(progress)+"% of "+target.toLocaleString();
+  row.append(meta,track,note);root.append(row);
+ });
+}
+function renderRecognitionHall(awards){
+ const root=$("dcdsRecognitionHall");if(!root)return;root.replaceChildren();
+ if(!awards.length){highlightEmpty(root,"No recognition awards have been published yet. DCDS administrators can add monthly honours and special awards.");return;}
+ awards.forEach(award=>{
+  const card=document.createElement("article");card.className="highlight-achievement recognition-award";
+  addText(card,"h4",award.award_type);
+  addText(card,"p",award.display_name+" · "+award.period_label);
+  if(award.description)addText(card,"p",award.description);
+  const meta=document.createElement("div");meta.className="highlight-achievement-meta";
+  addText(meta,"span",award.award_status==="archived"?"Recognition archive":"Published recognition");
+  addText(meta,"span",highlightDate(award.awarded_at));card.append(meta);
+  if(award.username){const link=document.createElement("a");link.className="highlight-profile-link";link.href="./student-profile.html?username="+encodeURIComponent(award.username);link.textContent="View student profile ↗";card.append(link);}
+  root.append(card);
+ });
+}
 async function loadCommunityHighlights(){
  const refresh=$("refreshHighlights");
  if(refresh)refresh.disabled=true;
  setMsg("highlightsStatus","Loading approved members, creator activity, achievements and leadership appointments…");
  try{
-  const [memberResult,achievementResult]=await Promise.all([
+  const [memberResult,achievementResult,awardResult,metricResult]=await Promise.all([
    db.rpc("dcds_community_highlight_members",{p_limit:100}),
-   db.rpc("dcds_community_highlight_achievements",{p_limit:12})
+   db.rpc("dcds_community_highlight_achievements",{p_limit:12}),
+   db.rpc("dcds_community_recognition_hall",{p_limit:100}),
+   db.from("dcds_community_pulse_metrics").select("metric_value").eq("metric_key","verified_members").maybeSingle()
   ]);
   if(memberResult.error){
    communityHighlightMembers=[];
@@ -827,6 +894,9 @@ async function loadCommunityHighlights(){
    highlightEmpty($("highlightAchievements"),"Approved achievements are temporarily unavailable. Please refresh or contact DCDS support.");
   }else communityHighlightAchievements=achievementResult.data||[];
   if(!memberResult.error)renderCommunityHighlights();
+  renderRecognitionHall(awardResult.error?[]:(awardResult.data||[]));
+  if(metricResult.error||!metricResult.data)renderCommunityMilestones(null);
+  else renderCommunityMilestones(Number(metricResult.data.metric_value)||0);
   const memberCount=communityHighlightMembers.length;
   const achievementCount=communityHighlightAchievements.length;
   setMsg("highlightsStatus",memberResult.error||achievementResult.error
