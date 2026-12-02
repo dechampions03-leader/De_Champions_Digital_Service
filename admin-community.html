@@ -166,6 +166,26 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
   <h3>Current appointments</h3>
   <div id="communityLeaderList" class="stack"><div class="notice">Loading community appointments…</div></div>
 </div>
+<div class="card" id="communityRecognitionAdminCard">
+  <h3>Publish Community Recognition Awards</h3>
+  <p class="sub">Celebrate a member of the month, top creator, rising creator, community helper or outstanding achievement. Awards are visible only to approved members of the selected age cohort. This is recognition, not an admin permission.</p>
+  <form id="communityAwardForm" class="form">
+    <label>Approved member<select id="communityAwardMember" required><option value="">Loading eligible members…</option></select></label>
+    <label>Award category<select id="communityAwardType" required>
+      <option>Member of the Month</option>
+      <option>Top Creator</option>
+      <option>Rising Creator</option>
+      <option>Community Helper</option>
+      <option>Outstanding Achievement</option>
+    </select></label>
+    <label>Recognition period<input id="communityAwardPeriod" required minlength="3" maxlength="60" placeholder="e.g. November 2026"></label>
+    <label>Reason / citation<textarea id="communityAwardDescription" maxlength="500" placeholder="Briefly explain what this member is being recognised for."></textarea></label>
+    <button class="btn" type="submit" id="publishCommunityAward">Publish recognition</button>
+    <div id="communityAwardMessage" class="status-line" role="status" aria-live="polite"></div>
+  </form>
+  <h3>Recognition archive</h3>
+  <div id="communityRecognitionAwardList" class="stack"><div class="notice">Loading published awards…</div></div>
+</div>
 <div id="memberList" class="stack"><div class="notice">Loading members…</div></div>
 </section>
 
@@ -520,22 +540,24 @@ async function loadCredentials(){
 }
 async function loadMembers(){
  const root=$("memberList");
- const [accessResult,leaderResult]=await Promise.all([
+ const [accessResult,leaderResult,awardResult]=await Promise.all([
   db.from("dcds_community_access").select("user_id,cohort,status,approved_by,approved_at,updated_at").order("approved_at",{ascending:false}).limit(200),
-  db.from("dcds_community_leader_appointments").select("id,user_id,cohort,role_label,status,appointed_at").eq("status","active").order("appointed_at",{ascending:false}).limit(100)
+  db.from("dcds_community_leader_appointments").select("id,user_id,cohort,role_label,status,appointed_at").eq("status","active").order("appointed_at",{ascending:false}).limit(100),
+  db.from("dcds_community_recognition_awards").select("id,user_id,cohort,award_type,period_label,description,status,awarded_at").order("awarded_at",{ascending:false}).limit(100)
  ]);
  if(accessResult.error)throw accessResult.error;
  if(leaderResult.error)throw leaderResult.error;
+ if(awardResult.error)throw awardResult.error;
  const memberRows=accessResult.data||[];
  const userIds=[...new Set(memberRows.map(x=>x.user_id))];
  const profileResult=userIds.length
-  ?await db.from("dcds_community_profiles").select("user_id,display_name,headline,visibility").in("user_id",userIds).eq("visibility","cohort")
+  ?await db.from("dcds_community_profiles").select("user_id,username,display_name,headline,visibility").in("user_id",userIds).eq("visibility","cohort")
   :{data:[],error:null};
  if(profileResult.error)throw profileResult.error;
  const profiles=new Map((profileResult.data||[]).map(p=>[p.user_id,p]));
  communityLeaderCandidates=memberRows
   .filter(x=>x.status==="active"&&profiles.has(x.user_id))
-  .map(x=>({user_id:x.user_id,cohort:x.cohort,display_name:profiles.get(x.user_id).display_name}))
+  .map(x=>({user_id:x.user_id,cohort:x.cohort,display_name:profiles.get(x.user_id).display_name,username:profiles.get(x.user_id).username||null}))
   .sort((a,b)=>a.display_name.localeCompare(b.display_name));
 
  const select=$("communityLeaderMember");select.replaceChildren();
@@ -546,6 +568,27 @@ async function loadMembers(){
   select.append(option);
  });
  $("appointCommunityLeader").disabled=communityLeaderCandidates.length===0;
+ const awardSelect=$("communityAwardMember");awardSelect.replaceChildren();
+ const awardPlaceholder=document.createElement("option");awardPlaceholder.value="";awardPlaceholder.textContent=communityLeaderCandidates.length?"Choose an approved profile":"No eligible approved profiles";awardSelect.append(awardPlaceholder);
+ communityLeaderCandidates.forEach(member=>{const option=document.createElement("option");option.value=member.user_id;option.textContent=member.display_name+" · "+member.cohort.replaceAll("_"," ");awardSelect.append(option);});
+ $("publishCommunityAward").disabled=communityLeaderCandidates.length===0;
+
+ const recognitionRoot=$("communityRecognitionAwardList");recognitionRoot.replaceChildren();
+ const recognitionRows=awardResult.data||[];
+ if(!recognitionRows.length)showNotice(recognitionRoot,"No monthly or special recognition awards have been published yet.");
+ recognitionRows.forEach(award=>{
+  const profile=profiles.get(award.user_id);
+  const card=make("article",undefined,"card");
+  const meta=make("div",undefined,"meta");meta.append(cardStatus(award.status),make("span",award.cohort.replaceAll("_"," ")));
+  card.append(meta,make("h3",award.award_type),make("p",(profile?.display_name||"DCDS member")+" · "+award.period_label));
+  if(award.description)card.append(make("p",award.description));
+  card.append(make("div","Awarded "+safeDate(award.awarded_at),"small"));
+  card.append(actionButton(award.status==="published"?"Archive entry":"Republish entry",award.status==="published"?"danger":"good",async()=>{
+   const u=await db.from("dcds_community_recognition_awards").update({status:award.status==="published"?"archived":"published"}).eq("id",award.id);
+   if(u.error)throw u.error;await loadMembers();
+  }));
+  recognitionRoot.append(card);
+ });
 
  const leaderRoot=$("communityLeaderList");leaderRoot.replaceChildren();
  const activeLeaders=leaderResult.data||[];
@@ -609,6 +652,20 @@ $("communityLeaderForm").addEventListener("submit",async event=>{
  }
  setMsg("communityLeaderMessage","✓ Appointment saved. The title is now visible to approved members of that cohort.");
  $("communityLeaderMember").value="";
+ await loadMembers();
+});
+$("communityAwardForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const member=communityLeaderCandidates.find(x=>x.user_id===$("communityAwardMember").value);
+ if(!member){setMsg("communityAwardMessage","Choose an active member with an approved cohort-visible profile.");return;}
+ const button=$("publishCommunityAward");button.disabled=true;setMsg("communityAwardMessage","Publishing the recognition award…");
+ const result=await db.from("dcds_community_recognition_awards").insert({
+  user_id:member.user_id,cohort:member.cohort,award_type:$("communityAwardType").value,
+  period_label:$("communityAwardPeriod").value.trim(),description:$("communityAwardDescription").value.trim(),status:"published",awarded_by:admin.id
+ });
+ button.disabled=false;
+ if(result.error){setMsg("communityAwardMessage",result.error.code==="23505"?"This member already has this award for that period.":"The award could not be published. Confirm that the member still has an approved profile in the selected cohort.");return;}
+ $("communityAwardForm").reset();setMsg("communityAwardMessage","✓ Recognition published to the member's age-cohort Hall of Recognition.");
  await loadMembers();
 });
 async function loadRoomsAndAdmins(){
