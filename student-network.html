@@ -38,7 +38,9 @@ input[type=search]{width:100%;min-width:0;padding:12px;border:1px solid #ddcfea;
 .person-title{min-width:0}
 .person-card{padding:0;overflow:hidden}
 .person-card-cover{height:82px;position:relative;overflow:hidden;background:radial-gradient(circle at 85% 0,#aa81d4,transparent 40%),linear-gradient(120deg,#260941,#552080 62%,#7b38b8)}
-.person-card-cover:after{content:"";position:absolute;width:150px;height:150px;border:1px solid #ffffff33;border-radius:50%;right:10%;top:-75px;box-shadow:0 0 0 18px #ffffff0b,0 0 0 36px #ffffff08}
+.person-card-cover:after{content:"";position:absolute;z-index:1;width:150px;height:150px;border:1px solid #ffffff33;border-radius:50%;right:10%;top:-75px;box-shadow:0 0 0 18px #ffffff0b,0 0 0 36px #ffffff08;pointer-events:none}
+.person-card-cover-image{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;display:block}
+.person-card-cover-image[hidden]{display:none}
 .person-head{position:relative;display:flex;align-items:flex-start;gap:12px;min-width:0;margin:-39px 14px 0;z-index:1}
 .person-avatar{width:88px;height:88px;flex:0 0 88px;border-radius:50%;object-fit:cover;border:5px solid #fff;background:#f0e7fa;box-shadow:0 5px 18px #21083f35}
 .person-title{min-width:0;flex:1;padding:39px 0 0;transform:none}
@@ -124,6 +126,11 @@ async function hydrateAvatar(image,path){
  if(!path||!accessToken)return;
  try{
   let url=avatarUrls.get(path);
+  if(!url&&!DCDS_IS_PRODUCTION){
+   const preview=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+   if(preview.error)throw preview.error;
+   url=preview.data.signedUrl;
+  }
   if(!url){
    const response=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+accessToken},cache:"no-store"});
    if(response.ok){
@@ -214,6 +221,9 @@ function render(){
   const card=el("article","card person-card"),cover=el("div","person-card-cover"),head=el("div","person-head"),photo=el("img","person-avatar");
   photo.alt=(p.display_name||"DCDS member")+" profile picture";photo.loading="lazy";photo.src=fallbackAvatar(p.display_name);
   head.append(photo);
+  if(p.cover_path){
+   const coverImage=el("img","person-card-cover-image");coverImage.alt="";coverImage.loading="lazy";coverImage.setAttribute("aria-hidden","true");cover.append(coverImage);hydrateAvatar(coverImage,p.cover_path);
+  }
   const title=el("div","person-title"),name=el("h2",null,p.display_name||"DCDS Member");
   const handle=el("div","handle",p.username?"@"+p.username:"DCDS member");
   title.append(name,handle);if(isAdminPreview)title.append(el("span","profile-preview-label","DEVELOPMENT ADMIN PREVIEW"));head.append(title);
