@@ -28,23 +28,18 @@ html.dcds-app-loading #dcds-signature-sound-control{
   -webkit-tap-highlight-color:transparent;
   touch-action:manipulation;
   cursor:pointer;
-  transition:opacity .24s ease,visibility 0s linear,transform .24s ease,box-shadow .18s ease;
+  transition:opacity .24s ease,visibility 0s linear,box-shadow .18s ease;
 }
 #dcds-signature-sound-control.dcds-collision-hidden{
   opacity:0!important;
   visibility:hidden!important;
   pointer-events:none!important;
-  transform:scale(.9);
-  transition:opacity .24s ease,visibility 0s linear .24s,transform .24s ease;
+  transition:opacity .24s ease,visibility 0s linear .24s;
 }
 #dcds-signature-sound-control:hover{
-  transform:translateY(-2px);
   box-shadow:0 13px 30px rgba(31,8,56,.34),inset 0 1px 0 rgba(255,255,255,.2);
 }
-/* Keep the floating sound control clear of the fixed five-item DCDS dock. */
-html.dcds-fixed-dock-active #dcds-signature-sound-control{
-  bottom:calc(170px + env(safe-area-inset-bottom,0px));
-}
+/* Dock overlap is handled by fading; the speaker anchor never changes. */
 #dcds-signature-sound-control:focus-visible{
   outline:3px solid #e8c86f;
   outline-offset:3px;
@@ -79,19 +74,8 @@ html.dcds-fixed-dock-active #dcds-signature-sound-control{
   white-space:nowrap!important;
   border:0!important;
 }
-@media(max-width:420px){
-  #dcds-signature-sound-control{
-    width:40px;
-    height:40px;
-    border-radius:13px;
-    left:auto;
-    right:max(12px,env(safe-area-inset-right,0px));
-    bottom:calc(12px + env(safe-area-inset-bottom,0px));
-  }
-}
 @media(prefers-reduced-motion:reduce){
   #dcds-signature-sound-control,#dcds-signature-sound-control.dcds-collision-hidden{transition:none}
-  #dcds-signature-sound-control:hover{transform:none}
 }
 @media print{
   #dcds-signature-sound-control{display:none!important}
