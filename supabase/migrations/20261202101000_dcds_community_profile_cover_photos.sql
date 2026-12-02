@@ -201,7 +201,7 @@ begin
 end;
 $function$;
 
-revoke all on function public.dcds_community_directory_profiles(integer) from public;
+revoke all on function public.dcds_community_directory_profiles(integer) from public, anon;
 grant execute on function public.dcds_community_directory_profiles(integer) to authenticated, service_role;
 
 drop function if exists public.dcds_community_profile_by_username(text);
@@ -259,5 +259,5 @@ begin
 end;
 $function$;
 
-revoke all on function public.dcds_community_profile_by_username(text) from public;
+revoke all on function public.dcds_community_profile_by_username(text) from public, anon;
 grant execute on function public.dcds_community_profile_by_username(text) to authenticated, service_role;
