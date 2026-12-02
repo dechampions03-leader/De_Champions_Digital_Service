@@ -36,5 +36,25 @@ create policy "DCDS admins manage milestone catalog"
   using ((select public.is_dcds_admin()))
   with check ((select public.is_dcds_admin()));
 
+-- The authenticated age-matched directory and private-media Worker share one
+-- authorization rule. Legacy cohort-approved profiles stay discoverable only
+-- to signed-in viewers with an independently verified matching age band.
+drop policy if exists "Age matched users view approved public profiles"
+  on public.dcds_community_profiles;
+create policy "Age matched users view approved public profiles"
+  on public.dcds_community_profiles
+  for select to authenticated
+  using (
+    user_id=(select auth.uid())
+    or (select public.is_dcds_admin())
+    or (
+      visibility in ('public','cohort')
+      and (select private.dcds_profile_verified_age_cohort(user_id))
+          = (select private.dcds_profile_verified_age_cohort((select auth.uid())))
+      and (select private.dcds_profile_verified_age_cohort(user_id)) is not null
+      and not (select private.dcds_community_member_blocked_from_viewer(user_id))
+    )
+  );
+
 comment on index public.dcds_community_profiles_username_ci_uidx is
   'Enforces case-insensitive unique DCDS profile handles.';
