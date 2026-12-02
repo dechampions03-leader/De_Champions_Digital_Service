@@ -1,3 +1,4 @@
+:root{--dcds-speaker-safe-top:env(safe-area-inset-top,0px);--dcds-speaker-safe-right:env(safe-area-inset-right,0px);--dcds-speaker-safe-bottom:env(safe-area-inset-bottom,0px);--dcds-speaker-safe-left:env(safe-area-inset-left,0px)}
 /* DCDS Signature Sound Experience */
 html.dcds-shell-loading #dcds-signature-sound-control,
 html.dcds-launch-active #dcds-signature-sound-control,
@@ -11,6 +12,7 @@ html.dcds-app-loading #dcds-signature-sound-control{
   position:fixed;
   z-index:64;
   left:auto;
+  top:auto;
   right:max(14px,env(safe-area-inset-right,0px));
   bottom:calc(16px + env(safe-area-inset-bottom,0px));
   display:grid;
@@ -26,7 +28,7 @@ html.dcds-app-loading #dcds-signature-sound-control{
   -webkit-tap-highlight-color:transparent;
   touch-action:manipulation;
   cursor:pointer;
-  transition:transform .18s ease,box-shadow .18s ease,opacity .18s ease;
+  transition:left .2s ease,top .2s ease,right .2s ease,bottom .2s ease,transform .18s ease,box-shadow .18s ease,opacity .18s ease;
 }
 #dcds-signature-sound-control:hover{
   transform:translateY(-2px);
