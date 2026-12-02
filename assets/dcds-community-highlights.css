@@ -81,3 +81,28 @@
 .highlight-profile-link{display:inline-flex;margin-top:9px;color:#6c3394;font-size:10px;font-weight:850;text-decoration:none}
 .highlight-profile-link:hover{text-decoration:underline}
 @media(max-width:760px){.highlight-milestone-list{grid-template-columns:1fr}}
+
+
+/* Dynamic DCDS milestone ladder and automatic celebration */
+.highlight-milestone-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+.highlight-milestone-row.is-reached{border-color:#d9c6ee;background:linear-gradient(145deg,#fff,#fbf6ff)}
+.highlight-milestone-row.is-reached .highlight-milestone-track span{background:linear-gradient(90deg,#18a45b,#d7b969)}
+.highlight-milestone-celebration{
+ margin:0 0 13px;padding:14px;border:1px solid #e8d7a9;border-radius:15px;
+ background:radial-gradient(circle at 92% 0%,#f9e9b7,transparent 42%),linear-gradient(135deg,#fffdf6,#fff8e7);
+ color:#5d4014;overflow:hidden;
+}
+.highlight-milestone-celebration[hidden]{display:none!important}
+.highlight-milestone-celebration-content{display:grid;gap:6px}
+.highlight-milestone-celebration-icons{font-size:22px;letter-spacing:3px}
+.highlight-milestone-celebration strong{font-size:14px;line-height:1.45}
+.highlight-milestone-celebration p{margin:0;color:#745b2c;font-size:11px;line-height:1.6}
+.highlight-milestone-celebration small{color:#8b744b;font-size:9px}
+.highlight-milestone-celebration.is-new{animation:dcdsMilestoneCelebrate .75s ease-out both}
+@keyframes dcdsMilestoneCelebrate{
+ 0%{opacity:.45;transform:translateY(9px) scale(.97)}
+ 65%{opacity:1;transform:translateY(-2px) scale(1.015)}
+ 100%{opacity:1;transform:translateY(0) scale(1)}
+}
+@media(max-width:760px){.highlight-milestone-list{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.highlight-milestone-celebration.is-new{animation:none}}
