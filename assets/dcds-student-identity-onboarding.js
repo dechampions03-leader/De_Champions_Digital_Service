@@ -5,7 +5,7 @@
   const IS_PAGES_PREVIEW=window.location.hostname.toLowerCase().endsWith(".pages.dev");
   const GENERAL_COURSE_ID="a1030000-0000-4000-8000-000000000001";
   const interests=["Graphic design","AI creativity","Video editing","Digital marketing","Programming","Content creation","Whiteboard animation","Digital business","Photography","Writing and storytelling","UI/UX design","Data and productivity"];
-  let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",communityAccessActive=false,selectedPhoto=null,photoPreviewUrl=null;
+  let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",ageVerified=false,selectedPhoto=null,photoPreviewUrl=null;
   const $=id=>document.getElementById(id);
   const escape=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const tags=value=>[...new Set(String(value||"").split(",").map(x=>x.trim()).filter(Boolean))].slice(0,20);
@@ -33,23 +33,23 @@
         </div>
         <div id="dcdsIdentityStepThree" class="dcds-identity-step" hidden>
           <h3>Your DCDS learning journey</h3><p>We automatically read your current enrolments and valid DCDS certificates from this account. No need to type them again.</p>
-          <div class="dcds-identity-journey-block"><strong>Courses enrolled in</strong><div id="dcdsIdentityCourses" class="dcds-identity-journey-list">Loading your courses…</div><label class="dcds-identity-check"><input type="checkbox" id="dcdsIdentityShowCourses"> Let approved members in my age cohort see my enrolled courses</label></div>
-          <div class="dcds-identity-journey-block"><strong>Certificates earned</strong><div id="dcdsIdentityCertificates" class="dcds-identity-journey-list">Loading your certificates…</div><label class="dcds-identity-check"><input type="checkbox" id="dcdsIdentityShowCertificates"> Let approved members in my age cohort see my earned certificates</label></div>
+          <div class="dcds-identity-journey-block"><strong>Courses enrolled in</strong><div id="dcdsIdentityCourses" class="dcds-identity-journey-list">Loading your courses…</div><label class="dcds-identity-check"><input type="checkbox" id="dcdsIdentityShowCourses"> Let verified DCDS users in my age band see my enrolled courses</label></div>
+          <div class="dcds-identity-journey-block"><strong>Certificates earned</strong><div id="dcdsIdentityCertificates" class="dcds-identity-journey-list">Loading your certificates…</div><label class="dcds-identity-check"><input type="checkbox" id="dcdsIdentityShowCertificates"> Let verified DCDS users in my age band see my earned certificates</label></div>
           <div class="dcds-identity-journey-block"><strong>Achievements and community contributions</strong><p>Approved project and achievement posts, plus DCDS-issued recognition, can appear on your profile after community approval.</p></div>
         </div>
         <div id="dcdsIdentityStepFour" class="dcds-identity-step" hidden>
-          <h3>Your privacy, your choice</h3><p>Your profile starts private. You decide whether to request visibility to approved students in your DCDS age cohort.</p>
+          <h3>Choose your profile audience</h3><p>Keep your profile private or request a public DCDS profile protected by age verification.</p>
           <label class="dcds-identity-privacy-option"><input type="radio" name="dcdsIdentityVisibility" value="private" checked><span><strong>Private profile</strong><small>Only you and authorised DCDS administrators can view it.</small></span></label>
-          <label class="dcds-identity-privacy-option"><input type="radio" id="dcdsIdentityRequestVisibility" name="dcdsIdentityVisibility" value="pending_review"><span><strong>Request cohort visibility</strong><small id="dcdsIdentityRequestVisibilityHint">DCDS must review and approve your profile before other students in your own age cohort can see it.</small></span></label>
+          <label class="dcds-identity-privacy-option"><input type="radio" id="dcdsIdentityRequestVisibility" name="dcdsIdentityVisibility" value="pending_review"><span><strong>Public (age-restricted)</strong><small id="dcdsIdentityRequestVisibilityHint">Request DCDS review. Once approved, verified DCDS users in your age band can discover your profile.</small></span></label>
           <div id="dcdsIdentityCommunityGate" class="dcds-identity-community-gate" hidden>
-            <strong>Why is this choice locked?</strong>
-            <p id="dcdsIdentityCommunityGateCopy">Cohort visibility is available only after your DCDS Community age review and membership are approved.</p>
-            <a class="dcds-identity-community-link" href="./student-community.html">Open Student Community ↗</a>
-            <small>DCDS profiles are never open public profiles. Visibility is limited to approved members of your own age cohort.</small>
+            <strong>Age verification required</strong>
+            <p id="dcdsIdentityCommunityGateCopy">Complete DCDS age verification before requesting public profile visibility.</p>
+            <a class="dcds-identity-community-link" href="./student-community.html">Open DCDS age verification ↗</a>
+            <small>Public means discoverable inside DCDS only. Viewers must sign in and pass age verification. Profiles are not open to anonymous internet visitors or search engines.</small>
           </div>
-          <label id="dcdsIdentityApprovedVisibility" class="dcds-identity-privacy-option" hidden><input type="radio" name="dcdsIdentityVisibility" value="cohort"><span><strong>Keep my approved cohort profile visible</strong><small>Your profile remains visible only to approved members of your DCDS age cohort.</small></span></label>
+          <label id="dcdsIdentityApprovedVisibility" class="dcds-identity-privacy-option" hidden><input type="radio" name="dcdsIdentityVisibility" value="public"><span><strong>Public profile is active</strong><small>Verified DCDS users in your age band can discover your profile. You can switch it back to private at any time.</small></span></label>
           <div class="dcds-identity-privacy-note"><strong>Safety by design</strong><br>Exact date of birth, gender, email, phone and home address are not collected for this profile. Your existing DCDS age-safety review remains separate and private. Teen profiles are never published as open public internet profiles.</div>
-          <p class="dcds-identity-url-note">Your unique profile address will be created from your username. It becomes viewable inside the approved DCDS age cohort only after approval.</p>
+          <p class="dcds-identity-url-note">Your profile link can be shared after DCDS approves it. Only signed-in DCDS users with verified age in your age band can open it.</p>
         </div>
         <div id="dcdsIdentityMessage" class="dcds-identity-message" role="status" aria-live="polite"></div>
         <footer class="dcds-identity-wizard-actions"><button type="button" id="dcdsIdentityBack" class="btn light">Back</button><button type="button" id="dcdsIdentityLater" class="btn light">Complete later</button><button type="button" id="dcdsIdentityNext" class="btn primary">Continue</button><button type="button" id="dcdsIdentitySave" class="btn primary" hidden>Save my DCDS Profile</button></footer>
@@ -159,29 +159,34 @@
     const result=await client.from("dcds_community_profiles").select("user_id,display_name,username,headline,bio,skill_tags,interest_tags,avatar_path,visibility,profile_completed_at,profile_onboarding_dismissed_at,show_courses,show_certificates").eq("user_id",user.id).maybeSingle();
     if(result.error){console.warn("DCDS identity profile check:",result.error);return;}
     profile=result.data;
-    const accessResult=await client.from("dcds_community_access").select("user_id").eq("user_id",user.id).eq("status","active").maybeSingle();
-    communityAccessActive=!accessResult.error&&!!accessResult.data;
-    $("dcdsIdentityRequestVisibility").disabled=!communityAccessActive;
-    $("dcdsIdentityRequestVisibilityHint").textContent=communityAccessActive
-      ?"DCDS must review and approve your profile before other students in your own age cohort can see it."
-      :"Locked until your Community age review and membership are approved.";
+    const ageResult=await client.from("dcds_community_age_requests").select("age_band,status,guardian_consent_status").eq("user_id",user.id).maybeSingle();
+    if(ageResult.error)console.warn("DCDS public profile age check:",ageResult.error);
+    const ageRequest=ageResult.data||null;
+    ageVerified=!!ageRequest&&ageRequest.status==="verified"&&(
+      (ageRequest.age_band==="18_plus"&&ageRequest.guardian_consent_status==="not_required")||
+      (ageRequest.age_band==="13_17"&&ageRequest.guardian_consent_status==="verified")
+    );
+    const publicRequest=$("dcdsIdentityRequestVisibility");
+    const alreadyPublic=profile?.visibility==="public"||profile?.visibility==="cohort";
+    publicRequest.disabled=!ageVerified&&!alreadyPublic;
+    publicRequest.textContent="pending_review";
+    $("dcdsIdentityRequestVisibilityHint").textContent=alreadyPublic
+      ?"Your profile is active inside DCDS. Only signed-in users with verified age in your same age band can discover it."
+      :ageVerified
+        ?"Your age is verified. Request DCDS review; approval makes your profile discoverable to verified users in your age band."
+        :"Locked until DCDS verifies your age band. Community membership is not required to request a public profile.";
     const communityGate=$("dcdsIdentityCommunityGate");
     if(communityGate){
-      communityGate.hidden=communityAccessActive;
-      let gateCopy="Complete your DCDS Community age review, then request Community membership. A DCDS administrator must approve that membership before this option unlocks.";
-      try{
-        const ageResult=await client.from("dcds_community_age_requests").select("age_band,status").eq("user_id",user.id).maybeSingle();
-        if(!ageResult.error&&ageResult.data?.status==="pending"){
-          gateCopy="Your "+(ageResult.data.age_band==="18_plus"?"18+":"13–17")+" Community age-band request is awaiting DCDS review. Once verified, request Community membership; an administrator must approve it before cohort visibility becomes available.";
-        }else if(!ageResult.error&&ageResult.data?.status==="verified"){
-          const requestResult=await client.from("dcds_community_access_requests").select("status").eq("user_id",user.id).maybeSingle();
-          if(!requestResult.error&&requestResult.data?.status==="pending"){
-            gateCopy="Your age review is verified, but your separate Community membership request is still awaiting DCDS approval. This choice unlocks after membership is approved.";
-          }else{
-            gateCopy="Your age review is verified. Open Student Community and submit the separate Community membership request. It must be approved before cohort visibility unlocks.";
-          }
-        }
-      }catch(error){console.warn("DCDS Community visibility gate status:",error);}
+      communityGate.hidden=ageVerified||alreadyPublic;
+      let gateCopy="Submit your age-band request in DCDS Student Community. DCDS must verify it before public profile visibility can be requested.";
+      if(ageRequest?.status==="pending"){
+        gateCopy="Your "+(ageRequest.age_band==="18_plus"?"18+":"13–17")+" age-band request is awaiting DCDS review. The public option unlocks after verification."+
+          (ageRequest.age_band==="13_17"&&ageRequest.guardian_consent_status!=="verified"?" Teen accounts also need verified parent or legal guardian consent.":"");
+      }else if(ageRequest?.status==="rejected"){
+        gateCopy="Your previous age-band request was not approved. Contact DCDS support to resolve the review before requesting public profile visibility.";
+      }else if(ageRequest?.status==="verified"){
+        gateCopy="Your age review is verified. You can request public profile approval now.";
+      }
       $("dcdsIdentityCommunityGateCopy").textContent=gateCopy;
     }
     let skipped=false;
@@ -195,12 +200,11 @@
     $("dcdsIdentityInterests").querySelectorAll("input").forEach(input=>input.checked=(profile?.interest_tags||[]).includes(input.value));
     $("dcdsIdentityShowCourses").checked=!!profile?.show_courses;
     $("dcdsIdentityShowCertificates").checked=!!profile?.show_certificates;
-    const visibility=profile?.visibility==="cohort"?"cohort":profile?.visibility==="pending_review"?"pending_review":"private";
-    const hasApprovedCohortVisibility=profile?.visibility==="cohort";
-    $("dcdsIdentityApprovedVisibility").hidden=!hasApprovedCohortVisibility;
+    const approvedPublic=profile?.visibility==="public"||profile?.visibility==="cohort";
+    const visibility=approvedPublic?"public":profile?.visibility==="pending_review"?"pending_review":"private";
+    $("dcdsIdentityApprovedVisibility").hidden=!approvedPublic;
     document.querySelectorAll('input[name="dcdsIdentityVisibility"]').forEach(input=>{
       input.checked=input.value===visibility;
-      if(input.value==="cohort"&&!hasApprovedCohortVisibility)input.checked=false;
     });
     if(profile?.avatar_path){
       try{
@@ -237,8 +241,9 @@
       if(avatarPath&&avatarPath!==oldAvatarPath)newAvatarPath=avatarPath;
       const selected=[...$("dcdsIdentityInterests").querySelectorAll("input:checked")].map(x=>x.value);
       const selectedVisibility=document.querySelector('input[name="dcdsIdentityVisibility"]:checked')?.value||"private";
-      if(selectedVisibility==="pending_review"&&!communityAccessActive)throw new Error("Your private profile is ready to save. Request cohort visibility after DCDS Community access is approved.");
-      const approvedVisibility=profile?.visibility==="cohort"&&selectedVisibility==="cohort"?"cohort":selectedVisibility==="cohort"?"pending_review":selectedVisibility;
+      if(selectedVisibility==="pending_review"&&!ageVerified)throw new Error("Complete DCDS age verification before requesting a public profile.");
+      if(selectedVisibility==="public"&&!["public","cohort"].includes(profile?.visibility||""))throw new Error("A DCDS administrator must approve your public profile before it becomes visible.");
+      const approvedVisibility=selectedVisibility;
       const payload={
         user_id:user.id,display_name:name,username,headline:profile?.headline||"",
         bio:$("dcdsIdentityBio").value.trim(),skill_tags:tags($("dcdsIdentitySkills").value),
@@ -254,7 +259,7 @@
       $("dcdsIdentityModal").hidden=true;document.body.classList.remove("dcds-identity-modal-open");
       const banner=$("dcdsIdentityTitle");if(banner)banner.textContent="Your DCDS Identity is ready";
       const action=$("openDcdsIdentityOnboarding");if(action)action.textContent="Edit my DCDS Identity ↗";
-      const confirmation=approvedVisibility==="pending_review"?"Your profile is saved. Cohort visibility is awaiting DCDS administrator approval.":"Your profile is saved privately. You can request cohort visibility whenever you are ready.";
+      const confirmation=approvedVisibility==="pending_review"?"Your profile is saved. Public visibility is awaiting DCDS administrator approval. After approval, only verified DCDS users in your age band can discover it.":approvedVisibility==="public"?"Your profile is public inside DCDS for verified users in your age band.":"Your profile is saved privately.";
       const prompt=document.querySelector(".dcds-identity-prompt small");if(prompt)prompt.textContent=confirmation;
       if(oldAvatarPath&&oldAvatarPath!==avatarPath){
         try{
