@@ -92,12 +92,8 @@ async function main(){
  if(!/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){setStatus("This profile link is not valid.",true);return;}
  const auth=await db.auth.getUser(),user=auth.data?.user;
  if(auth.error||!user||(!user.email_confirmed_at&&!user.phone_confirmed_at)){setStatus("Sign in with your verified DCDS account to view student profiles.",true);return;}
- const rules=await db.from("dcds_community_rule_acceptances").select("rules_version").eq("user_id",user.id).eq("rules_version","2026-11-17-v1").maybeSingle();
- if(rules.error||!rules.data){setStatus("Accept the current DCDS Community Rules in the Student Community before opening this profile.",true);return;}
- const access=await db.from("dcds_community_access").select("cohort,status").eq("user_id",user.id).eq("status","active").maybeSingle();
- if(access.error||!access.data){setStatus("Active DCDS Community access is required to view cohort profiles.",true);return;}
  const profileResult=await db.rpc("dcds_community_profile_by_username",{p_username:username});
- if(profileResult.error||!profileResult.data?.length){setStatus("This profile is private, awaiting DCDS approval, or not available in your age cohort.",true);return;}
+ if(profileResult.error||!profileResult.data?.length){setStatus(profileResult.error?.message||"This profile is private, awaiting DCDS approval, or not available to your verified age group.",true);return;}
  const p=profileResult.data[0];
  $("name").textContent=p.display_name||"DCDS Student";$("handle").textContent="@"+p.username;
  $("headline").textContent=p.headline||"DCDS learner";
