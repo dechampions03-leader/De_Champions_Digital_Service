@@ -453,6 +453,13 @@ function updateDcdsLivePostViewCount(row){
  const node=document.querySelector('[data-dcds-post-view="'+row.post_id+'"]');
  if(node)setDcdsPostViewCount(node,row.view_count);
 }
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState!=="visible"||!dcdsPostViewObserver)return;
+ document.querySelectorAll(".post-row[data-post-id]").forEach(card=>{
+  const meta=card.__dcdsPostView;
+  if(meta&&!dcdsViewedPostIds.has(meta.postId))dcdsPostViewObserver.observe(card);
+ });
+});
 function observeDcdsPostView(card,post,countNode){
  if(!card||!post||post.status!=="approved"||post.author_id===user?.id||
     dcdsViewedPostIds.has(post.id)||!("IntersectionObserver" in window))return;
@@ -467,10 +474,7 @@ function observeDcdsPostView(card,post,countNode){
      const timer=window.setTimeout(async()=>{
       dcdsPostViewTimers.delete(target);
       if(!target.isConnected)return;
-      if(document.visibilityState!=="visible"){
-       dcdsPostViewObserver?.observe(target);
-       return;
-      }
+      if(document.visibilityState!=="visible")return;
       dcdsPostViewObserver?.unobserve(target);
       try{
        const result=await db.from("dcds_community_post_views").insert({
