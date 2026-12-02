@@ -68,7 +68,8 @@ html.dcds-launch-active #dcds-signature-sound-control{
       const syncShellControls=function(){
         const splashActive=!!(innerRoot&&innerRoot.classList.contains("dcds-app-loading"));
         const dock=innerDocument&&innerDocument.getElementById("dcds-fixed-bottom-nav");
-        const dockActive=!!(dock&&!dock.hidden&&(!window.getComputedStyle||window.getComputedStyle(dock).display!=="none"));
+        const dockStyle=dock&&innerDocument.defaultView&&innerDocument.defaultView.getComputedStyle(dock);
+        const dockActive=!!(dock&&!dock.hidden&&(!dockStyle||dockStyle.display!=="none"));
         document.documentElement.classList.toggle("dcds-launch-active",splashActive);
         document.documentElement.classList.toggle("dcds-fixed-dock-active",dockActive);
         document.documentElement.classList.remove("dcds-shell-loading");
