@@ -4,7 +4,7 @@
   const API="https://dcds-public-media.dechampions03.workers.dev";
   const GENERAL_COURSE_ID="a1030000-0000-4000-8000-000000000001";
   const interests=["Graphic design","AI creativity","Video editing","Digital marketing","Programming","Content creation","Whiteboard animation","Digital business","Photography","Writing and storytelling","UI/UX design","Data and productivity"];
-  let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle";
+  let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",communityAccessActive=false;
   const $=id=>document.getElementById(id);
   const escape=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const tags=value=>[...new Set(String(value||"").split(",").map(x=>x.trim()).filter(Boolean))].slice(0,20);
@@ -39,7 +39,7 @@
         <div id="dcdsIdentityStepFour" class="dcds-identity-step" hidden>
           <h3>Your privacy, your choice</h3><p>Your profile starts private. You decide whether to request visibility to approved students in your DCDS age cohort.</p>
           <label class="dcds-identity-privacy-option"><input type="radio" name="dcdsIdentityVisibility" value="private" checked><span><strong>Private profile</strong><small>Only you and authorised DCDS administrators can view it.</small></span></label>
-          <label class="dcds-identity-privacy-option"><input type="radio" name="dcdsIdentityVisibility" value="pending_review"><span><strong>Request cohort visibility</strong><small>DCDS must review and approve your profile before other students in your own age cohort can see it.</small></span></label>
+          <label class="dcds-identity-privacy-option"><input type="radio" id="dcdsIdentityRequestVisibility" name="dcdsIdentityVisibility" value="pending_review"><span><strong>Request cohort visibility</strong><small id="dcdsIdentityRequestVisibilityHint">DCDS must review and approve your profile before other students in your own age cohort can see it.</small></span></label>
           <label id="dcdsIdentityApprovedVisibility" class="dcds-identity-privacy-option" hidden><input type="radio" name="dcdsIdentityVisibility" value="cohort"><span><strong>Keep my approved cohort profile visible</strong><small>Your profile remains visible only to approved members of your DCDS age cohort.</small></span></label>
           <div class="dcds-identity-privacy-note"><strong>Safety by design</strong><br>Exact date of birth, gender, email, phone and home address are not collected for this profile. Your existing DCDS age-safety review remains separate and private. Teen profiles are never published as open public internet profiles.</div>
           <p class="dcds-identity-url-note">Your unique profile address will be created from your username. It becomes viewable inside the approved DCDS age cohort only after approval.</p>
@@ -126,7 +126,14 @@
     const result=await client.from("dcds_community_profiles").select("user_id,display_name,username,headline,bio,skill_tags,interest_tags,avatar_path,visibility,profile_completed_at,profile_onboarding_dismissed_at,show_courses,show_certificates").eq("user_id",user.id).maybeSingle();
     if(result.error){console.warn("DCDS identity profile check:",result.error);return;}
     profile=result.data;
-    const skipped=localStorage.getItem("dcdsIdentitySnoozed:"+user.id)==="1";
+    const accessResult=await client.from("dcds_community_access").select("user_id").eq("user_id",user.id).eq("status","active").maybeSingle();
+    communityAccessActive=!accessResult.error&&!!accessResult.data;
+    $("dcdsIdentityRequestVisibility").disabled=!communityAccessActive;
+    $("dcdsIdentityRequestVisibilityHint").textContent=communityAccessActive
+      ?"DCDS must review and approve your profile before other students in your own age cohort can see it."
+      :"Available after DCDS Community access is approved. Your profile can still be saved privately.";
+    let skipped=false;
+    try{skipped=localStorage.getItem("dcdsIdentitySnoozed:"+user.id)==="1";}catch(_){}
     if(!force&&profile?.profile_completed_at)return;
     if(!force&&skipped)return;
     $("dcdsIdentityName").value=profile?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||"";
@@ -150,7 +157,7 @@
     setTimeout(()=>$("dcdsIdentityName").focus(),80);
   }
   function dismiss(){
-    if(user)localStorage.setItem("dcdsIdentitySnoozed:"+user.id,"1");
+    try{if(user)localStorage.setItem("dcdsIdentitySnoozed:"+user.id,"1");}catch(_){}
     if(root())root().hidden=true;document.body.classList.remove("dcds-identity-modal-open");
   }
   async function nextStep(){
@@ -174,6 +181,7 @@
       if(avatarPath&&avatarPath!==oldAvatarPath)newAvatarPath=avatarPath;
       const selected=[...$("dcdsIdentityInterests").querySelectorAll("input:checked")].map(x=>x.value);
       const selectedVisibility=document.querySelector('input[name="dcdsIdentityVisibility"]:checked')?.value||"private";
+      if(selectedVisibility==="pending_review"&&!communityAccessActive)throw new Error("Your private profile is ready to save. Request cohort visibility after DCDS Community access is approved.");
       const approvedVisibility=profile?.visibility==="cohort"&&selectedVisibility==="cohort"?"cohort":selectedVisibility==="cohort"?"pending_review":selectedVisibility;
       const payload={
         user_id:user.id,display_name:name,username,headline:profile?.headline||"",
@@ -186,7 +194,7 @@
       };
       const result=await client.from("dcds_community_profiles").upsert(payload,{onConflict:"user_id"});
       if(result.error)throw result.error;
-      profile=payload;localStorage.removeItem("dcdsIdentitySnoozed:"+user.id);
+      profile=payload;try{localStorage.removeItem("dcdsIdentitySnoozed:"+user.id);}catch(_){}
       $("dcdsIdentityModal").hidden=true;document.body.classList.remove("dcds-identity-modal-open");
       const banner=$("dcdsIdentityTitle");if(banner)banner.textContent="Your DCDS Identity is ready";
       const action=$("openDcdsIdentityOnboarding");if(action)action.textContent="Edit my DCDS Identity ↗";
