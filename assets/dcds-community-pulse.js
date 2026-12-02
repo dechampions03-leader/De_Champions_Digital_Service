@@ -168,6 +168,27 @@
   }catch(_){}
   refreshMembers().catch(()=>{total.textContent='Member count unavailable';});
   refreshMemberFaces(true).catch(()=>{});
+  // The global launcher may render before Supabase has finished restoring the
+  // persisted session. Retry face hydration when the auth client announces that
+  // its initial session, sign-in, or refreshed token is ready.
+  try{
+    const client=window.dcdsSupabaseClient;
+    if(client?.auth&&typeof client.auth.onAuthStateChange==='function'){
+      client.auth.onAuthStateChange((event,session)=>{
+        if(event==='SIGNED_OUT'||!session?.access_token){
+          clearMemberFaces();
+          return;
+        }
+        if(event==='INITIAL_SESSION'||event==='SIGNED_IN'||event==='TOKEN_REFRESHED'||event==='USER_UPDATED'){
+          window.setTimeout(()=>{
+            if(document.visibilityState==='visible')refreshMemberFaces(true).catch(()=>{});
+          },0);
+        }
+      });
+    }
+  }catch(error){
+    console.warn('DCDS member-face session refresh could not be registered.',error);
+  }
   window.setInterval(()=>{
     if(document.visibilityState==='visible')refreshMemberFaces(true).catch(()=>{});
   },FACE_ROTATION_MS);
