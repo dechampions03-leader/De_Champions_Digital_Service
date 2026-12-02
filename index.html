@@ -2030,6 +2030,11 @@ function loadDcdsTurnstile(){
   script.addEventListener("load",()=>window.turnstile?.render?resolve():reject(new Error("Cloudflare security verification did not initialise.")),{once:true});
   script.addEventListener("error",()=>reject(new Error("Cloudflare security verification could not load. Please try again.")),{once:true});
   if(!script.isConnected)document.head.appendChild(script);
+ }).catch(error=>{
+  dcdsTurnstileLoader=null;
+  const failedScript=document.getElementById("dcds-turnstile-api");
+  if(failedScript&&!window.turnstile?.render)failedScript.remove();
+  throw error;
  });
  return dcdsTurnstileLoader;
 }
@@ -2179,8 +2184,15 @@ async function submitAuth(e){
    }else{
     const signupMetadata={full_name:name,dcds_phone_e164:phoneE164,dcds_signup_verification_method:'email'};
     if(referralCode)signupMetadata.dcds_referral_code=referralCode;
-    const {error}=await supabaseClient.auth.signUp({email,password,options:{data:signupMetadata,...(captchaToken?{captchaToken}:{})}});
-    resetDcdsTurnstile();
+    let signupResult;
+    try{
+     signupResult=await supabaseClient.auth.signUp({email,password,options:{data:signupMetadata,...(captchaToken?{captchaToken}:{})}});
+    }finally{
+     // Supabase consumes a Turnstile token on a verification attempt. Reset it
+     // even when the browser fetch rejects before the Auth response is returned.
+     resetDcdsTurnstile();
+    }
+    const {error}=signupResult;
     if(error){
      if(error.code==='user_already_exists'||/user already registered/i.test(error.message||'')){
       authMode='login';
@@ -2198,8 +2210,15 @@ async function submitAuth(e){
    const loginValue=loginMethod==='email'?identifier.toLowerCase():normalizeDcdsPhone(identifier);
    const credentials=loginMethod==='email'?{email:loginValue,password}:{phone:loginValue,password};
    const signInCredentials={...credentials,...(captchaToken?{options:{captchaToken}}:{})};
-   const {data,error}=await supabaseClient.auth.signInWithPassword(signInCredentials);
-   resetDcdsTurnstile();
+   let signInResult;
+   try{
+    signInResult=await supabaseClient.auth.signInWithPassword(signInCredentials);
+   }finally{
+    // Always obtain a fresh Turnstile token for the next attempt, including
+    // TypeError: Failed to fetch / offline cases where no Auth response arrives.
+    resetDcdsTurnstile();
+   }
+   const {data,error}=signInResult;
    if(error){
     const unconfirmed=error.code==='email_not_confirmed'||error.code==='phone_not_confirmed'||/email not confirmed|phone not confirmed/i.test(error.message||'');
     if(unconfirmed){
@@ -2228,9 +2247,15 @@ async function submitAuth(e){
  }catch(err){
   const rawMessage=err?.message||'Unable to complete account request. Please try again.';
   const invalidLogin=authMode==='login'&&(err?.code==='invalid_credentials'||/invalid login credentials/i.test(rawMessage));
+  const networkFailure=/failed to fetch|networkerror|load failed|fetch failed/i.test(rawMessage);
+  const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
   setAuthError(invalidLogin
-   ?'We could not match that email/mobile number and password in this Development preview. Check that you are using the correct Development test-account credentials. The previous security token has been used, so complete the refreshed Cloudflare check before trying again.'
-   :rawMessage);
+   ?'We could not match that email/mobile number and password. Check your login details and try again after completing a fresh Cloudflare check.'
+   :networkFailure
+    ?(offline
+      ?'Your device appears to be offline. Reconnect to the internet, wait for Cloudflare security check to complete, then try again.'
+      :'DCDS could not reach the sign-in service. Check your internet connection or switch between Wi-Fi and mobile data, wait until Cloudflare says the security check is complete, then try again. Your security check has been refreshed.')
+    :rawMessage);
   if(btn){btn.disabled=dcdsCaptchaEnabled()&&!dcdsAuthCaptchaToken;btn.textContent=authMode==='signup'?'Create student account':'Log in';}
  }
 }
@@ -2255,7 +2280,7 @@ async function refreshDcdsAccountButton(user){
  }
  if(requestSequence!==dcdsRoleLookupSequence)return dcdsAccountRole;
  dcdsAccountRole=resolvedRole;
- if($('accountBtn'))$('accountBtn').textContent=resolvedRole==='admin'?'Admin Portal':resolvedRole==='student'?'My Account':'Account';
+ if($('accountBtn'))$('accountBtn').textContent=resolvedRole==='admin'?'Admin Portal':resolvedRole==='student'?'Student Account':'Account';
  return dcdsAccountRole;
 }
 function showPendingAccountVerification(user,message){
@@ -2762,9 +2787,9 @@ async function showAccount(){
  try{const {data:{user},error}=await supabaseClient.auth.getUser();if(error)throw error;if(!user){authMode='login';authScreen();return;}if(!hasDcdsVerifiedContact(user)){showPendingAccountVerification(user,'Verify your selected contact method to activate your student account.');return;}
  await refreshDcdsAccountButton(user);
  if(dcdsAccountRole==='admin'){window.location.assign('student-management.html');return;}
- if(dcdsAccountRole==='unverified'){openModal('<h2 id="modalTitle">Account verification unavailable</h2><p class="modal-sub">Your account is signed in, but DCDS could not verify the workspace permissions. Please try again shortly.</p>');return;}
- openModal(`<h2 id="modalTitle">My DCDS account</h2><p class="modal-sub">Student account details</p><div class="selected-course"><span>FULL NAME</span><strong>${escapeHtml(user.user_metadata?.full_name||'DCDS Student')}</strong><span style="display:block;margin-top:10px">EMAIL ADDRESS</span><strong style="font-size:15px">${escapeHtml(user.email||'')}</strong></div><button class="button button-light" id="logoutBtn" style="width:100%">Log out</button>`);
- $('logoutBtn').onclick=async()=>{const {error}=await supabaseClient.auth.signOut();if(error){openModal(`<h2 id="modalTitle">Could not log out</h2><p class="modal-sub">${escapeHtml(error.message)}</p>`);return;}$('accountBtn').textContent='Student Login';setNotificationAccess(false);studentEnrollmentIds=new Set();hasGeneralBundle=false;renderEnrollmentButtons();closeModal();};
+ if(dcdsAccountRole==='student'){window.location.assign('student-dashboard.html');return;}
+ if(dcdsAccountRole==='unverified'){openModal('<h2 id="modalTitle">Account verification unavailable</h2><p class="modal-sub">Your account is signed in, but DCDS could not verify the workspace permissions. Please try again shortly. Your access has not been changed.</p>');return;}
+ openModal('<h2 id="modalTitle">Account verification unavailable</h2><p class="modal-sub">DCDS could not confirm your account role right now. Please refresh and try again.</p>');
  }catch(err){authMode='login';authScreen(err.message||'Could not load your account.');}
 }
   $('accountBtn').addEventListener('click',showAccount);$('heroLogin').addEventListener('click',showAccount);
