@@ -235,15 +235,19 @@ async function main(){
  addTags($("skills"),p.skill_tags,"No public skills added yet.");
  addTags($("interests"),p.interest_tags,"No public interests added yet.");
  const token=(await db.auth.getSession()).data?.session?.access_token;
+ const avatarElement=$("avatar"),coverElement=$("coverImage");
+ avatarElement.decoding="async";avatarElement.fetchPriority="high";
+ coverElement.decoding="async";coverElement.fetchPriority="high";
+ $("profile").hidden=false;$("status").hidden=true;
  if(p.avatar_path&&token){
-  try{$("avatar").src=await privateAvatar(p.avatar_path,token);}
-  catch(e){console.warn("DCDS profile photo could not be opened:",e);$("avatar").src=avatarPlaceholder(p.display_name);}
+  privateAvatar(p.avatar_path,token)
+   .then(url=>{avatarElement.src=url;})
+   .catch(e=>{console.warn("DCDS profile photo could not be opened:",e);avatarElement.src=avatarPlaceholder(p.display_name);});
  }
  if(p.cover_path&&token){
-  try{
-   $("coverImage").src=await privateAvatar(p.cover_path,token);
-   $("coverImage").hidden=false;$("profileCover").classList.add("has-image");
-  }catch(e){console.warn("DCDS profile cover could not be opened:",e);}
+  privateAvatar(p.cover_path,token)
+   .then(url=>{coverElement.src=url;coverElement.hidden=false;$("profileCover").classList.add("has-image");})
+   .catch(e=>console.warn("DCDS profile cover could not be opened:",e));
  }
  const [journey,projects,achievements,roles,awards]=await Promise.all([
   db.rpc("dcds_community_profile_learning_journey",{p_username:username}),
@@ -259,7 +263,6 @@ async function main(){
  if(!(roles.data||[]).length){const p=document.createElement("p");p.className="sub";p.textContent="No current DCDS leadership appointment."; $("roles").append(p);}
  const memberAwards=(awards.data||[]).filter(x=>x.username===p.username);
  addList($("awards"),memberAwards,"No published DCDS recognition awards yet.");
- $("profile").hidden=false;$("status").hidden=true;
 }
 main().catch(error=>{console.error("DCDS student profile",error);setStatus("This profile could not be loaded. Refresh or return to your DCDS Community.",true);});
 </script>
