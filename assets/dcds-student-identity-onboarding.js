@@ -171,9 +171,29 @@
     if(!path)return null;
     const session=await client.auth.getSession(),token=session.data?.session?.access_token;
     if(token){
-      const response=await fetch(API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+      const mediaUrl=API+"/private/media?key="+encodeURIComponent(path);
+      let response=await fetch(mediaUrl,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
       if(response.ok)return URL.createObjectURL(await response.blob());
       if(response.status!==404)throw new Error("Private profile image could not be opened ("+response.status+").");
+      const legacy=await client.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+      if(legacy.error)throw legacy.error;
+      const oldResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
+      if(!oldResponse.ok)throw new Error("The previous private profile image could not be downloaded.");
+      const blob=await oldResponse.blob();
+      const owner=String(path).split("/")[0];
+      if(IS_PAGES_PREVIEW&&user?.id&&owner===user.id&&blob.size>0&&blob.size<=5*1024*1024&&["image/jpeg","image/png","image/webp"].includes(blob.type)){
+        const uploaded=await fetch(API+"/private/upload",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":blob.type,"X-Object-Key":path,"X-File-Size":String(blob.size)},body:blob});
+        let result={};try{result=await uploaded.json();}catch(_){}
+        if(!uploaded.ok||result.success!==true||Number(result.size)!==blob.size)throw new Error(result.error||"The previous profile image could not be moved to Cloudflare.");
+        response=await fetch(mediaUrl,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+        if(!response.ok)throw new Error("Cloudflare saved the profile image but its read-back check failed.");
+        const verified=await response.blob();
+        if(verified.size!==blob.size)throw new Error("The Cloudflare profile image size did not match the original.");
+        const removed=await client.storage.from("dcds-community-avatars").remove([path]);
+        if(removed.error)console.warn("Cloudflare copy verified; old Supabase copy still needs cleanup:",removed.error.message);
+        return URL.createObjectURL(verified);
+      }
+      return URL.createObjectURL(blob);
     }
     const legacy=await client.storage.from("dcds-community-avatars").createSignedUrl(path,300);
     if(legacy.error)throw legacy.error;
