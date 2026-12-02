@@ -179,10 +179,104 @@ async function dcdsProfileImageSha256(blob){
  const digest=await window.crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
  return Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("");
 }
-async function privateAvatar(path,token){
+async function dcdsOptimizeOwnedProfileImage(path,original,token,viewerId){
+ const owner=String(path).split("/")[0];
+ const filename=String(path).split("/").pop()||"";
+ const kind=/^(avatar|cover)-[0-9a-f-]{36}\.(jpg|png|webp)$/i.exec(filename)?.[1]?.toLowerCase();
+ if(!kind||!viewerId||viewerId!==owner||!original||original.size<180*1024)return null;
+ if(original.type==="image/webp"&&original.size<(kind==="avatar"?180*1024:350*1024))return null;
+ let bitmap=null,newPath=null,column=null,referenceChanged=false;
+ try{
+  bitmap=await createImageBitmap(original);
+  const maxWidth=kind==="avatar"?512:1600;
+  const maxHeight=kind==="avatar"?512:1000;
+  const scale=Math.min(1,maxWidth/bitmap.width,maxHeight/bitmap.height);
+  const width=Math.max(1,Math.round(bitmap.width*scale));
+  const height=Math.max(1,Math.round(bitmap.height*scale));
+  const canvas=document.createElement("canvas");
+  canvas.width=width;canvas.height=height;
+  const context=canvas.getContext("2d");
+  if(!context)return null;
+  context.drawImage(bitmap,0,0,width,height);
+  const optimized=await new Promise(resolve=>canvas.toBlob(resolve,"image/webp",0.82));
+  if(!optimized||optimized.type!=="image/webp"||optimized.size>=original.size*0.88)return null;
+  const uuid=window.crypto?.randomUUID?window.crypto.randomUUID():(()=>{
+   const bytes=new Uint8Array(16);window.crypto.getRandomValues(bytes);
+   bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+   const hex=Array.from(bytes,x=>x.toString(16).padStart(2,"0"));
+   return hex.slice(0,4).join("")+"-"+hex.slice(4,6).join("")+"-"+hex.slice(6,8).join("")+"-"+hex.slice(8,10).join("")+"-"+hex.slice(10).join("");
+  })();
+  newPath=owner+"/"+kind+"-"+uuid+".webp";
+  column=kind+"_path";
+  const upload=await fetch(MEDIA_API+"/private/upload",{
+   method:"POST",
+   headers:{"Authorization":"Bearer "+token,"Content-Type":"image/webp","X-Object-Key":newPath,"X-File-Size":String(optimized.size)},
+   body:optimized
+  });
+  let saved={};try{saved=await upload.json();}catch(_){}
+  if(!upload.ok||saved.success!==true||Number(saved.size)!==optimized.size)
+   throw new Error(saved.error||"The optimised profile image could not be saved.");
+  const changed=await db.from("dcds_community_profiles")
+   .update({[column]:newPath})
+   .eq("user_id",owner)
+   .eq(column,path)
+   .select("user_id")
+   .maybeSingle();
+  if(changed.error||!changed.data){
+   const current=await db.from("dcds_community_profiles").select(column).eq("user_id",owner).maybeSingle();
+   referenceChanged=current.data?.[column]===newPath;
+   throw new Error(changed.error?.message||"The profile image reference could not be updated.");
+  }
+  referenceChanged=true;
+  const verify=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(newPath),{
+   headers:{"Authorization":"Bearer "+token},cache:"no-store"
+  });
+  if(!verify.ok)throw new Error("The new profile image could not be read back from Cloudflare.");
+  const verified=await verify.blob();
+  if(verified.size!==optimized.size||await dcdsProfileImageSha256(verified)!==await dcdsProfileImageSha256(optimized))
+   throw new Error("The optimised profile image did not match its Cloudflare copy.");
+  // Keep the original R2 object as a recovery copy. Only the profile reference changes.
+  referenceChanged=false;newPath=null;
+  return verified;
+ }catch(error){
+  if(referenceChanged&&newPath&&column){
+   const rollback=await db.from("dcds_community_profiles")
+    .update({[column]:path})
+    .eq("user_id",owner)
+    .eq(column,newPath);
+   if(!rollback.error)referenceChanged=false;
+   else console.error("DCDS kept the original image but could not roll back the profile reference:",rollback.error);
+  }
+  if(newPath&&!referenceChanged){
+   await fetch(MEDIA_API+"/private/object",{
+    method:"DELETE",
+    headers:{"Authorization":"Bearer "+token,"X-Object-Key":newPath}
+   }).catch(()=>{});
+  }
+  console.warn("DCDS profile image optimisation was skipped; the original remains available:",error);
+  return null;
+ }finally{
+  if(bitmap)bitmap.close?.();
+ }
+}
+async function privateAvatar(path,token,viewerId,imageElement){
  const mediaUrl=MEDIA_API+"/private/media?key="+encodeURIComponent(path);
  const response=await fetch(mediaUrl,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
- if(response.ok)return URL.createObjectURL(await response.blob());
+ if(response.ok){
+  const original=await response.blob();
+  const originalUrl=URL.createObjectURL(original);
+  const owner=String(path).split("/")[0];
+  if(viewerId&&viewerId===owner&&imageElement){
+   dcdsOptimizeOwnedProfileImage(path,original,token,viewerId).then(optimized=>{
+    if(!optimized||!imageElement.isConnected)return;
+    const nextUrl=URL.createObjectURL(optimized);
+    const previousUrl=imageElement.src;
+    imageElement.addEventListener("load",()=>{if(previousUrl.startsWith("blob:"))URL.revokeObjectURL(previousUrl);},{once:true});
+    imageElement.src=nextUrl;
+   }).catch(error=>console.warn("DCDS background profile image optimisation:",error));
+  }
+  return originalUrl;
+ }
  if(response.status===404){
   const legacy=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
   if(legacy.error)throw legacy.error;
@@ -236,16 +330,16 @@ async function main(){
  addTags($("interests"),p.interest_tags,"No public interests added yet.");
  const token=(await db.auth.getSession()).data?.session?.access_token;
  const avatarElement=$("avatar"),coverElement=$("coverImage");
- avatarElement.decoding="async";avatarElement.fetchPriority="high";
- coverElement.decoding="async";coverElement.fetchPriority="high";
+ avatarElement.decoding="async";avatarElement.fetchPriority="high";avatarElement.loading="eager";
+ coverElement.decoding="async";coverElement.fetchPriority="high";coverElement.loading="eager";
  $("profile").hidden=false;$("status").hidden=true;
  if(p.avatar_path&&token){
-  privateAvatar(p.avatar_path,token)
+  privateAvatar(p.avatar_path,token,user.id,avatarElement)
    .then(url=>{avatarElement.src=url;})
    .catch(e=>{console.warn("DCDS profile photo could not be opened:",e);avatarElement.src=avatarPlaceholder(p.display_name);});
  }
  if(p.cover_path&&token){
-  privateAvatar(p.cover_path,token)
+  privateAvatar(p.cover_path,token,user.id,coverElement)
    .then(url=>{coverElement.src=url;coverElement.hidden=false;$("profileCover").classList.add("has-image");})
    .catch(e=>console.warn("DCDS profile cover could not be opened:",e));
  }
