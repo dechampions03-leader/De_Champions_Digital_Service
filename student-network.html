@@ -124,6 +124,11 @@ function fallbackAvatar(name){
  const letter=String(name||"D").trim().charAt(0).toUpperCase()||"D";
  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="60" fill="#eee4fb"/><text x="60" y="76" font-size="52" font-family="Arial" font-weight="700" text-anchor="middle" fill="#451078">'+letter+'</text></svg>');
 }
+async function dcdsNetworkImageSha256(blob){
+ if(!window.crypto||!window.crypto.subtle)throw new Error("Secure image verification is unavailable; the original Supabase image will be kept.");
+ const digest=await window.crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
+ return Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("");
+}
 async function hydrateAvatar(image,path){
  if(!path||!accessToken)return;
  try{
@@ -147,7 +152,8 @@ async function hydrateAvatar(image,path){
      const verify=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+accessToken},cache:"no-store"});
      if(!verify.ok)throw new Error("Cloudflare saved the image but the read-back check failed.");
      const verified=await verify.blob();
-     if(verified.size!==blob.size)throw new Error("The Cloudflare image size did not match the original.");
+     if(verified.size!==blob.size||await dcdsNetworkImageSha256(verified)!==await dcdsNetworkImageSha256(blob))
+      throw new Error("The Cloudflare image did not match the original. The Supabase original has been kept.");
      const removed=await db.storage.from("dcds-community-avatars").remove([path]);
      if(removed.error)console.warn("Cloudflare copy verified; legacy Supabase copy still needs cleanup:",removed.error.message);
      url=URL.createObjectURL(verified);
