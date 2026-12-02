@@ -136,7 +136,7 @@
     $("dcdsIdentityInterests").querySelectorAll("input").forEach(input=>input.checked=(profile?.interest_tags||[]).includes(input.value));
     $("dcdsIdentityShowCourses").checked=!!profile?.show_courses;
     $("dcdsIdentityShowCertificates").checked=!!profile?.show_certificates;
-    const visibility=profile?.visibility==="cohort"?"cohort":"private";
+    const visibility=profile?.visibility==="cohort"?"cohort":profile?.visibility==="pending_review"?"pending_review":"private";
     $("dcdsIdentityApprovedVisibility").hidden=visibility!=="cohort";
     document.querySelectorAll('input[name="dcdsIdentityVisibility"]').forEach(input=>input.checked=input.value===visibility);
     if(profile?.avatar_path){
@@ -164,12 +164,14 @@
   }
   async function save(){
     if(busy)return;busy=true;const button=$("dcdsIdentitySave");button.disabled=true;button.textContent="Saving…";notice("Saving your DCDS identity…");
+    let newAvatarPath=null;
     try{
       const name=$("dcdsIdentityName").value.trim(),username=$("dcdsIdentityUsername").value.trim().toLowerCase();
       await checkUsername();
       if(usernameState!=="available")throw new Error("Choose a username that is available.");
       const oldAvatarPath=profile?.avatar_path||null;
       let avatarPath=await uploadAvatar($("dcdsIdentityPhoto").files[0]);
+      if(avatarPath&&avatarPath!==oldAvatarPath)newAvatarPath=avatarPath;
       const selected=[...$("dcdsIdentityInterests").querySelectorAll("input:checked")].map(x=>x.value);
       const selectedVisibility=document.querySelector('input[name="dcdsIdentityVisibility"]:checked')?.value||"private";
       const approvedVisibility=profile?.visibility==="cohort"&&selectedVisibility==="cohort"?"cohort":selectedVisibility==="cohort"?"pending_review":selectedVisibility;
@@ -194,10 +196,22 @@
         try{
           const session=await client.auth.getSession();
           const token=session.data?.session?.access_token;
-          if(token)await fetch(API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":oldAvatarPath}});
+          if(token){
+            await fetch(API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":oldAvatarPath}});
+            const legacy=await client.storage.from("dcds-community-avatars").remove([oldAvatarPath]);
+            if(legacy.error)console.warn("Legacy identity avatar cleanup:",legacy.error);
+          }
         }catch(error){console.warn("Old identity avatar cleanup needs review:",error);}
       }
-    }catch(error){notice(error.message||"Your profile could not be saved. Please try again.",true);}
+    }catch(error){
+      if(newAvatarPath&&newAvatarPath!==(profile?.avatar_path||null)){
+        try{
+          const session=await client.auth.getSession(),token=session.data?.session?.access_token;
+          if(token)await fetch(API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":newAvatarPath}});
+        }catch(cleanupError){console.warn("Unlinked DCDS identity avatar needs cleanup:",cleanupError);}
+      }
+      notice(error.message||"Your profile could not be saved. Please try again.",true);
+    }
     finally{busy=false;button.disabled=false;button.textContent="Save my DCDS Profile";}
   }
   window.addEventListener("dcds:student-ready",event=>{
