@@ -13,6 +13,7 @@ on:
       - "assets/dcds-community-*.css"
       - "assets/dcds-student-identity.css"
       - "assets/dcds-student-identity-onboarding.js"
+      - "assets/dcds-signature-sound.js"
       - "student-profile.html"
       - "student-network.html"
       - "supabase/migrations/20261202*.sql"
@@ -135,7 +136,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for script in assets/dcds-community-*.js assets/dcds-student-identity-onboarding.js; do
+          for script in assets/dcds-community-*.js assets/dcds-student-identity-onboarding.js assets/dcds-signature-sound.js; do
             [ -e "$script" ] || continue
             echo "Checking $script"
             node --check "$script"
