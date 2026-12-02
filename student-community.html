@@ -80,6 +80,23 @@ a.toplink{padding:9px 11px;border:1px solid var(--line);border-radius:10px;backg
 .session{border:1px solid var(--line);border-radius:13px;padding:13px;background:#fff}
 .session h3{font:700 15px 'Playfair Display',serif;color:var(--deep);margin:0 0 5px}
 .credential-row,.post-row{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
+
+.dcds-post-engagement{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0 4px}
+.dcds-post-view-count{display:inline-flex;align-items:center;gap:5px;color:#655078;background:#f7f2fc;border:1px solid #eadff5;border-radius:999px;padding:5px 10px;font:800 11px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
+.dcds-post-reaction-area{display:grid;gap:8px;margin:9px 0 12px}
+.dcds-post-reaction-summary{display:flex;flex-wrap:wrap;gap:6px}
+.dcds-reaction-chip{border:1px solid #e5d9f0;border-radius:999px;padding:5px 9px;background:#faf7fe;color:#43205f;font:800 12px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-reaction-chip.mine{background:#eee2fb;border-color:#b994dc;box-shadow:inset 0 0 0 1px #b994dc}
+.dcds-post-reaction-controls{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+.dcds-reaction-launch{border:1px solid #dfccef;border-radius:999px;padding:7px 12px;background:linear-gradient(110deg,#f7efff,#fff);color:#542080;font:800 12px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-emoji-bank{display:grid;grid-template-columns:repeat(9,minmax(30px,1fr));gap:5px;padding:9px;border:1px solid #e5d9f0;border-radius:13px;background:#fcf9ff;box-shadow:0 7px 22px rgba(58,22,88,.08);width:min(100%,390px)}
+.dcds-emoji-bank[hidden]{display:none!important}
+.dcds-emoji-choice{display:grid;place-items:center;min-width:30px;min-height:34px;border:1px solid transparent;border-radius:8px;background:#fff;font-size:19px;cursor:pointer;transition:transform .12s ease,border-color .12s ease,background .12s ease}
+.dcds-emoji-choice:hover{transform:translateY(-1px);background:#f2e8fb;border-color:#d7c0eb}
+.dcds-emoji-choice.selected{background:#e9dafa;border-color:#9a70c8;box-shadow:inset 0 0 0 1px #b994dc}
+.dcds-reaction-status{align-self:center;color:#765c88;font-size:11px}
+@media(max-width:560px){.dcds-emoji-bank{grid-template-columns:repeat(7,minmax(30px,1fr));width:100%}.dcds-emoji-choice{min-height:36px;font-size:20px}}
+
 .profile-head{display:flex;align-items:center;gap:12px;margin:12px 0}
 #profileAvatar{width:60px;height:60px;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:#eee4fb}
 .profile-cover-editor{position:relative;display:grid;place-items:center;aspect-ratio:16/5;min-height:92px;margin:12px 0;overflow:hidden;border:1px solid #e4d6f0;border-radius:14px;background:radial-gradient(circle at 85% 0,#aa81d4,transparent 40%),linear-gradient(120deg,#260941,#552080 62%,#7b38b8);color:#fff;text-align:center;font-size:10px;font-weight:850;letter-spacing:.05em}
@@ -407,6 +424,88 @@ const setMsg=(id,v)=>$(id).textContent=v;
 const showNotice=(node,v)=>{node.replaceChildren();const el=document.createElement("div");el.className="notice";el.textContent=v;node.appendChild(el);};
 const addText=(node,tag,text,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=text;node.appendChild(el);return el;};
 let user=null,access=null,ageRequest=null,profile=null,rooms=[],currentRoom=null,chatChannel=null,feedChannel=null,guardianRequests=[],registrations=new Set(),directoryProfiles=[],directoryAvatarCache=new Map(),communityHighlightMembers=[],communityHighlightAchievements=[];
+const DCDS_POST_EMOJI_BANK=[
+ {emoji:"💕",label:"Love"},{emoji:"✅",label:"Agree"},{emoji:"🙏",label:"Thank you"},
+ {emoji:"😨",label:"Surprised"},{emoji:"😃",label:"Happy"},{emoji:"🥺",label:"Touched"},
+ {emoji:"🙂",label:"Smile"},{emoji:"😭",label:"Emotional"},{emoji:"🚀",label:"Inspiring"},
+ {emoji:"😘",label:"Sending love"},{emoji:"🟣",label:"DCDS purple"},{emoji:"💖",label:"Heart"},
+ {emoji:"🤔",label:"Thinking"},{emoji:"🫵",label:"You"},{emoji:"😌",label:"Calm"},
+ {emoji:"🥱",label:"Sleepy"},{emoji:"🤣",label:"Laughing"},{emoji:"😏",label:"Wink"},
+ {emoji:"🥲",label:"Bittersweet"},{emoji:"🥹",label:"Moved"},{emoji:"😔",label:"Sad"},
+ {emoji:"😛",label:"Playful"},{emoji:"🫡",label:"Respect"},{emoji:"😐",label:"Neutral"},
+ {emoji:"😜",label:"Silly"},{emoji:"😝",label:"Playful grin"}
+];
+const DCDS_LEGACY_REACTION_EMOJI={helpful:"✅",celebrate:"🚀",support:"🙏"};
+const DCDS_COMPACT_NUMBER=new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1});
+let dcdsPostViewObserver=null;
+const dcdsViewedPostIds=new Set();
+const dcdsPostViewTimers=new WeakMap();
+
+function setDcdsPostViewCount(node,value){
+ if(!node)return;
+ const count=Math.max(0,Number(value)||0);
+ node.dataset.count=String(count);
+ node.textContent="👁️ "+DCDS_COMPACT_NUMBER.format(count);
+ node.title=new Intl.NumberFormat("en").format(count)+" unique members viewed this post";
+}
+function updateDcdsLivePostViewCount(row){
+ if(!row?.post_id)return;
+ const node=document.querySelector('[data-dcds-post-view="'+row.post_id+'"]');
+ if(node)setDcdsPostViewCount(node,row.view_count);
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState!=="visible"||!dcdsPostViewObserver)return;
+ document.querySelectorAll(".post-row[data-post-id]").forEach(card=>{
+  const meta=card.__dcdsPostView;
+  if(meta&&!dcdsViewedPostIds.has(meta.postId))dcdsPostViewObserver.observe(card);
+ });
+});
+function observeDcdsPostView(card,post,countNode){
+ if(!card||!post||post.status!=="approved"||post.author_id===user?.id||
+    dcdsViewedPostIds.has(post.id)||!("IntersectionObserver" in window))return;
+ card.__dcdsPostView={postId:post.id,countNode};
+ if(!dcdsPostViewObserver){
+  dcdsPostViewObserver=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{
+    const target=entry.target,meta=target.__dcdsPostView;
+    if(!meta)return;
+    if(entry.isIntersecting&&entry.intersectionRatio>=0.55){
+     if(dcdsPostViewTimers.has(target)||dcdsViewedPostIds.has(meta.postId))return;
+     const timer=window.setTimeout(async()=>{
+      dcdsPostViewTimers.delete(target);
+      if(!target.isConnected)return;
+      if(document.visibilityState!=="visible")return;
+      dcdsPostViewObserver?.unobserve(target);
+      try{
+       const result=await db.from("dcds_community_post_views").insert({
+        post_id:meta.postId,user_id:user.id
+       });
+       if(!result.error){
+        dcdsViewedPostIds.add(meta.postId);
+        const metric=await db.from("dcds_community_post_metrics")
+         .select("view_count").eq("post_id",meta.postId).maybeSingle();
+        if(!metric.error)setDcdsPostViewCount(meta.countNode,metric.data?.view_count||0);
+       }else if(result.error.code==="23505"){
+        // This member was counted on an earlier visit; never count refreshes twice.
+        dcdsViewedPostIds.add(meta.postId);
+       }else{
+        console.warn("DCDS post view was not recorded:",result.error.message);
+       }
+      }catch(error){
+       console.warn("DCDS post view could not be recorded:",error);
+      }
+     },1000);
+     dcdsPostViewTimers.set(target,timer);
+    }else{
+     const timer=dcdsPostViewTimers.get(target);
+     if(timer){window.clearTimeout(timer);dcdsPostViewTimers.delete(target);}
+    }
+   });
+  },{threshold:[0.55]});
+ }
+ dcdsPostViewObserver.observe(card);
+}
+
 
 function setTab(tab){
  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
@@ -563,6 +662,7 @@ async function subscribeCommunityFeed(){
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_posts"},()=>loadPosts())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_replies"},()=>loadPosts())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_reactions"},()=>loadPosts())
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_metrics"},payload=>updateDcdsLivePostViewCount(payload.new))
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_member_milestone_events"},()=>{
     loadCommunityHighlights().catch(error=>console.warn("DCDS milestone celebration refresh",error));
   })
@@ -1113,70 +1213,194 @@ async function uploadPostImage(file){
  await dcdsPrivateUpload(path,file);return path;
 }
 async function loadPosts(){
- const root=$("myPosts");const r=await db.from("dcds_community_posts").select("id,room_id,author_id,post_type,title,body,attachment_path,status,created_at").order("created_at",{ascending:false}).limit(60);
+ const root=$("myPosts");
+ const r=await db.from("dcds_community_posts")
+  .select("id,room_id,author_id,post_type,title,body,attachment_path,status,created_at")
+  .order("created_at",{ascending:false}).limit(60);
  if(r.error){showNotice(root,"Community posts could not be loaded: "+r.error.message);return;}
- root.replaceChildren();if(!r.data?.length){showNotice(root,"The Community Lounge is ready. Ask the first question or share a learning milestone.");return;}
+ if(dcdsPostViewObserver)dcdsPostViewObserver.disconnect();
+ root.replaceChildren();
+ if(!r.data?.length){
+  showNotice(root,"The Community Lounge is ready. Ask the first question or share a learning milestone.");
+  return;
+ }
  const ids=r.data.map(x=>x.id);
- const [replyRes,reactionRes]=await Promise.all([
-  db.from("dcds_community_post_replies").select("id,post_id,author_id,body,status,created_at").in("post_id",ids).order("created_at",{ascending:true}),
-  db.from("dcds_community_post_reactions").select("post_id,user_id,reaction_type").in("post_id",ids)
+ const [replyRes,reactionRes,metricsRes]=await Promise.all([
+  db.from("dcds_community_post_replies")
+   .select("id,post_id,author_id,body,status,created_at")
+   .in("post_id",ids).order("created_at",{ascending:true}),
+  db.from("dcds_community_post_reactions")
+   .select("post_id,user_id,reaction_type,created_at").in("post_id",ids),
+  db.from("dcds_community_post_metrics")
+   .select("post_id,view_count").in("post_id",ids)
  ]);
- if(replyRes.error||reactionRes.error){showNotice(root,"Post conversations could not be loaded. Please refresh the Lounge.");return;}
+ if(replyRes.error||reactionRes.error){
+  showNotice(root,"Post conversations could not be loaded. Please refresh the Lounge.");
+  return;
+ }
+ if(metricsRes.error)console.warn("DCDS post view totals are temporarily unavailable:",metricsRes.error.message);
  const profileIds=[...new Set([...r.data.map(x=>x.author_id),...(replyRes.data||[]).map(x=>x.author_id)])];
- const profileRes=profileIds.length?await db.from("dcds_community_profiles").select("user_id,display_name").in("user_id",profileIds):{data:[],error:null};
+ const profileRes=profileIds.length
+  ?await db.from("dcds_community_profiles").select("user_id,display_name").in("user_id",profileIds)
+  :{data:[],error:null};
  const staffIds=await getOfficialStaffIds(profileIds);
- const repliesBy=new Map(),reactionsBy=new Map(),names=new Map((profileRes.data||[]).map(x=>[x.user_id,x.display_name]));
- (replyRes.data||[]).forEach(x=>{const a=repliesBy.get(x.post_id)||[];a.push(x);repliesBy.set(x.post_id,a);});
- (reactionRes.data||[]).forEach(x=>{const a=reactionsBy.get(x.post_id)||[];a.push(x);reactionsBy.set(x.post_id,a);});
+ const repliesBy=new Map(),reactionsBy=new Map();
+ const names=new Map((profileRes.data||[]).map(x=>[x.user_id,x.display_name]));
+ const viewCounts=new Map((metricsRes.data||[]).map(x=>[x.post_id,Number(x.view_count)||0]));
+ (replyRes.data||[]).forEach(x=>{
+  const rows=repliesBy.get(x.post_id)||[];rows.push(x);repliesBy.set(x.post_id,rows);
+ });
+ (reactionRes.data||[]).forEach(x=>{
+  const rows=reactionsBy.get(x.post_id)||[];rows.push(x);reactionsBy.set(x.post_id,rows);
+ });
  const postTypes={question:"Learning question",project:"Project showcase",achievement:"Achievement"};
  for(const p of r.data){
-  const card=document.createElement("article");card.className="post-row";
+  const card=document.createElement("article");
+  card.className="post-row";
+  card.dataset.postId=p.id;
   const meta=document.createElement("div");meta.className="meta";
-  const type=document.createElement("span");type.className="pill";type.textContent=postTypes[p.post_type]||"Community post";
-  const status=document.createElement("span");status.className="pill "+(p.status==="approved"?"good":"warn");status.textContent=p.status.replaceAll("_"," ");
-  const author=document.createElement("span");author.textContent=p.author_id===user.id?"You":(names.get(p.author_id)||"DCDS learner");
-  const room=rooms.find(x=>x.id===p.room_id);meta.append(type,status,author);if(staffIds.has(p.author_id))appendOfficialBadge(meta);if(room?.room_type==="course_qna"){const channel=document.createElement("span");channel.className="pill";channel.textContent=room.title;meta.append(channel);}card.append(meta);
-  addText(card,"h3",p.title);if(p.body)addText(card,"p",p.body);
-  if(p.attachment_path){const b=document.createElement("button");b.className="btn secondary";b.textContent="View project image";b.addEventListener("click",async()=>{b.disabled=true;try{const url=await dcdsPrivateMediaUrl(p.attachment_path,"dcds-community-posts");window.open(url,"_blank","noopener,noreferrer");}catch(error){alert("Preview unavailable: "+error.message);}finally{b.disabled=false;}});card.appendChild(b);}
+  const type=document.createElement("span");type.className="pill";
+  type.textContent=postTypes[p.post_type]||"Community post";
+  const status=document.createElement("span");
+  status.className="pill "+(p.status==="approved"?"good":"warn");
+  status.textContent=p.status.replaceAll("_"," ");
+  const author=document.createElement("span");
+  author.textContent=p.author_id===user.id?"You":(names.get(p.author_id)||"DCDS learner");
+  const room=rooms.find(x=>x.id===p.room_id);
+  meta.append(type,status,author);
+  if(staffIds.has(p.author_id))appendOfficialBadge(meta);
+  if(room?.room_type==="course_qna"){
+   const channel=document.createElement("span");channel.className="pill";channel.textContent=room.title;meta.append(channel);
+  }
+  card.append(meta);
+  addText(card,"h3",p.title);
+  if(p.body)addText(card,"p",p.body);
+  if(p.attachment_path){
+   const b=document.createElement("button");b.className="btn secondary";b.textContent="View project image";
+   b.addEventListener("click",async()=>{
+    b.disabled=true;
+    try{const url=await dcdsPrivateMediaUrl(p.attachment_path,"dcds-community-posts");window.open(url,"_blank","noopener,noreferrer");}
+    catch(error){alert("Preview unavailable: "+error.message);}
+    finally{b.disabled=false;}
+   });
+   card.appendChild(b);
+  }
   if(p.status==="approved"){
-   const rx=reactionsBy.get(p.id)||[];const reactionRow=document.createElement("div");reactionRow.className="actions";
-   for(const [kind,label] of [["helpful","Helpful"],["celebrate","Celebrate"],["support","Support"]]){
-    const mine=rx.some(x=>x.user_id===user.id&&x.reaction_type===kind);
-    const count=rx.filter(x=>x.reaction_type===kind).length;
-    const b=document.createElement("button");b.type="button";b.className="btn "+(mine?"good":"secondary");b.textContent=label+" · "+count;
-    b.addEventListener("click",async()=>{b.disabled=true;const q=mine?db.from("dcds_community_post_reactions").delete().eq("post_id",p.id).eq("user_id",user.id).eq("reaction_type",kind):db.from("dcds_community_post_reactions").insert({post_id:p.id,user_id:user.id,reaction_type:kind});if(q.error){alert("Reaction could not be saved: "+q.error.message);b.disabled=false;return;}await loadPosts();});
-    reactionRow.appendChild(b);
+   const viewStats=document.createElement("div");viewStats.className="dcds-post-engagement";
+   const viewCount=addText(viewStats,"span","","dcds-post-view-count");
+   viewCount.dataset.dcdsPostView=p.id;
+   setDcdsPostViewCount(viewCount,viewCounts.get(p.id)||0);
+   card.append(viewStats);
+
+   const rx=reactionsBy.get(p.id)||[];
+   const myRows=rx.filter(x=>x.user_id===user.id)
+    .sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||"")));
+   const myReaction=DCDS_LEGACY_REACTION_EMOJI[myRows[0]?.reaction_type]||myRows[0]?.reaction_type||null;
+   const reactionCounts=new Map();
+   rx.forEach(item=>{
+    const emoji=DCDS_LEGACY_REACTION_EMOJI[item.reaction_type]||item.reaction_type;
+    if(DCDS_POST_EMOJI_BANK.some(option=>option.emoji===emoji)){
+     reactionCounts.set(emoji,(reactionCounts.get(emoji)||0)+1);
+    }
+   });
+   const reactionArea=document.createElement("div");reactionArea.className="dcds-post-reaction-area";
+   const reactionSummary=document.createElement("div");reactionSummary.className="dcds-post-reaction-summary";
+   Array.from(reactionCounts.entries()).sort((a,b)=>b[1]-a[1]).forEach(([emoji,count])=>{
+    const chip=document.createElement("button");chip.type="button";
+    chip.className="dcds-reaction-chip"+(myReaction===emoji?" mine":"");
+    chip.textContent=emoji+" "+DCDS_COMPACT_NUMBER.format(count);
+    chip.title=count+" reaction"+(count===1?"":"s")+" · choose this reaction";
+    chip.addEventListener("click",async()=>{await saveDcdsPostReaction(p.id,emoji,chip);});
+    reactionSummary.append(chip);
+   });
+   if(reactionSummary.childElementCount)reactionArea.append(reactionSummary);
+
+   const reactionControls=document.createElement("div");reactionControls.className="dcds-post-reaction-controls";
+   const emojiBank=document.createElement("div");emojiBank.className="dcds-emoji-bank";
+   emojiBank.hidden=true;emojiBank.setAttribute("role","group");emojiBank.setAttribute("aria-label","Choose a reaction");
+   const launch=document.createElement("button");launch.type="button";
+   launch.className="dcds-reaction-launch";
+   launch.textContent=myReaction?myReaction+" Change reaction":"💕 React";
+   launch.setAttribute("aria-expanded","false");
+   launch.addEventListener("click",()=>{
+    const opening=emojiBank.hidden;
+    emojiBank.hidden=!opening;
+    launch.setAttribute("aria-expanded",String(opening));
+   });
+   const reactionMessage=addText(reactionControls,"span","","dcds-reaction-status");
+   DCDS_POST_EMOJI_BANK.forEach(option=>{
+    const choice=document.createElement("button");choice.type="button";
+    choice.className="dcds-emoji-choice"+(myReaction===option.emoji?" selected":"");
+    choice.textContent=option.emoji;choice.title=option.label;
+    choice.setAttribute("aria-label",option.label+" reaction");
+    choice.addEventListener("click",async()=>{await saveDcdsPostReaction(p.id,option.emoji,choice);});
+    emojiBank.append(choice);
+   });
+   reactionControls.append(launch,emojiBank);
+   reactionArea.append(reactionControls,reactionMessage);
+   card.append(reactionArea);
+
+   async function saveDcdsPostReaction(postId,emoji,button){
+    button.disabled=true;launch.disabled=true;
+    reactionMessage.textContent="Saving reaction…";
+    const result=await db.rpc("dcds_set_community_post_reaction",{
+     p_post_id:postId,p_reaction:emoji
+    });
+    if(result.error){
+     reactionMessage.textContent="Reaction could not be saved: "+result.error.message;
+     button.disabled=false;launch.disabled=false;
+     return;
+    }
+    await loadPosts();
    }
-   card.appendChild(reactionRow);
-   const replyTitle=addText(card,"h4","Comments and answers");
+   observeDcdsPostView(card,p,viewCount);
+
+   addText(card,"h4","Comments and answers");
    const children=repliesBy.get(p.id)||[];
    children.forEach(x=>{
     const row=document.createElement("div");row.className="credential-row";
-    const who=addText(row,"strong",x.author_id===user.id?"You":(names.get(x.author_id)||"DCDS learner"));
+    addText(row,"strong",x.author_id===user.id?"You":(names.get(x.author_id)||"DCDS learner"));
     if(staffIds.has(x.author_id))appendOfficialBadge(row);
     addText(row,"span",x.status==="visible"?"Published":"Awaiting review","pill "+(x.status==="visible"?"good":"warn"));
     addText(row,"p",x.body);
     if(x.status==="visible"&&x.author_id!==user.id){
-      const report=document.createElement("button");report.className="btn secondary";report.textContent="Report comment";
-      report.addEventListener("click",()=>reportContent({type:"reply",id:x.id,user:x.author_id,roomId:p.room_id}));
-      row.appendChild(report);
+     const report=document.createElement("button");report.className="btn secondary";report.textContent="Report comment";
+     report.addEventListener("click",()=>reportContent({type:"reply",id:x.id,user:x.author_id,roomId:p.room_id}));
+     row.appendChild(report);
     }
     card.appendChild(row);
    });
    const form=document.createElement("form");form.className="form";
-   const input=document.createElement("textarea");input.required=true;input.maxLength=1200;input.placeholder="Write a helpful answer or respectful comment…";
+   const input=document.createElement("textarea");input.required=true;input.maxLength=1200;
+   input.placeholder="Write a helpful answer or respectful comment…";
    const send=document.createElement("button");send.type="submit";send.className="btn secondary";send.textContent="Add comment";
    const statusLine=addText(form,"div","","status-line");
    form.append(input,send);
-   form.addEventListener("submit",async ev=>{ev.preventDefault();const body=input.value.trim();if(!body)return;if(/https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com/i.test(body)){statusLine.textContent="External links are not allowed in comments.";return;}send.disabled=true;const q=await db.from("dcds_community_post_replies").insert({post_id:p.id,author_id:user.id,body});send.disabled=false;if(q.error){statusLine.textContent="Comment could not be added: "+q.error.message;return;}input.value="";statusLine.textContent=access.cohort==="teen_13_17"?"Submitted for moderator review.":"Comment added.";await loadPosts();});
+   form.addEventListener("submit",async ev=>{
+    ev.preventDefault();const body=input.value.trim();if(!body)return;
+    if(/https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com/i.test(body)){
+     statusLine.textContent="External links are not allowed in comments.";return;
+    }
+    send.disabled=true;
+    const q=await db.from("dcds_community_post_replies").insert({post_id:p.id,author_id:user.id,body});
+    send.disabled=false;
+    if(q.error){statusLine.textContent="Comment could not be added: "+q.error.message;return;}
+    input.value="";statusLine.textContent=access.cohort==="teen_13_17"?"Submitted for moderator review.":"Comment added.";
+    await loadPosts();
+   });
    card.appendChild(form);
-   if(p.author_id!==user.id){const reportPost=document.createElement("button");reportPost.className="btn secondary";reportPost.textContent="Report post";reportPost.addEventListener("click",()=>reportContent({type:"post",id:p.id,user:p.author_id,roomId:p.room_id}));card.appendChild(reportPost);}
+   if(p.author_id!==user.id){
+    const reportPost=document.createElement("button");reportPost.className="btn secondary";reportPost.textContent="Report post";
+    reportPost.addEventListener("click",()=>reportContent({type:"post",id:p.id,user:p.author_id,roomId:p.room_id}));
+    card.appendChild(reportPost);
+   }
   }else if(p.author_id===user.id){
    addText(card,"p","Your post is waiting for DCDS moderation before it appears to your cohort.","small");
   }
   root.append(card);
  }
 }
+
 $("postType").addEventListener("change",()=>{
  const type=$("postType").value;$("postImageLabel").hidden=type!=="project";
  $("courseQuestionField").hidden=type!=="question";
