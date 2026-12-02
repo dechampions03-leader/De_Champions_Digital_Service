@@ -260,7 +260,135 @@
   window.addEventListener('pagehide', savePosition);
   window.addEventListener('beforeunload', savePosition);
 
+
+  // Invisible clear-space tracker: checks the current app page and moves the
+  // shared speaker away from visible text, controls and fixed navigation.
+  function installCollisionAwarePlacement() {
+    var frame = document.getElementById('dcdsAppFrame');
+    var observedDoc = null, observer = null, queued = false, last = null;
+    var safe = window.getComputedStyle(document.documentElement);
+    var selector = 'button,a[href],input,select,textarea,nav,[role="button"],[role="tab"],[role="menuitem"],[aria-label],[id*="fixed"][id*="nav"],[class*="fixed"][class*="nav"],[class*="dock"],h1,h2,h3,h4,p,label,li,summary,span,img,video,canvas';
+
+    function inset(name) {
+      var value = parseFloat(safe.getPropertyValue(name));
+      return Number.isFinite(value) ? value : 0;
+    }
+    function pageContext() {
+      try {
+        if (frame && frame.contentDocument && frame.contentWindow &&
+            frame.contentWindow.location.origin === location.origin) {
+          return {doc:frame.contentDocument,win:frame.contentWindow,rect:frame.getBoundingClientRect()};
+        }
+      } catch (_) {}
+      return {doc:document,win:window,rect:{left:0,top:0,width:innerWidth,height:innerHeight}};
+    }
+    function obstaclesFor(page,width,height) {
+      var result=[],doc=page.doc,win=page.win;
+      var sx=page.rect.width/Math.max(1,win.innerWidth||doc.documentElement.clientWidth);
+      var sy=page.rect.height/Math.max(1,win.innerHeight||doc.documentElement.clientHeight);
+      var nodes;
+      try { nodes=doc.querySelectorAll(selector); } catch (_) { return result; }
+      Array.prototype.forEach.call(nodes,function(el) {
+        if (!el || el===button || el.id==='dcds-signature-sound-audio') return;
+        if (el.closest && el.closest('[hidden],[aria-hidden="true"]')) return;
+        var tag=String(el.tagName||'').toLowerCase();
+        var interactive=/^(button|a|input|select|textarea)$/.test(tag) ||
+          el.matches('[role="button"],[role="tab"],[role="menuitem"]');
+        var media=/^(img|video|canvas)$/.test(tag),style,rect;
+        try {
+          style=win.getComputedStyle(el);
+          if(style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return;
+          rect=el.getBoundingClientRect();
+        } catch (_) { return; }
+        if(!rect||rect.width<1||rect.height<1)return;
+        var fixed=style.position==='fixed'||style.position==='sticky';
+        var text=(el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim();
+        if(!interactive&&!media&&!fixed&&text.length<2)return;
+        var l=(page.rect.left||0)+rect.left*sx,t=(page.rect.top||0)+rect.top*sy;
+        var r=l+rect.width*sx,b=t+rect.height*sy;
+        if(r<=0||b<=0||l>=width||t>=height)return;
+        var pad=fixed?9:(interactive?7:5);
+        result.push({
+          l:Math.max(0,l-pad),t:Math.max(0,t-pad),
+          r:Math.min(width,r+pad),b:Math.min(height,b+pad),
+          weight:fixed?12:(interactive?7:(media?3:3.5))
+        });
+      });
+      return result;
+    }
+    function positions(min,max,preferred,step) {
+      var values=[];
+      for(var v=min;v<=max;v+=step)values.push(v);
+      values.push(min,max,preferred,(min+max)/2);
+      values.sort(function(a,b){return a-b;});
+      return values.filter(function(v,i,a){return Number.isFinite(v)&&(i===0||Math.abs(v-a[i-1])>2);});
+    }
+    function scan() {
+      queued=false;
+      if(!button||!button.isConnected)return;
+      var page=pageContext(),w=document.documentElement.clientWidth||innerWidth;
+      var h=document.documentElement.clientHeight||innerHeight;
+      var bw=button.offsetWidth||42,bh=button.offsetHeight||42;
+      var minX=Math.max(12,inset('--dcds-speaker-safe-left')+8);
+      var maxX=Math.max(minX,w-bw-Math.max(12,inset('--dcds-speaker-safe-right')+8));
+      var minY=Math.max(14,inset('--dcds-speaker-safe-top')+8);
+      var maxY=Math.max(minY,h-bh-Math.max(14,inset('--dcds-speaker-safe-bottom')+8));
+      var preferredX=maxX;
+      var raised=document.documentElement.classList.contains('dcds-fixed-dock-active');
+      var preferredY=raised?Math.max(minY,maxY-156):maxY;
+      var xs=positions(minX,maxX,preferredX,20),ys=positions(minY,maxY,preferredY,20);
+      var obstacles=obstaclesFor(page,w,h),best=null;
+      ys.forEach(function(y){xs.forEach(function(x){
+        var score=Math.hypot(x-preferredX,y-preferredY)*0.06;
+        for(var i=0;i<obstacles.length;i++){
+          var o=obstacles[i],ow=Math.max(0,Math.min(x+bw,o.r)-Math.max(x,o.l));
+          if(ow)score+=ow*Math.max(0,Math.min(y+bh,o.b)-Math.max(y,o.t))*o.weight;
+        }
+        if(!best||score<best.score)best={x:x,y:y,score:score};
+      });});
+      if(best&&(!last||Math.abs(last.x-best.x)>3||Math.abs(last.y-best.y)>3)){
+        button.style.left=Math.round(best.x)+'px';
+        button.style.top=Math.round(best.y)+'px';
+        button.style.right='auto';button.style.bottom='auto';
+        button.dataset.dcdsAutoPosition='clear-space';
+        last={x:best.x,y:best.y};
+      }
+    }
+    function schedule() {
+      if(queued)return;
+      queued=true;
+      if(window.requestAnimationFrame)window.requestAnimationFrame(scan);
+      else window.setTimeout(scan,60);
+    }
+    function observePage() {
+      var page=pageContext();
+      if(page.doc===observedDoc){schedule();return;}
+      if(observer){observer.disconnect();observer=null;}
+      if(observedDoc)observedDoc.removeEventListener('scroll',schedule,true);
+      observedDoc=page.doc;
+      try {
+        observedDoc.addEventListener('scroll',schedule,true);
+        if(window.MutationObserver&&observedDoc.documentElement){
+          observer=new MutationObserver(schedule);
+          observer.observe(observedDoc.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
+        }
+      } catch (_) {}
+      schedule();
+    }
+    window.addEventListener('resize',schedule,{passive:true});
+    window.addEventListener('orientationchange',schedule,{passive:true});
+    document.addEventListener('scroll',schedule,true);
+    if(window.visualViewport){
+      window.visualViewport.addEventListener('resize',schedule,{passive:true});
+      window.visualViewport.addEventListener('scroll',schedule,{passive:true});
+    }
+    if(frame)frame.addEventListener('load',observePage);
+    observePage();
+    window.setTimeout(observePage,250);
+  }
+
   document.body.appendChild(button);
+  installCollisionAwarePlacement();
   document.body.appendChild(audio);
   updateControl();
 
