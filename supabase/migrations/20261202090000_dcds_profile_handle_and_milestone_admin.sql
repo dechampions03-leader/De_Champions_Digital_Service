@@ -3,6 +3,12 @@
 -- Existing profiles created before usernames were required must have a stable
 -- routeable handle. Reserve the CEO's previously selected handle, then assign
 -- deterministic non-identifying handles to any other legacy NULL rows.
+-- This one-time admin migration updates metadata only. Temporarily pause the
+-- row-level profile mutation guard so the SQL migration does not impersonate a
+-- student/admin session. The trigger is re-enabled immediately after backfill.
+alter table public.dcds_community_profiles
+  disable trigger dcds_community_profile_visibility_guard;
+
 update public.dcds_community_profiles
 set username='jeremiahdcds',
     updated_at=now()
@@ -17,6 +23,10 @@ update public.dcds_community_profiles p
 set username='member_'||substr(replace(p.user_id::text,'-',''),1,12),
     updated_at=now()
 where p.username is null;
+
+
+alter table public.dcds_community_profiles
+  enable trigger dcds_community_profile_visibility_guard;
 
 create unique index if not exists dcds_community_profiles_username_ci_uidx
   on public.dcds_community_profiles (lower(username));
