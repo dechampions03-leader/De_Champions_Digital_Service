@@ -167,7 +167,12 @@
     const legacy=await client.storage.from("dcds-community-avatars").remove([path]);
     if(legacy.error)console.warn("Legacy identity image cleanup:",legacy.error);
   }
-  async function identityImageUrl(path){
+async function dcdsIdentityImageSha256(blob){
+   if(!window.crypto||!window.crypto.subtle)throw new Error("Secure image verification is unavailable; the original Supabase image will be kept.");
+   const digest=await window.crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
+   return Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("");
+  }
+    async function identityImageUrl(path){
     if(!path)return null;
     const session=await client.auth.getSession(),token=session.data?.session?.access_token;
     if(token){
@@ -188,7 +193,8 @@
         response=await fetch(mediaUrl,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
         if(!response.ok)throw new Error("Cloudflare saved the profile image but its read-back check failed.");
         const verified=await response.blob();
-        if(verified.size!==blob.size)throw new Error("The Cloudflare profile image size did not match the original.");
+        if(verified.size!==blob.size||await dcdsIdentityImageSha256(verified)!==await dcdsIdentityImageSha256(blob))
+          throw new Error("The Cloudflare profile image did not match the original. The Supabase original has been kept.");
         const removed=await client.storage.from("dcds-community-avatars").remove([path]);
         if(removed.error)console.warn("Cloudflare copy verified; old Supabase copy still needs cleanup:",removed.error.message);
         return URL.createObjectURL(verified);
