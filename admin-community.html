@@ -389,10 +389,20 @@ async function loadProfiles(){
    }
    card.append(make("h3",p.display_name),make("p",p.headline||"No professional headline"),make("p",p.bio||"No biography"),make("p","Skills: "+(p.skill_tags||[]).join(", "),"small"),make("p","Interests: "+(p.interest_tags||[]).join(", "),"small"));
    if(p.visibility==="pending_review"){
-    addActions(card,[
-     actionButton("Approve public (age-restricted) profile","good",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"public",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();}),
-     actionButton("Keep private","danger",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();})
-    ]);
+    const age=await db.from("dcds_community_age_requests").select("age_band,status,guardian_consent_status").eq("user_id",p.user_id).maybeSingle();
+    if(age.error)throw age.error;
+    const ageReady=!!age.data&&age.data.status==="verified"&&(
+     (age.data.age_band==="18_plus"&&age.data.guardian_consent_status==="not_required")||
+     (age.data.age_band==="13_17"&&age.data.guardian_consent_status==="verified")
+    );
+    card.append(make("p",age.data
+     ?"Age review: "+age.data.age_band.replaceAll("_"," ")+" · "+age.data.status.replaceAll("_"," ")+" · Guardian: "+age.data.guardian_consent_status.replaceAll("_"," ")
+     :"Age review: no request on file","small"));
+    const actions=[];
+    if(ageReady)actions.push(actionButton("Approve public (age-restricted) profile","good",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"public",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();}));
+    actions.push(actionButton("Keep private","danger",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();}));
+    if(!ageReady)card.append(make("p","Public approval is locked until DCDS verifies the age request and, for teen accounts, guardian consent.","small"));
+    addActions(card,actions);
    }else if(p.visibility==="cohort"||p.visibility==="public"){
     addActions(card,[
      actionButton("Revoke public visibility","danger",async()=>{if(!confirm("Make this profile private for all other DCDS members?"))return;const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();})
