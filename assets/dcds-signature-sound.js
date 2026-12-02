@@ -264,7 +264,7 @@
 
   // Invisible clear-space tracker. The speaker stays anchored in one fixed
   // viewport position; after scrolling stops, it fades out only when visible
-  // text or a control sits beneath it, and fades back in when space is clear.
+  // actual text glyphs, media, or controls sit beneath it, and fades back in when clear.
   function installCollisionAwareVisibility() {
     var frame = document.getElementById('dcdsAppFrame');
     var observedDoc = null;
@@ -305,14 +305,13 @@
       var doc=page.doc,win=page.win;
       var scaleX=page.rect.width/Math.max(1,win.innerWidth||doc.documentElement.clientWidth);
       var scaleY=page.rect.height/Math.max(1,win.innerHeight||doc.documentElement.clientHeight);
-      var left=Math.max(0,(speakerRect.left-page.rect.left)/scaleX);
-      var right=Math.min(win.innerWidth,(speakerRect.right-page.rect.left)/scaleX);
-      var top=Math.max(0,(speakerRect.top-page.rect.top)/scaleY);
-      var bottom=Math.min(win.innerHeight,(speakerRect.bottom-page.rect.top)/scaleY);
-      if(right<=left||bottom<=top)return false;
+      var speakerArea=Math.max(1,(speakerRect.right-speakerRect.left)*(speakerRect.bottom-speakerRect.top));
+      var minimumControlArea=Math.max(36,speakerArea*0.06);
+      var minimumMediaArea=Math.max(64,speakerArea*0.08);
+      var minimumTextArea=Math.max(42,speakerArea*0.05);
 
       function isVisuallyPresent(element) {
-        if(!element||!element.isConnected||element.closest('[hidden]'))return false;
+        if(!element||!element.isConnected||element.closest('[hidden],[aria-hidden="true"]'))return false;
         for(var current=element;current&&current.nodeType===1;current=current.parentElement){
           try{
             var style=win.getComputedStyle(current);
@@ -322,64 +321,71 @@
         return true;
       }
 
-      function textAtPoint(x,y) {
+      function mapElementRect(element) {
+        if(!isVisuallyPresent(element))return null;
         try{
-          var range=typeof doc.caretRangeFromPoint==='function'
-            ? doc.caretRangeFromPoint(x,y)
-            : null;
-          if(range&&range.startContainer&&range.startContainer.nodeType===3){
-            var value=range.startContainer.nodeValue||'';
-            var offset=range.startOffset||0;
-            var char=value.charAt(offset)||value.charAt(offset-1);
-            return !!(char&&char.trim()&&isVisuallyPresent(range.startContainer.parentElement));
-          }
-        }catch(_){}
-        try{
-          if(typeof doc.caretPositionFromPoint==='function'){
-            var position=doc.caretPositionFromPoint(x,y);
-            if(position&&position.offsetNode&&position.offsetNode.nodeType===3){
-              var text=position.offsetNode.nodeValue||'';
-              var index=position.offset||0;
-              var glyph=text.charAt(index)||text.charAt(index-1);
-              return !!(glyph&&glyph.trim()&&isVisuallyPresent(position.offsetNode.parentElement));
-            }
-          }
-        }catch(_){}
-        return false;
+          var rect=element.getBoundingClientRect();
+          if(!rect||rect.width<1||rect.height<1)return null;
+          return mappedRect(rect,page,scaleX,scaleY);
+        }catch(_){return null;}
       }
 
-      // Sample the actual pixels underneath the speaker, not the bounding boxes
-      // of large containers. Only native controls, media, or real text glyphs
-      // count as a collision. SVG/canvas grid lines and decorative rules do not.
-      var fractions=[0.16,0.33,0.5,0.67,0.84];
-      for(var row=0;row<fractions.length;row++){
-        for(var col=0;col<fractions.length;col++){
-          var x=left+(right-left)*fractions[col];
-          var y=top+(bottom-top)*fractions[row];
-          var stack=[];
-          try{
-            stack=typeof doc.elementsFromPoint==='function'?doc.elementsFromPoint(x,y):[];
-          }catch(_){}
+      function hasMeaningfulOverlap(rect,minWidth,minHeight,minArea) {
+        if(!rect)return false;
+        var width=Math.max(0,Math.min(rect.right,speakerRect.right)-Math.max(rect.left,speakerRect.left));
+        var height=Math.max(0,Math.min(rect.bottom,speakerRect.bottom)-Math.max(rect.top,speakerRect.top));
+        return width>=minWidth&&height>=minHeight&&width*height>=minArea;
+      }
 
-          for(var i=0;i<stack.length;i++){
-            var element=stack[i];
-            if(!element||element.nodeType!==1||element===button||
-              element.closest('#dcds-signature-sound-control'))continue;
-            if(!isVisuallyPresent(element))continue;
+      // First inspect actual interactive elements. A full nav/footer wrapper
+      // is not itself a collision: only its real buttons/links are.
+      var controls;
+      try{controls=doc.querySelectorAll(selector);}
+      catch(_){controls=[];}
+      for(var i=0;i<controls.length;i++){
+        var control=controls[i];
+        if(!control||control===button||control.closest('#dcds-signature-sound-control'))continue;
+        if(hasMeaningfulOverlap(mapElementRect(control),6,6,minimumControlArea))return true;
+      }
 
-            // Do not count an entire nav wrapper; only its real interactive
-            // descendants are meaningful obstacles for the floating speaker.
-            var control=null,media=null;
-            try{
-              control=element.closest(selector);
-              media=element.closest('img,video,iframe,object,embed');
-            }catch(_){}
-            if(control&&control!==button&&isVisuallyPresent(control))return true;
-            if(media&&isVisuallyPresent(media))return true;
+      // Images and videos are content; backgrounds, grid lines and layout
+      // borders are not. Count only a meaningful part of an actual media box.
+      var media;
+      try{media=doc.querySelectorAll('img,video,object,embed,[role="img"]');}
+      catch(_){media=[];}
+      for(var m=0;m<media.length;m++){
+        var mediaElement=media[m];
+        if(!mediaElement||mediaElement.closest('#dcds-signature-sound-control'))continue;
+        if(hasMeaningfulOverlap(mapElementRect(mediaElement),8,8,minimumMediaArea))return true;
+      }
+
+      // Read the real rendered text-line rectangles. Do not use
+      // caretRangeFromPoint: it returns the nearest caret even over blank
+      // space, which falsely treated empty areas as if they contained text.
+      var root=doc.body||doc.documentElement;
+      if(!root||!doc.createTreeWalker||!doc.createRange)return false;
+      var walker=doc.createTreeWalker(root,win.NodeFilter.SHOW_TEXT);
+      var range=doc.createRange();
+      var node;
+      while((node=walker.nextNode())){
+        if(!node.nodeValue||!node.nodeValue.trim())continue;
+        var parent=node.parentElement;
+        if(!parent||parent.closest(
+          '[hidden],[aria-hidden="true"],svg,canvas,hr,[role="separator"],'+
+          '[data-gridline],[data-grid-line],.gridline,.grid-line,.chart-grid,'+
+          '.chart-gridline,.chart-grid-line,.dcds-signature-sound-sr-only,'+
+          '#dcds-signature-sound-control'
+        ))continue;
+        if(!isVisuallyPresent(parent))continue;
+        try{
+          range.selectNodeContents(node);
+          var lineRects=range.getClientRects();
+          for(var line=0;line<lineRects.length;line++){
+            var lineRect=lineRects[line];
+            if(!lineRect||lineRect.width<1||lineRect.height<1)continue;
+            if(hasMeaningfulOverlap(mappedRect(lineRect,page,scaleX,scaleY),5,7,minimumTextArea))return true;
           }
-
-          if(textAtPoint(x,y))return true;
-        }
+        }catch(_){}
       }
       return false;
     }
