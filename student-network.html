@@ -103,8 +103,19 @@ async function hydrateAvatar(image,path){
   let url=avatarUrls.get(path);
   if(!url){
    const response=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+accessToken},cache:"no-store"});
-   if(!response.ok)throw new Error("Private profile photo could not be read ("+response.status+").");
-   url=URL.createObjectURL(await response.blob());
+   if(response.ok){
+    url=URL.createObjectURL(await response.blob());
+   }else if(response.status===404){
+    // Compatibility for avatars that have not yet been moved from the legacy
+    // Supabase private bucket into the authenticated Cloudflare R2 Worker.
+    const legacy=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+    if(legacy.error)throw legacy.error;
+    const legacyResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
+    if(!legacyResponse.ok)throw new Error("The legacy private profile photo could not be read.");
+    url=URL.createObjectURL(await legacyResponse.blob());
+   }else{
+    throw new Error("Private profile photo could not be read ("+response.status+").");
+   }
    avatarUrls.set(path,url);
   }
   if(image.isConnected)image.src=url;
