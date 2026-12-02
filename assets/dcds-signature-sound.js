@@ -273,7 +273,7 @@
     var scanTimer = null;
     var lastHidden = null;
     var selector = 'button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="menuitem"]';
-    var mediaSelector = 'img,video,iframe,object,embed,[role="img"]';
+    var mediaSelector = 'img,video,iframe,object,embed';
 
     function pageContext() {
       try {
@@ -305,14 +305,14 @@
       var doc=page.doc,win=page.win;
       var scaleX=page.rect.width/Math.max(1,win.innerWidth||doc.documentElement.clientWidth);
       var scaleY=page.rect.height/Math.max(1,win.innerHeight||doc.documentElement.clientHeight);
-      var speakerArea=Math.max(1,(speakerRect.right-speakerRect.left)*(speakerRect.bottom-speakerRect.top));
-      var minimumControlArea=Math.max(36,speakerArea*0.08);
-      var minimumMediaArea=Math.max(48,speakerArea*0.08);
-      var minimumTextArea=Math.max(72,speakerArea*0.12);
+      var left=Math.max(0,(speakerRect.left-page.rect.left)/scaleX);
+      var right=Math.min(win.innerWidth,(speakerRect.right-page.rect.left)/scaleX);
+      var top=Math.max(0,(speakerRect.top-page.rect.top)/scaleY);
+      var bottom=Math.min(win.innerHeight,(speakerRect.bottom-page.rect.top)/scaleY);
+      if(right<=left||bottom<=top)return false;
 
       function isVisuallyPresent(element) {
-        if(!element || !element.isConnected || element.closest('[hidden]'))return false;
-        // Check ancestors too: opacity/visibility on a parent hides the child visually.
+        if(!element||!element.isConnected||element.closest('[hidden]'))return false;
         for(var current=element;current&&current.nodeType===1;current=current.parentElement){
           try{
             var style=win.getComputedStyle(current);
@@ -322,68 +322,64 @@
         return true;
       }
 
-      function elementRect(element) {
-        if(!isVisuallyPresent(element))return null;
+      function textAtPoint(x,y) {
         try{
-          var rect=element.getBoundingClientRect();
-          if(!rect||rect.width<1||rect.height<1)return null;
-          return mappedRect(rect,page,scaleX,scaleY);
-        }catch(_){return null;}
-      }
-
-      // Only inspect actual interactive controls, not the entire nav/container.
-      // This prevents a full-width navigation wrapper or CSS grid track from
-      // hiding the speaker when no button is actually underneath it.
-      var controls;
-      try { controls=doc.querySelectorAll(selector); }
-      catch (_) { controls=[]; }
-
-      for(var i=0;i<controls.length;i++){
-        var control=controls[i];
-        if(!control || control===button || control.closest('#dcds-signature-sound-control'))continue;
-        var controlRect=elementRect(control);
-        if(controlRect&&overlapsSpeaker(controlRect,speakerRect,minimumControlArea))return true;
-      }
-
-      // Media is a real collision target too. Grid lines, chart rules, SVG
-      // strokes and canvas drawing are deliberately not classified as media.
-      var media;
-      try { media=doc.querySelectorAll(mediaSelector); }
-      catch (_) { media=[]; }
-
-      for(var m=0;m<media.length;m++){
-        var mediaElement=media[m];
-        if(!mediaElement || mediaElement===button || mediaElement.closest('#dcds-signature-sound-control'))continue;
-        var mediaRect=elementRect(mediaElement);
-        if(mediaRect&&overlapsSpeaker(mediaRect,speakerRect,minimumMediaArea))return true;
-      }
-
-      // Detect only actual rendered text fragments. Decorative grid lines,
-      // chart/SVG paths, separators and canvas-rendered grids are not text.
-      var root=doc.body||doc.documentElement;
-      if(!root||!doc.createTreeWalker)return false;
-      var walker=doc.createTreeWalker(root,win.NodeFilter.SHOW_TEXT);
-      var range=doc.createRange();
-      var node;
-      while((node=walker.nextNode())){
-        if(!node.nodeValue||!node.nodeValue.trim())continue;
-        var parent=node.parentElement;
-        if(!parent || parent.closest(
-          '[hidden],svg,canvas,hr,[role="separator"],[data-gridline],[data-grid-line],'+
-          '.gridline,.grid-line,.chart-grid,.chart-gridline,.chart-grid-line,'+
-          '.dcds-signature-sound-sr-only,#dcds-signature-sound-control'
-        ))continue;
-        if(!isVisuallyPresent(parent))continue;
-
-        try{
-          range.selectNodeContents(node);
-          var lineRects=range.getClientRects();
-          for(var line=0;line<lineRects.length;line++){
-            var lineRect=lineRects[line];
-            if(lineRect.width<1||lineRect.height<4)continue;
-            if(overlapsSpeaker(mappedRect(lineRect,page,scaleX,scaleY),speakerRect,minimumTextArea))return true;
+          var range=typeof doc.caretRangeFromPoint==='function'
+            ? doc.caretRangeFromPoint(x,y)
+            : null;
+          if(range&&range.startContainer&&range.startContainer.nodeType===3){
+            var value=range.startContainer.nodeValue||'';
+            var offset=range.startOffset||0;
+            var char=value.charAt(offset)||value.charAt(offset-1);
+            return !!(char&&char.trim()&&isVisuallyPresent(range.startContainer.parentElement));
           }
         }catch(_){}
+        try{
+          if(typeof doc.caretPositionFromPoint==='function'){
+            var position=doc.caretPositionFromPoint(x,y);
+            if(position&&position.offsetNode&&position.offsetNode.nodeType===3){
+              var text=position.offsetNode.nodeValue||'';
+              var index=position.offset||0;
+              var glyph=text.charAt(index)||text.charAt(index-1);
+              return !!(glyph&&glyph.trim()&&isVisuallyPresent(position.offsetNode.parentElement));
+            }
+          }
+        }catch(_){}
+        return false;
+      }
+
+      // Sample the actual pixels underneath the speaker, not the bounding boxes
+      // of large containers. Only native controls, media, or real text glyphs
+      // count as a collision. SVG/canvas grid lines and decorative rules do not.
+      var fractions=[0.16,0.33,0.5,0.67,0.84];
+      for(var row=0;row<fractions.length;row++){
+        for(var col=0;col<fractions.length;col++){
+          var x=left+(right-left)*fractions[col];
+          var y=top+(bottom-top)*fractions[row];
+          var stack=[];
+          try{
+            stack=typeof doc.elementsFromPoint==='function'?doc.elementsFromPoint(x,y):[];
+          }catch(_){}
+
+          for(var i=0;i<stack.length;i++){
+            var element=stack[i];
+            if(!element||element.nodeType!==1||element===button||
+              element.closest('#dcds-signature-sound-control'))continue;
+            if(!isVisuallyPresent(element))continue;
+
+            // Do not count an entire nav wrapper; only its real interactive
+            // descendants are meaningful obstacles for the floating speaker.
+            var control=null,media=null;
+            try{
+              control=element.closest(selector);
+              media=element.closest('img,video,iframe,object,embed');
+            }catch(_){}
+            if(control&&control!==button&&isVisuallyPresent(control))return true;
+            if(media&&isVisuallyPresent(media))return true;
+          }
+
+          if(textAtPoint(x,y))return true;
+        }
       }
       return false;
     }
