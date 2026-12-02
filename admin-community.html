@@ -79,6 +79,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <button type="button" data-tab="age" aria-selected="true">🛡 Age review</button>
 <button type="button" data-tab="access" aria-selected="false">✅ Access</button>
 <button type="button" data-tab="profiles" aria-selected="false">👤 Profiles</button>
+<button type="button" data-tab="milestones" aria-selected="false">🏆 Member milestones</button>
 <button type="button" data-tab="messages" aria-selected="false">💬 Chat</button>
 <button type="button" data-tab="posts" aria-selected="false">🎨 Lounge posts</button>
 <button type="button" data-tab="replies" aria-selected="false">🗨 Comments</button>
@@ -88,6 +89,46 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <button type="button" data-tab="events" aria-selected="false">🎥 Live events</button>
 <button type="button" data-tab="audit" aria-selected="false">🧾 Audit</button>
 </nav>
+
+<section class="panel" id="tab-milestones" hidden>
+ <h2>DCDS Member Milestone Control</h2>
+ <p class="sub">Manage the verified-member milestone roadmap, recognition wording and future targets. Member totals are calculated from confirmed DCDS accounts automatically. Administrators cannot edit or simulate the real member count.</p>
+ <div class="metrics" style="margin:12px 0">
+  <div class="metric"><strong id="milestoneAdminCount">—</strong><span>Verified members</span></div>
+  <div class="metric"><strong id="milestoneAdminReached">—</strong><span>Milestones reached</span></div>
+  <div class="metric"><strong id="milestoneAdminNext">—</strong><span>Next target</span></div>
+ </div>
+ <div class="card">
+  <h3>Add a future milestone</h3>
+  <p class="small">Use the full integer target, for example 2000000000. The database supports targets up to the PostgreSQL BIGINT maximum. Existing milestones and their celebration history are preserved.</p>
+  <form id="milestoneCreateForm" class="form">
+   <label>Member target<input id="milestoneNewTarget" type="text" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" placeholder="e.g. 2000000000" required></label>
+   <div class="row">
+    <label>Milestone label<input id="milestoneNewLabel" maxlength="60" placeholder="2 billion members" required></label>
+    <label>Celebration emoji<input id="milestoneNewEmoji" maxlength="8" value="🎉💐" required></label>
+   </div>
+   <label>Celebration headline<input id="milestoneNewTitle" maxlength="100" placeholder="Two Billion Strong" required></label>
+   <label>Celebration message<textarea id="milestoneNewMessage" maxlength="500" placeholder="Write the message the DCDS community will see when this target is reached." required></textarea></label>
+   <button class="btn" id="milestoneCreateButton" type="submit">Add milestone to roadmap</button>
+   <div id="milestoneCreateMessage" class="status-line" role="status" aria-live="polite"></div>
+  </form>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <div class="row" style="align-items:center;justify-content:space-between"><h3>Roadmap and controls</h3><button class="btn secondary" type="button" id="refreshMilestones">Refresh roadmap</button></div>
+  <p class="small">Edit the wording or deactivate a future target. Milestone achievement records are permanent and cannot be deleted from this screen.</p>
+  <div id="milestoneAdminCatalog" class="stack"><div class="notice">Loading milestone roadmap…</div></div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <div class="row" style="align-items:center;justify-content:space-between"><h3>Celebration preview</h3><button class="btn secondary" type="button" id="previewNextMilestone">Preview next celebration</button></div>
+  <div class="notice">The preview is visual only. It does not change the verified-member count or create a real milestone event.</div>
+  <div id="milestoneAdminPreview" style="margin-top:10px"></div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <h3>Recorded milestone history</h3>
+  <p class="small">Actual milestone events are created automatically when the verified DCDS account total crosses a target.</p>
+  <div id="milestoneAdminHistory" class="stack"><div class="notice">Loading recorded celebrations…</div></div>
+ </div>
+</section>
 
 <section class="panel" id="tab-age">
 <h2>Community Age Review & Guardian Consent</h2>
@@ -719,10 +760,96 @@ async function loadAudit(){
  if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No moderation actions recorded yet.");return;}
  r.data.forEach(x=>{const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(make("span",x.action.replaceAll("_"," "),"pill"),make("span",x.object_type));card.append(meta,make("p","Moderator: "+(x.moderator_user_id||"Deleted account")),make("p","Target: "+(x.target_user_id||"Deleted account")),make("div",safeDate(x.created_at),"small"));if(x.note)card.append(make("p",x.note));root.append(card);});
 }
+function milestoneFormat(value){try{return new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(BigInt(String(value??"0")));}catch(_){return "0";}}
+function previewMilestoneCelebration(item){
+ const root=$("milestoneAdminPreview");root.replaceChildren();
+ const card=make("article",undefined,"card");card.style.cssText="position:relative;overflow:hidden;color:#fff;background:linear-gradient(130deg,#260844,#4c1678 70%,#6e2ca2);border-color:#6c36a0";
+ const heading=make("div",undefined,"meta");
+ heading.append(make("span",item.celebration_emoji||"🎉","pill"),make("span","PREVIEW ONLY","pill warn"));
+ card.append(heading,make("h3",item.celebration_title||item.milestone_label),make("p",item.celebration_message||"The DCDS community has reached a milestone."));
+ card.append(make("p",item.milestone_label+" · "+milestoneFormat(item.target_value)+" verified members","small"));
+ card.append(make("p","This is a visual preview only. No member count or real milestone history was changed.","small"));
+ const confetti=make("div",undefined,"dcds-admin-preview-confetti");confetti.setAttribute("aria-hidden","true");
+ const colours=["#7628d8","#d4b6ef","#f3d98e","#ffffff","#9b6bc0"];
+ for(let i=0;i<28;i++){const bit=make("i");bit.style.left=(Math.random()*100)+"%";bit.style.background=colours[i%colours.length];bit.style.animationDelay=(Math.random()*.4)+"s";confetti.append(bit);}
+ card.append(confetti);root.append(card);
+}
+async function loadMilestones(){
+ const root=$("milestoneAdminCatalog"),history=$("milestoneAdminHistory");
+ const [metric,catalog,events]=await Promise.all([
+  db.from("dcds_community_pulse_metrics").select("metric_value").eq("metric_key","verified_members").maybeSingle(),
+  db.from("dcds_member_milestone_catalog").select("target_value,sort_order,milestone_label,celebration_title,celebration_message,celebration_emoji,is_active").order("sort_order",{ascending:true}),
+  db.from("dcds_member_milestone_events").select("id,target_value,milestone_label,celebration_title,celebration_message,celebration_emoji,verified_members_at_reach,reached_at").order("reached_at",{ascending:false}).limit(100)
+ ]);
+ if(metric.error)throw metric.error;if(catalog.error)throw catalog.error;if(events.error)throw events.error;
+ const total=BigInt(String(metric.data?.metric_value||"0")),items=catalog.data||[];
+ const reached=items.filter(x=>total>=BigInt(String(x.target_value)));
+ const next=items.find(x=>total<BigInt(String(x.target_value)));
+ $("milestoneAdminCount").textContent=milestoneFormat(total);
+ $("milestoneAdminReached").textContent=reached.length.toLocaleString();
+ $("milestoneAdminNext").textContent=next?next.milestone_label:"Add a new target";
+ root.replaceChildren();
+ if(!items.length)root.append(make("div","No milestone levels have been configured yet.","notice"));
+ items.forEach(item=>{
+  const card=make("article",undefined,"card"),top=make("div",undefined,"meta");
+  top.append(make("span",item.milestone_label,"pill"),make("span",total>=BigInt(String(item.target_value))?"Reached":"Target "+milestoneFormat(item.target_value),"pill "+(total>=BigInt(String(item.target_value))?"good":"warn")));
+  card.append(top);
+  const label=make("label","Milestone label"),labelInput=make("input");labelInput.className="inline";labelInput.maxLength=60;labelInput.value=item.milestone_label;label.append(labelInput);
+  const title=make("label","Celebration headline"),titleInput=make("input");titleInput.className="inline";titleInput.maxLength=100;titleInput.value=item.celebration_title;title.append(titleInput);
+  const message=make("label","Celebration message"),messageInput=make("textarea");messageInput.className="inline";messageInput.maxLength=500;messageInput.value=item.celebration_message;message.append(messageInput);
+  const emoji=make("label","Celebration emoji"),emojiInput=make("input");emojiInput.className="inline";emojiInput.maxLength=8;emojiInput.value=item.celebration_emoji||"🎉";emoji.append(emojiInput);
+  card.append(label,title,message,emoji);
+  const state=make("div",item.is_active?"Active on roadmap":"Inactive","pill "+(item.is_active?"good":"warn"));
+  const save=actionButton("Save wording","good",async()=>{
+   const values={milestone_label:labelInput.value.trim(),celebration_title:titleInput.value.trim(),celebration_message:messageInput.value.trim(),celebration_emoji:emojiInput.value.trim()};
+   if(!values.milestone_label||!values.celebration_title||!values.celebration_message||!values.celebration_emoji)throw new Error("Complete all celebration text fields.");
+   const result=await db.from("dcds_member_milestone_catalog").update(values).eq("target_value",String(item.target_value));
+   if(result.error)throw result.error;await loadMilestones();setMsg("milestoneCreateMessage","Milestone wording updated.");
+  });
+  const toggle=actionButton(item.is_active?"Deactivate future target":"Activate target",item.is_active?"danger":"secondary",async()=>{
+   if(total>=BigInt(String(item.target_value))&&item.is_active)throw new Error("A reached milestone cannot be deactivated from the roadmap.");
+   const result=await db.from("dcds_member_milestone_catalog").update({is_active:!item.is_active}).eq("target_value",String(item.target_value));
+   if(result.error)throw result.error;await loadMilestones();
+  });
+  const preview=actionButton("Preview celebration","secondary",async()=>previewMilestoneCelebration(item));
+  addActions(card,[save,toggle,preview]);card.append(state);root.append(card);
+ });
+ history.replaceChildren();
+ if(!events.data?.length)history.append(make("div","No actual milestone celebrations have been reached yet.","notice"));
+ else events.data.forEach(event=>{
+  const card=make("article",undefined,"card");
+  card.append(make("div",event.celebration_emoji+" "+event.celebration_title,"meta"),make("h3",event.milestone_label),make("p",event.celebration_message),make("div",milestoneFormat(event.verified_members_at_reach)+" verified members · "+safeDate(event.reached_at),"small"));
+  rootHistoryAppend(history,card);
+ });
+}
+function rootHistoryAppend(root,node){root.append(node);}
+$("milestoneCreateForm").addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("milestoneCreateButton"),message=$("milestoneCreateMessage");
+ const raw=$("milestoneNewTarget").value.trim();
+ if(!/^\\d{1,19}$/.test(raw)){message.textContent="Enter a whole-number target using digits only.";return;}
+ let target;try{target=BigInt(raw);}catch(_){message.textContent="That target is not a valid integer.";return;}
+ if(target<=0n||target>9223372036854775807n){message.textContent="The target must be between 1 and the maximum supported BIGINT value.";return;}
+ const payload={target_value:raw,milestone_label:$("milestoneNewLabel").value.trim(),celebration_title:$("milestoneNewTitle").value.trim(),celebration_message:$("milestoneNewMessage").value.trim(),celebration_emoji:$("milestoneNewEmoji").value.trim(),sort_order:1000};
+ if(!payload.milestone_label||!payload.celebration_title||!payload.celebration_message||!payload.celebration_emoji){message.textContent="Complete every milestone field.";return;}
+ button.disabled=true;message.textContent="Adding milestone…";
+ const order=await db.from("dcds_member_milestone_catalog").select("sort_order").order("sort_order",{ascending:false}).limit(1).maybeSingle();
+ if(order.error){button.disabled=false;message.textContent=order.error.message;return;}
+ payload.sort_order=(order.data?.sort_order||0)+1;
+ const result=await db.from("dcds_member_milestone_catalog").insert(payload);
+ button.disabled=false;
+ if(result.error){message.textContent="Milestone could not be added: "+result.error.message;return;}
+ $("milestoneCreateForm").reset();$("milestoneNewEmoji").value="🎉💐";message.textContent="✓ New milestone added. It will trigger only when the real verified-member count reaches it.";await loadMilestones();
+});
+$("refreshMilestones").addEventListener("click",()=>loadMilestones().catch(error=>setMsg("milestoneCreateMessage",error.message)));
+$("previewNextMilestone").addEventListener("click",async()=>{
+ try{const result=await db.from("dcds_member_milestone_catalog").select("target_value,sort_order,milestone_label,celebration_title,celebration_message,celebration_emoji,is_active").eq("is_active",true).order("sort_order",{ascending:true});if(result.error)throw result.error;const current=await db.from("dcds_community_pulse_metrics").select("metric_value").eq("metric_key","verified_members").maybeSingle();if(current.error)throw current.error;const n=BigInt(String(current.data?.metric_value||"0"));const item=(result.data||[]).find(x=>n<BigInt(String(x.target_value)))||(result.data||[])[0];if(!item)throw new Error("No milestone is configured.");previewMilestoneCelebration(item);}catch(error){alert("Celebration preview failed: "+error.message);}
+});
+
 async function loadTab(tab){
  if(tab==="age")await loadAge();
  if(tab==="access")await loadAccess();
  if(tab==="profiles")await loadProfiles();
+  if(tab==="milestones")await loadMilestones();
  if(tab==="messages")await loadMessages();
  if(tab==="posts")await loadPosts();
  if(tab==="replies")await loadReplies();
