@@ -62,6 +62,7 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
 #status{margin:16px 0;padding:15px;border-radius:13px;background:#fff;border:1px solid var(--line);color:#6a5a7a;font-size:12px;line-height:1.7}
 #profile[hidden],#status[hidden]{display:none!important}
 .section-note{margin:-3px 0 13px;color:#8b7d96;font-size:10px;line-height:1.65}
+.admin-preview-note{margin:12px 0 0;padding:11px 13px;border:1px solid #e7d7f4;border-radius:12px;background:#f7f0fd;color:#542080;font-size:11px;font-weight:650;line-height:1.65}
 .empty{padding:14px;border:1px dashed #dfd1ec;border-radius:12px;color:#81718f;background:#fcfaff;font-size:11px;line-height:1.65}
 @media(max-width:760px){
  .profile-content{grid-template-columns:1fr}
@@ -97,12 +98,13 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
   <div class="profile-identity">
    <div class="profile-avatar-row">
     <div class="avatar-frame"><img id="avatar" class="avatar" alt="Student profile picture"></div>
-    <div class="identity-flags"><span class="privacy-chip"><span class="privacy-dot"></span> Age-restricted DCDS profile</span><span id="memberSince" class="member-since"></span></div>
+    <div class="identity-flags"><span class="privacy-chip"><span class="privacy-dot"></span><span id="profileAccessLabel">Age-restricted DCDS profile</span></span><span id="memberSince" class="member-since"></span></div>
    </div>
    <div class="identity-copy">
     <h1 id="name">DCDS Student</h1>
     <div id="handle" class="handle">@username</div>
     <p id="headline" class="headline"></p>
+    <p id="adminPreviewNote" class="admin-preview-note" hidden></p>
    </div>
   </div>
  </div>
@@ -183,9 +185,18 @@ async function main(){
  if(!/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){setStatus("This profile link is not valid.",true);return;}
  const auth=await db.auth.getUser(),user=auth.data?.user;
  if(auth.error||!user||(!user.email_confirmed_at&&!user.phone_confirmed_at)){setStatus("Sign in with your verified DCDS account to view student profiles.",true);return;}
+ const adminCheck=await db.rpc("is_dcds_admin");
+ const isAdminPreview=!DCDS_IS_PRODUCTION&&!adminCheck.error&&adminCheck.data===true;
  const profileResult=await db.rpc("dcds_community_profile_by_username",{p_username:username});
  if(profileResult.error||!profileResult.data?.length){setStatus(profileResult.error?.message||"This profile is private, awaiting DCDS approval, or not available to your verified age group.",true);return;}
  const p=profileResult.data[0];
+ if(isAdminPreview){
+  const visibilityResult=await db.from("dcds_community_profiles").select("visibility").eq("username",username).maybeSingle();
+  const pendingReview=visibilityResult.data?.visibility==="pending_review";
+  $("profileAccessLabel").textContent=pendingReview?"PENDING REVIEW · ADMIN PREVIEW":"ADMIN PREVIEW · DEVELOPMENT";
+  $("adminPreviewNote").hidden=false;
+  $("adminPreviewNote").textContent=pendingReview?"This profile is awaiting DCDS approval. It is visible here only for administrator testing and is not published to students.":"Development administrator preview. Student age-band visibility and approval rules remain unchanged.";
+ }
  $("name").textContent=p.display_name||"DCDS Student";$("handle").textContent=p.username?"@"+p.username:"DCDS member";
  $("avatar").src=avatarPlaceholder(p.display_name);
  $("headline").textContent=p.headline||"DCDS learner";
