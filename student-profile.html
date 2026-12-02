@@ -166,8 +166,17 @@ function avatarPlaceholder(name){
 }
 async function privateAvatar(path,token){
  const response=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
- if(!response.ok)throw new Error("Private profile image unavailable");
- return URL.createObjectURL(await response.blob());
+ if(response.ok)return URL.createObjectURL(await response.blob());
+ if(response.status===404){
+  // Backward-compatible access for profile images that still live in the
+  // private legacy Supabase bucket while their R2 migration is pending.
+  const legacy=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+  if(legacy.error)throw legacy.error;
+  const image=await fetch(legacy.data.signedUrl,{cache:"no-store"});
+  if(!image.ok)throw new Error("The legacy private profile image could not be read.");
+  return URL.createObjectURL(await image.blob());
+ }
+ throw new Error("Private profile image unavailable ("+response.status+").");
 }
 async function main(){
  const username=(new URLSearchParams(location.search).get("username")||"").trim().toLowerCase();
