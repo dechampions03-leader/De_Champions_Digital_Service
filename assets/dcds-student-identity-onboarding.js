@@ -1,8 +1,10 @@
 /* DCDS Student Identity onboarding — one profile per existing Supabase Auth account. */
 (function(){
   "use strict";
-  const API="https://dcds-public-media.dechampions03.workers.dev";
   const IS_PAGES_PREVIEW=window.location.hostname.toLowerCase().endsWith(".pages.dev");
+  const API=IS_PAGES_PREVIEW
+    ?"https://dcds-dev-private-media.dechampions03.workers.dev"
+    :"https://dcds-public-media.dechampions03.workers.dev";
   const GENERAL_COURSE_ID="a1030000-0000-4000-8000-000000000001";
   const interests=["Graphic design","AI creativity","Video editing","Digital marketing","Programming","Content creation","Whiteboard animation","Digital business","Photography","Writing and storytelling","UI/UX design","Data and productivity"];
   let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",ageVerified=false,hasAgeRequest=false,selectedPhoto=null,photoPreviewUrl=null,selectedCoverPhoto=null,coverPreviewUrl=null;
@@ -149,11 +151,6 @@
     const prefix=kind==="cover"?"cover-":"avatar-";
     const key=user.id+"/"+prefix+(crypto.randomUUID?crypto.randomUUID():Date.now())+"."+ext;
     const body=new Blob([photo.bytes],{type:photo.type});
-    if(IS_PAGES_PREVIEW){
-      const result=await client.storage.from("dcds-community-avatars").upload(key,body,{contentType:photo.type,cacheControl:"3600",upsert:false});
-      if(result.error)throw result.error;
-      return key;
-    }
     const session=await client.auth.getSession();const token=session.data?.session?.access_token;
     if(!token)throw new Error("Your DCDS session expired. Please sign in again.");
     const response=await fetch(API+"/private/upload",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":photo.type,"X-Object-Key":key,"X-File-Size":String(photo.size)},body});
@@ -165,11 +162,6 @@
   async function uploadCover(photo){return uploadIdentityImage(photo,"cover");}
   async function deleteIdentityImage(path){
     if(!path)return;
-    if(IS_PAGES_PREVIEW){
-      const result=await client.storage.from("dcds-community-avatars").remove([path]);
-      if(result.error)throw result.error;
-      return;
-    }
     const session=await client.auth.getSession(),token=session.data?.session?.access_token;
     if(token)await fetch(API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":path}});
     const legacy=await client.storage.from("dcds-community-avatars").remove([path]);
@@ -177,11 +169,6 @@
   }
   async function identityImageUrl(path){
     if(!path)return null;
-    if(IS_PAGES_PREVIEW){
-      const result=await client.storage.from("dcds-community-avatars").createSignedUrl(path,300);
-      if(result.error)throw result.error;
-      return result.data.signedUrl;
-    }
     const session=await client.auth.getSession(),token=session.data?.session?.access_token;
     if(token){
       const response=await fetch(API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
