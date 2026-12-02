@@ -123,6 +123,14 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
  .panel{padding:15px}
  .profile-column.secondary{grid-template-columns:1fr}
 }
+.profile-cover-image,.avatar{cursor:zoom-in}
+.profile-cover-image:focus-visible,.avatar:focus-visible{outline:4px solid #c49af0;outline-offset:3px}
+.profile-image-viewer{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(19,5,34,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.profile-image-viewer[hidden]{display:none!important}
+.profile-image-viewer img{display:block;max-width:min(96vw,1400px);max-height:calc(100dvh - 56px);width:auto;height:auto;object-fit:contain;border-radius:14px;box-shadow:0 18px 70px #0008}
+.profile-image-viewer-close{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:1;display:grid;place-items:center;width:46px;height:46px;border:1px solid #ffffff5c;border-radius:50%;background:#542080;color:#fff;font:700 27px/1 'DM Sans',sans-serif;cursor:pointer;box-shadow:0 5px 22px #0005}
+.profile-image-viewer-close:focus-visible{outline:3px solid #e7c9ff;outline-offset:3px}
+@media(max-width:600px){.profile-image-viewer{padding:12px}.profile-image-viewer img{max-width:100%;max-height:calc(100dvh - 34px);border-radius:10px}.profile-image-viewer-close{width:42px;height:42px}}
 </style>
 </head>
 <body>
@@ -203,6 +211,10 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
  </div>
 </section>
 </main>
+<div class="profile-image-viewer" id="profileImageViewer" role="dialog" aria-modal="true" aria-label="Expanded profile photo" aria-hidden="true" hidden>
+ <button class="profile-image-viewer-close" id="profileImageViewerClose" type="button" aria-label="Close expanded photo">×</button>
+ <img id="profileImageViewerImage" alt="">
+</div>
 <script>
 "use strict";
 const DCDS_PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
@@ -589,6 +601,62 @@ function renderFounderMilestones(){
  const sectionIcon=$("achievements").closest(".panel").querySelector(".panel-icon");
  if(sectionIcon)sectionIcon.textContent="🏆";
 }
+function initProfileImageViewer(){
+ const viewer=$("profileImageViewer");
+ const viewerImage=$("profileImageViewerImage");
+ const closeButton=$("profileImageViewerClose");
+ const images=[
+  {element:$("avatar"),label:"profile picture"},
+  {element:$("coverImage"),label:"cover photo"}
+ ];
+ let lastFocusedElement=null;
+ let previousBodyOverflow="";
+ function closeViewer(){
+  if(viewer.hidden)return;
+  viewer.hidden=true;
+  viewer.setAttribute("aria-hidden","true");
+  viewerImage.removeAttribute("src");
+  document.body.style.overflow=previousBodyOverflow;
+  if(lastFocusedElement?.isConnected)lastFocusedElement.focus();
+  lastFocusedElement=null;
+ }
+ function openViewer(image,label){
+  if(!image||image.hidden||!image.currentSrc&&!image.src||!image.complete||!image.naturalWidth)return;
+  lastFocusedElement=image;
+  previousBodyOverflow=document.body.style.overflow;
+  viewerImage.src=image.currentSrc||image.src;
+  viewerImage.alt=image.alt||("Expanded DCDS "+label);
+  viewer.hidden=false;
+  viewer.setAttribute("aria-hidden","false");
+  document.body.style.overflow="hidden";
+  closeButton.focus();
+ }
+ images.forEach(({element,label})=>{
+  if(!element)return;
+  element.classList.add("profile-image-zoomable");
+  element.tabIndex=0;
+  element.setAttribute("role","button");
+  element.setAttribute("aria-label","Open full-size "+label);
+  element.addEventListener("click",()=>openViewer(element,label));
+  element.addEventListener("keydown",event=>{
+   if(event.key==="Enter"||event.key===" "){
+    event.preventDefault();
+    openViewer(element,label);
+   }
+  });
+ });
+ closeButton.addEventListener("click",closeViewer);
+ viewer.addEventListener("click",event=>{
+  if(event.target===viewer)closeViewer();
+ });
+ document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&!viewer.hidden){
+   event.preventDefault();
+   closeViewer();
+  }
+ });
+}
+initProfileImageViewer();
 async function main(){
  const username=(new URLSearchParams(location.search).get("username")||"").trim().toLowerCase();
  if(!/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){setStatus("This profile link is not valid.",true);return;}
