@@ -41,6 +41,12 @@
           <h3>Your privacy, your choice</h3><p>Your profile starts private. You decide whether to request visibility to approved students in your DCDS age cohort.</p>
           <label class="dcds-identity-privacy-option"><input type="radio" name="dcdsIdentityVisibility" value="private" checked><span><strong>Private profile</strong><small>Only you and authorised DCDS administrators can view it.</small></span></label>
           <label class="dcds-identity-privacy-option"><input type="radio" id="dcdsIdentityRequestVisibility" name="dcdsIdentityVisibility" value="pending_review"><span><strong>Request cohort visibility</strong><small id="dcdsIdentityRequestVisibilityHint">DCDS must review and approve your profile before other students in your own age cohort can see it.</small></span></label>
+          <div id="dcdsIdentityCommunityGate" class="dcds-identity-community-gate" hidden>
+            <strong>Why is this choice locked?</strong>
+            <p id="dcdsIdentityCommunityGateCopy">Cohort visibility is available only after your DCDS Community age review and membership are approved.</p>
+            <a class="dcds-identity-community-link" href="./student-community.html">Open Student Community ↗</a>
+            <small>DCDS profiles are never open public profiles. Visibility is limited to approved members of your own age cohort.</small>
+          </div>
           <label id="dcdsIdentityApprovedVisibility" class="dcds-identity-privacy-option" hidden><input type="radio" name="dcdsIdentityVisibility" value="cohort"><span><strong>Keep my approved cohort profile visible</strong><small>Your profile remains visible only to approved members of your DCDS age cohort.</small></span></label>
           <div class="dcds-identity-privacy-note"><strong>Safety by design</strong><br>Exact date of birth, gender, email, phone and home address are not collected for this profile. Your existing DCDS age-safety review remains separate and private. Teen profiles are never published as open public internet profiles.</div>
           <p class="dcds-identity-url-note">Your unique profile address will be created from your username. It becomes viewable inside the approved DCDS age cohort only after approval.</p>
@@ -158,7 +164,26 @@
     $("dcdsIdentityRequestVisibility").disabled=!communityAccessActive;
     $("dcdsIdentityRequestVisibilityHint").textContent=communityAccessActive
       ?"DCDS must review and approve your profile before other students in your own age cohort can see it."
-      :"Available after DCDS Community access is approved. Your profile can still be saved privately.";
+      :"Locked until your Community age review and membership are approved.";
+    const communityGate=$("dcdsIdentityCommunityGate");
+    if(communityGate){
+      communityGate.hidden=communityAccessActive;
+      let gateCopy="Complete your DCDS Community age review, then request Community membership. A DCDS administrator must approve that membership before this option unlocks.";
+      try{
+        const ageResult=await client.from("dcds_community_age_requests").select("age_band,status").eq("user_id",user.id).maybeSingle();
+        if(!ageResult.error&&ageResult.data?.status==="pending"){
+          gateCopy="Your "+(ageResult.data.age_band==="18_plus"?"18+":"13–17")+" Community age-band request is awaiting DCDS review. Once verified, request Community membership; an administrator must approve it before cohort visibility becomes available.";
+        }else if(!ageResult.error&&ageResult.data?.status==="verified"){
+          const requestResult=await client.from("dcds_community_access_requests").select("status").eq("user_id",user.id).maybeSingle();
+          if(!requestResult.error&&requestResult.data?.status==="pending"){
+            gateCopy="Your age review is verified, but your separate Community membership request is still awaiting DCDS approval. This choice unlocks after membership is approved.";
+          }else{
+            gateCopy="Your age review is verified. Open Student Community and submit the separate Community membership request. It must be approved before cohort visibility unlocks.";
+          }
+        }
+      }catch(error){console.warn("DCDS Community visibility gate status:",error);}
+      $("dcdsIdentityCommunityGateCopy").textContent=gateCopy;
+    }
     let skipped=false;
     try{skipped=localStorage.getItem("dcdsIdentitySnoozed:"+user.id)==="1";}catch(_){}
     if(!force&&profile?.profile_completed_at)return;
