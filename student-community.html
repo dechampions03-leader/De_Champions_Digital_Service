@@ -542,6 +542,9 @@ async function subscribeCommunityFeed(){
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_posts"},()=>loadPosts())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_replies"},()=>loadPosts())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_reactions"},()=>loadPosts())
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_member_milestone_events"},()=>{
+    loadCommunityHighlights().catch(error=>console.warn("DCDS milestone celebration refresh",error));
+  })
   .subscribe();
 }
 async function initializeCommunity(){
