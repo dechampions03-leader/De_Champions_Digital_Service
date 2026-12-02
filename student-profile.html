@@ -69,6 +69,32 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
 .section-note{margin:-3px 0 13px;color:#8b7d96;font-size:10px;line-height:1.65}
 .admin-preview-note{margin:12px 0 0;padding:11px 13px;border:1px solid #e7d7f4;border-radius:12px;background:#f7f0fd;color:#542080;font-size:11px;font-weight:650;line-height:1.65}
 .empty{padding:14px;border:1px dashed #dfd1ec;border-radius:12px;color:#81718f;background:#fcfaff;font-size:11px;line-height:1.65}
+ .profile-engagement{display:grid;gap:13px;margin-top:14px}
+.profile-engagement-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.profile-engagement-copy h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
+.profile-engagement-copy p{margin:4px 0 0;color:#81718f;font-size:11px;line-height:1.6}
+.profile-engagement-stats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.profile-view-count{display:inline-flex;align-items:center;justify-content:center;padding:10px 12px;border:1px solid #eadff5;border-radius:12px;background:#fbf8fe;color:#552080;font-size:12px;font-weight:900;font-variant-numeric:tabular-nums}
+.profile-react-button{border:1px solid #e4d4f1;border-radius:12px;padding:10px 14px;background:linear-gradient(120deg,#f3eafb,#eadbfa);color:#512078;font:800 12px 'DM Sans',sans-serif;cursor:pointer}
+.profile-react-button:disabled{opacity:.55;cursor:wait}
+.profile-react-button.is-reacted{background:#542080;color:#fff;border-color:#542080}
+.profile-emoji-picker{display:flex;flex-wrap:wrap;gap:7px;padding:2px 0}
+.profile-emoji-picker[hidden]{display:none!important}
+.profile-emoji{display:grid;place-items:center;width:40px;height:40px;border:1px solid #eadff5;border-radius:12px;background:#fff;font-size:20px;cursor:pointer;transition:transform .12s ease,border-color .12s ease,background .12s ease}
+.profile-emoji:active{transform:scale(.94)}
+.profile-emoji.is-selected{border:2px solid #7628d8;background:#f3eafb;box-shadow:0 0 0 3px #7628d814}
+.profile-reaction-counts{display:flex;flex-wrap:wrap;gap:7px;min-height:12px}
+.profile-reaction-count{display:inline-flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid #eee5f6;border-radius:999px;background:#fcfaff;color:#542080;font-size:11px;font-weight:850}
+.profile-reaction-empty{color:#8b7d96;font-size:10px;line-height:1.6}
+.profile-engagement-message{margin:0;color:#8b3b55;font-size:10px;line-height:1.6}
+.profile-engagement-message[hidden]{display:none!important}
+@media(max-width:560px){
+ .profile-engagement{padding:14px}
+ .profile-engagement-head{align-items:flex-start}
+ .profile-engagement-stats{width:100%}
+ .profile-view-count,.profile-react-button{flex:1}
+ .profile-emoji{width:38px;height:38px}
+}
 @media(max-width:760px){
  .profile-content{grid-template-columns:1fr}
  .profile-column.secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -96,7 +122,7 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
 <header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav><a href="student-network.html">Discover People</a><a href="student-dashboard.html">Student Dashboard</a></nav></header>
 <div id="status" role="status" aria-live="polite">Opening this DCDS student profile securely…</div>
 <section id="profile" hidden>
- <div class="profile-shell">
+ <div class="profile-shell" id="profileShell">
   <div class="profile-cover" id="profileCover">
    <img id="coverImage" class="profile-cover-image" alt="" hidden>
    <span class="cover-mark"><span class="cover-spark">✦</span> DE CHAMPIONS DIGITAL SERVICES · DCDS</span>
@@ -114,6 +140,21 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
    </div>
   </div>
  </div>
+ <section class="panel profile-engagement" id="profileEngagement" aria-label="Profile engagement">
+  <div class="profile-engagement-head">
+   <div class="profile-engagement-copy">
+    <h2>Send a little encouragement</h2>
+    <p>Celebrate this DCDS member and their journey</p>
+   </div>
+   <div class="profile-engagement-stats">
+    <span id="profileViewCount" class="profile-view-count" title="Unique verified DCDS profile visits">👁️ 0</span>
+    <button id="profileReactButton" class="profile-react-button" type="button" aria-expanded="false" aria-controls="profileReactionPicker">💕 React</button>
+   </div>
+  </div>
+  <div id="profileReactionPicker" class="profile-emoji-picker" aria-label="Choose a profile reaction" hidden></div>
+  <div id="profileReactionCounts" class="profile-reaction-counts" aria-live="polite"></div>
+  <p id="profileEngagementMessage" class="profile-engagement-message" role="status" aria-live="polite" hidden></p>
+ </section>
  <div class="profile-content">
   <div class="profile-column">
    <section class="panel">
@@ -303,6 +344,169 @@ async function privateAvatar(path,token,viewerId,imageElement){
  }
  throw new Error("Private profile image unavailable ("+response.status+").");
 }
+
+const DCDS_PROFILE_EMOJIS=[
+ "💕","✅","🙏","😨","😃","🥺","🙂","😭","🚀","😘","🟣","💖",
+ "🤔","🫵","😌","🥱","🤣","😏","🥲","🥹","😔","😛","🫡","😐","😜","😝"
+];
+let dcdsProfileEngagementChannel=null;
+function compactProfileCount(value){
+ const count=Math.max(0,Number(value)||0);
+ return new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1}).format(count);
+}
+function showProfileEngagementMessage(message){
+ const node=$("profileEngagementMessage");
+ node.textContent=message||"";
+ node.hidden=!message;
+}
+async function refreshProfileEngagement(username){
+ const result=await db.rpc("dcds_community_profile_engagement",{p_username:username});
+ if(result.error)throw result.error;
+ const row=result.data?.[0];
+ if(!row)throw new Error("Profile engagement is not available for this member.");
+ $("profileViewCount").textContent="👁️ "+compactProfileCount(row.view_count);
+ $("profileViewCount").title=Number(row.view_count||0)+" unique verified DCDS profile visits";
+ const counts=row.reaction_counts&&typeof row.reaction_counts==="object"?row.reaction_counts:{};
+ const root=$("profileReactionCounts");
+ root.replaceChildren();
+ let total=0;
+ DCDS_PROFILE_EMOJIS.forEach(emoji=>{
+  const count=Math.max(0,Number(counts[emoji]||0));
+  if(!count)return;
+  total+=count;
+  const chip=document.createElement("span");
+  chip.className="profile-reaction-count";
+  chip.textContent=emoji+" "+compactProfileCount(count);
+  root.append(chip);
+ });
+ if(!total){
+  const empty=document.createElement("span");
+  empty.className="profile-reaction-empty";
+  empty.textContent="No reactions yet. Be the first to encourage this member.";
+  root.append(empty);
+ }
+ const selected=row.viewer_reaction||null;
+ const reactButton=$("profileReactButton");
+ reactButton.textContent=selected?selected+" Reacted":"💕 React";
+ reactButton.classList.toggle("is-reacted",Boolean(selected));
+ reactButton.setAttribute("aria-pressed",String(Boolean(selected)));
+ $("profileReactionPicker").querySelectorAll("button[data-profile-emoji]").forEach(button=>{
+  const active=button.dataset.profileEmoji===selected;
+  button.classList.toggle("is-selected",active);
+  button.setAttribute("aria-pressed",String(active));
+ });
+ return row;
+}
+function observeUniqueProfileVisit(profileId,viewerId){
+ if(!profileId||!viewerId||profileId===viewerId||!("IntersectionObserver" in window))return;
+ const target=$("profileShell");
+ if(!target)return;
+ let latestEntry=null,timer=null,completed=false;
+ const clearTimer=()=>{if(timer){clearTimeout(timer);timer=null;}};
+ const observer=new IntersectionObserver(entries=>{
+  latestEntry=entries[entries.length-1]||latestEntry;
+  schedule();
+ },{threshold:[0,.55,.75,1]});
+ async function record(){
+  timer=null;
+  if(completed||document.visibilityState!=="visible"||!latestEntry?.isIntersecting||latestEntry.intersectionRatio<.55)return;
+  const result=await db.from("dcds_community_profile_views").insert({
+   profile_user_id:profileId,
+   viewer_user_id:viewerId
+  });
+  if(result.error&&result.error.code!=="23505"){
+   console.warn("DCDS profile visit was not recorded:",result.error.message);
+   return;
+  }
+  completed=true;
+  observer.disconnect();
+  document.removeEventListener("visibilitychange",onVisibilityChange);
+ }
+ function schedule(){
+  clearTimer();
+  if(completed||document.visibilityState!=="visible"||!latestEntry?.isIntersecting||latestEntry.intersectionRatio<.55)return;
+  timer=setTimeout(record,1000);
+ }
+ function onVisibilityChange(){
+  if(document.visibilityState==="visible")schedule();
+  else clearTimer();
+ }
+ document.addEventListener("visibilitychange",onVisibilityChange);
+ observer.observe(target);
+}
+async function initProfileEngagement(username,viewerId){
+ const panel=$("profileEngagement");
+ const button=$("profileReactButton");
+ const picker=$("profileReactionPicker");
+ const ownProfile=Boolean(viewerId&&username===String($("handle").textContent||"").replace(/^@/,"").toLowerCase()&&false);
+ picker.replaceChildren();
+ DCDS_PROFILE_EMOJIS.forEach(emoji=>{
+  const choice=document.createElement("button");
+  choice.type="button";
+  choice.className="profile-emoji";
+  choice.textContent=emoji;
+  choice.dataset.profileEmoji=emoji;
+  choice.setAttribute("aria-label","React with "+emoji);
+  choice.setAttribute("aria-pressed","false");
+  picker.append(choice);
+ });
+ button.addEventListener("click",()=>{
+  if(button.disabled)return;
+  picker.hidden=!picker.hidden;
+  button.setAttribute("aria-expanded",String(!picker.hidden));
+ });
+ let currentRow=null,saving=false;
+ async function refresh(){
+  currentRow=await refreshProfileEngagement(username);
+  return currentRow;
+ }
+ let first;
+ try{first=await refresh();}
+ catch(error){
+  console.warn("DCDS profile engagement could not be loaded:",error);
+  panel.hidden=true;
+  return;
+ }
+ const targetId=first.profile_user_id;
+ const isOwner=targetId===viewerId;
+ if(isOwner){
+  button.hidden=true;
+  picker.hidden=true;
+  showProfileEngagementMessage("This is your profile. You can see how members engage with it, but you cannot react to your own profile.");
+ }else{
+  button.addEventListener("click",()=>showProfileEngagementMessage(""));
+  picker.addEventListener("click",async event=>{
+   const choice=event.target.closest("button[data-profile-emoji]");
+   if(!choice||saving)return;
+   saving=true;button.disabled=true;showProfileEngagementMessage("");
+   try{
+    const result=await db.rpc("dcds_set_community_profile_reaction",{
+     p_username:username,
+     p_reaction:choice.dataset.profileEmoji
+    });
+    if(result.error)throw result.error;
+    await refresh();
+    picker.hidden=true;
+    button.setAttribute("aria-expanded","false");
+   }catch(error){
+    showProfileEngagementMessage(error.message||"Your reaction could not be saved. Please try again.");
+   }finally{
+    saving=false;button.disabled=false;
+   }
+  });
+ }
+ observeUniqueProfileVisit(targetId,viewerId);
+ if(dcdsProfileEngagementChannel)db.removeChannel(dcdsProfileEngagementChannel);
+ dcdsProfileEngagementChannel=db.channel("dcds-profile-engagement-"+targetId)
+  .on("postgres_changes",{
+   event:"*",
+   schema:"public",
+   table:"dcds_community_profile_metrics",
+   filter:"profile_user_id=eq."+targetId
+  },()=>refresh().catch(error=>console.warn("DCDS profile engagement refresh:",error)))
+  .subscribe();
+}
+
 async function main(){
  const username=(new URLSearchParams(location.search).get("username")||"").trim().toLowerCase();
  if(!/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){setStatus("This profile link is not valid.",true);return;}
@@ -333,6 +537,7 @@ async function main(){
  avatarElement.decoding="async";avatarElement.fetchPriority="high";avatarElement.loading="eager";
  coverElement.decoding="async";coverElement.fetchPriority="high";coverElement.loading="eager";
  $("profile").hidden=false;$("status").hidden=true;
+ void initProfileEngagement(username,user.id);
  if(p.avatar_path&&token){
   privateAvatar(p.avatar_path,token,user.id,avatarElement)
    .then(url=>{avatarElement.src=url;})
