@@ -16,7 +16,7 @@
 :root{--purple:#7628d8;--deep:#21083f;--ink:#28183a;--muted:#756783;--line:#eadff5}
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:linear-gradient(145deg,#fbf9ff,#f1e8fb);font-family:'DM Sans',sans-serif;color:var(--ink)}
-.wrap{width:min(1080px,calc(100% - 24px));margin:auto;padding:18px 0 48px}
+.wrap{width:min(1080px,calc(100% - 24px));margin:auto;padding:18px 0 128px}
 header{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
 .brand{font-size:12px;font-weight:900;letter-spacing:.08em;color:#451078}
 nav{display:flex;gap:8px;flex-wrap:wrap}
@@ -36,6 +36,31 @@ input[type=search]{width:100%;min-width:0;padding:12px;border:1px solid #ddcfea;
 .person-head{display:flex;align-items:center;gap:12px;min-width:0;margin-bottom:10px}
 .person-avatar{width:66px;height:66px;flex:0 0 66px;border-radius:50%;object-fit:cover;border:2px solid #e6d8f4;background:#f0e7fa}
 .person-title{min-width:0}
+.person-card{padding:0;overflow:hidden}
+.person-card-cover{height:82px;position:relative;overflow:hidden;background:radial-gradient(circle at 85% 0,#aa81d4,transparent 40%),linear-gradient(120deg,#260941,#552080 62%,#7b38b8)}
+.person-card-cover:after{content:"";position:absolute;z-index:1;width:150px;height:150px;border:1px solid #ffffff33;border-radius:50%;right:10%;top:-75px;box-shadow:0 0 0 18px #ffffff0b,0 0 0 36px #ffffff08;pointer-events:none}
+.person-card-cover-image{position:absolute;inset:0;z-index:0;width:100%;height:100%;object-fit:cover;display:block}
+.person-card-cover-image[hidden]{display:none}
+.person-head{position:relative;display:flex;align-items:flex-start;gap:12px;min-width:0;margin:-39px 14px 0;z-index:1}
+.person-avatar{width:88px;height:88px;flex:0 0 88px;border-radius:50%;object-fit:cover;border:5px solid #fff;background:#f0e7fa;box-shadow:0 5px 18px #21083f35}
+.person-title{min-width:0;flex:1;padding:39px 0 0;transform:none}
+.person-title h2{font-size:18px;line-height:1.2;margin:0;overflow-wrap:anywhere}
+.person-title .handle{display:block;margin:5px 0 0;overflow-wrap:anywhere}
+.person-card-content{padding:0 15px 15px}
+.profile-preview-label{display:flex;width:max-content;max-width:100%;white-space:normal;line-height:1.35;margin-top:7px;padding:4px 8px;border:1px solid #e6d7f3;border-radius:999px;background:#f7f0fd;color:#592486;font-size:8px;font-weight:900;letter-spacing:.06em}
+.person-card-content .headline{margin:13px 0 6px;font-size:12px;line-height:1.6}
+.person-card-content .bio{margin:6px 0 10px;font-size:11px}
+.person-card-content .tags{margin:10px 0}
+.person-card .open{padding:10px 13px}
+@media(max-width:520px){
+ .person-card-cover{height:75px}
+ .person-head{margin-top:-34px;margin-left:12px;margin-right:12px;gap:10px}
+ .person-avatar{width:78px;height:78px;flex-basis:78px;border-width:4px}
+ .person-title{padding-top:34px;transform:none}
+ .person-title h2{font-size:17px}
+ .person-card-content{padding:0 13px 14px}
+}
+
 .milestone-box{margin:16px 0;padding:15px;border:1px solid #e4d6f0;border-radius:17px;background:#fff;box-shadow:0 8px 24px #32105f08}
 .milestone-box h2{margin:4px 0 7px;color:#32134b;font:800 19px 'Playfair Display',serif}
 .milestone-copy{margin:0 0 10px;color:#756783;font-size:11px;line-height:1.6}
@@ -90,8 +115,10 @@ const SUPABASE_URL=DCDS_IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co"
 const SUPABASE_KEY=DCDS_IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
-const MEDIA_API="https://dcds-public-media.dechampions03.workers.dev";
-let profiles=[],accessToken=null;
+const MEDIA_API=DCDS_IS_PRODUCTION
+ ?"https://dcds-public-media.dechampions03.workers.dev"
+ :"https://dcds-dev-private-media.dechampions03.workers.dev";
+let profiles=[],accessToken=null,isAdminPreview=false;
 const avatarUrls=new Map();
 function fallbackAvatar(name){
  const letter=String(name||"D").trim().charAt(0).toUpperCase()||"D";
@@ -106,13 +133,27 @@ async function hydrateAvatar(image,path){
    if(response.ok){
     url=URL.createObjectURL(await response.blob());
    }else if(response.status===404){
-    // Compatibility for avatars that have not yet been moved from the legacy
-    // Supabase private bucket into the authenticated Cloudflare R2 Worker.
+    // Copy legacy media to R2 only when the signed-in user owns the object.
     const legacy=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
     if(legacy.error)throw legacy.error;
     const legacyResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
     if(!legacyResponse.ok)throw new Error("The legacy private profile photo could not be read.");
-    url=URL.createObjectURL(await legacyResponse.blob());
+    const blob=await legacyResponse.blob();
+    const session=await db.auth.getSession(),owner=String(path).split("/")[0],viewer=session.data?.session?.user?.id;
+    if(viewer&&viewer===owner&&blob.size>0&&blob.size<=5*1024*1024&&["image/jpeg","image/png","image/webp"].includes(blob.type)){
+     const upload=await fetch(MEDIA_API+"/private/upload",{method:"POST",headers:{"Authorization":"Bearer "+accessToken,"Content-Type":blob.type,"X-Object-Key":path,"X-File-Size":String(blob.size)},body:blob});
+     let result={};try{result=await upload.json();}catch(_){}
+     if(!upload.ok||result.success!==true||Number(result.size)!==blob.size)throw new Error(result.error||"The legacy profile image could not be moved to Cloudflare.");
+     const verify=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+accessToken},cache:"no-store"});
+     if(!verify.ok)throw new Error("Cloudflare saved the image but the read-back check failed.");
+     const verified=await verify.blob();
+     if(verified.size!==blob.size)throw new Error("The Cloudflare image size did not match the original.");
+     const removed=await db.storage.from("dcds-community-avatars").remove([path]);
+     if(removed.error)console.warn("Cloudflare copy verified; legacy Supabase copy still needs cleanup:",removed.error.message);
+     url=URL.createObjectURL(verified);
+    }else{
+     url=URL.createObjectURL(blob);
+    }
    }else{
     throw new Error("Private profile photo could not be read ("+response.status+").");
    }
@@ -185,32 +226,38 @@ function render(){
  const root=$("grid");root.replaceChildren();
  const q=$("search").value.trim().toLowerCase();
  const filtered=profiles.filter(p=>[p.display_name,p.username,p.headline,p.bio,...(p.skill_tags||[]),...(p.interest_tags||[])].join(" ").toLowerCase().includes(q));
- status(filtered.length+" age-matched public profile"+(filtered.length===1?"":"s")+" available.");
- if(!filtered.length){const blank=el("div","empty",q?"No profiles match that search. Try another name, skill or interest.":"No approved public profiles are available in your age group yet.");root.append(blank);root.hidden=false;return;}
+ status(isAdminPreview?filtered.length+" development administrator preview profile"+(filtered.length===1?"":"s")+" available. Pending-review profiles are not visible to students.":filtered.length+" age-matched public profile"+(filtered.length===1?"":"s")+" available.");
+ if(!filtered.length){const blank=el("div","empty",q?"No profiles match that search. Try another name, skill or interest.":(isAdminPreview?"No approved or pending-review profiles are available to preview yet.":"No approved public profiles are available in your age group yet."));root.append(blank);root.hidden=false;return;}
  filtered.forEach(p=>{
-  const card=el("article","card"),head=el("div","person-head"),photo=el("img","person-avatar");
+  const card=el("article","card person-card"),cover=el("div","person-card-cover"),head=el("div","person-head"),photo=el("img","person-avatar");
   photo.alt=(p.display_name||"DCDS member")+" profile picture";photo.loading="lazy";photo.src=fallbackAvatar(p.display_name);
   head.append(photo);
+  if(p.cover_path){
+   const coverImage=el("img","person-card-cover-image");coverImage.alt="";coverImage.loading="lazy";coverImage.setAttribute("aria-hidden","true");cover.append(coverImage);hydrateAvatar(coverImage,p.cover_path);
+  }
   const title=el("div","person-title"),name=el("h2",null,p.display_name||"DCDS Member");
   const handle=el("div","handle",p.username?"@"+p.username:"DCDS member");
-  title.append(name,handle);head.append(title);
+  title.append(name,handle);if(isAdminPreview)title.append(el("span","profile-preview-label","DEVELOPMENT ADMIN PREVIEW"));head.append(title);
+  const content=el("div","person-card-content");
   const headline=el("p","headline",p.headline||"DCDS learner"),bio=el("p","bio",p.bio||"No biography added.");
-  card.append(head,headline,bio);
+  content.append(headline,bio);
   if(p.avatar_path)hydrateAvatar(photo,p.avatar_path);
   const tagValues=[...(p.skill_tags||[]).slice(0,6),...(p.interest_tags||[]).slice(0,4)];
-  if(tagValues.length){const tags=el("div","tags");tagValues.forEach(t=>tags.append(el("span","tag",t)));card.append(tags);}
+  if(tagValues.length){const tags=el("div","tags");tagValues.forEach(t=>tags.append(el("span","tag",t)));content.append(tags);}
   const actions=el("div","actions");
-  if(p.username){const link=el("a","open","View public profile ↗");link.href="student-profile.html?username="+encodeURIComponent(p.username);actions.append(link);}
-  card.append(actions);root.append(card);
+  if(p.username){const link=el("a","open",isAdminPreview?"Open administrator preview ↗":"View public profile ↗");link.href="student-profile.html?username="+encodeURIComponent(p.username);actions.append(link);}
+  content.append(actions);card.append(cover,head,content);root.append(card);
  });
  root.hidden=false;
 }
 async function load(){
- const button=$("refresh");button.disabled=true;status("Loading verified age-matched DCDS profiles…");
+ const button=$("refresh");button.disabled=true;status("Checking your DCDS account and profile access…");
  try{
   const auth=await db.auth.getUser(),user=auth.data?.user;
   if(auth.error||!user||(!user.email_confirmed_at&&!user.phone_confirmed_at)){profiles=[];$("grid").hidden=true;status("Sign in with your verified DCDS account to discover public profiles.",true);return;}
   accessToken=(await db.auth.getSession()).data?.session?.access_token||null;
+  const adminCheck=await db.rpc("is_dcds_admin");
+  isAdminPreview=!DCDS_IS_PRODUCTION&&!adminCheck.error&&adminCheck.data===true;
   const result=await db.rpc("dcds_community_directory_profiles",{p_limit:100});
   if(result.error){profiles=[];$("grid").hidden=true;status(result.error.message||"DCDS age verification is required before viewing public profiles. Complete your age review in Student Community.",true);return;}
   profiles=result.data||[];render();await loadNetworkMilestones();

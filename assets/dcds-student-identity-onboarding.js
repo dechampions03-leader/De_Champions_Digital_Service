@@ -1,11 +1,13 @@
 /* DCDS Student Identity onboarding — one profile per existing Supabase Auth account. */
 (function(){
   "use strict";
-  const API="https://dcds-public-media.dechampions03.workers.dev";
   const IS_PAGES_PREVIEW=window.location.hostname.toLowerCase().endsWith(".pages.dev");
+  const API=IS_PAGES_PREVIEW
+    ?"https://dcds-dev-private-media.dechampions03.workers.dev"
+    :"https://dcds-public-media.dechampions03.workers.dev";
   const GENERAL_COURSE_ID="a1030000-0000-4000-8000-000000000001";
   const interests=["Graphic design","AI creativity","Video editing","Digital marketing","Programming","Content creation","Whiteboard animation","Digital business","Photography","Writing and storytelling","UI/UX design","Data and productivity"];
-  let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",ageVerified=false,hasAgeRequest=false,selectedPhoto=null,photoPreviewUrl=null;
+  let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",ageVerified=false,hasAgeRequest=false,selectedPhoto=null,photoPreviewUrl=null,selectedCoverPhoto=null,coverPreviewUrl=null;
   const $=id=>document.getElementById(id);
   const escape=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const tags=value=>[...new Set(String(value||"").split(",").map(x=>x.trim()).filter(Boolean))].slice(0,20);
@@ -20,7 +22,8 @@
         <div class="dcds-identity-progress" aria-label="Profile setup progress"><span id="dcdsIdentityProgressBar"></span></div>
         <div class="dcds-identity-step-label" id="dcdsIdentityStepLabel">Step 1 of 4 · Personal identity</div>
         <div id="dcdsIdentityStepOne" class="dcds-identity-step">
-          <div class="dcds-identity-photo-row"><img id="dcdsIdentityAvatar" alt="Profile preview" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="><label class="dcds-identity-file">Add profile picture<input id="dcdsIdentityPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label><small>Optional · JPEG, PNG or WebP · up to 3 MB</small></div>
+          <div class="dcds-identity-photo-row"><img id="dcdsIdentityAvatar" alt="Profile picture preview" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="><label class="dcds-identity-file">Add profile picture<input id="dcdsIdentityPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label><small>Optional · JPEG, PNG or WebP · up to 3 MB</small></div>
+          <div class="dcds-identity-cover-row"><div class="dcds-identity-cover-preview" id="dcdsIdentityCoverPreview"><img id="dcdsIdentityCoverImage" alt="Cover photo preview" hidden><span id="dcdsIdentityCoverFallback">DCDS purple cover · your photo will appear here</span></div><div class="dcds-identity-cover-controls"><label class="dcds-identity-file">Add cover photo<input id="dcdsIdentityCover" type="file" accept="image/jpeg,image/png,image/webp"></label><small>Optional · landscape photo recommended · up to 5 MB. The purple DCDS cover remains when no photo is added.</small></div></div>
           <label>Display name<input id="dcdsIdentityName" maxlength="60" minlength="2" autocomplete="nickname" required placeholder="The name DCDS students should see"></label>
           <label>Unique username<div class="dcds-identity-username"><span>@</span><input id="dcdsIdentityUsername" maxlength="30" minlength="3" autocomplete="off" placeholder="yourname" required></div><small id="dcdsIdentityUsernameHint">3–30 characters: lowercase letters, numbers and underscores.</small></label>
           <label>Short biography<textarea id="dcdsIdentityBio" maxlength="1200" rows="3" placeholder="What would you like your DCDS community to know about your learning and creative journey?"></textarea></label>
@@ -65,6 +68,7 @@
     $("dcdsIdentityUsername").addEventListener("blur",checkUsername);
     $("dcdsIdentityUsername").addEventListener("input",()=>{usernameState="idle";$("dcdsIdentityUsernameHint").textContent="3–30 characters: lowercase letters, numbers and underscores.";});
     $("dcdsIdentityPhoto").addEventListener("change",previewPhoto);
+    $("dcdsIdentityCover").addEventListener("change",previewCover);
   }
   function showStep(next){
     step=Math.max(0,Math.min(3,next));
@@ -124,7 +128,7 @@
       photoPreviewUrl=URL.createObjectURL(new Blob([selectedPhoto.bytes],{type:selectedPhoto.type}));
       $("dcdsIdentityAvatar").src=photoPreviewUrl;
       notice(IS_PAGES_PREVIEW
-        ?"Photo preview only: secure photo uploads are not connected to this test environment yet. Your profile can still be saved without the photo."
+        ?"Profile picture ready. Saving stores it privately in DCDS Development."
         :"Profile picture ready.");
     }catch(error){
       selectedPhoto=null;input.value="";
@@ -133,30 +137,96 @@
       console.warn("DCDS profile image could not be copied from the device picker:",error);
     }
   }
-  async function uploadAvatar(photo){
-    // The shared private-media Worker currently authenticates against Production Supabase
-    // and does not allow Pages preview origins. Never send a Development session to it.
-    // Keep preview images local and save the test profile without an avatar.
-    if(IS_PAGES_PREVIEW)return profile?.avatar_path||null;
-    if(!photo)return profile?.avatar_path||null;
-    const bytes=photo.bytes;
-    const valid=photo.type==="image/jpeg"?bytes[0]===255&&bytes[1]===216:
-      photo.type==="image/png"?bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71:
-      bytes[0]===82&&bytes[1]===73&&bytes[2]===70&&bytes[3]===70&&bytes[8]===87&&bytes[9]===69&&bytes[10]===66&&bytes[11]===80;
-    if(!valid)throw new Error("The selected image file could not be verified.");
-    const session=await client.auth.getSession();const token=session.data?.session?.access_token;if(!token)throw new Error("Your DCDS session expired. Please sign in again.");
+  function validImageBytes(photo){
+    const bytes=photo?.bytes||[];
+    return photo?.type==="image/jpeg"?bytes[0]===255&&bytes[1]===216:
+      photo?.type==="image/png"?bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71:
+      photo?.type==="image/webp"?bytes[0]===82&&bytes[1]===73&&bytes[2]===70&&bytes[3]===70&&bytes[8]===87&&bytes[9]===69&&bytes[10]===66&&bytes[11]===80:false;
+  }
+  async function uploadIdentityImage(photo,kind){
+    const field=kind==="cover"?"cover_path":"avatar_path";
+    if(!photo)return profile?.[field]||null;
+    if(!validImageBytes(photo))throw new Error("The selected "+(kind==="cover"?"cover":"profile")+" image could not be verified.");
     const ext=photo.type==="image/jpeg"?"jpg":photo.type==="image/png"?"png":"webp";
-    const key=user.id+"/identity-"+(crypto.randomUUID?crypto.randomUUID():Date.now())+"."+ext;
-    const body=new Blob([bytes],{type:photo.type});
+    const prefix=kind==="cover"?"cover-":"avatar-";
+    const key=user.id+"/"+prefix+(crypto.randomUUID?crypto.randomUUID():Date.now())+"."+ext;
+    const body=new Blob([photo.bytes],{type:photo.type});
+    const session=await client.auth.getSession();const token=session.data?.session?.access_token;
+    if(!token)throw new Error("Your DCDS session expired. Please sign in again.");
     const response=await fetch(API+"/private/upload",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":photo.type,"X-Object-Key":key,"X-File-Size":String(photo.size)},body});
     let result={};try{result=await response.json();}catch(_){}
-    if(!response.ok||result.success!==true||Number(result.size)!==photo.size)throw new Error(result.error||"Cloudflare could not verify your profile photo.");
+    if(!response.ok||result.success!==true||Number(result.size)!==photo.size)throw new Error(result.error||"Cloudflare could not verify your "+(kind==="cover"?"cover":"profile")+" photo.");
     return key;
+  }
+  async function uploadAvatar(photo){return uploadIdentityImage(photo,"avatar");}
+  async function uploadCover(photo){return uploadIdentityImage(photo,"cover");}
+  async function deleteIdentityImage(path){
+    if(!path)return;
+    const session=await client.auth.getSession(),token=session.data?.session?.access_token;
+    if(token)await fetch(API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":path}});
+    const legacy=await client.storage.from("dcds-community-avatars").remove([path]);
+    if(legacy.error)console.warn("Legacy identity image cleanup:",legacy.error);
+  }
+  async function identityImageUrl(path){
+    if(!path)return null;
+    const session=await client.auth.getSession(),token=session.data?.session?.access_token;
+    if(token){
+      const mediaUrl=API+"/private/media?key="+encodeURIComponent(path);
+      let response=await fetch(mediaUrl,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+      if(response.ok)return URL.createObjectURL(await response.blob());
+      if(response.status!==404)throw new Error("Private profile image could not be opened ("+response.status+").");
+      const legacy=await client.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+      if(legacy.error)throw legacy.error;
+      const oldResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
+      if(!oldResponse.ok)throw new Error("The previous private profile image could not be downloaded.");
+      const blob=await oldResponse.blob();
+      const owner=String(path).split("/")[0];
+      if(IS_PAGES_PREVIEW&&user?.id&&owner===user.id&&blob.size>0&&blob.size<=5*1024*1024&&["image/jpeg","image/png","image/webp"].includes(blob.type)){
+        const uploaded=await fetch(API+"/private/upload",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":blob.type,"X-Object-Key":path,"X-File-Size":String(blob.size)},body:blob});
+        let result={};try{result=await uploaded.json();}catch(_){}
+        if(!uploaded.ok||result.success!==true||Number(result.size)!==blob.size)throw new Error(result.error||"The previous profile image could not be moved to Cloudflare.");
+        response=await fetch(mediaUrl,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+        if(!response.ok)throw new Error("Cloudflare saved the profile image but its read-back check failed.");
+        const verified=await response.blob();
+        if(verified.size!==blob.size)throw new Error("The Cloudflare profile image size did not match the original.");
+        const removed=await client.storage.from("dcds-community-avatars").remove([path]);
+        if(removed.error)console.warn("Cloudflare copy verified; old Supabase copy still needs cleanup:",removed.error.message);
+        return URL.createObjectURL(verified);
+      }
+      return URL.createObjectURL(blob);
+    }
+    const legacy=await client.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+    if(legacy.error)throw legacy.error;
+    return legacy.data.signedUrl;
+  }
+  async function previewCover(){
+    const input=$("dcdsIdentityCover"),file=input.files[0];
+    selectedCoverPhoto=null;
+    if(!file)return;
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size<1||file.size>5*1024*1024){
+      notice("Choose a JPEG, PNG or WebP cover image no larger than 5 MB.",true);input.value="";return;
+    }
+    try{
+      const buffer=await file.arrayBuffer();
+      if(!buffer||buffer.byteLength!==file.size)throw new Error("The selected cover image could not be read completely.");
+      selectedCoverPhoto={bytes:new Uint8Array(buffer),type:file.type,size:file.size};
+      if(coverPreviewUrl)URL.revokeObjectURL(coverPreviewUrl);
+      coverPreviewUrl=URL.createObjectURL(new Blob([selectedCoverPhoto.bytes],{type:selectedCoverPhoto.type}));
+      $("dcdsIdentityCoverImage").src=coverPreviewUrl;
+      $("dcdsIdentityCoverImage").hidden=false;
+      $("dcdsIdentityCoverFallback").hidden=true;
+      notice(IS_PAGES_PREVIEW?"Cover photo ready. Saving stores it privately in DCDS Development.":"Cover photo ready.");
+    }catch(error){
+      selectedCoverPhoto=null;input.value="";
+      if(coverPreviewUrl){URL.revokeObjectURL(coverPreviewUrl);coverPreviewUrl=null;}
+      notice("Your phone could not read that cover image. Please choose it again from Gallery or Files.",true);
+      console.warn("DCDS cover image could not be copied from the device picker:",error);
+    }
   }
   async function open(force){
     if(!user)return;
     modalMarkup();
-    const result=await client.from("dcds_community_profiles").select("user_id,display_name,username,headline,bio,skill_tags,interest_tags,avatar_path,visibility,profile_completed_at,profile_onboarding_dismissed_at,show_courses,show_certificates").eq("user_id",user.id).maybeSingle();
+    const result=await client.from("dcds_community_profiles").select("user_id,display_name,username,headline,bio,skill_tags,interest_tags,avatar_path,cover_path,visibility,profile_completed_at,profile_onboarding_dismissed_at,show_courses,show_certificates").eq("user_id",user.id).maybeSingle();
     if(result.error){console.warn("DCDS identity profile check:",result.error);return;}
     profile=result.data;
     const ageResult=await client.from("dcds_community_age_requests").select("age_band,status,guardian_consent_status").eq("user_id",user.id).maybeSingle();
@@ -208,11 +278,17 @@
     document.querySelectorAll('input[name="dcdsIdentityVisibility"]').forEach(input=>{
       input.checked=input.value===visibility;
     });
+    $("dcdsIdentityAvatar").src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+    $("dcdsIdentityCoverImage").hidden=true;$("dcdsIdentityCoverFallback").hidden=false;
     if(profile?.avatar_path){
+      try{$("dcdsIdentityAvatar").src=await identityImageUrl(profile.avatar_path);}
+      catch(error){console.warn("DCDS identity photo preview:",error);}
+    }
+    if(profile?.cover_path){
       try{
-        const session=await client.auth.getSession();const token=session.data?.session?.access_token;
-        if(token){const response=await fetch(API+"/private/media?key="+encodeURIComponent(profile.avatar_path),{headers:{"Authorization":"Bearer "+token},cache:"no-store"});if(response.ok)$("dcdsIdentityAvatar").src=URL.createObjectURL(await response.blob());}
-      }catch(error){console.warn("DCDS identity photo preview:",error);}
+        $("dcdsIdentityCoverImage").src=await identityImageUrl(profile.cover_path);
+        $("dcdsIdentityCoverImage").hidden=false;$("dcdsIdentityCoverFallback").hidden=true;
+      }catch(error){console.warn("DCDS identity cover preview:",error);}
     }
     showStep(0);$("dcdsIdentityModal").hidden=false;document.body.classList.add("dcds-identity-modal-open");
     try{await loadJourney();}catch(error){console.warn("DCDS learning journey preview:",error);$("dcdsIdentityCourses").textContent="Your course list could not be loaded right now.";$("dcdsIdentityCertificates").textContent="Your certificate list could not be loaded right now.";}
@@ -233,14 +309,16 @@
   }
   async function save(){
     if(busy)return;busy=true;const button=$("dcdsIdentitySave");button.disabled=true;button.textContent="Saving…";notice("Saving your DCDS identity…");
-    let newAvatarPath=null;
+    let newAvatarPath=null,newCoverPath=null;
     try{
       const name=$("dcdsIdentityName").value.trim(),username=$("dcdsIdentityUsername").value.trim().toLowerCase();
       await checkUsername();
       if(usernameState!=="available")throw new Error("Choose a username that is available.");
-      const oldAvatarPath=profile?.avatar_path||null;
+      const oldAvatarPath=profile?.avatar_path||null,oldCoverPath=profile?.cover_path||null;
       let avatarPath=await uploadAvatar(selectedPhoto);
       if(avatarPath&&avatarPath!==oldAvatarPath)newAvatarPath=avatarPath;
+      let coverPath=await uploadCover(selectedCoverPhoto);
+      newCoverPath=coverPath&&coverPath!==oldCoverPath?coverPath:null;
       const selected=[...$("dcdsIdentityInterests").querySelectorAll("input:checked")].map(x=>x.value);
       const selectedVisibility=document.querySelector('input[name="dcdsIdentityVisibility"]:checked')?.value||"private";
       if(selectedVisibility==="pending_review"&&!hasAgeRequest)throw new Error("Submit a DCDS age-band review request before requesting a public profile.");
@@ -249,7 +327,7 @@
       const payload={
         user_id:user.id,display_name:name,username,headline:profile?.headline||"",
         bio:$("dcdsIdentityBio").value.trim(),skill_tags:tags($("dcdsIdentitySkills").value),
-        interest_tags:selected,avatar_path:avatarPath,visibility:approvedVisibility,
+        interest_tags:selected,avatar_path:avatarPath,cover_path:coverPath,visibility:approvedVisibility,
         profile_completed_at:new Date().toISOString(),profile_onboarding_dismissed_at:null,
         show_courses:$("dcdsIdentityShowCourses").checked&&learning.courses.length>0,
         show_certificates:$("dcdsIdentityShowCertificates").checked&&learning.certificates.length>0,
@@ -264,22 +342,17 @@
       const confirmation=approvedVisibility==="pending_review"?(ageVerified?"Your profile is saved. Public visibility is awaiting DCDS administrator approval. After approval, only verified DCDS users in your age band can discover it.":"Your public-profile request is saved but remains unpublished until DCDS verifies your age and approves the profile."):approvedVisibility==="public"?"Your profile is public inside DCDS for verified users in your age band.":"Your profile is saved privately.";
       const prompt=document.querySelector(".dcds-identity-prompt small");if(prompt)prompt.textContent=confirmation;
       if(oldAvatarPath&&oldAvatarPath!==avatarPath){
-        try{
-          const session=await client.auth.getSession();
-          const token=session.data?.session?.access_token;
-          if(token){
-            await fetch(API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":oldAvatarPath}});
-            const legacy=await client.storage.from("dcds-community-avatars").remove([oldAvatarPath]);
-            if(legacy.error)console.warn("Legacy identity avatar cleanup:",legacy.error);
-          }
-        }catch(error){console.warn("Old identity avatar cleanup needs review:",error);}
+        try{await deleteIdentityImage(oldAvatarPath);}catch(error){console.warn("Old identity avatar cleanup needs review:",error);}
+      }
+      if(oldCoverPath&&oldCoverPath!==coverPath){
+        try{await deleteIdentityImage(oldCoverPath);}catch(error){console.warn("Old identity cover cleanup needs review:",error);}
       }
     }catch(error){
       if(newAvatarPath&&newAvatarPath!==(profile?.avatar_path||null)){
-        try{
-          const session=await client.auth.getSession(),token=session.data?.session?.access_token;
-          if(token)await fetch(API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":newAvatarPath}});
-        }catch(cleanupError){console.warn("Unlinked DCDS identity avatar needs cleanup:",cleanupError);}
+        try{await deleteIdentityImage(newAvatarPath);}catch(cleanupError){console.warn("Unlinked DCDS identity avatar needs cleanup:",cleanupError);}
+      }
+      if(newCoverPath&&newCoverPath!==(profile?.cover_path||null)){
+        try{await deleteIdentityImage(newCoverPath);}catch(cleanupError){console.warn("Unlinked DCDS identity cover needs cleanup:",cleanupError);}
       }
       notice(error.message||"Your profile could not be saved. Please try again.",true);
     }
