@@ -40,6 +40,7 @@
           <h3>Your privacy, your choice</h3><p>Your profile starts private. You decide whether to request visibility to approved students in your DCDS age cohort.</p>
           <label class="dcds-identity-privacy-option"><input type="radio" name="dcdsIdentityVisibility" value="private" checked><span><strong>Private profile</strong><small>Only you and authorised DCDS administrators can view it.</small></span></label>
           <label class="dcds-identity-privacy-option"><input type="radio" name="dcdsIdentityVisibility" value="pending_review"><span><strong>Request cohort visibility</strong><small>DCDS must review and approve your profile before other students in your own age cohort can see it.</small></span></label>
+          <label id="dcdsIdentityApprovedVisibility" class="dcds-identity-privacy-option" hidden><input type="radio" name="dcdsIdentityVisibility" value="cohort"><span><strong>Keep my approved cohort profile visible</strong><small>Your profile remains visible only to approved members of your DCDS age cohort.</small></span></label>
           <div class="dcds-identity-privacy-note"><strong>Safety by design</strong><br>Exact date of birth, gender, email, phone and home address are not collected for this profile. Your existing DCDS age-safety review remains separate and private. Teen profiles are never published as open public internet profiles.</div>
           <p class="dcds-identity-url-note">Your unique profile address will be created from your username. It becomes viewable inside the approved DCDS age cohort only after approval.</p>
         </div>
@@ -136,6 +137,7 @@
     $("dcdsIdentityShowCourses").checked=!!profile?.show_courses;
     $("dcdsIdentityShowCertificates").checked=!!profile?.show_certificates;
     const visibility=profile?.visibility==="cohort"?"cohort":"private";
+    $("dcdsIdentityApprovedVisibility").hidden=visibility!=="cohort";
     document.querySelectorAll('input[name="dcdsIdentityVisibility"]').forEach(input=>input.checked=input.value===visibility);
     if(profile?.avatar_path){
       try{
@@ -166,6 +168,7 @@
       const name=$("dcdsIdentityName").value.trim(),username=$("dcdsIdentityUsername").value.trim().toLowerCase();
       await checkUsername();
       if(usernameState!=="available")throw new Error("Choose a username that is available.");
+      const oldAvatarPath=profile?.avatar_path||null;
       let avatarPath=await uploadAvatar($("dcdsIdentityPhoto").files[0]);
       const selected=[...$("dcdsIdentityInterests").querySelectorAll("input:checked")].map(x=>x.value);
       const selectedVisibility=document.querySelector('input[name="dcdsIdentityVisibility"]:checked')?.value||"private";
@@ -187,7 +190,13 @@
       const action=$("openDcdsIdentityOnboarding");if(action)action.textContent="Edit my DCDS Identity ↗";
       const confirmation=approvedVisibility==="pending_review"?"Your profile is saved. Cohort visibility is awaiting DCDS administrator approval.":"Your profile is saved privately. You can request cohort visibility whenever you are ready.";
       const prompt=document.querySelector(".dcds-identity-prompt small");if(prompt)prompt.textContent=confirmation;
-      if(avatarPath&&profile?.avatar_path&&profile.avatar_path!==avatarPath)console.warn("Previous identity avatar retained for safe cleanup review.");
+      if(oldAvatarPath&&oldAvatarPath!==avatarPath){
+        try{
+          const session=await client.auth.getSession();
+          const token=session.data?.session?.access_token;
+          if(token)await fetch(API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":oldAvatarPath}});
+        }catch(error){console.warn("Old identity avatar cleanup needs review:",error);}
+      }
     }catch(error){notice(error.message||"Your profile could not be saved. Please try again.",true);}
     finally{busy=false;button.disabled=false;button.textContent="Save my DCDS Profile";}
   }
