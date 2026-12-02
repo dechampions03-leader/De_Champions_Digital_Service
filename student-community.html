@@ -82,6 +82,11 @@ a.toplink{padding:9px 11px;border:1px solid var(--line);border-radius:10px;backg
 .credential-row,.post-row{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fff}
 .profile-head{display:flex;align-items:center;gap:12px;margin:12px 0}
 #profileAvatar{width:60px;height:60px;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:#eee4fb}
+.profile-cover-editor{position:relative;display:grid;place-items:center;aspect-ratio:16/5;min-height:92px;margin:12px 0;overflow:hidden;border:1px solid #e4d6f0;border-radius:14px;background:radial-gradient(circle at 85% 0,#aa81d4,transparent 40%),linear-gradient(120deg,#260941,#552080 62%,#7b38b8);color:#fff;text-align:center;font-size:10px;font-weight:850;letter-spacing:.05em}
+.profile-cover-editor img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.profile-cover-editor img[hidden]{display:none}
+.profile-cover-editor span{position:relative;z-index:1;padding:10px 14px;background:#21083f66;border-radius:9px}
+.profile-cover-editor span[hidden]{display:none}
 .directory-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:12px 0}
 .directory-search{width:100%;min-width:0;border:1px solid #ded0ec;border-radius:10px;padding:11px 12px;background:#fff;color:var(--ink);font:500 13px 'DM Sans',sans-serif}
 .directory-card{min-width:0;border:1px solid var(--line);border-radius:14px;padding:14px;background:linear-gradient(145deg,#fff,#fcf9ff);box-shadow:0 5px 16px #32105f08}
@@ -270,7 +275,8 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 
 <section class="panel" id="tab-profile" hidden>
 <h2>My DCDS Public Profile</h2><p class="sub">An approved public profile is discoverable inside DCDS only by signed-in users with verified age in your same age band. Your email, phone, date of birth, gender and home address are never shown.</p>
-<div class="profile-head"><img id="profileAvatar" alt="Your profile picture" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs="><div><strong id="profileDisplay">Your community profile</strong><div class="small" id="profileVisibility">Private by default</div></div></div>
+<div class="profile-cover-editor" id="profileCoverEditor"><img id="profileCoverPreview" alt="Your cover photo" hidden><span id="profileCoverFallback">DCDS purple cover · add your own cover photo</span></div>
+<div class="profile-head"><img id="profileAvatar" alt="Your profile picture" src="data:image/gif;base64,R0lGODlhAQABAAACADs="><div><strong id="profileDisplay">Your community profile</strong><div class="small" id="profileVisibility">Private by default</div></div></div>
 <form id="profileForm" class="form">
 <label>Display name<input id="displayName" required minlength="2" maxlength="60" placeholder="Name students should see"></label>
 <label>Unique username<input id="profileUsername" required minlength="3" maxlength="30" pattern="[a-z0-9][a-z0-9_]{2,29}" placeholder="yourname"><small>Used for your DCDS student profile link. Lowercase letters, numbers and underscores only.</small><span id="profileUsernameMessage" class="small" role="status" aria-live="polite"></span></label>
@@ -279,6 +285,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <label>Short biography<textarea id="profileBio" maxlength="1200" placeholder="Share the professional interests you are comfortable showing to your cohort."></textarea></label>
 <div class="row"><label>Skills (comma-separated)<input id="profileSkills" maxlength="500"></label><label>Interests (comma-separated)<input id="profileInterests" maxlength="500"></label></div>
 <label>Profile picture (JPEG, PNG or WebP; max 3 MB)<input id="avatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label>Cover photo (JPEG, PNG or WebP; max 5 MB)<input id="coverFile" type="file" accept="image/jpeg,image/png,image/webp"><small>Optional. If you leave this empty, the DCDS purple cover design stays in place.</small></label>
 <div class="row"><label class="profile-opt-in"><input type="checkbox" id="profileShowCourses"> Allow approved students in my age cohort to see my enrolled courses</label><label class="profile-opt-in"><input type="checkbox" id="profileShowCertificates"> Allow approved students in my age cohort to see my earned DCDS certificates</label></div>
 <label>Profile visibility<select id="profileVisibilitySelect"><option value="private">Private — only me and DCDS administrators</option><option value="pending_review">Request public age-restricted visibility — admin approval required</option><option value="public" disabled>Public age-restricted profile — approved</option></select></label>
 <button class="btn" type="submit" id="saveProfile">Save profile</button><div id="profileMessage" class="status-line"></div>
@@ -644,8 +651,35 @@ async function blockUser(id){
  alert("Member blocked. You can still report harmful or suspicious behaviour to DCDS.");
  await loadMessages();
 }
+async function dcdsProfileImageUpload(path,file){
+ if(!DCDS_IS_PRODUCTION){
+  const result=await db.storage.from("dcds-community-avatars").upload(path,file,{contentType:file.type,cacheControl:"3600",upsert:false});
+  if(result.error)throw result.error;
+  return result;
+ }
+ return dcdsPrivateUpload(path,file);
+}
+async function dcdsProfileImageDelete(path){
+ if(!path)return;
+ if(!DCDS_IS_PRODUCTION){
+  const result=await db.storage.from("dcds-community-avatars").remove([path]);
+  if(result.error)throw result.error;
+  return;
+ }
+ await dcdsPrivateDelete(path);
+ const legacy=await db.storage.from("dcds-community-avatars").remove([path]);
+ if(legacy.error)console.warn("Legacy profile image cleanup needs review:",legacy.error);
+}
+async function dcdsProfileImageUrl(path){
+ if(!DCDS_IS_PRODUCTION){
+  const result=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+  if(result.error)throw result.error;
+  return result.data.signedUrl;
+ }
+ return dcdsPrivateMediaUrl(path,"dcds-community-avatars");
+}
 async function loadProfile(){
- const r=await db.from("dcds_community_profiles").select("user_id,display_name,username,headline,bio,skill_tags,interest_tags,avatar_path,visibility,profile_completed_at,show_courses,show_certificates").eq("user_id",user.id).maybeSingle();
+ const r=await db.from("dcds_community_profiles").select("user_id,display_name,username,headline,bio,skill_tags,interest_tags,avatar_path,cover_path,visibility,profile_completed_at,show_courses,show_certificates").eq("user_id",user.id).maybeSingle();
  if(r.error)throw r.error;profile=r.data;
  $("displayName").value=profile?.display_name||user.email?.split("@")[0]||"DCDS Student";
  $("profileUsername").value=profile?.username||"";
@@ -657,7 +691,10 @@ async function loadProfile(){
  $("profileVisibility").textContent=(profile?.visibility==="cohort"||profile?.visibility==="public")?"Public inside DCDS · age-restricted":profile?.visibility==="pending_review"?"Public profile awaiting DCDS review":"Private profile";
  $("profileShareLinkWrap").hidden=!(["cohort","public"].includes(profile?.visibility)&&profile?.username);
  if(["cohort","public"].includes(profile?.visibility)&&profile?.username)$("profileShareLink").href="./student-profile.html?username="+encodeURIComponent(profile.username);
- if(profile?.avatar_path){try{$("profileAvatar").src=await dcdsPrivateMediaUrl(profile.avatar_path,"dcds-community-avatars");}catch(error){console.warn("Community avatar could not be opened:",error);}}
+ $("profileAvatar").src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
+ if(profile?.avatar_path){try{$("profileAvatar").src=await dcdsProfileImageUrl(profile.avatar_path);}catch(error){console.warn("Community avatar could not be opened:",error);}}
+ $("profileCoverPreview").hidden=true;$("profileCoverFallback").hidden=false;
+ if(profile?.cover_path){try{$("profileCoverPreview").src=await dcdsProfileImageUrl(profile.cover_path);$("profileCoverPreview").hidden=false;$("profileCoverFallback").hidden=true;}catch(error){console.warn("Community cover could not be opened:",error);}}
 }
 $("profileUsername").addEventListener("blur",async()=>{
  const value=$("profileUsername").value.trim().toLowerCase();$("profileUsername").value=value;
@@ -677,31 +714,43 @@ $("profileForm").addEventListener("submit",async e=>{
  const available=await db.rpc("dcds_student_username_available",{p_username:username});
  if(available.error||(!available.data&&profile?.username!==username)){setMsg("profileMessage","That username is unavailable. Choose another username.");return;}
  const btn=$("saveProfile");btn.disabled=true;setMsg("profileMessage","Saving your profile…");
- let avatarPath=profile?.avatar_path||null;const file=$("avatarFile").files[0];
- if(file){
-  if(!validFile(file,["image/jpeg","image/png","image/webp"],3*1024*1024)){btn.disabled=false;setMsg("profileMessage","Choose a JPEG, PNG or WebP image no larger than 3 MB.");return;}
-  if(!await verifyFileSignature(file)){btn.disabled=false;setMsg("profileMessage","The image file does not match its claimed file type.");return;}
-  const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";const path=uidFile(user.id,"avatar",ext);
-  try{await dcdsPrivateUpload(path,file);avatarPath=path;}
-  catch(error){btn.disabled=false;setMsg("profileMessage","Profile picture could not be uploaded: "+error.message);return;}
- }
  const visibility=$("profileVisibilitySelect").value;
  if(visibility==="pending_review"){
   const age=await db.from("dcds_community_age_requests").select("age_band,status,guardian_consent_status").eq("user_id",user.id).maybeSingle();
   const verified=!!age.data&&age.data.status==="verified"&&((age.data.age_band==="18_plus"&&age.data.guardian_consent_status==="not_required")||(age.data.age_band==="13_17"&&age.data.guardian_consent_status==="verified"));
   if(!verified){btn.disabled=false;setMsg("profileMessage","DCDS age verification must be completed before requesting a public profile.");return;}
  }
- if(visibility==="public"&&!["public","cohort"].includes(profile?.visibility||"")){btn.disabled=false;setMsg("profileMessage","A DCDS administrator must approve the public profile first.");return;}
- const payload={user_id:user.id,display_name:name,username,headline:$("profileHeadline").value.trim(),bio:$("profileBio").value.trim(),skill_tags:tagArray($("profileSkills").value),interest_tags:tagArray($("profileInterests").value),avatar_path:avatarPath,visibility,profile_completed_at:profile?.profile_completed_at||new Date().toISOString(),show_courses:$("profileShowCourses").checked,show_certificates:$("profileShowCertificates").checked,updated_at:new Date().toISOString()};
- const r=await db.from("dcds_community_profiles").upsert(payload,{onConflict:"user_id"});btn.disabled=false;
- if(r.error){if(avatarPath&&avatarPath!==(profile?.avatar_path||null)){try{await dcdsPrivateDelete(avatarPath);}catch(cleanupError){console.warn("Unlinked R2 avatar needs cleanup:",cleanupError);}}setMsg("profileMessage","Profile could not be saved: "+r.error.message);return;}
- const oldAvatarPath=profile?.avatar_path||null;
- profile=payload;
- if(oldAvatarPath&&oldAvatarPath!==avatarPath){
-  try{await dcdsPrivateDelete(oldAvatarPath);}catch(cleanupError){console.warn("Previous R2 avatar cleanup needs review:",cleanupError);}
-  const {error:legacyAvatarError}=await db.storage.from("dcds-community-avatars").remove([oldAvatarPath]);
-  if(legacyAvatarError)console.warn("Previous Supabase avatar cleanup needs review:",legacyAvatarError);
+ if(visibility==="public"&& !["public","cohort"].includes(profile?.visibility||"")){btn.disabled=false;setMsg("profileMessage","A DCDS administrator must approve the public profile first.");return;}
+ const file=$("avatarFile").files[0],coverFile=$("coverFile").files[0];
+ if(file&&(!validFile(file,["image/jpeg","image/png","image/webp"],3*1024*1024)||!await verifyFileSignature(file))){btn.disabled=false;setMsg("profileMessage","Choose a valid JPEG, PNG or WebP profile picture no larger than 3 MB.");return;}
+ if(coverFile&&(!validFile(coverFile,["image/jpeg","image/png","image/webp"],5*1024*1024)||!await verifyFileSignature(coverFile))){btn.disabled=false;setMsg("profileMessage","Choose a valid JPEG, PNG or WebP cover photo no larger than 5 MB.");return;}
+ const oldAvatarPath=profile?.avatar_path||null,oldCoverPath=profile?.cover_path||null;
+ let avatarPath=oldAvatarPath,coverPath=oldCoverPath,newAvatarPath=null,newCoverPath=null;
+ try{
+  if(file){
+   const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";
+   avatarPath=uidFile(user.id,"avatar",ext);await dcdsProfileImageUpload(avatarPath,file);newAvatarPath=avatarPath;
+  }
+  if(coverFile){
+   const ext=coverFile.type==="image/jpeg"?"jpg":coverFile.type==="image/png"?"png":"webp";
+   coverPath=uidFile(user.id,"cover",ext);await dcdsProfileImageUpload(coverPath,coverFile);newCoverPath=coverPath;
+  }
+ }catch(error){
+  if(newAvatarPath)try{await dcdsProfileImageDelete(newAvatarPath);}catch(cleanupError){console.warn("Unlinked avatar needs cleanup:",cleanupError);}
+  if(newCoverPath)try{await dcdsProfileImageDelete(newCoverPath);}catch(cleanupError){console.warn("Unlinked cover needs cleanup:",cleanupError);}
+  btn.disabled=false;setMsg("profileMessage","Profile images could not be uploaded: "+error.message);return;
  }
+ const payload={user_id:user.id,display_name:name,username,headline:$("profileHeadline").value.trim(),bio:$("profileBio").value.trim(),skill_tags:tagArray($("profileSkills").value),interest_tags:tagArray($("profileInterests").value),avatar_path:avatarPath,cover_path:coverPath,visibility,profile_completed_at:profile?.profile_completed_at||new Date().toISOString(),show_courses:$("profileShowCourses").checked,show_certificates:$("profileShowCertificates").checked,updated_at:new Date().toISOString()};
+ const r=await db.from("dcds_community_profiles").upsert(payload,{onConflict:"user_id"});btn.disabled=false;
+ if(r.error){
+  if(newAvatarPath)try{await dcdsProfileImageDelete(newAvatarPath);}catch(cleanupError){console.warn("Unlinked avatar needs cleanup:",cleanupError);}
+  if(newCoverPath)try{await dcdsProfileImageDelete(newCoverPath);}catch(cleanupError){console.warn("Unlinked cover needs cleanup:",cleanupError);}
+  setMsg("profileMessage","Profile could not be saved: "+r.error.message);return;
+ }
+ profile=payload;
+ if(oldAvatarPath&&oldAvatarPath!==avatarPath)try{await dcdsProfileImageDelete(oldAvatarPath);}catch(cleanupError){console.warn("Previous avatar cleanup needs review:",cleanupError);}
+ if(oldCoverPath&&oldCoverPath!==coverPath)try{await dcdsProfileImageDelete(oldCoverPath);}catch(cleanupError){console.warn("Previous cover cleanup needs review:",cleanupError);}
+
  setMsg("profileMessage",visibility==="pending_review"?"✓ Saved. Public visibility is pending DCDS approval.":"✓ Profile saved privately or with its approved public setting.");
  await loadProfile();
 });
