@@ -2885,13 +2885,28 @@ if(generalBuyButton)generalBuyButton.addEventListener('click',async()=>{
 }
 async function showAccount(){
  if(!supabaseClient){authMode='login';authScreen('Account service could not load.');return;}
- try{const {data:{user},error}=await supabaseClient.auth.getUser();if(error)throw error;if(!user){authMode='login';authScreen();return;}if(!hasDcdsVerifiedContact(user)){showPendingAccountVerification(user,'Verify your selected contact method to activate your student account.');return;}
- await refreshDcdsAccountButton(user);
- if(dcdsAccountRole==='admin'){window.location.assign('student-management.html');return;}
- if(dcdsAccountRole==='student'){window.location.assign('student-dashboard.html');return;}
- if(dcdsAccountRole==='unverified'){openModal('<h2 id="modalTitle">Account verification unavailable</h2><p class="modal-sub">Your account is signed in, but DCDS could not verify the workspace permissions. Please try again shortly. Your access has not been changed.</p>');return;}
- openModal('<h2 id="modalTitle">Account verification unavailable</h2><p class="modal-sub">DCDS could not confirm your account role right now. Please refresh and try again.</p>');
- }catch(err){authMode='login';authScreen(err.message||'Could not load your account.');}
+ try{
+  // A public visitor has no Supabase session yet. Check local session state
+  // before asking Auth to verify a user, otherwise getUser() can return the
+  // expected "Auth session missing!" error and incorrectly show it as a login failure.
+  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();
+  if(sessionError)throw sessionError;
+  if(!sessionData?.session?.user){authMode='login';authScreen();return;}
+
+  const {data:{user},error}=await supabaseClient.auth.getUser();
+  if(error)throw error;
+  if(!user){authMode='login';authScreen();return;}
+  if(!hasDcdsVerifiedContact(user)){showPendingAccountVerification(user,'Verify your selected contact method to activate your student account.');return;}
+  await refreshDcdsAccountButton(user);
+  if(dcdsAccountRole==='admin'){window.location.assign('student-management.html');return;}
+  if(dcdsAccountRole==='student'){window.location.assign('student-dashboard.html');return;}
+  if(dcdsAccountRole==='unverified'){openModal('<h2 id="modalTitle">Account verification unavailable</h2><p class="modal-sub">Your account is signed in, but DCDS could not verify the workspace permissions. Please try again shortly. Your access has not been changed.</p>');return;}
+  openModal('<h2 id="modalTitle">Account verification unavailable</h2><p class="modal-sub">DCDS could not confirm your account role right now. Please refresh and try again.</p>');
+ }catch(err){
+  authMode='login';
+  const missingSession=err?.name==='AuthSessionMissingError'||err?.code==='session_not_found'||/auth session missing/i.test(err?.message||'');
+  authScreen(missingSession?'':(err.message||'Could not load your account.'));
+ }
 }
   $('accountBtn').addEventListener('click',showAccount);$('heroLogin').addEventListener('click',showAccount);
 if(supabaseClient){
