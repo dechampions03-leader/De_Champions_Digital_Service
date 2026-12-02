@@ -146,7 +146,7 @@
     if(!photo)return profile?.[field]||null;
     if(!validImageBytes(photo))throw new Error("The selected "+(kind==="cover"?"cover":"profile")+" image could not be verified.");
     const ext=photo.type==="image/jpeg"?"jpg":photo.type==="image/png"?"png":"webp";
-    const prefix=kind==="cover"?"cover-":"identity-";
+    const prefix=kind==="cover"?"cover-":"avatar-";
     const key=user.id+"/"+prefix+(crypto.randomUUID?crypto.randomUUID():Date.now())+"."+ext;
     const body=new Blob([photo.bytes],{type:photo.type});
     if(IS_PAGES_PREVIEW){
