@@ -872,6 +872,9 @@ async function init(){
  $("migrateOwnAvatarBtn")?.addEventListener("click",migrateOwnAdminAvatarToR2);
  $("refreshProfilesBtn")?.addEventListener("click",()=>loadProfiles());
  await Promise.all([loadRoomsAndAdmins(),refreshMetrics(),loadAge()]);
+ const requestedTab=new URLSearchParams(window.location.search).get("tab");
+ const allowedTabs=new Set(["age","access","profiles","milestones","messages","posts","replies","reports","credentials","members","events","audit"]);
+ if(requestedTab&&allowedTabs.has(requestedTab)){setTab(requestedTab);await loadTab(requestedTab);}
 }
 init().catch(e=>{console.error("DCDS Community Admin",e);$("status").hidden=false;$("status").textContent="Community administration could not load: "+e.message;});
 </script>
