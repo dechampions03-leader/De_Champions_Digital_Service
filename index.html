@@ -2126,8 +2126,8 @@ function authScreen(message=''){
  ${signup?'<fieldset class="field dcds-verification-choice" style="border:0;padding:0;margin:4px 0 14px"><legend style="font-weight:700;margin-bottom:9px">Choose your verification method</legend><label style="display:flex;align-items:center;gap:9px;margin:8px 0"><input type="radio" name="dcdsVerificationMethod" value="email" checked> <span>Email OTP <small style="display:block;font-weight:400">Receive your six-digit code by email.</small></span></label><label style="display:flex;align-items:center;gap:9px;margin:8px 0"><input type="radio" id="dcdsVerifySms" name="dcdsVerificationMethod" value="sms" disabled> <span>Mobile OTP (SMS) <small id="dcdsSmsStatus" style="display:block;font-weight:400">SMS provider setup is required before this option can be enabled.</small></span></label></fieldset>':''} <label class="field"><span>Password</span><div class="dcds-password-wrap"><input id="studentPassword" name="password" type="password" minlength="8" autocomplete="${signup?'new-password':'current-password'}" required><button class="dcds-password-toggle" id="toggleStudentPassword" type="button" aria-controls="studentPassword" aria-pressed="false">Show</button></div></label>
  ${signup?'<label class="field dcds-referral-field"><span>Referral code (optional)</span><input id="studentReferralCode" name="referral_code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="16" pattern="[A-Za-z0-9]{6,16}" value="'+escapeHtml(DCDS_REFERRAL_CODE)+'" placeholder="Enter referral code"><small>Were you invited by a DCDS ambassador? Enter their code here. Referral links also fill this in automatically.</small></label>':''}
  ${signup?'':'<div class="auth-forgot-row"><button id="forgotPasswordBtn" type="button">Forgot password?</button></div>'}
- ${dcdsCaptchaMarkup()}
- <p class="form-error" id="authError" role="alert">${escapeHtml(message)}</p><button class="button button-primary" id="authSubmit" type="submit" style="width:100%">${signup?'Create student account':'Log in'}</button></form>
+ <p class="form-error" id="authError" role="alert">${escapeHtml(message)}</p>${dcdsCaptchaMarkup()}
+ <button class="button button-primary" id="authSubmit" type="submit" style="width:100%">${signup?'Create student account':'Log in'}</button></form>
  <p class="modal-note">Every new account must include both an email address and an international mobile number. Choose email or SMS verification when available. Your course catalogue remains available without signing in.</p>`);
  document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{authMode=b.dataset.mode;authScreen()}));
  const passwordToggle=$('toggleStudentPassword');
@@ -2226,7 +2226,11 @@ async function submitAuth(e){
    await afterAuthentication(data.user);
   }
  }catch(err){
-  setAuthError(err.message||'Unable to complete account request. Please try again.');
+  const rawMessage=err?.message||'Unable to complete account request. Please try again.';
+  const invalidLogin=authMode==='login'&&(err?.code==='invalid_credentials'||/invalid login credentials/i.test(rawMessage));
+  setAuthError(invalidLogin
+   ?'We could not match that email/mobile number and password in this Development preview. Check that you are using the correct Development test-account credentials. The previous security token has been used, so complete the refreshed Cloudflare check before trying again.'
+   :rawMessage);
   if(btn){btn.disabled=dcdsCaptchaEnabled()&&!dcdsAuthCaptchaToken;btn.textContent=authMode==='signup'?'Create student account':'Log in';}
  }
 }
