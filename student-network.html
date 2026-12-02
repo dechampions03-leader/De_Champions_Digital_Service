@@ -36,6 +36,27 @@ input[type=search]{width:100%;min-width:0;padding:12px;border:1px solid #ddcfea;
 .person-head{display:flex;align-items:center;gap:12px;min-width:0;margin-bottom:10px}
 .person-avatar{width:66px;height:66px;flex:0 0 66px;border-radius:50%;object-fit:cover;border:2px solid #e6d8f4;background:#f0e7fa}
 .person-title{min-width:0}
+.person-card{padding:0;overflow:hidden}
+.person-card-cover{height:82px;position:relative;overflow:hidden;background:radial-gradient(circle at 85% 0,#aa81d4,transparent 40%),linear-gradient(120deg,#260941,#552080 62%,#7b38b8)}
+.person-card-cover:after{content:"";position:absolute;width:150px;height:150px;border:1px solid #ffffff33;border-radius:50%;right:10%;top:-75px;box-shadow:0 0 0 18px #ffffff0b,0 0 0 36px #ffffff08}
+.person-head{position:relative;display:flex;align-items:flex-end;gap:12px;min-width:0;margin:-39px 14px 0;z-index:1}
+.person-avatar{width:88px;height:88px;flex:0 0 88px;border-radius:50%;object-fit:cover;border:5px solid #fff;background:#f0e7fa;box-shadow:0 5px 18px #21083f35}
+.person-title{min-width:0;padding:0 0 7px}
+.person-title h2{font-size:18px;line-height:1.2}
+.person-title .handle{margin:5px 0 0}
+.person-card-content{padding:0 15px 15px}
+.person-card-content .headline{margin:11px 0 6px;font-size:12px;line-height:1.6}
+.person-card-content .bio{margin:6px 0 10px;font-size:11px}
+.person-card-content .tags{margin:10px 0}
+.person-card .open{padding:10px 13px}
+@media(max-width:520px){
+ .person-card-cover{height:75px}
+ .person-head{margin-top:-34px;margin-left:12px;margin-right:12px;gap:10px}
+ .person-avatar{width:78px;height:78px;flex-basis:78px;border-width:4px}
+ .person-title h2{font-size:17px}
+ .person-card-content{padding:0 13px 14px}
+}
+
 .milestone-box{margin:16px 0;padding:15px;border:1px solid #e4d6f0;border-radius:17px;background:#fff;box-shadow:0 8px 24px #32105f08}
 .milestone-box h2{margin:4px 0 7px;color:#32134b;font:800 19px 'Playfair Display',serif}
 .milestone-copy{margin:0 0 10px;color:#756783;font-size:11px;line-height:1.6}
@@ -188,20 +209,21 @@ function render(){
  status(filtered.length+" age-matched public profile"+(filtered.length===1?"":"s")+" available.");
  if(!filtered.length){const blank=el("div","empty",q?"No profiles match that search. Try another name, skill or interest.":"No approved public profiles are available in your age group yet.");root.append(blank);root.hidden=false;return;}
  filtered.forEach(p=>{
-  const card=el("article","card"),head=el("div","person-head"),photo=el("img","person-avatar");
+  const card=el("article","card person-card"),cover=el("div","person-card-cover"),head=el("div","person-head"),photo=el("img","person-avatar");
   photo.alt=(p.display_name||"DCDS member")+" profile picture";photo.loading="lazy";photo.src=fallbackAvatar(p.display_name);
   head.append(photo);
   const title=el("div","person-title"),name=el("h2",null,p.display_name||"DCDS Member");
   const handle=el("div","handle",p.username?"@"+p.username:"DCDS member");
   title.append(name,handle);head.append(title);
+  const content=el("div","person-card-content");
   const headline=el("p","headline",p.headline||"DCDS learner"),bio=el("p","bio",p.bio||"No biography added.");
-  card.append(head,headline,bio);
+  content.append(headline,bio);
   if(p.avatar_path)hydrateAvatar(photo,p.avatar_path);
   const tagValues=[...(p.skill_tags||[]).slice(0,6),...(p.interest_tags||[]).slice(0,4)];
-  if(tagValues.length){const tags=el("div","tags");tagValues.forEach(t=>tags.append(el("span","tag",t)));card.append(tags);}
+  if(tagValues.length){const tags=el("div","tags");tagValues.forEach(t=>tags.append(el("span","tag",t)));content.append(tags);}
   const actions=el("div","actions");
   if(p.username){const link=el("a","open","View public profile ↗");link.href="student-profile.html?username="+encodeURIComponent(p.username);actions.append(link);}
-  card.append(actions);root.append(card);
+  content.append(actions);card.append(cover,head,content);root.append(card);
  });
  root.hidden=false;
 }
