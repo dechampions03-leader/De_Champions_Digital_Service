@@ -305,7 +305,10 @@
       var scaleX=page.rect.width/Math.max(1,win.innerWidth||doc.documentElement.clientWidth);
       var scaleY=page.rect.height/Math.max(1,win.innerHeight||doc.documentElement.clientHeight);
       var speakerArea=Math.max(1,(speakerRect.right-speakerRect.left)*(speakerRect.bottom-speakerRect.top));
-      var minimumTextArea=Math.max(28,speakerArea*0.035);
+      // Keep ordinary paragraph lines from permanently suppressing the speaker.
+      // A real collision with a control needs a smaller threshold than a text line.
+      var minimumControlArea=Math.max(48,speakerArea*0.10);
+      var minimumTextArea=Math.max(280,speakerArea*0.46);
       var controls;
 
       // Buttons, links, form controls and navigation bars are also kept clear.
@@ -321,7 +324,7 @@
           rect=control.getBoundingClientRect();
         }catch(_){continue;}
         if(!rect||rect.width<1||rect.height<1)continue;
-        if(overlapsSpeaker(mappedRect(rect,page,scaleX,scaleY),speakerRect,minimumTextArea))return true;
+        if(overlapsSpeaker(mappedRect(rect,page,scaleX,scaleY),speakerRect,minimumControlArea))return true;
       }
 
       // Measure actual rendered text-line rectangles rather than entire cards.
