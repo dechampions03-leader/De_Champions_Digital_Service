@@ -1834,7 +1834,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 .dcds-text-button{border:0;background:none;color:#6128b8;font-weight:850;padding:8px 0}.dcds-text-button:disabled{color:#a49aaa;cursor:not-allowed}
 .form-error.success{color:#167044;background:#edf9f1;border:1px solid #c8ecd4;border-radius:9px;padding:9px 11px;min-height:0}
 .form-error.error{color:#b42318;background:#fff1f0;border:1px solid #f4ceca;border-radius:9px;padding:9px 11px;min-height:0}
-.dcds-captcha-field{margin:12px 0;padding:12px;border:1px solid #e8dcf5;border-radius:12px;background:#fbf8ff}.dcds-captcha-field strong{display:block;margin-bottom:8px;color:#45206d;font-size:12px}.dcds-captcha-field small{display:block;margin-top:7px;color:#776987;font-size:10px;line-height:1.5}
+.dcds-captcha-field{margin:12px 0;padding:12px;border:1px solid #e8dcf5;border-radius:12px;background:#fbf8ff;min-width:0}.dcds-captcha-field strong{display:block;margin-bottom:8px;color:#45206d;font-size:12px}.dcds-captcha-field small{display:block;margin-top:7px;color:#776987;font-size:10px;line-height:1.5}.dcds-captcha-field #dcdsAuthCaptcha{min-height:66px;display:flex;align-items:center;justify-content:flex-start;max-width:100%;overflow:visible}.dcds-captcha-retry{display:inline-flex;align-items:center;justify-content:center;margin-top:10px;min-height:38px;padding:8px 13px;border:1px solid #7b43a6;border-radius:10px;background:#fff;color:#582481;font:800 12px "DM Sans",sans-serif;cursor:pointer}.dcds-captcha-retry:disabled{opacity:.55;cursor:wait}.dcds-captcha-retry[hidden]{display:none!important}
 </style>
 <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><section class="modal"><button class="modal-close" id="modalClose" type="button" aria-label="Close">×</button><div id="modalContent"></div></section></div>
 <script src="ai-config/captcha-public-config.js"></script>
@@ -2013,23 +2013,51 @@ function dcdsCaptchaEnabled(){
 }
 function dcdsCaptchaMarkup(){
  return dcdsCaptchaEnabled()
-  ? '<div class="dcds-captcha-field"><strong>Cloudflare security check</strong><div id="dcdsAuthCaptcha" aria-label="Cloudflare security verification"></div><small id="dcdsAuthCaptchaHint" role="status" aria-live="polite">Complete the security check before continuing.</small></div>'
+  ? '<div class="dcds-captcha-field"><strong>Cloudflare security check</strong><div id="dcdsAuthCaptcha" aria-label="Cloudflare security verification"></div><small id="dcdsAuthCaptchaHint" role="status" aria-live="polite">Loading the security check…</small><button class="dcds-captcha-retry" id="dcdsCaptchaRetry" type="button" hidden>Retry security check</button></div>'
   : '';
 }
+let dcdsTurnstileRenderSequence=0;
 function loadDcdsTurnstile(){
  if(window.turnstile?.render)return Promise.resolve();
  if(dcdsTurnstileLoader)return dcdsTurnstileLoader;
  dcdsTurnstileLoader=new Promise((resolve,reject)=>{
   let script=document.getElementById("dcds-turnstile-api");
+  let settled=false,pollTimer=null,loadTimer=null;
+  const cleanup=()=>{
+   if(pollTimer!==null)window.clearInterval(pollTimer);
+   if(loadTimer!==null)window.clearTimeout(loadTimer);
+   if(script){
+    script.removeEventListener("load",checkReady);
+    script.removeEventListener("error",scriptFailed);
+   }
+  };
+  const finish=(error)=>{
+   if(settled)return;
+   settled=true;cleanup();
+   if(error)reject(error);else resolve();
+  };
+  const checkReady=()=>{
+   if(window.turnstile?.render)finish();
+  };
+  const scriptFailed=()=>{
+   finish(new Error("Cloudflare's verification script could not be downloaded. Check your connection and retry."));
+  };
   if(!script){
    script=document.createElement("script");
    script.id="dcds-turnstile-api";
    script.src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
    script.async=true;script.defer=true;
   }
-  script.addEventListener("load",()=>window.turnstile?.render?resolve():reject(new Error("Cloudflare security verification did not initialise.")),{once:true});
-  script.addEventListener("error",()=>reject(new Error("Cloudflare security verification could not load. Please try again.")),{once:true});
+  // Listen before inserting the script, but also poll for the API. This handles
+  // a script tag which was already inserted/loaded before this modal opened.
+  script.addEventListener("load",checkReady);
+  script.addEventListener("error",scriptFailed);
+  pollTimer=window.setInterval(checkReady,100);
+  loadTimer=window.setTimeout(()=>{
+   finish(new Error("Cloudflare's verification widget did not initialise within 15 seconds. The browser or network may be blocking challenges.cloudflare.com."));
+  },15000);
   if(!script.isConnected)document.head.appendChild(script);
+  checkReady();
  }).catch(error=>{
   dcdsTurnstileLoader=null;
   const failedScript=document.getElementById("dcds-turnstile-api");
@@ -2042,54 +2070,123 @@ function resetDcdsTurnstile(){
  dcdsAuthCaptchaToken="";
  const submitButton=$("authSubmit");
  if(submitButton&&dcdsCaptchaEnabled())submitButton.disabled=true;
- if(dcdsAuthTurnstileWidgetId!==null&&window.turnstile?.reset){
-  try{window.turnstile.reset(dcdsAuthTurnstileWidgetId);}catch(_){}
- }
  const hint=$("dcdsAuthCaptchaHint");
- if(hint)hint.textContent="Complete the security check before continuing.";
+ const retry=$("dcdsCaptchaRetry");
+ if(retry){retry.hidden=true;retry.disabled=false;retry.textContent="Retry security check";}
+ if(dcdsAuthTurnstileWidgetId!==null&&window.turnstile?.reset){
+  try{
+   window.turnstile.reset(dcdsAuthTurnstileWidgetId);
+   if(hint)hint.textContent="Security check refreshed. Complete it before continuing.";
+  }catch(error){
+   if(hint)hint.textContent="The security check needs to be reloaded.";
+   if(retry)retry.hidden=false;
+   console.warn("DCDS Turnstile reset failed:",error);
+  }
+ }else if(hint){
+  hint.textContent="Loading the security check…";
+ }
+}
+function dcdsTurnstileFailureMessage(errorCode){
+ const code=String(errorCode||"").trim();
+ const hostname=window.location.hostname||"this website";
+ if(code==="110200"){
+  return "Cloudflare does not recognise "+hostname+" as an authorised DCDS hostname. The Turnstile widget's hostname allow-list needs to include this address.";
+ }
+ if(code==="200500"){
+  return "Your browser or network could not load Cloudflare's verification frame. Allow challenges.cloudflare.com, then retry or switch between Wi-Fi and mobile data.";
+ }
+ if(["110100","110110","400020","400070"].includes(code)){
+  return "The DCDS Cloudflare widget configuration needs attention (error "+code+"). The login is still protected; please try again later.";
+ }
+ return "Cloudflare could not complete the security check"+(code?" (error "+code+")":"")+". Retry the check or switch networks.";
 }
 async function renderDcdsTurnstile(){
  if(!dcdsCaptchaEnabled())return;
  const host=$("dcdsAuthCaptcha");
  if(!host)return;
+ const renderSequence=++dcdsTurnstileRenderSequence;
  const hint=$("dcdsAuthCaptchaHint");
+ const retry=$("dcdsCaptchaRetry");
  const submitButton=$("authSubmit");
  if(submitButton)submitButton.disabled=true;
- const config=window.DCDS_CAPTCHA_CONFIG;
+ if(retry){retry.hidden=true;retry.disabled=false;retry.textContent="Retry security check";}
+ if(hint)hint.textContent="Loading the Cloudflare security check…";
  try{
   await loadDcdsTurnstile();
-  if(!host.isConnected)return;
+  if(renderSequence!==dcdsTurnstileRenderSequence||!host.isConnected)return;
   if(dcdsAuthTurnstileWidgetId!==null&&window.turnstile?.remove){
    try{window.turnstile.remove(dcdsAuthTurnstileWidgetId);}catch(_){}
    dcdsAuthTurnstileWidgetId=null;
   }
   dcdsAuthCaptchaToken="";
   host.replaceChildren();
-  dcdsAuthTurnstileWidgetId=window.turnstile.render(host,{
-   sitekey:config.siteKey,
+  const widgetId=window.turnstile.render(host,{
+   sitekey:window.DCDS_CAPTCHA_CONFIG.siteKey,
    theme:"light",
    action:"dcds_auth",
    appearance:"always",
    execution:"render",
    callback:token=>{
+    if(renderSequence!==dcdsTurnstileRenderSequence||!host.isConnected)return;
     dcdsAuthCaptchaToken=token;
     if(hint)hint.textContent="Security check completed.";
+    if(retry)retry.hidden=true;
     if(submitButton)submitButton.disabled=false;
    },
    "expired-callback":()=>{
+    if(renderSequence!==dcdsTurnstileRenderSequence)return;
     dcdsAuthCaptchaToken="";
     if(submitButton)submitButton.disabled=true;
     if(hint)hint.textContent="The security check expired. Complete it again.";
+    if(retry)retry.hidden=false;
    },
-   "error-callback":()=>{
+   "timeout-callback":()=>{
+    if(renderSequence!==dcdsTurnstileRenderSequence)return;
     dcdsAuthCaptchaToken="";
     if(submitButton)submitButton.disabled=true;
-    if(hint)hint.textContent="The security check could not be completed. Reload the form and try again.";
+    if(hint)hint.textContent="The security check took too long. Please retry it.";
+    if(retry)retry.hidden=false;
+   },
+   "error-callback":errorCode=>{
+    if(renderSequence!==dcdsTurnstileRenderSequence)return true;
+    dcdsAuthCaptchaToken="";
+    if(submitButton)submitButton.disabled=true;
+    if(hint)hint.textContent=dcdsTurnstileFailureMessage(errorCode);
+    if(retry)retry.hidden=false;
+    return true;
    }
   });
+  dcdsAuthTurnstileWidgetId=widgetId;
+  if(hint&&hint.textContent==="Loading the Cloudflare security check…"){
+   hint.textContent="Cloudflare security check is loading. Complete it before continuing.";
+  }
  }catch(error){
-  if(hint)hint.textContent="Cloudflare security check could not load. Please reload and try again.";
+  if(renderSequence!==dcdsTurnstileRenderSequence||!host.isConnected)return;
+  dcdsAuthCaptchaToken="";
+  if(submitButton)submitButton.disabled=true;
+  if(hint)hint.textContent=error?.message||"Cloudflare security check could not load.";
+  if(retry)retry.hidden=false;
   console.error("DCDS Turnstile initialisation failed:",error);
+ }
+}
+async function retryDcdsTurnstile(){
+ const retry=$("dcdsCaptchaRetry");
+ const hint=$("dcdsAuthCaptchaHint");
+ if(retry){retry.disabled=true;retry.textContent="Retrying…";}
+ if(hint)hint.textContent="Reconnecting to Cloudflare security…";
+ try{
+  if(dcdsAuthTurnstileWidgetId!==null&&window.turnstile?.remove){
+   try{window.turnstile.remove(dcdsAuthTurnstileWidgetId);}catch(_){}
+   dcdsAuthTurnstileWidgetId=null;
+  }
+  const host=$("dcdsAuthCaptcha");
+  if(host)host.replaceChildren();
+  if(retry){retry.hidden=true;retry.disabled=false;retry.textContent="Retry security check";}
+  dcdsTurnstileLoader=null;
+  await renderDcdsTurnstile();
+ }finally{
+  const currentRetry=$("dcdsCaptchaRetry");
+  if(currentRetry&&!currentRetry.hidden){currentRetry.disabled=false;currentRetry.textContent="Retry security check";}
  }
 }
 function getDcdsCaptchaToken(){
@@ -2144,7 +2241,11 @@ function authScreen(message=''){
   passwordToggle.setAttribute('aria-pressed',String(reveal));
  });
  $('authForm').addEventListener('submit',submitAuth);
- if(dcdsCaptchaEnabled())renderDcdsTurnstile();
+ if(dcdsCaptchaEnabled()){
+  const retry=$('dcdsCaptchaRetry');
+  if(retry)retry.addEventListener('click',retryDcdsTurnstile);
+  renderDcdsTurnstile();
+ }
  const forgot=$('forgotPasswordBtn');if(forgot)forgot.addEventListener('click',requestPasswordReset);
  if(signup)refreshDcdsAuthCapabilities();
 }
