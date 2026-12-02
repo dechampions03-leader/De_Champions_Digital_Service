@@ -336,7 +336,9 @@ async function verifyFileSignature(file){
  return false;
 }
 const uidFile=(uid,prefix,ext)=>uid+"/"+prefix+"-"+(crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(16).slice(2))+"."+ext;
-const DCDS_PRIVATE_MEDIA_API="https://dcds-public-media.dechampions03.workers.dev";
+const DCDS_PRIVATE_MEDIA_API=window.location.hostname.toLowerCase().endsWith(".pages.dev")
+ ?"https://dcds-dev-private-media.dechampions03.workers.dev"
+ :"https://dcds-public-media.dechampions03.workers.dev";
 async function dcdsPrivateSessionToken(){
  const {data,error}=await db.auth.getSession();
  if(error)throw error;
@@ -652,30 +654,13 @@ async function blockUser(id){
  await loadMessages();
 }
 async function dcdsProfileImageUpload(path,file){
- if(!DCDS_IS_PRODUCTION){
-  const result=await db.storage.from("dcds-community-avatars").upload(path,file,{contentType:file.type,cacheControl:"3600",upsert:false});
-  if(result.error)throw result.error;
-  return result;
- }
  return dcdsPrivateUpload(path,file);
 }
 async function dcdsProfileImageDelete(path){
  if(!path)return;
- if(!DCDS_IS_PRODUCTION){
-  const result=await db.storage.from("dcds-community-avatars").remove([path]);
-  if(result.error)throw result.error;
-  return;
- }
  await dcdsPrivateDelete(path);
- const legacy=await db.storage.from("dcds-community-avatars").remove([path]);
- if(legacy.error)console.warn("Legacy profile image cleanup needs review:",legacy.error);
 }
 async function dcdsProfileImageUrl(path){
- if(!DCDS_IS_PRODUCTION){
-  const result=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
-  if(result.error)throw result.error;
-  return result.data.signedUrl;
- }
  return dcdsPrivateMediaUrl(path,"dcds-community-avatars");
 }
 async function loadProfile(){
