@@ -366,12 +366,12 @@ async function loadProfiles(){
  try{
   const r=await db.from("dcds_community_profiles")
    .select("user_id,display_name,headline,bio,skill_tags,interest_tags,avatar_path,visibility,updated_at")
-   .in("visibility",["pending_review","cohort"])
+   .in("visibility",["pending_review","public","cohort"])
    .order("updated_at",{ascending:false}).limit(150);
   if(r.error)throw r.error;
   root.replaceChildren();
   if(!r.data?.length){
-   showNotice(root,"No cohort profiles are awaiting review or currently published.");
+   showNotice(root,"No public profiles are awaiting review or currently published.");
    return;
   }
   for(const p of r.data){
@@ -390,12 +390,12 @@ async function loadProfiles(){
    card.append(make("h3",p.display_name),make("p",p.headline||"No professional headline"),make("p",p.bio||"No biography"),make("p","Skills: "+(p.skill_tags||[]).join(", "),"small"),make("p","Interests: "+(p.interest_tags||[]).join(", "),"small"));
    if(p.visibility==="pending_review"){
     addActions(card,[
-     actionButton("Approve cohort visibility","good",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"cohort",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();}),
+     actionButton("Approve public (age-restricted) profile","good",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"public",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();}),
      actionButton("Keep private","danger",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();})
     ]);
-   }else if(p.visibility==="cohort"){
+   }else if(p.visibility==="cohort"||p.visibility==="public"){
     addActions(card,[
-     actionButton("Revoke cohort visibility","danger",async()=>{if(!confirm("Hide this profile from other students in the cohort?"))return;const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();})
+     actionButton("Revoke public visibility","danger",async()=>{if(!confirm("Make this profile private for all other DCDS members?"))return;const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();})
     ]);
    }
    root.append(card);
