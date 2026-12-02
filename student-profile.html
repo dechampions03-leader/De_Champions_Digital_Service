@@ -182,10 +182,10 @@ async function dcdsProfileImageSha256(blob){
 async function dcdsOptimizeOwnedProfileImage(path,original,token,viewerId){
  const owner=String(path).split("/")[0];
  const filename=String(path).split("/").pop()||"";
- const kind=/^(avatar|cover)-[0-9a-f-]{36}\\.(jpg|png|webp)$/i.exec(filename)?.[1]?.toLowerCase();
+ const kind=/^(avatar|cover)-[0-9a-f-]{36}\.(jpg|png|webp)$/i.exec(filename)?.[1]?.toLowerCase();
  if(!kind||!viewerId||viewerId!==owner||!original||original.size<180*1024)return null;
  if(original.type==="image/webp"&&original.size<(kind==="avatar"?180*1024:350*1024))return null;
- let bitmap=null;
+ let bitmap=null,newPath=null,column=null,referenceChanged=false;
  try{
   bitmap=await createImageBitmap(original);
   const maxWidth=kind==="avatar"?512:1600;
@@ -206,7 +206,8 @@ async function dcdsOptimizeOwnedProfileImage(path,original,token,viewerId){
    const hex=Array.from(bytes,x=>x.toString(16).padStart(2,"0"));
    return hex.slice(0,4).join("")+"-"+hex.slice(4,6).join("")+"-"+hex.slice(6,8).join("")+"-"+hex.slice(8,10).join("")+"-"+hex.slice(10).join("");
   })();
-  const newPath=owner+"/"+kind+"-"+uuid+".webp";
+  newPath=owner+"/"+kind+"-"+uuid+".webp";
+  column=kind+"_path";
   const upload=await fetch(MEDIA_API+"/private/upload",{
    method:"POST",
    headers:{"Authorization":"Bearer "+token,"Content-Type":"image/webp","X-Object-Key":newPath,"X-File-Size":String(optimized.size)},
@@ -215,7 +216,6 @@ async function dcdsOptimizeOwnedProfileImage(path,original,token,viewerId){
   let saved={};try{saved=await upload.json();}catch(_){}
   if(!upload.ok||saved.success!==true||Number(saved.size)!==optimized.size)
    throw new Error(saved.error||"The optimised profile image could not be saved.");
-  const column=kind+"_path";
   const changed=await db.from("dcds_community_profiles")
    .update({[column]:newPath})
    .eq("user_id",owner)
@@ -223,9 +223,11 @@ async function dcdsOptimizeOwnedProfileImage(path,original,token,viewerId){
    .select("user_id")
    .maybeSingle();
   if(changed.error||!changed.data){
-   await fetch(MEDIA_API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":newPath}}).catch(()=>{});
-   return null;
+   const current=await db.from("dcds_community_profiles").select(column).eq("user_id",owner).maybeSingle();
+   referenceChanged=current.data?.[column]===newPath;
+   throw new Error(changed.error?.message||"The profile image reference could not be updated.");
   }
+  referenceChanged=true;
   const verify=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(newPath),{
    headers:{"Authorization":"Bearer "+token},cache:"no-store"
   });
@@ -234,8 +236,23 @@ async function dcdsOptimizeOwnedProfileImage(path,original,token,viewerId){
   if(verified.size!==optimized.size||await dcdsProfileImageSha256(verified)!==await dcdsProfileImageSha256(optimized))
    throw new Error("The optimised profile image did not match its Cloudflare copy.");
   // Keep the original R2 object as a recovery copy. Only the profile reference changes.
+  referenceChanged=false;newPath=null;
   return verified;
  }catch(error){
+  if(referenceChanged&&newPath&&column){
+   const rollback=await db.from("dcds_community_profiles")
+    .update({[column]:path})
+    .eq("user_id",owner)
+    .eq(column,newPath);
+   if(!rollback.error)referenceChanged=false;
+   else console.error("DCDS kept the original image but could not roll back the profile reference:",rollback.error);
+  }
+  if(newPath&&!referenceChanged){
+   await fetch(MEDIA_API+"/private/object",{
+    method:"DELETE",
+    headers:{"Authorization":"Bearer "+token,"X-Object-Key":newPath}
+   }).catch(()=>{});
+  }
   console.warn("DCDS profile image optimisation was skipped; the original remains available:",error);
   return null;
  }finally{
@@ -313,8 +330,8 @@ async function main(){
  addTags($("interests"),p.interest_tags,"No public interests added yet.");
  const token=(await db.auth.getSession()).data?.session?.access_token;
  const avatarElement=$("avatar"),coverElement=$("coverImage");
- avatarElement.decoding="async";avatarElement.fetchPriority="high";
- coverElement.decoding="async";coverElement.fetchPriority="high";
+ avatarElement.decoding="async";avatarElement.fetchPriority="high";avatarElement.loading="eager";
+ coverElement.decoding="async";coverElement.fetchPriority="high";coverElement.loading="eager";
  $("profile").hidden=false;$("status").hidden=true;
  if(p.avatar_path&&token){
   privateAvatar(p.avatar_path,token,user.id,avatarElement)
