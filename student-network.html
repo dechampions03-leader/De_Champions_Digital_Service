@@ -91,6 +91,20 @@ input[type=search]{width:100%;min-width:0;padding:12px;border:1px solid #ddcfea;
 .tags{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}
 .tag{display:inline-flex;padding:5px 8px;border-radius:99px;background:#f2e8fb;color:#5b2587;font-size:9px;font-weight:800}
 .actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.profile-card-engagement{display:grid;gap:8px;margin-top:12px;padding:10px;border:1px solid #eadff5;border-radius:12px;background:linear-gradient(145deg,#fff,#fcf9ff)}
+.profile-card-engagement[hidden]{display:none!important}
+.profile-card-engagement-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.profile-card-view{display:inline-flex;align-items:center;padding:7px 9px;border:1px solid #eadff5;border-radius:9px;background:#fff;color:#552080;font-size:10px;font-weight:900;font-variant-numeric:tabular-nums}
+.profile-card-react{padding:7px 10px;border:1px solid #e4d4f1;border-radius:9px;background:#f1e5ff;color:#4b1c77;font:800 10px 'DM Sans',sans-serif;cursor:pointer}
+.profile-card-react.is-reacted{background:#542080;color:#fff;border-color:#542080}
+.profile-card-react:disabled{opacity:.55;cursor:wait}
+.profile-card-emoji-picker{display:flex;flex-wrap:wrap;gap:5px}
+.profile-card-emoji-picker[hidden]{display:none!important}
+.profile-card-emoji{display:grid;place-items:center;width:31px;height:31px;padding:0;border:1px solid #eadff5;border-radius:9px;background:#fff;font-size:17px;cursor:pointer}
+.profile-card-emoji.is-selected{border:2px solid #7628d8;background:#f3eafb}
+.profile-card-reactions{display:flex;flex-wrap:wrap;gap:5px}
+.profile-card-reaction{padding:4px 7px;border:1px solid #eee5f6;border-radius:999px;background:#fff;color:#542080;font-size:9px;font-weight:850}
+.profile-card-engagement-message{margin:0;color:#a02a3e;font-size:9px;line-height:1.5}
 .open{display:inline-flex;padding:9px 11px;border-radius:9px;background:#f1e5ff;color:#4b1c77;text-decoration:none;font-size:10px;font-weight:900}
 .empty{padding:18px;border:1px dashed #d9c8e8;border-radius:12px;background:#fff;color:var(--muted);font-size:12px;line-height:1.6;grid-column:1/-1}
 @media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -118,8 +132,16 @@ const $=id=>document.getElementById(id);
 const MEDIA_API=DCDS_IS_PRODUCTION
  ?"https://dcds-public-media.dechampions03.workers.dev"
  :"https://dcds-dev-private-media.dechampions03.workers.dev";
-let profiles=[],accessToken=null,isAdminPreview=false;
+let profiles=[],accessToken=null,isAdminPreview=false,currentViewerId=null;
 const avatarUrls=new Map();
+const profileEngagementByUser=new Map();
+const profileEngagementCards=new Map();
+const DCDS_PROFILE_EMOJIS=[
+ "💕","✅","🙏","😨","😃","🥺","🙂","😭","🚀","😘","🟣","💖",
+ "🤔","🫵","😌","🥱","🤣","😏","🥲","🥹","😔","😛","🫡","😐","😜","😝"
+];
+let networkEngagementChannel=null,networkProfileObserver=null;
+const networkProfileViewStates=new Map();
 function fallbackAvatar(name){
  const letter=String(name||"D").trim().charAt(0).toUpperCase()||"D";
  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120"><rect width="120" height="120" rx="60" fill="#eee4fb"/><text x="60" y="76" font-size="52" font-family="Arial" font-weight="700" text-anchor="middle" fill="#451078">'+letter+'</text></svg>');
@@ -228,8 +250,157 @@ async function loadNetworkMilestones(){
 }
 function status(message,error=false){$("status").textContent=message;$("status").style.color=error?"#a02a3e":"#756783";}
 function el(tag,className,text){const n=document.createElement(tag);if(className)n.className=className;if(text!==undefined)n.textContent=text;return n;}
+function compactProfileCount(value){
+ return new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1}).format(Math.max(0,Number(value)||0));
+}
+async function refreshNetworkProfileEngagement(){
+ const ids=profiles.map(p=>p.user_id).filter(Boolean).slice(0,100);
+ if(!ids.length)return;
+ const result=await db.rpc("dcds_community_profile_engagement_batch",{p_profile_user_ids:ids});
+ if(result.error)throw result.error;
+ profileEngagementByUser.clear();
+ (result.data||[]).forEach(row=>profileEngagementByUser.set(row.profile_user_id,row));
+ profileEngagementCards.forEach((entry,id)=>updateNetworkProfileEngagement(entry,profileEngagementByUser.get(id)));
+}
+function updateNetworkProfileEngagement(entry,row){
+ if(!row){entry.panel.hidden=true;return;}
+ entry.panel.hidden=false;
+ entry.view.textContent="👁️ "+compactProfileCount(row.view_count);
+ entry.view.title=Number(row.view_count||0)+" unique DCDS member views";
+ const counts=row.reaction_counts&&typeof row.reaction_counts==="object"?row.reaction_counts:{};
+ entry.reactions.replaceChildren();
+ let total=0;
+ DCDS_PROFILE_EMOJIS.forEach(emoji=>{
+  const count=Math.max(0,Number(counts[emoji]||0));
+  if(!count)return;
+  total+=count;
+  entry.reactions.append(el("span","profile-card-reaction",emoji+" "+compactProfileCount(count)));
+ });
+ if(!total)entry.reactions.append(el("span","profile-card-reaction","Be the first to react 💜"));
+ const selected=row.viewer_reaction||null;
+ entry.button.textContent=selected?selected+" Reacted":"💕 React";
+ entry.button.classList.toggle("is-reacted",Boolean(selected));
+ entry.picker.querySelectorAll("button[data-profile-emoji]").forEach(button=>{
+  const active=button.dataset.profileEmoji===selected;
+  button.classList.toggle("is-selected",active);
+  button.setAttribute("aria-pressed",String(active));
+ });
+}
+function makeNetworkProfileEngagement(profile){
+ const panel=el("div","profile-card-engagement");
+ const top=el("div","profile-card-engagement-top");
+ const view=el("span","profile-card-view","👁️ 0");
+ const button=el("button","profile-card-react","💕 React");
+ button.type="button";button.setAttribute("aria-expanded","false");
+ const picker=el("div","profile-card-emoji-picker");picker.hidden=true;
+ picker.setAttribute("aria-label","Choose a reaction for "+(profile.display_name||"this profile"));
+ const reactions=el("div","profile-card-reactions");
+ const message=el("p","profile-card-engagement-message");message.hidden=true;
+ DCDS_PROFILE_EMOJIS.forEach(emoji=>{
+  const choice=el("button","profile-card-emoji",emoji);
+  choice.type="button";choice.dataset.profileEmoji=emoji;
+  choice.setAttribute("aria-label","React with "+emoji);
+  choice.setAttribute("aria-pressed","false");
+  picker.append(choice);
+ });
+ top.append(view,button);panel.append(top,picker,reactions,message);
+ const entry={panel,view,button,picker,reactions,message,profile,saving:false};
+ profileEngagementCards.set(profile.user_id,entry);
+ if(profile.user_id===currentViewerId){
+  button.hidden=true;
+  picker.hidden=true;
+ }else{
+  button.addEventListener("click",()=>{
+   picker.hidden=!picker.hidden;
+   button.setAttribute("aria-expanded",String(!picker.hidden));
+   message.hidden=true;
+  });
+  picker.addEventListener("click",async event=>{
+   const choice=event.target.closest("button[data-profile-emoji]");
+   if(!choice||entry.saving)return;
+   entry.saving=true;button.disabled=true;message.hidden=true;
+   try{
+    const result=await db.rpc("dcds_set_community_profile_reaction",{
+     p_username:profile.username,
+     p_reaction:choice.dataset.profileEmoji
+    });
+    if(result.error)throw result.error;
+    await refreshNetworkProfileEngagement();
+    picker.hidden=true;button.setAttribute("aria-expanded","false");
+   }catch(error){
+    message.textContent=error.message||"Your reaction could not be saved. Please try again.";
+    message.hidden=false;
+   }finally{
+    entry.saving=false;button.disabled=false;
+   }
+  });
+ }
+ updateNetworkProfileEngagement(entry,profileEngagementByUser.get(profile.user_id));
+ return panel;
+}
+function clearNetworkProfileViewTracking(){
+ if(networkProfileObserver){networkProfileObserver.disconnect();networkProfileObserver=null;}
+ networkProfileViewStates.forEach(state=>{if(state.timer)clearTimeout(state.timer);});
+ networkProfileViewStates.clear();
+ profileEngagementCards.clear();
+}
+function scheduleNetworkProfileView(state){
+ if(state.timer){clearTimeout(state.timer);state.timer=null;}
+ if(state.completed||document.visibilityState!=="visible"||
+    !state.latestEntry?.isIntersecting||state.latestEntry.intersectionRatio<.55)return;
+ state.timer=setTimeout(async()=>{
+  state.timer=null;
+  if(state.completed||document.visibilityState!=="visible"||
+     !state.latestEntry?.isIntersecting||state.latestEntry.intersectionRatio<.55)return;
+  const result=await db.from("dcds_community_profile_views").insert({
+   profile_user_id:state.profile.user_id,
+   viewer_user_id:currentViewerId
+  });
+  if(result.error&&result.error.code!=="23505"){
+   console.warn("DCDS directory profile visit was not recorded:",result.error.message);
+   return;
+  }
+  state.completed=true;
+  networkProfileObserver?.unobserve(state.card);
+  if(!result.error)refreshNetworkProfileEngagement().catch(error=>console.warn("DCDS profile view count refresh:",error));
+ },1000);
+}
+function observeNetworkProfileView(profile,card){
+ if(!currentViewerId||profile.user_id===currentViewerId||isAdminPreview||!("IntersectionObserver" in window))return;
+ if(!networkProfileObserver){
+  networkProfileObserver=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{
+    const state=networkProfileViewStates.get(entry.target.dataset.profileUserId);
+    if(!state)return;
+    state.latestEntry=entry;
+    scheduleNetworkProfileView(state);
+   });
+  },{threshold:[0,.55,.75,1]});
+ }
+ const state={profile,card,timer:null,completed:false,latestEntry:null};
+ networkProfileViewStates.set(profile.user_id,state);
+ card.dataset.profileUserId=profile.user_id;
+ networkProfileObserver.observe(card);
+}
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="hidden"){
+  networkProfileViewStates.forEach(state=>{if(state.timer){clearTimeout(state.timer);state.timer=null;}});
+ }else{
+  networkProfileViewStates.forEach(scheduleNetworkProfileView);
+ }
+});
+function subscribeNetworkProfileEngagement(){
+ if(networkEngagementChannel)db.removeChannel(networkEngagementChannel);
+ networkEngagementChannel=db.channel("dcds-network-profile-engagement")
+  .on("postgres_changes",{
+   event:"*",
+   schema:"public",
+   table:"dcds_community_profile_metrics"
+  },()=>refreshNetworkProfileEngagement().catch(error=>console.warn("DCDS directory engagement realtime:",error)))
+  .subscribe();
+}
 function render(){
- const root=$("grid");root.replaceChildren();
+ const root=$("grid");clearNetworkProfileViewTracking();root.replaceChildren();
  const q=$("search").value.trim().toLowerCase();
  const filtered=profiles.filter(p=>[p.display_name,p.username,p.headline,p.bio,...(p.skill_tags||[]),...(p.interest_tags||[])].join(" ").toLowerCase().includes(q));
  status(isAdminPreview?filtered.length+" development administrator preview profile"+(filtered.length===1?"":"s")+" available. Pending-review profiles are not visible to students.":filtered.length+" age-matched public profile"+(filtered.length===1?"":"s")+" available.");
@@ -250,9 +421,11 @@ function render(){
   if(p.avatar_path)hydrateAvatar(photo,p.avatar_path);
   const tagValues=[...(p.skill_tags||[]).slice(0,6),...(p.interest_tags||[]).slice(0,4)];
   if(tagValues.length){const tags=el("div","tags");tagValues.forEach(t=>tags.append(el("span","tag",t)));content.append(tags);}
+  content.append(makeNetworkProfileEngagement(p));
   const actions=el("div","actions");
   if(p.username){const link=el("a","open",isAdminPreview?"Open administrator preview ↗":"View public profile ↗");link.href="student-profile.html?username="+encodeURIComponent(p.username);actions.append(link);}
   content.append(actions);card.append(cover,head,content);root.append(card);
+  observeNetworkProfileView(p,card);
  });
  root.hidden=false;
 }
@@ -266,7 +439,12 @@ async function load(){
   isAdminPreview=!DCDS_IS_PRODUCTION&&!adminCheck.error&&adminCheck.data===true;
   const result=await db.rpc("dcds_community_directory_profiles",{p_limit:100});
   if(result.error){profiles=[];$("grid").hidden=true;status(result.error.message||"DCDS age verification is required before viewing public profiles. Complete your age review in Student Community.",true);return;}
-  profiles=result.data||[];render();await loadNetworkMilestones();
+  profiles=result.data||[];
+  currentViewerId=user.id;
+  try{await refreshNetworkProfileEngagement();}catch(engagementError){console.warn("DCDS profile engagement batch could not load:",engagementError);}
+  render();
+  subscribeNetworkProfileEngagement();
+  await loadNetworkMilestones();
  }catch(error){console.error("DCDS age-restricted profile directory",error);status(error?.message||"The DCDS directory could not load. Please refresh.",true);}
  finally{button.disabled=false;}
 }
