@@ -859,12 +859,27 @@ function renderCommunityMilestones(total){
  const root=$("dcdsMilestoneRows");if(!root)return;root.replaceChildren();
  if(total===null){highlightEmpty(root,"Live DCDS member milestones are temporarily unavailable.");return;}
  const milestones=[100,1000,10000];
- milestones.forEach((target,index)=>{
+ // Automatic ladder: 100K, 500K, 1M, 5M, 10M, 50M, 100M,
+ // 500M, 1B, 5B, 10B and onward through the safe integer range.
+ for(let exponent=5;exponent<=15;exponent++){
+  const scale=10**exponent;
+  milestones.push(scale,5*scale);
+ }
+ const achieved=milestones.filter(target=>total>=target);
+ const next=milestones.filter(target=>target>total);
+ const visible=[...achieved.slice(-3),...next.slice(0,3)];
+ if(achieved.length){
+  const summary=document.createElement("p");summary.className="highlight-milestone-summary";
+  summary.textContent=achieved.length.toLocaleString()+" community milestone"+(achieved.length===1?"":"s")+" celebrated so far";
+  root.append(summary);
+ }
+ visible.forEach((target,index)=>{
   const reached=total>=target,progress=Math.min(100,(total/target)*100);
   const row=document.createElement("div");row.className="highlight-milestone-row";
   const meta=document.createElement("div");meta.className="highlight-milestone-meta";
   addText(meta,"strong",target.toLocaleString()+" members");
-  addText(meta,"span",reached?"Milestone reached":index===0?"Next milestone":"Future milestone",reached?"is-reached":"");
+  const nextIndex=achieved.length?Math.min(3,achieved.length):0;
+  addText(meta,"span",reached?"Milestone reached":index===nextIndex?"Next milestone":"Future milestone",reached?"is-reached":"");
   const track=document.createElement("div");track.className="highlight-milestone-track";
   const fill=document.createElement("span");fill.style.width=progress+"%";track.append(fill);
   const note=document.createElement("small");note.textContent=total.toLocaleString()+" verified DCDS accounts · "+Math.round(progress)+"% of "+target.toLocaleString();
