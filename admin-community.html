@@ -58,6 +58,10 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-preview-confetti i{position:absolute;top:-12px;width:7px;height:12px;border-radius:2px;animation:dcdsAdminConfetti 2.6s ease-in forwards}
 @keyframes dcdsAdminConfetti{to{transform:translateY(420px) rotate(720deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){.dcds-admin-preview-confetti i{display:none!important;animation:none!important}}
+
+.dcds-admin-milestone-preview h3{position:relative;z-index:1;color:#fff!important;font-size:19px}
+.dcds-admin-milestone-preview p,.dcds-admin-milestone-preview .small{position:relative;z-index:1;color:#f0e6f8!important}
+.dcds-admin-milestone-preview .meta{position:relative;z-index:1}
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
@@ -768,7 +772,7 @@ async function loadAudit(){
 function milestoneFormat(value){try{return new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(BigInt(String(value??"0")));}catch(_){return "0";}}
 function previewMilestoneCelebration(item){
  const root=$("milestoneAdminPreview");root.replaceChildren();
- const card=make("article",undefined,"card");card.style.cssText="position:relative;overflow:hidden;color:#fff;background:linear-gradient(130deg,#260844,#4c1678 70%,#6e2ca2);border-color:#6c36a0";
+ const card=make("article",undefined,"card dcds-admin-milestone-preview");card.style.cssText="position:relative;overflow:hidden;color:#fff;background:linear-gradient(130deg,#260844,#4c1678 70%,#6e2ca2);border-color:#6c36a0";
  const heading=make("div",undefined,"meta");
  heading.append(make("span",item.celebration_emoji||"🎉","pill"),make("span","PREVIEW ONLY","pill warn"));
  card.append(heading,make("h3",item.celebration_title||item.milestone_label),make("p",item.celebration_message||"The DCDS community has reached a milestone."));
