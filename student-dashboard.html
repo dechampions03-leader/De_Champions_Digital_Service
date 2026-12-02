@@ -90,7 +90,33 @@ header a{background:white;border:1px solid var(--line);color:var(--dark);font-si
 .dashboard-header .header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 12px;
+}
+.dashboard-header .header-actions .header-logout {
+  min-height: 45px;
+  padding: 11px 15px;
+  border: 1px solid #ead4df;
+  border-radius: 12px;
+  background: #fff5f7;
+  color: #96324e;
+  font: 800 13px 'DM Sans',sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 4px 12px #32105f0a;
+}
+.dashboard-header .header-actions .header-logout:active {
+  background: #fce8ef;
+}
+.dashboard-header .header-actions .header-logout:focus-visible {
+  outline: 3px solid #dca7bd;
+  outline-offset: 2px;
+}
+@media(max-width:650px){
+  .dashboard-header .header-actions{gap:8px}
+  .dashboard-header .header-actions>a,
+  .dashboard-header .header-actions .header-logout{font-size:12px;padding:10px 11px}
 }
 
 .notification-bell {
@@ -419,6 +445,7 @@ html.dcds-text-motion-ready [data-dcds-text-reveal],
     <a href="admin-notifications.html" id="adminNotificationLink" class="hidden">⚙ Administration Portal</a>
     <a href="delete-account.html">Account privacy</a>
     <a href="index.html#courses">← Browse courses</a>
+    <button id="logoutBtn" class="header-logout" type="button" aria-label="Log out of your DCDS student account" title="Safely sign out of your student account">↪ Log out</button>
 
   </div>
 </header>
@@ -558,7 +585,6 @@ html.dcds-text-motion-ready [data-dcds-text-reveal],
     <div class="actions">
       <a class="btn primary" href="index.html#courses">Explore all courses →</a>
       <button class="btn light" id="refreshBtn" type="button">Refresh enrollment status</button>
-      <button class="btn light" id="logoutBtn" type="button">Log out</button>
     </div>
   </div>
 </section>
