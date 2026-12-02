@@ -5,7 +5,7 @@
   const IS_PAGES_PREVIEW=window.location.hostname.toLowerCase().endsWith(".pages.dev");
   const GENERAL_COURSE_ID="a1030000-0000-4000-8000-000000000001";
   const interests=["Graphic design","AI creativity","Video editing","Digital marketing","Programming","Content creation","Whiteboard animation","Digital business","Photography","Writing and storytelling","UI/UX design","Data and productivity"];
-  let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",ageVerified=false,selectedPhoto=null,photoPreviewUrl=null;
+  let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",ageVerified=false,hasAgeRequest=false,selectedPhoto=null,photoPreviewUrl=null;
   const $=id=>document.getElementById(id);
   const escape=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const tags=value=>[...new Set(String(value||"").split(",").map(x=>x.trim()).filter(Boolean))].slice(0,20);
@@ -166,21 +166,23 @@
       (ageRequest.age_band==="18_plus"&&ageRequest.guardian_consent_status==="not_required")||
       (ageRequest.age_band==="13_17"&&ageRequest.guardian_consent_status==="verified")
     );
+    hasAgeRequest=!!ageRequest&&["pending","verified"].includes(ageRequest.status);
     const publicRequest=$("dcdsIdentityRequestVisibility");
     const alreadyPublic=profile?.visibility==="public"||profile?.visibility==="cohort";
-    publicRequest.disabled=!ageVerified&&!alreadyPublic;
-    publicRequest.textContent="pending_review";
+    publicRequest.disabled=!hasAgeRequest&&!alreadyPublic;
     $("dcdsIdentityRequestVisibilityHint").textContent=alreadyPublic
       ?"Your profile is active inside DCDS. Only signed-in users with verified age in your same age band can discover it."
       :ageVerified
         ?"Your age is verified. Request DCDS review; approval makes your profile discoverable to verified users in your age band."
-        :"Locked until DCDS verifies your age band. Community membership is not required to request a public profile.";
+        :hasAgeRequest
+          ?"Your age-band review is pending. You may save a public-profile request now, but it will not be published until your age is verified and DCDS approves it."
+          :"Submit a DCDS age-band review first. Community membership is not required to request a public profile.";
     const communityGate=$("dcdsIdentityCommunityGate");
     if(communityGate){
       communityGate.hidden=ageVerified||alreadyPublic;
       let gateCopy="Submit your age-band request in DCDS Student Community. DCDS must verify it before public profile visibility can be requested.";
       if(ageRequest?.status==="pending"){
-        gateCopy="Your "+(ageRequest.age_band==="18_plus"?"18+":"13–17")+" age-band request is awaiting DCDS review. The public option unlocks after verification."+
+        gateCopy="Your "+(ageRequest.age_band==="18_plus"?"18+":"13–17")+" age-band request is awaiting DCDS review. You may submit your public-profile request now, but DCDS cannot publish it until age verification is complete."+
           (ageRequest.age_band==="13_17"&&ageRequest.guardian_consent_status!=="verified"?" Teen accounts also need verified parent or legal guardian consent.":"");
       }else if(ageRequest?.status==="rejected"){
         gateCopy="Your previous age-band request was not approved. Contact DCDS support to resolve the review before requesting public profile visibility.";
@@ -241,7 +243,7 @@
       if(avatarPath&&avatarPath!==oldAvatarPath)newAvatarPath=avatarPath;
       const selected=[...$("dcdsIdentityInterests").querySelectorAll("input:checked")].map(x=>x.value);
       const selectedVisibility=document.querySelector('input[name="dcdsIdentityVisibility"]:checked')?.value||"private";
-      if(selectedVisibility==="pending_review"&&!ageVerified)throw new Error("Complete DCDS age verification before requesting a public profile.");
+      if(selectedVisibility==="pending_review"&&!hasAgeRequest)throw new Error("Submit a DCDS age-band review request before requesting a public profile.");
       if(selectedVisibility==="public"&&!["public","cohort"].includes(profile?.visibility||""))throw new Error("A DCDS administrator must approve your public profile before it becomes visible.");
       const approvedVisibility=selectedVisibility;
       const payload={
@@ -259,7 +261,7 @@
       $("dcdsIdentityModal").hidden=true;document.body.classList.remove("dcds-identity-modal-open");
       const banner=$("dcdsIdentityTitle");if(banner)banner.textContent="Your DCDS Identity is ready";
       const action=$("openDcdsIdentityOnboarding");if(action)action.textContent="Edit my DCDS Identity ↗";
-      const confirmation=approvedVisibility==="pending_review"?"Your profile is saved. Public visibility is awaiting DCDS administrator approval. After approval, only verified DCDS users in your age band can discover it.":approvedVisibility==="public"?"Your profile is public inside DCDS for verified users in your age band.":"Your profile is saved privately.";
+      const confirmation=approvedVisibility==="pending_review"?(ageVerified?"Your profile is saved. Public visibility is awaiting DCDS administrator approval. After approval, only verified DCDS users in your age band can discover it.":"Your public-profile request is saved but remains unpublished until DCDS verifies your age and approves the profile."):approvedVisibility==="public"?"Your profile is public inside DCDS for verified users in your age band.":"Your profile is saved privately.";
       const prompt=document.querySelector(".dcds-identity-prompt small");if(prompt)prompt.textContent=confirmation;
       if(oldAvatarPath&&oldAvatarPath!==avatarPath){
         try{
