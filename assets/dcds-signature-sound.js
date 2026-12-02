@@ -261,134 +261,179 @@
   window.addEventListener('beforeunload', savePosition);
 
 
-  // Invisible clear-space tracker: checks the current app page and moves the
-  // shared speaker away from visible text, controls and fixed navigation.
-  function installCollisionAwarePlacement() {
-    var frame = document.getElementById('dcdsAppFrame');
-    var observedDoc = null, observer = null, queued = false, last = null;
-    var safe = window.getComputedStyle(document.documentElement);
-    var selector = 'button,a[href],input,select,textarea,nav,[role="button"],[role="tab"],[role="menuitem"],[aria-label],[id*="fixed"][id*="nav"],[class*="fixed"][class*="nav"],[class*="dock"],h1,h2,h3,h4,p,label,li,summary,span,img,video,canvas';
 
-    function inset(name) {
-      var value = parseFloat(safe.getPropertyValue(name));
-      return Number.isFinite(value) ? value : 0;
-    }
+  // Invisible clear-space tracker. The speaker stays anchored in one fixed
+  // viewport position; after scrolling stops, it fades out only when visible
+  // text or a control sits beneath it, and fades back in when space is clear.
+  function installCollisionAwareVisibility() {
+    var frame = document.getElementById('dcdsAppFrame');
+    var observedDoc = null;
+    var pageObserver = null;
+    var shellObserver = null;
+    var scanTimer = null;
+    var lastHidden = null;
+    var selector = 'button,a[href],input,select,textarea,[role="button"],[role="tab"],[role="menuitem"],nav';
+
     function pageContext() {
       try {
         if (frame && frame.contentDocument && frame.contentWindow &&
-            frame.contentWindow.location.origin === location.origin) {
+            frame.contentWindow.location.origin === window.location.origin) {
           return {doc:frame.contentDocument,win:frame.contentWindow,rect:frame.getBoundingClientRect()};
         }
       } catch (_) {}
-      return {doc:document,win:window,rect:{left:0,top:0,width:innerWidth,height:innerHeight}};
+      return {
+        doc:document,
+        win:window,
+        rect:{left:0,top:0,width:window.innerWidth,height:window.innerHeight}
+      };
     }
-    function obstaclesFor(page,width,height) {
-      var result=[],doc=page.doc,win=page.win;
-      var sx=page.rect.width/Math.max(1,win.innerWidth||doc.documentElement.clientWidth);
-      var sy=page.rect.height/Math.max(1,win.innerHeight||doc.documentElement.clientHeight);
-      var nodes;
-      try { nodes=doc.querySelectorAll(selector); } catch (_) { return result; }
-      Array.prototype.forEach.call(nodes,function(el) {
-        if (!el || el===button || el.id==='dcds-signature-sound-audio') return;
-        if (el.closest && el.closest('[hidden],[aria-hidden="true"]')) return;
-        var tag=String(el.tagName||'').toLowerCase();
-        var interactive=/^(button|a|input|select|textarea)$/.test(tag) ||
-          el.matches('[role="button"],[role="tab"],[role="menuitem"]');
-        var media=/^(img|video|canvas)$/.test(tag),style,rect;
-        try {
-          style=win.getComputedStyle(el);
-          if(style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return;
-          rect=el.getBoundingClientRect();
-        } catch (_) { return; }
-        if(!rect||rect.width<1||rect.height<1)return;
-        var fixed=style.position==='fixed'||style.position==='sticky';
-        var text=(el.innerText||el.textContent||'').replace(/\\s+/g,' ').trim();
-        if(!interactive&&!media&&!fixed&&text.length<2)return;
-        var l=(page.rect.left||0)+rect.left*sx,t=(page.rect.top||0)+rect.top*sy;
-        var r=l+rect.width*sx,b=t+rect.height*sy;
-        if(r<=0||b<=0||l>=width||t>=height)return;
-        var pad=fixed?9:(interactive?7:5);
-        result.push({
-          l:Math.max(0,l-pad),t:Math.max(0,t-pad),
-          r:Math.min(width,r+pad),b:Math.min(height,b+pad),
-          weight:fixed?12:(interactive?7:(media?3:3.5))
-        });
-      });
-      return result;
+
+    function mappedRect(rect,page,scaleX,scaleY) {
+      var left=(page.rect.left||0)+rect.left*scaleX;
+      var top=(page.rect.top||0)+rect.top*scaleY;
+      return {left:left,top:top,right:left+rect.width*scaleX,bottom:top+rect.height*scaleY};
     }
-    function positions(min,max,preferred,step) {
-      var values=[];
-      for(var v=min;v<=max;v+=step)values.push(v);
-      values.push(min,max,preferred,(min+max)/2);
-      values.sort(function(a,b){return a-b;});
-      return values.filter(function(v,i,a){return Number.isFinite(v)&&(i===0||Math.abs(v-a[i-1])>2);});
+
+    function overlapsSpeaker(rect,speakerRect,minimumArea) {
+      var width=Math.max(0,Math.min(rect.right,speakerRect.right)-Math.max(rect.left,speakerRect.left));
+      var height=Math.max(0,Math.min(rect.bottom,speakerRect.bottom)-Math.max(rect.top,speakerRect.top));
+      return width>=4 && height>=4 && width*height>=minimumArea;
     }
-    function scan() {
-      queued=false;
-      if(!button||!button.isConnected)return;
-      var page=pageContext(),w=document.documentElement.clientWidth||innerWidth;
-      var h=document.documentElement.clientHeight||innerHeight;
-      var bw=button.offsetWidth||42,bh=button.offsetHeight||42;
-      var minX=Math.max(12,inset('--dcds-speaker-safe-left')+8);
-      var maxX=Math.max(minX,w-bw-Math.max(12,inset('--dcds-speaker-safe-right')+8));
-      var minY=Math.max(14,inset('--dcds-speaker-safe-top')+8);
-      var maxY=Math.max(minY,h-bh-Math.max(14,inset('--dcds-speaker-safe-bottom')+8));
-      var preferredX=maxX;
-      var raised=document.documentElement.classList.contains('dcds-fixed-dock-active');
-      var preferredY=raised?Math.max(minY,maxY-156):maxY;
-      var xs=positions(minX,maxX,preferredX,20),ys=positions(minY,maxY,preferredY,20);
-      var obstacles=obstaclesFor(page,w,h),best=null;
-      ys.forEach(function(y){xs.forEach(function(x){
-        var score=Math.hypot(x-preferredX,y-preferredY)*0.06;
-        for(var i=0;i<obstacles.length;i++){
-          var o=obstacles[i],ow=Math.max(0,Math.min(x+bw,o.r)-Math.max(x,o.l));
-          if(ow)score+=ow*Math.max(0,Math.min(y+bh,o.b)-Math.max(y,o.t))*o.weight;
-        }
-        if(!best||score<best.score)best={x:x,y:y,score:score};
-      });});
-      if(best&&(!last||Math.abs(last.x-best.x)>3||Math.abs(last.y-best.y)>3)){
-        button.style.left=Math.round(best.x)+'px';
-        button.style.top=Math.round(best.y)+'px';
-        button.style.right='auto';button.style.bottom='auto';
-        button.dataset.dcdsAutoPosition='clear-space';
-        last={x:best.x,y:best.y};
+
+    function hasVisibleContentBehindSpeaker(page,speakerRect) {
+      var doc=page.doc,win=page.win;
+      var scaleX=page.rect.width/Math.max(1,win.innerWidth||doc.documentElement.clientWidth);
+      var scaleY=page.rect.height/Math.max(1,win.innerHeight||doc.documentElement.clientHeight);
+      var speakerArea=Math.max(1,(speakerRect.right-speakerRect.left)*(speakerRect.bottom-speakerRect.top));
+      var minimumTextArea=Math.max(28,speakerArea*0.035);
+      var controls;
+
+      // Buttons, links, form controls and navigation bars are also kept clear.
+      try { controls=doc.querySelectorAll(selector); }
+      catch (_) { controls=[]; }
+
+      for(var i=0;i<controls.length;i++){
+        var control=controls[i],style,rect;
+        if(!control || control.closest('[hidden],[aria-hidden="true"]'))continue;
+        try{
+          style=win.getComputedStyle(control);
+          if(style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)continue;
+          rect=control.getBoundingClientRect();
+        }catch(_){continue;}
+        if(!rect||rect.width<1||rect.height<1)continue;
+        if(overlapsSpeaker(mappedRect(rect,page,scaleX,scaleY),speakerRect,minimumTextArea))return true;
       }
+
+      // Measure actual rendered text-line rectangles rather than entire cards.
+      // This avoids hiding the speaker merely because it sits on an empty part
+      // of a large panel or paragraph container.
+      var root=doc.body||doc.documentElement;
+      if(!root||!doc.createTreeWalker)return false;
+      var walker=doc.createTreeWalker(root,win.NodeFilter.SHOW_TEXT);
+      var range=doc.createRange();
+      var node;
+      while((node=walker.nextNode())){
+        if(!node.nodeValue||!node.nodeValue.trim())continue;
+        var parent=node.parentElement;
+        if(!parent||parent.closest('[hidden],[aria-hidden="true"],.dcds-signature-sound-sr-only'))continue;
+        var parentStyle,parentRect;
+        try{
+          parentStyle=win.getComputedStyle(parent);
+          if(parentStyle.display==='none'||parentStyle.visibility==='hidden'||Number(parentStyle.opacity)===0)continue;
+          parentRect=parent.getBoundingClientRect();
+        }catch(_){continue;}
+        if(!parentRect||parentRect.width<1||parentRect.height<1)continue;
+        var mappedParent=mappedRect(parentRect,page,scaleX,scaleY);
+        if(!overlapsSpeaker(mappedParent,speakerRect,1))continue;
+        try{
+          range.selectNodeContents(node);
+          var lineRects=range.getClientRects();
+          for(var line=0;line<lineRects.length;line++){
+            var lineRect=lineRects[line];
+            if(lineRect.width<1||lineRect.height<1)continue;
+            if(overlapsSpeaker(mappedRect(lineRect,page,scaleX,scaleY),speakerRect,minimumTextArea))return true;
+          }
+        }catch(_){}
+      }
+      return false;
     }
-    function schedule() {
-      if(queued)return;
-      queued=true;
-      if(window.requestAnimationFrame)window.requestAnimationFrame(scan);
-      else window.setTimeout(scan,60);
+
+    function applyVisibility(hidden) {
+      // Do not hide a keyboard-focused control out from under its user.
+      if(hidden && document.activeElement===button)hidden=false;
+      if(lastHidden===hidden)return;
+      lastHidden=hidden;
+      button.classList.toggle('dcds-collision-hidden',hidden);
+      button.setAttribute('aria-hidden',hidden?'true':'false');
+      button.tabIndex=hidden?-1:0;
     }
+
+    function scan() {
+      scanTimer=null;
+      if(!button||!button.isConnected)return;
+      var page=pageContext();
+      var buttonRect=button.getBoundingClientRect();
+      if(buttonRect.width<1||buttonRect.height<1)return;
+      var speakerRect={
+        left:buttonRect.left+2,
+        top:buttonRect.top+2,
+        right:buttonRect.right-2,
+        bottom:buttonRect.bottom-2
+      };
+      applyVisibility(hasVisibleContentBehindSpeaker(page,speakerRect));
+    }
+
+    // Scroll/DOM changes are debounced. The button does not follow the page:
+    // it stays still during the gesture and fades only after the layout settles.
+    function scheduleScan(delay) {
+      if(scanTimer!==null)window.clearTimeout(scanTimer);
+      scanTimer=window.setTimeout(scan,typeof delay==='number'?delay:150);
+    }
+
     function observePage() {
       var page=pageContext();
-      if(page.doc===observedDoc){schedule();return;}
-      if(observer){observer.disconnect();observer=null;}
-      if(observedDoc)observedDoc.removeEventListener('scroll',schedule,true);
+      if(page.doc===observedDoc){scheduleScan(150);return;}
+      if(pageObserver){pageObserver.disconnect();pageObserver=null;}
+      if(observedDoc)observedDoc.removeEventListener('scroll',onPageScroll,true);
       observedDoc=page.doc;
-      try {
-        observedDoc.addEventListener('scroll',schedule,true);
+      try{
+        observedDoc.addEventListener('scroll',onPageScroll,true);
         if(window.MutationObserver&&observedDoc.documentElement){
-          observer=new MutationObserver(schedule);
-          observer.observe(observedDoc.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','hidden','aria-hidden']});
+          pageObserver=new MutationObserver(function(){scheduleScan(140);});
+          pageObserver.observe(observedDoc.documentElement,{
+            childList:true,
+            subtree:true,
+            characterData:true,
+            attributes:true,
+            attributeFilter:['class','style','hidden','aria-hidden']
+          });
         }
-      } catch (_) {}
-      schedule();
+      }catch(_){}
+      scheduleScan(120);
     }
-    window.addEventListener('resize',schedule,{passive:true});
-    window.addEventListener('orientationchange',schedule,{passive:true});
-    document.addEventListener('scroll',schedule,true);
+
+    function onPageScroll() {
+      scheduleScan(180);
+    }
+
+    window.addEventListener('resize',function(){scheduleScan(100);},{passive:true});
+    window.addEventListener('orientationchange',function(){scheduleScan(140);},{passive:true});
+    document.addEventListener('scroll',onPageScroll,true);
     if(window.visualViewport){
-      window.visualViewport.addEventListener('resize',schedule,{passive:true});
-      window.visualViewport.addEventListener('scroll',schedule,{passive:true});
+      window.visualViewport.addEventListener('resize',function(){scheduleScan(100);},{passive:true});
+      window.visualViewport.addEventListener('scroll',onPageScroll,{passive:true});
     }
     if(frame)frame.addEventListener('load',observePage);
+    if(window.MutationObserver){
+      shellObserver=new MutationObserver(function(){scheduleScan(140);});
+      shellObserver.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+    }
     observePage();
     window.setTimeout(observePage,250);
   }
 
   document.body.appendChild(button);
-  installCollisionAwarePlacement();
+  installCollisionAwareVisibility();
   document.body.appendChild(audio);
   updateControl();
 
