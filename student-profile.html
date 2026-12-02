@@ -174,17 +174,38 @@ function avatarPlaceholder(name){
  const initial=String(name||"DCDS").trim().charAt(0).toUpperCase()||"D";
  return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#f3eafb"/><stop offset="1" stop-color="#d9c2ee"/></linearGradient></defs><circle cx="90" cy="90" r="90" fill="url(#g)"/><text x="90" y="116" font-size="78" font-family="Arial,sans-serif" font-weight="700" text-anchor="middle" fill="#542080">'+initial+'</text></svg>');
 }
+async function dcdsProfileImageSha256(blob){
+ if(!window.crypto||!window.crypto.subtle)throw new Error("Secure image verification is unavailable; the original Supabase image will be kept.");
+ const digest=await window.crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
+ return Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("");
+}
 async function privateAvatar(path,token){
- const response=await fetch(MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+ const mediaUrl=MEDIA_API+"/private/media?key="+encodeURIComponent(path);
+ const response=await fetch(mediaUrl,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
  if(response.ok)return URL.createObjectURL(await response.blob());
  if(response.status===404){
-  // Backward-compatible access for profile images that still live in the
-  // private legacy Supabase bucket while their R2 migration is pending.
   const legacy=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
   if(legacy.error)throw legacy.error;
   const image=await fetch(legacy.data.signedUrl,{cache:"no-store"});
   if(!image.ok)throw new Error("The legacy private profile image could not be read.");
-  return URL.createObjectURL(await image.blob());
+  const original=await image.blob();
+  const session=await db.auth.getUser(),viewer=session.data?.user;
+  const owner=String(path).split("/")[0];
+  const isAllowedImage=original.size>0&&original.size<=5*1024*1024&&["image/jpeg","image/png","image/webp"].includes(original.type);
+  if(viewer&&viewer.id===owner&&token&&isAllowedImage){
+   const upload=await fetch(MEDIA_API+"/private/upload",{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":original.type,"X-Object-Key":path,"X-File-Size":String(original.size)},body:original});
+   let saved={};try{saved=await upload.json();}catch(_){}
+   if(!upload.ok||saved.success!==true||Number(saved.size)!==original.size)throw new Error(saved.error||"The legacy profile photo could not be copied to Cloudflare. The Supabase original is safe.");
+   const verify=await fetch(mediaUrl,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+   if(!verify.ok)throw new Error("Cloudflare saved the profile photo but the verification read failed. The Supabase original is safe.");
+   const verified=await verify.blob();
+   if(verified.size!==original.size||await dcdsProfileImageSha256(verified)!==await dcdsProfileImageSha256(original))
+    throw new Error("The Cloudflare profile photo did not match the original. The Supabase original is safe.");
+   const removed=await db.storage.from("dcds-community-avatars").remove([path]);
+   if(removed.error)console.warn("Cloudflare copy verified; old Supabase photo still needs cleanup:",removed.error.message);
+   return URL.createObjectURL(verified);
+  }
+  return URL.createObjectURL(original);
  }
  throw new Error("Private profile image unavailable ("+response.status+").");
 }
