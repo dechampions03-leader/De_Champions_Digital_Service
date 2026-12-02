@@ -2,6 +2,7 @@
 (function(){
   "use strict";
   const API="https://dcds-public-media.dechampions03.workers.dev";
+  const IS_PAGES_PREVIEW=window.location.hostname.toLowerCase().endsWith(".pages.dev");
   const GENERAL_COURSE_ID="a1030000-0000-4000-8000-000000000001";
   const interests=["Graphic design","AI creativity","Video editing","Digital marketing","Programming","Content creation","Whiteboard animation","Digital business","Photography","Writing and storytelling","UI/UX design","Data and productivity"];
   let user=null,profile=null,step=0,learning={courses:[],certificates:[]},busy=false,usernameState="idle",communityAccessActive=false,selectedPhoto=null,photoPreviewUrl=null;
@@ -116,7 +117,9 @@
       if(photoPreviewUrl)URL.revokeObjectURL(photoPreviewUrl);
       photoPreviewUrl=URL.createObjectURL(new Blob([selectedPhoto.bytes],{type:selectedPhoto.type}));
       $("dcdsIdentityAvatar").src=photoPreviewUrl;
-      notice("Profile picture ready.");
+      notice(IS_PAGES_PREVIEW
+        ?"Photo preview only: secure photo uploads are not connected to this test environment yet. Your profile can still be saved without the photo."
+        :"Profile picture ready.");
     }catch(error){
       selectedPhoto=null;input.value="";
       if(photoPreviewUrl){URL.revokeObjectURL(photoPreviewUrl);photoPreviewUrl=null;}
@@ -125,6 +128,10 @@
     }
   }
   async function uploadAvatar(photo){
+    // The shared private-media Worker currently authenticates against Production Supabase
+    // and does not allow Pages preview origins. Never send a Development session to it.
+    // Keep preview images local and save the test profile without an avatar.
+    if(IS_PAGES_PREVIEW)return profile?.avatar_path||null;
     if(!photo)return profile?.avatar_path||null;
     const bytes=photo.bytes;
     const valid=photo.type==="image/jpeg"?bytes[0]===255&&bytes[1]===216:
@@ -164,8 +171,12 @@
     $("dcdsIdentityShowCourses").checked=!!profile?.show_courses;
     $("dcdsIdentityShowCertificates").checked=!!profile?.show_certificates;
     const visibility=profile?.visibility==="cohort"?"cohort":profile?.visibility==="pending_review"?"pending_review":"private";
-    $("dcdsIdentityApprovedVisibility").hidden=visibility!=="cohort";
-    document.querySelectorAll('input[name="dcdsIdentityVisibility"]').forEach(input=>input.checked=input.value===visibility);
+    const hasApprovedCohortVisibility=profile?.visibility==="cohort";
+    $("dcdsIdentityApprovedVisibility").hidden=!hasApprovedCohortVisibility;
+    document.querySelectorAll('input[name="dcdsIdentityVisibility"]').forEach(input=>{
+      input.checked=input.value===visibility;
+      if(input.value==="cohort"&&!hasApprovedCohortVisibility)input.checked=false;
+    });
     if(profile?.avatar_path){
       try{
         const session=await client.auth.getSession();const token=session.data?.session?.access_token;
