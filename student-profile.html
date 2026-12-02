@@ -29,9 +29,6 @@ nav a,.btn{padding:10px 13px;border-radius:11px;border:1px solid var(--line);bac
 .profile-cover-image[hidden]{display:none}
 .profile-cover:before,.profile-cover:after{z-index:1;pointer-events:none}
 .profile-cover.has-image{background:#21083f}
-.profile-cover.has-image .cover-mark{background:#21083f88;backdrop-filter:blur(6px)}
-.cover-mark{position:relative;z-index:2;display:inline-flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid #ffffff47;border-radius:999px;background:#ffffff14;color:#fff;font-size:9px;font-weight:900;letter-spacing:.15em}
-.cover-spark{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:#ffffff24;font-size:12px}
 .profile-identity{position:relative;padding:0 clamp(18px,4vw,34px) 25px}
 .profile-avatar-row{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;margin-top:-72px;position:relative;z-index:2}
 .avatar-frame{width:156px;height:156px;flex:0 0 156px;padding:6px;border-radius:50%;background:#fff;box-shadow:0 8px 26px #260a4230;border:1px solid #e7dcef}
@@ -69,6 +66,17 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
 .section-note{margin:-3px 0 13px;color:#8b7d96;font-size:10px;line-height:1.65}
 .admin-preview-note{margin:12px 0 0;padding:11px 13px;border:1px solid #e7d7f4;border-radius:12px;background:#f7f0fd;color:#542080;font-size:11px;font-weight:650;line-height:1.65}
 .empty{padding:14px;border:1px dashed #dfd1ec;border-radius:12px;color:#81718f;background:#fcfaff;font-size:11px;line-height:1.65}
+.founder-honours{display:grid;gap:11px}
+.founder-honours-intro{margin:0;color:#78698a;font-size:11px;line-height:1.7}
+.founder-honour-badges{display:flex;flex-wrap:wrap;gap:8px}
+.founder-honour-badge{display:inline-flex;align-items:center;gap:7px;padding:9px 11px;border:1px solid #e4d4f2;border-radius:999px;background:linear-gradient(120deg,#f7f0fd,#eee2fa);color:#512078;font-size:10px;font-weight:900;box-shadow:0 3px 10px #35105f08}
+.founder-honour-badge strong{font-size:13px}
+.founder-achievements{display:grid;gap:10px}
+.founder-achievement{display:grid;grid-template-columns:38px minmax(0,1fr);gap:11px;align-items:start;padding:13px;border:1px solid #e9def5;border-radius:14px;background:linear-gradient(145deg,#fff,#fcf9ff)}
+.founder-achievement-icon{display:grid;place-items:center;width:36px;height:36px;border:1px solid #e6d8f3;border-radius:11px;background:#f4ecfc;font-size:17px}
+.founder-achievement strong{display:block;color:#351052;font-size:12px;line-height:1.5}
+.founder-achievement p{margin:5px 0 0;color:#70647e;font-size:11px;line-height:1.7}
+.founder-achievement small{display:block;margin-top:7px;color:#8b7d96;font-size:9px;font-weight:800;letter-spacing:.04em}
  .profile-engagement{display:grid;gap:13px;margin-top:14px}
 .profile-engagement-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .profile-engagement-copy h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
@@ -125,7 +133,6 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
  <div class="profile-shell" id="profileShell">
   <div class="profile-cover" id="profileCover">
    <img id="coverImage" class="profile-cover-image" alt="" hidden>
-   <span class="cover-mark"><span class="cover-spark">✦</span> DE CHAMPIONS DIGITAL SERVICES · DCDS</span>
   </div>
   <div class="profile-identity">
    <div class="profile-avatar-row">
@@ -173,7 +180,7 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
    </section>
    <section class="panel">
     <div class="panel-topline"><span class="panel-icon">🌟</span><div class="panel-title"><h2>Approved Achievements</h2><span class="panel-kicker">Milestones worth celebrating</span></div></div>
-    <p class="section-note">Only achievements reviewed and approved by DCDS are shown here.</p>
+    <p class="section-note" id="achievementsNote">Only achievements reviewed and approved by DCDS are shown here.</p>
     <div id="achievements" class="list"></div>
    </section>
   </div>
@@ -188,6 +195,7 @@ h2{margin:0;color:#351052;font:800 19px 'Playfair Display',serif}
    </section>
    <section class="panel">
     <div class="panel-topline"><span class="panel-icon">🏅</span><div class="panel-title"><h2>DCDS Recognition</h2><span class="panel-kicker">Leadership and awards</span></div></div>
+    <div id="founderHonours" class="founder-honours" hidden></div>
     <div id="roles" class="badges"></div>
     <div id="awards" class="list" style="margin-top:11px"></div>
    </section>
@@ -506,6 +514,81 @@ async function initProfileEngagement(username,viewerId){
   .subscribe();
 }
 
+const DCDS_FOUNDER_USERNAME="jeremiahdcds";
+const DCDS_FOUNDER_HONOURS=[
+ {icon:"👑",label:"Founder & CEO",detail:"Founder and Chief Executive Officer of De Champions Digital Services"},
+ {icon:"💜",label:"DCDS Vision Builder",detail:"Building the vision behind Create. Learn. Innovate. Earn."},
+ {icon:"✨",label:"Digital Skills Advocate",detail:"Championing practical, accessible digital education"},
+ {icon:"🎨",label:"Creative Technology",detail:"Bringing creative design and digital production into learning"},
+ {icon:"🤖",label:"AI & Emerging Technology",detail:"Exploring artificial intelligence and emerging tools"},
+ {icon:"🌍",label:"Learning Community Builder",detail:"Creating a place for learners to connect and grow"}
+];
+const DCDS_FOUNDER_MILESTONES=[
+ {icon:"🏛️",title:"DCDS Founded & CAC-Registered",body:"Established De Champions Digital services, the organisation behind the DCDS digital education and innovation platform.",meta:"21 NOVEMBER 2026 · FOUNDING MILESTONE"},
+ {icon:"📚",title:"A Practical Digital-Learning Mission",body:"Building learning pathways around graphic design, video editing, digital marketing, website development and other practical digital skills.",meta:"DCDS ACADEMY · CONTINUING WORK"},
+ {icon:"🤝",title:"A Student Community for Connection",body:"Created a place where DCDS members can share ideas, encourage one another, react to posts and discover fellow learners.",meta:"DCDS STUDENT COMMUNITY"},
+ {icon:"🤖",title:"Exploring AI-Powered Learning",body:"Developing learning experiences that help people explore artificial intelligence and emerging technologies.",meta:"INNOVATION IN DEVELOPMENT"},
+ {icon:"🚀",title:"Digital Opportunity & Entrepreneurship",body:"Working towards a platform where people can turn practical knowledge, creativity and digital skills into new opportunities.",meta:"FOUNDER'S CONTINUING VISION"}
+];
+function renderFounderHonours(){
+ const root=$("founderHonours");
+ root.replaceChildren();
+ root.hidden=false;
+ const intro=document.createElement("p");
+ intro.className="founder-honours-intro";
+ intro.textContent="Exclusive DCDS founder identity badges recognising the role, creative focus and mission behind the platform. These are founder honours, not course certificates or competition rankings.";
+ const badges=document.createElement("div");
+ badges.className="founder-honour-badges";
+ DCDS_FOUNDER_HONOURS.forEach(item=>{
+  const badge=document.createElement("span");
+  badge.className="founder-honour-badge";
+  badge.title=item.detail;
+  const icon=document.createElement("strong");
+  icon.textContent=item.icon;
+  const label=document.createElement("span");
+  label.textContent=item.label;
+  badge.append(icon,label);
+  badges.append(badge);
+ });
+ root.append(intro,badges);
+ $("roles").hidden=true;
+ $("awards").hidden=true;
+ const recognitionTitle=$("roles").closest(".panel").querySelector("h2");
+ const recognitionKicker=$("roles").closest(".panel").querySelector(".panel-kicker");
+ if(recognitionTitle)recognitionTitle.textContent="Founder Recognition";
+ if(recognitionKicker)recognitionKicker.textContent="EXCLUSIVE DCDS FOUNDER HONOURS";
+ const recognitionIcon=$("roles").closest(".panel").querySelector(".panel-icon");
+ if(recognitionIcon)recognitionIcon.textContent="👑";
+}
+function renderFounderMilestones(){
+ const title=$("achievements").closest(".panel").querySelector("h2");
+ const kicker=$("achievements").closest(".panel").querySelector(".panel-kicker");
+ if(title)title.textContent="Founder Milestones & Achievements";
+ if(kicker)kicker.textContent="THE WORK AND VISION BEHIND DCDS";
+ $("achievementsNote").textContent="A look at the founding milestone, platform work and continuing mission behind De Champions Digital Services.";
+ const root=$("achievements");
+ root.className="founder-achievements";
+ root.replaceChildren();
+ DCDS_FOUNDER_MILESTONES.forEach(item=>{
+  const card=document.createElement("article");
+  card.className="founder-achievement";
+  const icon=document.createElement("span");
+  icon.className="founder-achievement-icon";
+  icon.textContent=item.icon;
+  const content=document.createElement("div");
+  const heading=document.createElement("strong");
+  heading.textContent=item.title;
+  const body=document.createElement("p");
+  body.textContent=item.body;
+  const meta=document.createElement("small");
+  meta.textContent=item.meta;
+  content.append(heading,body,meta);
+  card.append(icon,content);
+  root.append(card);
+ });
+ const sectionIcon=$("achievements").closest(".panel").querySelector(".panel-icon");
+ if(sectionIcon)sectionIcon.textContent="🏆";
+}
 async function main(){
  const username=(new URLSearchParams(location.search).get("username")||"").trim().toLowerCase();
  if(!/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){setStatus("This profile link is not valid.",true);return;}
@@ -516,6 +599,7 @@ async function main(){
  const profileResult=await db.rpc("dcds_community_profile_by_username",{p_username:username});
  if(profileResult.error||!profileResult.data?.length){setStatus(profileResult.error?.message||"This profile is private, awaiting DCDS approval, or not available to your verified age group.",true);return;}
  const p=profileResult.data[0];
+ const isFounderProfile=username===DCDS_FOUNDER_USERNAME;
  if(isAdminPreview){
   const visibilityResult=await db.from("dcds_community_profiles").select("visibility").eq("username",username).maybeSingle();
   const pendingReview=visibilityResult.data?.visibility==="pending_review";
@@ -556,11 +640,13 @@ async function main(){
  ]);
  addList($("journey"),journey.error?[]:(journey.data||[]),"This student has chosen not to display enrolled courses or certificates yet.");
  addList($("projects"),projects.error?[]:(projects.data||[]),"No approved community projects have been added to this portfolio yet.");
- addList($("achievements"),achievements.error?[]:(achievements.data||[]),"No approved achievements have been shared yet.");
+ if(isFounderProfile)renderFounderMilestones();
+ else addList($("achievements"),achievements.error?[]:(achievements.data||[]),"No approved achievements have been shared yet.");
  $("roles").replaceChildren();(roles.data||[]).forEach(x=>{const b=document.createElement("span");b.className="badge";b.textContent=x.role_label;$("roles").append(b);});
  if(!(roles.data||[]).length){const p=document.createElement("p");p.className="sub";p.textContent="No current DCDS leadership appointment."; $("roles").append(p);}
  const memberAwards=(awards.data||[]).filter(x=>x.username===p.username);
- addList($("awards"),memberAwards,"No published DCDS recognition awards yet.");
+ if(isFounderProfile)renderFounderHonours();
+ else addList($("awards"),memberAwards,"No published DCDS recognition awards yet.");
 }
 main().catch(error=>{console.error("DCDS student profile",error);setStatus("This profile could not be loaded. Refresh or return to your DCDS Community.",true);});
 </script>
