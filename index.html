@@ -2408,7 +2408,7 @@ async function submitAuth(e){
    :networkFailure
     ?(offline
       ?'Your device appears to be offline. Reconnect to the internet, complete the refreshed Cloudflare security check, then try again.'
-      :'DCDS did not receive a response from its account service. This does not confirm that your password is wrong. Check your connection, try another network or browser, then complete the refreshed Cloudflare security check before trying again.')
+      :'DCDS could not reach the sign-in service. This does not confirm that your password is wrong. Check your connection, try another network or browser, then complete the refreshed Cloudflare security check before trying again.')
     :rawMessage);
   if(btn){btn.disabled=dcdsCaptchaEnabled()&&!dcdsAuthCaptchaToken;btn.textContent=authMode==='signup'?'Create student account':'Log in';}
  }
