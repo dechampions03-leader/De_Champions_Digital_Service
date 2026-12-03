@@ -110,22 +110,23 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
 <body>
 <main class="wrap">
 <header>
- <div class="brand">DE CHAMPIONS DIGITAL SERVICES · LEARNING INTELLIGENCE</div>
+ <div class="brand">De Champions Digital services · Learning Intelligence</div>
  <nav class="nav">
-  <a href="student-dashboard.html">← Student Dashboard</a>
+  <a href="student-dashboard.html" id="twinDashboardLink">← Student Dashboard</a>
   <a href="#talkToDeyriva" id="jumpToDeyrivaChat">Talk to Deyriva ↗</a>
   <a href="student-learning-hub.html">Learning Hub</a>
  </nav>
 </header>
 <section class="hero">
  <div class="hero-copy">
-  <div class="kicker">PHASE 3 · YOUR PRIVATE LEARNING PROFILE</div>
+  <div class="kicker" id="twinKicker">PHASE 3 · YOUR PRIVATE LEARNING PROFILE</div>
   <h1>Deyriva Learning Twin</h1>
   <p>A personal learning companion built from your own recorded course activity. It helps you see what you have completed, where more practice may help and what to do next. It is a guide, not a score of your ability.</p>
  </div>
  <div class="hero-art"><img src="assets/deyriva-ai-profile.webp" alt="Deyriva, your DCDS AI Companion"></div>
 </section>
 <div id="status" class="notice" role="status" aria-live="polite">Verifying your private DCDS learning access…</div>
+<div id="superintendentTwinNotice" class="notice" hidden><strong>Superintendent Admin access active.</strong><p>This is your own private Learning Twin. It uses only learning records and preferences belonging to your signed-in account; it does not open another student's private Twin.</p></div>
 <section id="eligibilityGate" class="notice" hidden>
  <strong>Deyriva access is not active for this account.</strong>
  <p id="eligibilityText">This feature uses the same adult eligibility and account safeguards as Deyriva AI.</p>
@@ -149,7 +150,7 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
   <div class="twin-chat-tags">
    <span class="pill">Text and voice</span>
    <span class="pill">Saved conversations</span>
-   <span class="pill">Student-only</span>
+   <span class="pill" id="twinPrivateScope">Private to your account</span>
   </div>
   <div class="actions">
    <button class="action primary" type="button" id="openDeyrivaChat">Start a private chat with Deyriva ↗</button>
@@ -255,7 +256,7 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
  const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
  const setStatus=(message,error=false)=>{const el=$("status");el.hidden=false;el.classList.toggle("error",error);el.textContent=message;};
  const defaults={weekly_lesson_goal:3,weekly_study_minutes:180,learning_goal:"",preferred_learning_style:"step_by_step",preferred_pace:"steady",focus_skill_areas:[],deyriva_personalization_enabled:false};
- let client=null,user=null,settings={...defaults},snapshot=null;
+ let client=null,user=null,settings={...defaults},snapshot=null,isSuperintendentAdmin=false;
  function courseLink(course){return course?.slug?"learn.html?course="+encodeURIComponent(course.slug):"student-learning-centre.html";}
  function makePattern(title,body,kind){
   const node=document.createElement("article");node.className="pattern";
@@ -473,8 +474,16 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
    location.replace("index.html?login=required&next="+encodeURIComponent("deyriva-learning-twin.html"));return;
   }
   const adminCheck=await client.rpc("is_dcds_admin");
-  if(adminCheck.error){setStatus("DCDS could not verify this student workspace. Please refresh later.",true);return;}
-  if(adminCheck.data===true){setStatus("The Learning Twin is a private student feature. Please open the administrator learning workspace instead.",true);return;}
+  if(adminCheck.error){setStatus("DCDS could not verify this account's Learning Twin access. Please refresh later.",true);return;}
+  if(adminCheck.data===true){
+   const superintendentCheck=await client.rpc("is_dcds_super_admin");
+   if(superintendentCheck.error){setStatus("DCDS could not verify Superintendent Admin access. No learning records were loaded.",true);return;}
+   if(superintendentCheck.data!==true){
+    setStatus("This personal Learning Twin is available to students and the verified Superintendent Admin. Other administrators can use the administrator preview.",true);
+    return;
+   }
+   isSuperintendentAdmin=true;
+  }
   const {data:eligibility,error:eligibilityError}=await client.from("dcds_ai_access_eligibility").select("age_band,access_status,guardian_consent_status").eq("user_id",user.id).maybeSingle();
   if(eligibilityError){setStatus("Deyriva access could not be verified. No student learning details were loaded.",true);return;}
   const approvedAdult=eligibility?.age_band==="18_plus"&&eligibility?.access_status==="approved"&&eligibility?.guardian_consent_status==="not_required";
@@ -485,6 +494,13 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
   }
   try{
    await loadSnapshot();
+   if(isSuperintendentAdmin){
+    $("superintendentTwinNotice").hidden=false;
+    $("twinKicker").textContent="SUPERINTENDENT ADMIN · YOUR PRIVATE LEARNING PROFILE";
+    $("twinDashboardLink").href="student-management.html";
+    $("twinDashboardLink").textContent="← Admin Centre";
+    $("twinPrivateScope").textContent="Private Superintendent Admin chat";
+   }
    $("status").hidden=true;$("app").hidden=false;
   }catch(error){console.error("DCDS Learning Twin",error);setStatus("Your Learning Twin could not load all required learning records: "+error.message,true);}
  }
@@ -503,7 +519,8 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
   chatFrameWrap.hidden=false;
   if(!chatFrame.dataset.initialized){
    chatFrame.dataset.initialized="1";
-   chatFrame.src="ai-learning-assistant.html?source=learning-twin&embedded=learning-twin";
+   const twinSource=isSuperintendentAdmin?"learning-twin-admin":"learning-twin";
+    chatFrame.src="ai-learning-assistant.html?source="+twinSource+"&embedded="+twinSource;
   }else{
    sendPromptToDeyriva();
   }
