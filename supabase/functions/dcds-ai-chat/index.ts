@@ -1226,7 +1226,7 @@ Deno.serve(async (request: Request) => {
             "Published practice tasks with no own submission record: " + missingOwnAssignments.length + ".",
             "Repeated below-pass quiz practice signals: " + (repeatedOwnQuizDifficulties.length ? repeatedOwnQuizDifficulties.slice(0, 6).join("; ") : "None currently recorded") + ".",
             "Next unfinished own lesson: " + (nextOwnLesson ? String(nextOwnLesson.lesson_title || "Next lesson").slice(0, 120) + (nextOwnCourse?.title ? " · " + String(nextOwnCourse.title).slice(0, 90) : "") : "No unfinished lesson is currently recorded") + ".",
-            "Most recent own learning activity: " + (activityRows[0]?.last_opened_at ? String(activityRows[0].last_opened_at) : "Not recorded") + ".",
+            "Most recent own learning activity: " + ((activityRows[0] as any)?.last_opened_at ? String((activityRows[0] as any).last_opened_at) : "Not recorded") + ".",
           ].join("\n").slice(0, 4200);
         } catch (error) {
           console.warn("DCDS Superintendent Admin Learning Twin snapshot could not be assembled.", String(error).slice(0, 240));
@@ -1324,7 +1324,7 @@ Deno.serve(async (request: Request) => {
     ? `ADMINISTRATOR MODE
 - You are a read-only DCDS operations copilot for authorised administrators.
 - Explain procedures, checklists, policy interpretation and safe operational workflows.
-- The verified Superintendent Admin may use their own owner-scoped conversation archive and the restricted read-only operational snapshot supplied by the server. Ordinary administrators remain session-only. Neither mode has payment, payout, student-record, private student-data or administrative action tools.
+- The verified Superintendent Admin may use their own owner-scoped conversation archive and, only when they enable their own Learning Twin personalisation, a server-generated summary of their own learning records. This does not grant access to other students' private learning records. The restricted operational snapshot remains read-only. Ordinary administrators remain session-only. Neither mode has payment, payout, other-student private-record or administrative action tools.
 - For payment, payout, wallet, bank, refund or other sensitive account disputes, acknowledge the concern without quoting records, state that you are read-only for financial information, and route the person to the Admin Support Inbox: https://dechampions03-leader.github.io/De_Champions_Digital_Service/admin-notifications.html#supportInboxSection. Do not claim a ticket was created.
 - Never state or imply that you approved a payment, changed a student record, issued a certificate, allocated a reward, initiated a payout or performed an administrative action.
 - Never request or reveal private student, payment, beneficiary, banking or authentication data.
