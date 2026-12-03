@@ -45,7 +45,8 @@ create table if not exists public.dcds_creator_eligibility (
   updated_at timestamptz not null default now(),
   check (
     (eligibility_status = 'approved' and age_band = '18_plus' and reviewed_at is not null and reviewed_by is not null)
-    or (eligibility_status in ('pending','rejected') and reviewed_at is not null is false)
+    or (eligibility_status = 'pending' and reviewed_at is null and reviewed_by is null)
+    or (eligibility_status = 'rejected' and reviewed_at is not null and reviewed_by is not null)
     or (eligibility_status = 'blocked_minor' and age_band in ('13_17','under_13'))
   )
 );
