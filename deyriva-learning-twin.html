@@ -1,0 +1,539 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#351052">
+<meta name="description" content="A private DCDS learning profile that helps Deyriva guide your next learning step.">
+<script id="dcds-persistent-shell-guard">
+(function(){
+  "use strict";
+  if(window.top!==window.self)return;
+  const current=new URL(window.location.href);
+  const base=new URL("./",current);
+  const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
+  const shell=new URL("app-shell.html",base);
+  shell.hash=encodeURIComponent(route||"deyriva-learning-twin.html");
+  window.location.replace(shell.href);
+})();
+</script>
+<title>Deyriva Learning Twin | DCDS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#7628d8;--deep:#21083f;--dark:#451078;--ink:#28183a;--muted:#756783;--line:#eadff5;--surface:#faf7fd;--green:#17683a;--amber:#875b12;--red:#96324e}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;max-width:100%;min-height:100%;overflow-x:clip;font-family:'DM Sans',sans-serif;color:var(--ink)}
+body{min-height:100vh;min-height:100dvh;background:linear-gradient(145deg,#fbf9ff,#f1e8fb)}
+a{color:inherit}button,input,textarea,select{font:inherit}
+.wrap{width:min(1120px,calc(100% - 24px));margin:0 auto;padding:14px 0 46px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.brand{color:var(--dark);font-size:10px;font-weight:900;letter-spacing:.13em}
+.nav{display:flex;gap:7px;flex-wrap:wrap}
+.nav a,.action{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--dark);font-size:10px;font-weight:850;text-decoration:none;cursor:pointer}
+.hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:clamp(23px,4vw,38px);border:1px solid #4f1a7c;border-radius:23px;color:#fff;background:radial-gradient(circle at 91% 8%,#9657cb,transparent 34%),linear-gradient(125deg,#21083f,#451078 58%,#7025b7);box-shadow:0 18px 48px #35105f20}
+.hero-copy{min-width:0}
+.kicker{color:#e4c9ff;font-size:10px;font-weight:900;letter-spacing:.2em}
+h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
+.hero p{max-width:740px;margin:0;color:#eadcf8;font-size:12px;line-height:1.8}
+.hero-art{width:88px;height:88px;flex:0 0 88px;overflow:hidden;border:2px solid #ffffff77;border-radius:24px;background:#fff2;box-shadow:0 10px 30px #18062e55}
+.hero-art img{width:100%;height:100%;display:block;object-fit:cover}
+.notice{margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--muted);font-size:11px;line-height:1.7}
+.notice.error{border-color:#f0ced4;background:#fff6f7;color:var(--red)}
+.notice[hidden],[hidden]{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:14px 0}
+.stat{min-width:0;padding:15px;border:1px solid var(--line);border-radius:15px;background:#fff;box-shadow:0 7px 22px #32105f08}
+.stat strong{display:block;color:var(--dark);font:800 27px 'Playfair Display',serif}
+.stat span{display:block;margin-top:4px;color:var(--muted);font-size:9px;font-weight:850;line-height:1.45}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(270px,.8fr);gap:13px;align-items:start}
+.panel{min-width:0;margin-top:13px;padding:18px;border:1px solid var(--line);border-radius:17px;background:#fff;box-shadow:0 8px 24px #32105f08}
+.panel h2{margin:0;color:var(--deep);font:800 20px 'Playfair Display',serif}
+.sub{margin:5px 0 13px;color:var(--muted);font-size:10px;line-height:1.7}
+.rec{position:relative;overflow:hidden;border:1px solid #e1d0f0;border-radius:14px;padding:16px;background:linear-gradient(130deg,#fbf7ff,#f3e9fc)}
+.rec .eyebrow{color:#8b53bd;font-size:9px;font-weight:900;letter-spacing:.16em}
+.rec h3{margin:7px 0;color:var(--deep);font:800 18px 'Playfair Display',serif}
+.rec p{margin:0;color:#6f5c80;font-size:11px;line-height:1.75}
+.rec .action{margin-top:12px;border-color:#6c28a8;background:linear-gradient(110deg,#8d3bdb,#54168e);color:#fff}
+.stack{display:grid;gap:9px}
+.course{padding:13px;border:1px solid #eee5f6;border-radius:13px;background:linear-gradient(145deg,#fff,#fcf9ff)}
+.course-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.course strong{display:block;color:var(--deep);font-size:11px;line-height:1.5}
+.course small{display:block;margin-top:3px;color:var(--muted);font-size:9px}
+.progress-track{height:7px;overflow:hidden;margin-top:10px;border-radius:999px;background:#eee5f6}
+.progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#9b5de1,#6321a4)}
+.course-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;color:var(--muted);font-size:9px}
+.text-link{color:var(--purple);font-size:9px;font-weight:900;text-decoration:none}
+.pills{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.pill{display:inline-flex;padding:5px 8px;border-radius:999px;background:#f2e8fc;color:#562182;font-size:9px;font-weight:900}
+.pill.good{background:#eaf7ef;color:#17683a}.pill.warn{background:#fff6e8;color:#875b12}.pill.dark{background:#eee7f4;color:#665275}
+.pattern{padding:11px 12px;border:1px solid #eee5f6;border-radius:12px;background:#fff}
+.pattern strong{display:block;color:var(--deep);font-size:10px}
+.pattern p{margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.65}
+.empty{padding:13px;border:1px dashed #dfd1ec;border-radius:11px;background:#fcfaff;color:#81718f;font-size:10px;line-height:1.7}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.field{display:grid;gap:6px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{color:var(--dark);font-size:9px;font-weight:900}
+.field input,.field textarea,.field select{width:100%;min-height:41px;padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-size:11px;outline:none}
+.field textarea{min-height:76px;resize:vertical;line-height:1.6}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:#9858d4;box-shadow:0 0 0 3px #7628d815}
+.field small{color:#8a7b98;font-size:9px;line-height:1.5}
+.toggle{display:flex;align-items:flex-start;gap:9px;padding:12px;border:1px solid var(--line);border-radius:11px;background:#fcfaff;color:var(--dark);font-size:10px;font-weight:750;line-height:1.6}
+.toggle input{width:16px;height:16px;flex:0 0 auto;margin:1px 0 0;accent-color:var(--purple)}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.action.primary{border-color:#6c28a8;background:linear-gradient(110deg,#8d3bdb,#54168e);color:#fff}
+.action.danger{border-color:#f0ccd4;background:#fff5f7;color:#96324e}
+.action:disabled{opacity:.55;cursor:not-allowed}
+.status-line{margin-top:9px;color:var(--muted);font-size:10px;line-height:1.6}
+.privacy{margin-top:13px;padding:12px 14px;border:1px solid #eadff5;border-radius:12px;background:#faf6ff;color:#6c5680;font-size:9px;line-height:1.7}
+.privacy strong{display:block;margin-bottom:3px;color:#4f187f}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.wrap{width:calc(100% - 18px);padding-top:9px}.hero{border-radius:18px;padding:22px 17px}.hero-art{width:64px;height:64px;flex-basis:64px;border-radius:18px}.panel{padding:14px}.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:24px}header{align-items:flex-start;flex-direction:column}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+.twin-chat-panel{margin:14px 0}
+.twin-chat-intro{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.twin-chat-intro p{margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.7}
+.twin-chat-tags{display:flex;gap:6px;flex-wrap:wrap;margin:11px 0 0}
+.twin-chat-frame-wrap{margin-top:13px;overflow:hidden;border:1px solid var(--line);border-radius:15px;background:#fff}
+.twin-chat-frame-wrap[hidden]{display:none!important}
+.twin-chat-frame{display:block;width:100%;height:760px;border:0;background:#fff}
+.twin-chat-privacy{margin-top:9px;color:var(--muted);font-size:9px;line-height:1.65}
+@media(max-width:560px){.twin-chat-frame{height:740px}.twin-chat-panel{padding:14px}}
+</style>
+<link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
+<script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
+<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+</head>
+<body>
+<main class="wrap">
+<header>
+ <div class="brand">DE CHAMPIONS DIGITAL SERVICES · LEARNING INTELLIGENCE</div>
+ <nav class="nav">
+  <a href="student-dashboard.html">← Student Dashboard</a>
+  <a href="#talkToDeyriva" id="jumpToDeyrivaChat">Talk to Deyriva ↗</a>
+  <a href="student-learning-hub.html">Learning Hub</a>
+ </nav>
+</header>
+<section class="hero">
+ <div class="hero-copy">
+  <div class="kicker">PHASE 3 · YOUR PRIVATE LEARNING PROFILE</div>
+  <h1>Deyriva Learning Twin</h1>
+  <p>A personal learning companion built from your own recorded course activity. It helps you see what you have completed, where more practice may help and what to do next. It is a guide, not a score of your ability.</p>
+ </div>
+ <div class="hero-art"><img src="assets/deyriva-ai-profile.webp" alt="Deyriva, your DCDS AI Companion"></div>
+</section>
+<div id="status" class="notice" role="status" aria-live="polite">Verifying your private DCDS learning access…</div>
+<section id="eligibilityGate" class="notice" hidden>
+ <strong>Deyriva access is not active for this account.</strong>
+ <p id="eligibilityText">This feature uses the same adult eligibility and account safeguards as Deyriva AI.</p>
+ <a class="text-link" href="ai-learning-assistant.html">Open Deyriva to check your AI access →</a>
+</section>
+<section id="app" hidden>
+ <div class="stats">
+  <article class="stat"><strong id="courseCount">0</strong><span>Enrolled courses</span></article>
+  <article class="stat"><strong id="lessonDone">0</strong><span>Lessons recorded complete</span></article>
+  <article class="stat"><strong id="lessonRemaining">0</strong><span>Unfinished lessons</span></article>
+  <article class="stat"><strong id="practiceNeeded">0</strong><span>Practice actions to review</span></article>
+ </div>
+ <section class="panel twin-chat-panel" id="talkToDeyriva">
+  <div class="twin-chat-intro">
+   <div>
+    <h2>Talk to Deyriva</h2>
+    <p>Your learning companion is right here. Ask questions, continue a lesson, practise a skill or talk through your next step without leaving your Learning Twin.</p>
+   </div>
+   <span class="pill">Private chat</span>
+  </div>
+  <div class="twin-chat-tags">
+   <span class="pill">Text and voice</span>
+   <span class="pill">Saved conversations</span>
+   <span class="pill">Student-only</span>
+  </div>
+  <div class="actions">
+   <button class="action primary" type="button" id="openDeyrivaChat">Start a private chat with Deyriva ↗</button>
+   <button class="action" type="button" data-twin-chat-prompt="Teach me my next unfinished lesson step by step.">Teach my next lesson</button>
+   <button class="action" type="button" data-twin-chat-prompt="Give me a practical exercise based on what I am learning.">Give me a practice exercise</button>
+   <button class="action" type="button" data-twin-chat-prompt="Explain my current learning progress and suggest one useful next step.">Explain my progress</button>
+  </div>
+  <div class="twin-chat-frame-wrap" id="deyrivaChatFrameWrap" hidden>
+   <iframe class="twin-chat-frame" id="deyrivaChatFrame" title="Private Deyriva chat inside your Learning Twin" loading="lazy" allow="autoplay;microphone;clipboard-read;clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <p class="twin-chat-privacy">Your existing private Deyriva chat history and voice features are reused. When Learning Twin personalisation is off, you can still chat with Deyriva, but she will not receive your Learning Twin summary. Your normal Deyriva adult-access checks still apply.</p>
+ </section>
+ <div class="grid">
+  <div>
+   <section class="panel">
+    <h2>Your next best step</h2>
+    <p class="sub">A practical suggestion based on your latest recorded learning activity.</p>
+    <div id="nextStep" class="rec">
+     <div class="eyebrow">DEYRIVA'S SUGGESTION</div>
+     <h3>Preparing your learning snapshot…</h3>
+     <p>Your private records are being checked.</p>
+    </div>
+   </section>
+   <section class="panel">
+    <h2>My course progress</h2>
+    <p class="sub">Progress counts completed lesson records. It does not measure mastery or professional readiness.</p>
+    <div id="courseProgress" class="stack"><div class="empty">Loading your enrolled courses…</div></div>
+   </section>
+  </div>
+  <div>
+   <section class="panel">
+    <h2>Patterns to notice</h2>
+    <p class="sub">These are signals from recorded activities, not judgements about your ability.</p>
+    <div id="learningPatterns" class="stack"><div class="empty">Checking for unfinished practice and repeated quiz attempts…</div></div>
+   </section>
+   <section class="panel">
+    <h2>Your learning preferences</h2>
+    <p class="sub">You choose these settings. They can be changed or reset at any time.</p>
+    <form id="preferencesForm">
+     <div class="form-grid">
+      <div class="field full">
+       <label for="learningGoal">What are you working towards?</label>
+       <textarea id="learningGoal" maxlength="500" placeholder="Example: I want to become confident at editing short-form videos."></textarea>
+       <small>Optional. Maximum 500 characters.</small>
+      </div>
+      <div class="field">
+       <label for="learningStyle">How do you prefer to learn?</label>
+       <select id="learningStyle">
+        <option value="step_by_step">Step-by-step guidance</option>
+        <option value="visual">Visual demonstrations</option>
+        <option value="reading">Written explanations</option>
+        <option value="hands_on">Hands-on practice</option>
+        <option value="mixed">A mixture of methods</option>
+       </select>
+      </div>
+      <div class="field">
+       <label for="learningPace">Preferred learning pace</label>
+       <select id="learningPace">
+        <option value="gentle">Gentle — one small step at a time</option>
+        <option value="steady">Steady — regular progress</option>
+        <option value="intensive">Intensive — focused sessions</option>
+       </select>
+      </div>
+      <div class="field">
+       <label for="weeklyGoal">Weekly lesson goal</label>
+       <input id="weeklyGoal" type="number" min="1" max="20" value="3" required>
+      </div>
+      <div class="field">
+       <label for="weeklyMinutes">Available study time per week (minutes)</label>
+       <input id="weeklyMinutes" type="number" min="30" max="2400" step="15" value="180" required>
+      </div>
+      <div class="field full">
+       <label for="focusSkills">Skills you want to focus on</label>
+       <textarea id="focusSkills" maxlength="500" placeholder="Graphic design, video editing, digital marketing"></textarea>
+       <small>Separate up to eight skill areas with commas or new lines.</small>
+      </div>
+      <div class="field full">
+       <label class="toggle"><input id="useTwinInChats" type="checkbox"><span><strong>Allow Deyriva to use my Learning Twin in my private chats</strong><br>When switched on, Deyriva can receive a short summary of your own lesson progress, quiz patterns, assignment status and the preferences saved here. It is not shared with other students.</span></label>
+      </div>
+     </div>
+     <div class="actions">
+      <button class="action primary" id="savePreferences" type="submit">Save my preferences</button>
+      <button class="action danger" id="resetPreferences" type="button">Reset preferences</button>
+     </div>
+     <div id="preferenceStatus" class="status-line" role="status" aria-live="polite"></div>
+    </form>
+    <div class="privacy"><strong>Your control and privacy</strong>Your progress is read from your own DCDS learning records. Deyriva receives a summary only after you enable the switch above. The Learning Twin does not read your private chat transcripts, payments, wallet, support messages or another student's records. Turning it off stops this summary from being added to future Deyriva chats. Resetting preferences does not delete official course progress or saved conversations.</div>
+   </section>
+  </div>
+ </div>
+</section>
+<footer style="padding:18px 7px 0;text-align:center;color:#897a96;font-size:9px;letter-spacing:.08em">CREATE • LEARN • INNOVATE • EARN · DCDS</footer>
+</main>
+<script>
+"use strict";
+(function(){
+ const PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
+ const IS_NATIVE=window.Capacitor?.isNativePlatform?.()===true;
+ const IS_PRODUCTION=PRODUCTION_HOSTS.includes(location.hostname.toLowerCase())||IS_NATIVE;
+ const SUPABASE_URL=IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
+ const SUPABASE_KEY=IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
+ const $=id=>document.getElementById(id);
+ const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+ const setStatus=(message,error=false)=>{const el=$("status");el.hidden=false;el.classList.toggle("error",error);el.textContent=message;};
+ const defaults={weekly_lesson_goal:3,weekly_study_minutes:180,learning_goal:"",preferred_learning_style:"step_by_step",preferred_pace:"steady",focus_skill_areas:[],deyriva_personalization_enabled:false};
+ let client=null,user=null,settings={...defaults},snapshot=null;
+ function courseLink(course){return course?.slug?"learn.html?course="+encodeURIComponent(course.slug):"student-learning-centre.html";}
+ function makePattern(title,body,kind){
+  const node=document.createElement("article");node.className="pattern";
+  const strong=document.createElement("strong");strong.textContent=title;node.append(strong);
+  const p=document.createElement("p");p.textContent=body;node.append(p);
+  const pill=document.createElement("span");pill.className="pill "+(kind||"");pill.textContent=kind==="warn"?"Needs attention":kind==="good"?"On track":"Learning signal";node.append(pill);
+  return node;
+ }
+ function setRecommendation(item){
+  const root=$("nextStep");root.replaceChildren();
+  const eyebrow=document.createElement("div");eyebrow.className="eyebrow";eyebrow.textContent=item.eyebrow||"DEYRIVA'S SUGGESTION";root.append(eyebrow);
+  const title=document.createElement("h3");title.textContent=item.title;root.append(title);
+  const reason=document.createElement("p");reason.textContent=item.reason;root.append(reason);
+  const link=document.createElement("a");link.className="action";link.href=item.href;link.textContent=item.action;root.append(link);
+ }
+ function getRecommendation(data){
+  if(data.returnedAssignments.length){
+   const item=data.returnedAssignments[0];
+   return {title:"Revise: "+item.title,reason:"This assignment has been returned for another attempt. Review the instructions and feedback in the assessment area, then improve the work.",action:"Open assessments",href:"assessments.html"};
+  }
+  if(data.quizDifficulties.length){
+   const item=data.quizDifficulties[0];
+   return {title:"Practise: "+item.title,reason:"Your records show more than one attempt below this quiz's pass mark. Ask Deyriva to break the topic into smaller steps and give you a fresh practice exercise.",action:"Practise with Deyriva",href:"#talkToDeyriva"};
+  }
+  if(data.missingAssignments.length){
+   const item=data.missingAssignments[0];
+   return {title:"Start: "+item.title,reason:"This published practice task has no submission recorded yet. Completing it will give you another opportunity to apply what you have learned.",action:"Open assessments",href:"assessments.html"};
+  }
+  if(data.nextLesson){
+   return {title:"Continue: "+data.nextLesson.lesson_title,reason:"This is the next unfinished lesson in "+data.nextLesson.courseTitle+". A focused lesson followed by a short practice task is a manageable next step.",action:"Continue learning",href:courseLink(data.nextLesson.course)};
+  }
+  return {title:data.courses.length?"You are up to date with recorded lessons":"Choose a course to begin",reason:data.courses.length?"No unfinished lessons or outstanding published practice tasks were found in the records currently available to your account. You can continue exploring a new topic or ask Deyriva for an optional practice exercise.":"Your account has no enrolled course activity to summarise yet. Explore the Learning Centre and start with a course that fits your goals.",action:data.courses.length?"Explore practice with Deyriva":"Open Learning Centre",href:data.courses.length?"ai-learning-assistant.html?source=learning-twin":"student-learning-centre.html"};
+ }
+ function render(data){
+  snapshot=data;
+  $("courseCount").textContent=String(data.courses.length);
+  $("lessonDone").textContent=String(data.completedLessonCount);
+  $("lessonRemaining").textContent=String(data.remainingLessonCount);
+  $("practiceNeeded").textContent=String(data.returnedAssignments.length+data.missingAssignments.length+data.quizDifficulties.length);
+  setRecommendation(getRecommendation(data));
+  const courseRoot=$("courseProgress");courseRoot.replaceChildren();
+  if(!data.courses.length){
+   const empty=document.createElement("div");empty.className="empty";empty.textContent="No enrolled courses were found for this account. Your learning records will appear here after you enrol and start lessons.";
+   courseRoot.append(empty);
+  }else{
+   data.courses.forEach(course=>{
+    const card=document.createElement("article");card.className="course";
+    const top=document.createElement("div");top.className="course-top";
+    const info=document.createElement("div");
+    const title=document.createElement("strong");title.textContent=course.title;info.append(title);
+    const sub=document.createElement("small");sub.textContent=course.completed+" of "+course.total+" lessons recorded complete";info.append(sub);top.append(info);
+    const count=document.createElement("span");count.className="pill";count.textContent=course.percent+"%";top.append(count);card.append(top);
+    const track=document.createElement("div");track.className="progress-track";
+    const fill=document.createElement("div");fill.className="progress-fill";fill.style.width=course.percent+"%";track.append(fill);card.append(track);
+    const bottom=document.createElement("div");bottom.className="course-bottom";
+    const remaining=document.createElement("span");remaining.textContent=course.remaining+" unfinished";bottom.append(remaining);
+    const link=document.createElement("a");link.className="text-link";link.href=courseLink(course);link.textContent="Continue course ↗";bottom.append(link);
+    card.append(bottom);courseRoot.append(card);
+   });
+  }
+  const patternRoot=$("learningPatterns");patternRoot.replaceChildren();
+  let patternCount=0;
+  if(data.quizDifficulties.length){
+   data.quizDifficulties.slice(0,4).forEach(x=>{patternRoot.append(makePattern("Repeated quiz practice · "+x.title,x.failedAttempts+" recorded attempts were below the quiz pass mark. Try a different explanation and a short practice exercise.","warn"));patternCount++;});
+  }
+  if(data.returnedAssignments.length){
+   data.returnedAssignments.slice(0,3).forEach(x=>{patternRoot.append(makePattern("Assignment returned · "+x.title,"This work needs another attempt. Revisit the assessment instructions and the DCDS review feedback before resubmitting.","warn"));patternCount++;});
+  }
+  if(data.missingAssignments.length){
+   const examples=data.missingAssignments.slice(0,3).map(x=>x.title).join(", ");
+   patternRoot.append(makePattern("Published practice not submitted",data.missingAssignments.length+" published assignment(s) in your enrolled courses have no submission record. Start with: "+examples+".","warn"));patternCount++;
+  }
+  if(!patternCount){
+   patternRoot.append(makePattern("No repeated difficulty or outstanding practice found","There are no repeated below-pass quiz attempts, returned assignments or missing published tasks in the records available right now.","good"));
+  }
+  const prefStatus=settings.deyriva_personalization_enabled?"Deyriva Learning Twin is enabled for your private chats.":"Deyriva Learning Twin is off for your private chats. Your learning snapshot still appears on this page.";
+  $("preferenceStatus").textContent=prefStatus;
+ }
+ function populatePreferences(){
+  $("learningGoal").value=settings.learning_goal||"";
+  $("learningStyle").value=settings.preferred_learning_style||"step_by_step";
+  $("learningPace").value=settings.preferred_pace||"steady";
+  $("weeklyGoal").value=String(settings.weekly_lesson_goal??3);
+  $("weeklyMinutes").value=String(settings.weekly_study_minutes??180);
+  $("focusSkills").value=Array.isArray(settings.focus_skill_areas)?settings.focus_skill_areas.join(", "):"";
+  $("useTwinInChats").checked=settings.deyriva_personalization_enabled===true;
+ }
+ function parseFocusSkills(value){
+  return [...new Set(String(value||"").split(/[\n,;]+/).map(x=>x.trim()).filter(Boolean))].slice(0,8).map(x=>x.slice(0,80));
+ }
+ async function savePreferences(event){
+  event.preventDefault();
+  const goal=Number($("weeklyGoal").value),minutes=Number($("weeklyMinutes").value);
+  if(!Number.isInteger(goal)||goal<1||goal>20){$("preferenceStatus").textContent="Set a weekly lesson goal between 1 and 20.";return;}
+  if(!Number.isInteger(minutes)||minutes<30||minutes>2400){$("preferenceStatus").textContent="Set weekly study time between 30 and 2,400 minutes.";return;}
+  const payload={
+   user_id:user.id,
+   weekly_lesson_goal:goal,
+   weekly_study_minutes:minutes,
+   learning_goal:$("learningGoal").value.trim(),
+   preferred_learning_style:$("learningStyle").value,
+   preferred_pace:$("learningPace").value,
+   focus_skill_areas:parseFocusSkills($("focusSkills").value),
+   deyriva_personalization_enabled:$("useTwinInChats").checked,
+   updated_at:new Date().toISOString()
+  };
+  const button=$("savePreferences");button.disabled=true;button.textContent="Saving…";
+  try{
+   const {error}=await client.from("student_learning_settings").upsert(payload,{onConflict:"user_id"});
+   if(error)throw error;
+   settings={...defaults,...payload};populatePreferences();
+   $("preferenceStatus").textContent=settings.deyriva_personalization_enabled
+    ?"Saved. Deyriva may now use your Learning Twin summary in your private chats."
+    :"Saved. Deyriva will not receive your Learning Twin summary in private chats.";
+  }catch(error){$("preferenceStatus").textContent="Your preferences could not be saved: "+error.message;}
+  finally{button.disabled=false;button.textContent="Save my preferences";}
+ }
+ async function resetPreferences(){
+  if(!window.confirm("Reset your Learning Twin preferences? This will turn off Learning Twin personalisation in Deyriva chats. Your course progress and saved chats will not be deleted."))return;
+  const button=$("resetPreferences");button.disabled=true;
+  try{
+   const payload={user_id:user.id,...defaults,updated_at:new Date().toISOString()};
+   const {error}=await client.from("student_learning_settings").upsert(payload,{onConflict:"user_id"});
+   if(error)throw error;
+   settings={...defaults};populatePreferences();
+   $("preferenceStatus").textContent="Your Learning Twin preferences have been reset. Your course progress and saved chats are unchanged.";
+  }catch(error){$("preferenceStatus").textContent="Preferences could not be reset: "+error.message;}
+  finally{button.disabled=false;}
+ }
+ async function queryRows(query,label){
+  const {data,error}=await query;
+  if(error)throw new Error(label+": "+error.message);
+  return data||[];
+ }
+ async function loadSnapshot(){
+  const enrollments=await queryRows(client.from("enrollments").select("course_id,created_at").eq("user_id",user.id).order("created_at",{ascending:true}).limit(200),"Could not load your enrolments");
+  const courseIds=[...new Set(enrollments.map(x=>x.course_id).filter(Boolean))];
+  const initial=await Promise.all([
+   queryRows(client.from("lesson_progress").select("course_id,lesson_id,completed_at").eq("user_id",user.id).order("completed_at",{ascending:false}).limit(1500),"Could not load your lesson progress"),
+   queryRows(client.from("student_learning_settings").select("weekly_lesson_goal,weekly_study_minutes,learning_goal,preferred_learning_style,preferred_pace,focus_skill_areas,deyriva_personalization_enabled").eq("user_id",user.id).maybeSingle(),"Could not load your learning preferences"),
+   queryRows(client.from("student_course_activity").select("course_id,lesson_id,last_opened_at").eq("user_id",user.id).order("last_opened_at",{ascending:false}).limit(100),"Could not load your recent learning activity"),
+   queryRows(client.from("quiz_attempts").select("quiz_id,attempt_number,status,percentage,passed,submitted_at").eq("user_id",user.id).order("submitted_at",{ascending:false}).limit(150),"Could not load your quiz attempts"),
+   queryRows(client.from("assignment_submissions").select("assignment_id,status,score,submitted_at").eq("user_id",user.id).order("submitted_at",{ascending:false}).limit(300),"Could not load your assignment submissions")
+  ]);
+  const [progressRows,settingsRow,activityRows,attemptRows,submissionRows]=initial;
+  settings={...defaults,...(settingsRow||{})};populatePreferences();
+  let courseRows=[],lessonRows=[],assignmentRows=[],quizRows=[];
+  if(courseIds.length){
+   courseRows=await queryRows(client.from("courses").select("id,title,slug").in("id",courseIds),"Could not load course names");
+   lessonRows=await queryRows(client.from("course_lessons").select("id,course_id,lesson_title,lesson_number").in("course_id",courseIds).order("lesson_number",{ascending:true}).limit(2000),"Could not load course lessons");
+   assignmentRows=await queryRows(client.from("assignments").select("id,course_id,title,due_at,allow_late_submissions").in("course_id",courseIds).eq("status","published").order("due_at",{ascending:true}).limit(300),"Could not load published practice tasks");
+  }
+  const quizIds=[...new Set(attemptRows.map(x=>x.quiz_id).filter(Boolean))];
+  if(quizIds.length){
+   quizRows=await queryRows(client.from("quizzes").select("id,course_id,title,pass_mark").in("id",quizIds).eq("status","published").limit(300),"Could not load available quiz titles");
+  }
+  const courseMap=new Map(courseRows.map(x=>[x.id,x]));
+  const completedIds=new Set(progressRows.map(x=>x.lesson_id));
+  const courseProgress=courseRows.map(course=>{
+   const lessons=lessonRows.filter(x=>x.course_id===course.id);
+   const completed=lessons.filter(x=>completedIds.has(x.id)).length;
+   const total=lessons.length,remaining=lessons.filter(x=>!completedIds.has(x.id));
+   return {...course,total,completed,remaining:remaining.length,percent:total?Math.round(completed/total*100):0,remainingLessons:remaining};
+  }).sort((a,b)=>(a.total?a.percent:0)-(b.total?b.percent:0));
+  const returnedAssignments=[],missingAssignments=[];
+  const latestSubmissions=new Map();
+  submissionRows.forEach(row=>{
+   const previous=latestSubmissions.get(row.assignment_id);
+   if(!previous||new Date(row.submitted_at||0)>new Date(previous.submitted_at||0))latestSubmissions.set(row.assignment_id,row);
+  });
+  assignmentRows.forEach(assignment=>{
+   const submission=latestSubmissions.get(assignment.id),course=courseMap.get(assignment.course_id);
+   const item={...assignment,courseTitle:course?.title||"Your course"};
+   if(submission?.status==="returned")returnedAssignments.push(item);
+   else if(!submission)missingAssignments.push(item);
+  });
+  const quizMap=new Map(quizRows.map(x=>[x.id,x]));
+  const attemptsByQuiz=new Map();
+  attemptRows.forEach(row=>{
+   if(!quizMap.has(row.quiz_id)||row.status==="in_progress")return;
+   if(!attemptsByQuiz.has(row.quiz_id))attemptsByQuiz.set(row.quiz_id,[]);
+   attemptsByQuiz.get(row.quiz_id).push(row);
+  });
+  const quizDifficulties=[];
+  attemptsByQuiz.forEach((attempts,quizId)=>{
+   const quiz=quizMap.get(quizId);
+   const failed=attempts.filter(x=>x.passed===false||(x.percentage!==null&&x.percentage!==undefined&&Number(x.percentage)<Number(quiz.pass_mark??50)));
+   if(failed.length>=2)quizDifficulties.push({title:quiz.title,courseTitle:courseMap.get(quiz.course_id)?.title||"Your course",failedAttempts:failed.length});
+  });
+  const nextLessonCandidates=[];
+  courseProgress.forEach(course=>{
+   course.remainingLessons.forEach(lesson=>nextLessonCandidates.push({...lesson,courseTitle:course.title,course}));
+  });
+  const activity=activityRows[0]||null;
+  let nextLesson=null;
+  if(activity){
+   const activityCourse=courseProgress.find(x=>x.id===activity.course_id);
+   const lastOpened=activityCourse?.remainingLessons.find(x=>x.id===activity.lesson_id);
+   if(lastOpened)nextLesson={...lastOpened,courseTitle:activityCourse.title,course:activityCourse};
+  }
+  if(!nextLesson)nextLesson=nextLessonCandidates[0]||null;
+  const result={
+   courses:courseProgress,
+   completedLessonCount:completedIds.size,
+   remainingLessonCount:courseProgress.reduce((sum,x)=>sum+x.remaining,0),
+   returnedAssignments,missingAssignments,quizDifficulties,nextLesson
+  };
+  render(result);
+ }
+ async function init(){
+  if(!window.supabase){setStatus("The account service did not load. Refresh and try again.",true);return;}
+  client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  const auth=await client.auth.getUser();user=auth.data?.user;
+  if(auth.error||!user||(!user.email_confirmed_at&&!user.phone_confirmed_at)){
+   location.replace("index.html?login=required&next="+encodeURIComponent("deyriva-learning-twin.html"));return;
+  }
+  const adminCheck=await client.rpc("is_dcds_admin");
+  if(adminCheck.error){setStatus("DCDS could not verify this student workspace. Please refresh later.",true);return;}
+  if(adminCheck.data===true){setStatus("The Learning Twin is a private student feature. Please open the administrator learning workspace instead.",true);return;}
+  const {data:eligibility,error:eligibilityError}=await client.from("dcds_ai_access_eligibility").select("age_band,access_status,guardian_consent_status").eq("user_id",user.id).maybeSingle();
+  if(eligibilityError){setStatus("Deyriva access could not be verified. No student learning details were loaded.",true);return;}
+  const approvedAdult=eligibility?.age_band==="18_plus"&&eligibility?.access_status==="approved"&&eligibility?.guardian_consent_status==="not_required";
+  if(!approvedAdult){
+   $("status").hidden=true;$("eligibilityGate").hidden=false;
+   $("eligibilityText").textContent="Deyriva Learning Twin is available only when this account has approved adult AI eligibility. This does not restrict access to DCDS courses.";
+   return;
+  }
+  try{
+   await loadSnapshot();
+   $("status").hidden=true;$("app").hidden=false;
+  }catch(error){console.error("DCDS Learning Twin",error);setStatus("Your Learning Twin could not load all required learning records: "+error.message,true);}
+ }
+ const chatFrame=$("deyrivaChatFrame");
+ const chatFrameWrap=$("deyrivaChatFrameWrap");
+ const openChatButton=$("openDeyrivaChat");
+ let chatFrameLoaded=false;
+ let pendingChatPrompt="";
+ function sendPromptToDeyriva(){
+  if(!pendingChatPrompt||!chatFrameLoaded||!chatFrame.contentWindow)return;
+  chatFrame.contentWindow.postMessage({type:"DCDS_LEARNING_TWIN_PROMPT",prompt:pendingChatPrompt},location.origin);
+  pendingChatPrompt="";
+ }
+ function openDeyrivaChat(prompt=""){
+  if(prompt)pendingChatPrompt=prompt;
+  chatFrameWrap.hidden=false;
+  if(!chatFrame.dataset.initialized){
+   chatFrame.dataset.initialized="1";
+   chatFrame.src="ai-learning-assistant.html?source=learning-twin&embedded=learning-twin";
+  }else{
+   sendPromptToDeyriva();
+  }
+  openChatButton.textContent="Hide Deyriva chat";
+  chatFrameWrap.scrollIntoView({behavior:"smooth",block:"nearest"});
+ }
+ chatFrame.addEventListener("load",()=>{
+  chatFrameLoaded=true;
+  sendPromptToDeyriva();
+ });
+ openChatButton.addEventListener("click",()=>{
+  if(!chatFrameWrap.hidden){
+   chatFrameWrap.hidden=true;
+   openChatButton.textContent="Open Deyriva chat";
+   return;
+  }
+  openDeyrivaChat();
+ });
+ document.addEventListener("click",event=>{
+  const link=event.target.closest('a[href="#talkToDeyriva"]');
+  if(!link)return;
+  event.preventDefault();openDeyrivaChat();
+ });
+ document.querySelectorAll("[data-twin-chat-prompt]").forEach(button=>{
+  button.addEventListener("click",()=>openDeyrivaChat(button.dataset.twinChatPrompt||""));
+ });
+ $("preferencesForm").addEventListener("submit",savePreferences);
+ $("resetPreferences").addEventListener("click",resetPreferences);
+ init().catch(error=>{console.error("DCDS Learning Twin startup",error);setStatus("The Learning Twin could not start: "+error.message,true);});
+})();
+</script>
+</body>
+</html>
