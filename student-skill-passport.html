@@ -173,7 +173,7 @@ const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","
 const formatDate=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"});};
 function setStatus(message,isError=false){$("status").textContent=message;$("status").classList.toggle("error",isError);}
 function empty(root,message){root.replaceChildren();const node=document.createElement("div");node.className="empty";node.textContent=message;root.append(node);}
-function makeItem(title,detail,meta){const card=document.createElement("article");card.className="item";const strong=document.createElement("strong");strong.textContent=title||"DCDS record";card.append(strong);if(detail){const p=document.createElement("p");p.textContent=detail;card.append(p);}if(meta){const small=document.createElement("small");small.textContent=meta;card.append(small);}return card;}
+function makeItem(title,detail,meta){const card=document.createElement("article");card.className="item";const top=document.createElement("div");top.className="item-top";const strong=document.createElement("strong");strong.textContent=title||"DCDS record";top.append(strong);card.append(top);if(detail){const p=document.createElement("p");p.textContent=detail;card.append(p);}if(meta){const small=document.createElement("small");small.textContent=meta;card.append(small);}return card;}
 function renderCertificates(rows,courseMap){
  const root=$("certificates");root.replaceChildren();
  if(!rows.length){empty(root,"No active DCDS certificates have been issued to this account yet. Certificates will appear here when the course completion requirements are met.");return;}
