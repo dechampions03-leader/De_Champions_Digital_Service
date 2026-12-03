@@ -11,6 +11,8 @@ const requiredPages = [
   "index.html",
   "student-dashboard.html",
   "student-skill-passport.html",
+  "reality-lab.html",
+  "admin-reality-lab.html",
   "verify-certificate.html",
   "student-management.html",
   "admin-account-deletions.html",

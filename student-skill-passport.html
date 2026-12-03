@@ -53,7 +53,7 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
 .notice{margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--muted);font-size:12px;line-height:1.7}
 .notice.error{border-color:#f0ced4;background:#fff6f7;color:#96324e}
 .notice[hidden],.hidden{display:none!important}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:15px 0}
 .stat{min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 7px 22px #32105f08}
 .stat strong{display:block;color:var(--dark);font:800 28px 'Playfair Display',serif}
 .stat span{display:block;margin-top:4px;color:var(--muted);font-size:10px;font-weight:800;line-height:1.45}
@@ -120,6 +120,7 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
     <article class="stat"><strong id="credentialCount">0</strong><span>Admin-verified credentials</span></article>
     <article class="stat"><strong id="projectCount">0</strong><span>Approved projects</span></article>
     <article class="stat"><strong id="quizCount">0</strong><span>Passed quiz attempts</span></article>
+    <article class="stat"><strong id="realityCount">0</strong><span>Reality Lab completions</span></article>
   </div>
 
   <section class="section">
@@ -149,6 +150,13 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
       <div><div class="eyebrow">PRACTICAL WORK</div><h2 class="section-title">Approved creative projects</h2><p class="section-sub">Only your own moderator-approved project titles and descriptions are shown. Private attachments are not exposed.</p></div>
     </div>
     <div id="projects" class="list"><div class="empty">Loading approved projects…</div></div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><div class="eyebrow">REVIEWED PRACTICAL CHALLENGES</div><h2 class="section-title">Reality Lab accomplishments</h2><p class="section-sub">Only challenges that DCDS has reviewed and marked completed appear here. Your submission text, project link and private feedback are not shared through this section.</p></div>
+    </div>
+    <div id="realityEvidence" class="list"><div class="empty">Loading completed Reality Lab challenges…</div></div>
   </section>
 
   <section class="section">
@@ -243,6 +251,21 @@ function renderProjects(rows){
  if(!rows.length){empty(root,"No approved creative projects are available yet. Submit your practical work in the DCDS Community and wait for moderator review.");return;}
  rows.forEach(row=>root.append(makeItem(row.title,row.body||"Approved DCDS community project","Approved project · "+formatDate(row.created_at))));
 }
+function renderRealityEvidence(submissions,reviews,challenges){
+ const root=$("realityEvidence");root.replaceChildren();
+ const bySubmission=new Map((reviews||[]).map(x=>[x.submission_id,x]));
+ const completed=(submissions||[]).filter(x=>bySubmission.has(x.id));
+ $("realityCount").textContent=String(completed.length);
+ if(!completed.length){empty(root,"No Reality Lab challenges have been marked completed by DCDS yet. When a reviewer approves a completed challenge, its evidence will appear here.");return;}
+ const challengeMap=new Map((challenges||[]).map(x=>[x.id,x]));
+ completed.forEach(submission=>{
+  const review=bySubmission.get(submission.id),challenge=challengeMap.get(submission.challenge_id);
+  const detail=(challenge?.skill_area||"Practical skill challenge")+" · "+(submission.submission_title||"Student submission");
+  const meta="DCDS reviewed completion · "+formatDate(review.reviewed_at)+(review.score!==null&&review.score!==undefined?" · Score "+Number(review.score).toFixed(1)+"/100":"");
+  const card=makeItem(challenge?.title||"DCDS Reality Lab challenge",detail,meta);
+  const pill=document.createElement("span");pill.className="status-pill";pill.textContent="COMPLETED";card.querySelector(".item-top")?.append(pill);root.append(card);
+ });
+}
 function renderSkills(profile,career){
  const root=$("skillTags");root.replaceChildren();
  const values=[...(profile?.skill_tags||[]),...(career?.skill_tags||[])].map(x=>String(x).trim()).filter(Boolean);
@@ -269,9 +292,10 @@ async function loadPassport(){
   db.from("lesson_progress").select("completed_at").eq("user_id",user.id).not("completed_at","is",null).limit(500),
   db.from("quiz_attempts").select("id,passed").eq("user_id",user.id).eq("passed",true).limit(500),
   db.from("assignment_submissions").select("id").eq("user_id",user.id).limit(500),
-  db.from("enrollments").select("course_id").eq("user_id",user.id).limit(200)
+  db.from("enrollments").select("course_id").eq("user_id",user.id).limit(200),
+  db.from("dcds_reality_submissions").select("id,challenge_id,submission_title,submitted_at").eq("user_id",user.id).order("submitted_at",{ascending:false}).limit(100)
  ]);
- const [profileRes,careerRes,certRes,credentialRes,projectRes,lessonRes,quizRes,assignmentRes,enrollmentRes]=requests;
+ const [profileRes,careerRes,certRes,credentialRes,projectRes,lessonRes,quizRes,assignmentRes,enrollmentRes,realitySubRes]=requests;
  const profile=profileRes.error?null:profileRes.data;
  const career=careerRes.error?null:careerRes.data;
  const displayName=profile?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||"DCDS Champion";
@@ -297,6 +321,19 @@ async function loadPassport(){
  }
  if(credentialRes.error){empty($("credentials"),"Your private credential review records could not be loaded. Open Student Community to check them securely.");$("credentialQueue").textContent="";}else renderCredentials(credentials);
  if(projectRes.error)empty($("projects"),"Approved project records are temporarily unavailable. Your submitted work has not been changed.");else renderProjects(projects);
+ let realityReviewRes={error:null,data:[]},realityChallengeRes={error:null,data:[]};
+ const realitySubmissions=realitySubRes.error?[]:(realitySubRes.data||[]);
+ const realityIds=realitySubmissions.map(x=>x.id);
+ if(realityIds.length){
+  realityReviewRes=await db.from("dcds_reality_reviews").select("submission_id,status,score,reviewed_at").in("submission_id",realityIds).eq("status","completed");
+  if(!realityReviewRes.error){
+   const challengeIds=[...new Set(realitySubmissions.filter(x=>(realityReviewRes.data||[]).some(r=>r.submission_id===x.id)).map(x=>x.challenge_id))];
+   if(challengeIds.length)realityChallengeRes=await db.from("dcds_reality_challenges").select("id,title,skill_area").in("id",challengeIds);
+  }
+ }
+ if(realitySubRes.error||realityReviewRes.error||realityChallengeRes.error){
+  $("realityCount").textContent="—";empty($("realityEvidence"),"Completed Reality Lab evidence is temporarily unavailable. Other Passport records remain unchanged.");
+ }else renderRealityEvidence(realitySubmissions,realityReviewRes.data||[],realityChallengeRes.data||[]);
  if(profile?.visibility==="public"||profile?.visibility==="cohort"){
   const username=String(profile.username||"").toLowerCase();
   if(/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){
@@ -313,7 +350,7 @@ async function loadPassport(){
   finally{window.setTimeout(()=>{button.disabled=false;button.textContent="Copy profile link";},1800);}
  });
  $("passport").hidden=false;
- const partialErrors=[profileRes,careerRes,certRes,credentialRes,projectRes,lessonRes,quizRes,assignmentRes,enrollmentRes].filter(x=>x.error).length;
+ const partialErrors=[profileRes,careerRes,certRes,credentialRes,projectRes,lessonRes,quizRes,assignmentRes,enrollmentRes,realitySubRes,realityReviewRes,realityChallengeRes].filter(x=>x.error).length;
  setStatus(partialErrors?"Your private Skill Passport is open. "+partialErrors+" record section(s) could not be loaded; refresh or return later to retry.":"Your private Skill Passport is ready. Verified records and learning activity are shown separately.");
 }
 loadPassport().catch(error=>{
