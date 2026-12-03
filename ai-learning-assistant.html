@@ -302,8 +302,11 @@ html.dcds-learning-twin-embed .twin-prompt-row button:focus-visible{outline:3px 
  const voiceButton=document.getElementById('voiceButton');
  const voiceStatus=document.getElementById('voiceStatus');
  const studentTools=document.getElementById('studentTools');
- const embedMode=new URLSearchParams(window.location.search).get('embedded');
+ const pageParams=new URLSearchParams(window.location.search);
+ const embedMode=pageParams.get('embedded');
+ const sourceMode=pageParams.get('source');
  const isLearningTwinEmbed=embedMode==='learning-twin'||embedMode==='learning-twin-admin';
+ const isLearningTwinExperience=isLearningTwinEmbed||sourceMode==='learning-twin'||sourceMode==='learning-twin-admin';
  const twinPromptRow=document.getElementById('twinPromptRow');
  let pendingTwinPrompt='';
  const historyPanel=document.getElementById('historyPanel');
@@ -1128,7 +1131,11 @@ async function submitAiEligibilityRequest(){
   input.blur();
   sendButton.disabled=true;input.disabled=true;voiceButton.disabled=true;typing.hidden=false;
   setStatus('DCDS AI is preparing your answer…');
-  const requestBody={message,history:previousHistory};
+  const requestBody={
+   message,
+   history:previousHistory,
+   experience_mode:isLearningTwinExperience?'learning_twin':'companion'
+  };
   if(activeConversationId)requestBody.conversation_id=activeConversationId;
   if(isGuestSession||isAdminSession)requestBody.adult_confirmation=true;
   try{
