@@ -127,6 +127,8 @@ begin
     where conrelid='public.dcds_career_opportunities'::regclass
       and conname='dcds_career_opportunities_publication_verification_check'
   ) then
+    -- NOT VALID allows legacy Production rows to be reviewed and repaired after release.
+    -- The constraint still applies to all newly inserted or updated rows.
     alter table public.dcds_career_opportunities
       add constraint dcds_career_opportunities_publication_verification_check
       check (
@@ -136,7 +138,7 @@ begin
           and verified_by is not null
           and source_url is not null
         )
-      );
+      ) not valid;
   end if;
 end
 $opportunity_constraints$;
