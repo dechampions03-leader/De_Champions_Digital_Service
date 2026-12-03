@@ -1,4 +1,4 @@
-const CACHE_NAME = "dcds-shell-v5";
+const CACHE_NAME = "dcds-shell-v6";
 const CACHE_PREFIX = "dcds-";
 const APP_SCOPE_PATH = new URL(self.registration.scope).pathname;
 const OFFLINE_URL = new URL("./offline.html", self.location.href).href;
@@ -33,6 +33,6 @@ self.addEventListener("fetch", event => {
   ) return;
 
   event.respondWith(
-    fetch(request).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error())
+    fetch(request, { cache: "no-cache" }).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error())
   );
 });
