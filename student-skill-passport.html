@@ -106,7 +106,7 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
     <article class="stat"><strong id="certificateCount">0</strong><span>DCDS certificates</span></article>
     <article class="stat"><strong id="credentialCount">0</strong><span>Admin-verified credentials</span></article>
     <article class="stat"><strong id="projectCount">0</strong><span>Approved projects</span></article>
-    <article class="stat"><strong id="quizCount">0</strong><span>Passed DCDS quizzes</span></article>
+    <article class="stat"><strong id="quizCount">0</strong><span>Passed quiz attempts</span></article>
   </div>
 
   <section class="section">
@@ -227,7 +227,7 @@ async function loadPassport(){
   db.from("certificates").select("id,course_id,certificate_number,status,issued_at,verified_at").eq("user_id",user.id).in("status",["issued","admin_verified"]).order("issued_at",{ascending:false}).limit(100),
   db.from("dcds_community_credentials").select("id,credential_type,title,issuer,issued_year,verification_status,reviewed_at,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(100),
   db.from("dcds_community_posts").select("id,title,body,post_type,status,created_at").eq("author_id",user.id).eq("post_type","project").eq("status","approved").order("created_at",{ascending:false}).limit(30),
-  db.from("lesson_progress").select("id").eq("user_id",user.id).limit(500),
+  db.from("lesson_progress").select("completed_at").eq("user_id",user.id).not("completed_at","is",null).limit(500),
   db.from("quiz_attempts").select("id,passed").eq("user_id",user.id).eq("passed",true).limit(500),
   db.from("assignment_submissions").select("id").eq("user_id",user.id).limit(500),
   db.from("enrollments").select("course_id").eq("user_id",user.id).limit(200)
