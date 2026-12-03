@@ -177,7 +177,8 @@ header a,.link{display:inline-flex;align-items:center;gap:6px;padding:9px 11px;b
 "use strict";
 // GitHub Pages is the live DCDS site. All other hosts (including Cloudflare previews and local tests) use the isolated Development project.
 const DCDS_PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
-const IS_DCDS_PRODUCTION=DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
+const IS_DCDS_NATIVE=window.Capacitor?.isNativePlatform?.()===true;
+const IS_DCDS_PRODUCTION=DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase())||IS_DCDS_NATIVE;
 const SUPABASE_URL=IS_DCDS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
 const SUPABASE_KEY=IS_DCDS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
