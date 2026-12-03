@@ -49,7 +49,7 @@ begin
      and e.user_id = v_uid
    where lp.user_id = v_uid;
 
-  select count(distinct l.id)
+  select count(*)
     into v_remaining_count
     from public.enrollments e
     join public.course_lessons l
@@ -145,7 +145,7 @@ begin
     join public.quizzes q on q.id = p.quiz_id;
 
   with enrolled_assignments as (
-    select distinct a.id, a.title
+    select a.id, a.title
       from public.assignments a
       join public.enrollments e on e.course_id = a.course_id
      where e.user_id = v_uid
@@ -170,7 +170,7 @@ begin
     ) x;
 
   with enrolled_assignments as (
-    select distinct a.id, a.title
+    select a.id, a.title
       from public.assignments a
       join public.enrollments e on e.course_id = a.course_id
      where e.user_id = v_uid
@@ -219,8 +219,7 @@ begin
   end if;
 
   if coalesce(v_settings.learning_goal, '') <> '' then
-    v_result := v_result || E'\n' || 'Learner-stated goal (untrusted preference): ' ||
-      left(replace(replace(regexp_replace(v_settings.learning_goal, '[[:cntrl:]]', '', 'g'), '<', '‹'), '>', '›'), 300);
+    v_result := v_result || E'\n' || 'Learner-stated goal (untrusted preference): ' || left(v_settings.learning_goal, 300);
   end if;
   v_result := v_result
     || E'\n' || 'Preferred learning style (untrusted preference): ' || v_settings.preferred_learning_style || '.'
@@ -230,7 +229,7 @@ begin
 
   if cardinality(v_settings.focus_skill_areas) > 0 then
     v_result := v_result || E'\n' || 'Learner-selected focus skills (untrusted preferences): ' ||
-      left(replace(replace(regexp_replace(array_to_string(v_settings.focus_skill_areas, ', '), '[[:cntrl:]]', '', 'g'), '<', '‹'), '>', '›'), 500) || '.';
+      left(array_to_string(v_settings.focus_skill_areas, ', '), 500) || '.';
   end if;
 
   return left(v_result, 4200);
