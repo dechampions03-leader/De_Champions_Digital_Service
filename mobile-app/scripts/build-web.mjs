@@ -13,6 +13,8 @@ const outputDirectory = path.join(mobileDirectory, "www");
 const publicFiles = [
   "index.html",
   "student-dashboard.html",
+  "student-career-centre.html",
+  "admin-career-centre.html",
   "student-skill-passport.html",
   "reality-lab.html",
   "admin-reality-lab.html",
