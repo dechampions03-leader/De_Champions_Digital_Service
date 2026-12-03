@@ -143,6 +143,22 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSe
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const dateText=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"});};
+function lagosDateTimeToIso(value){
+ const match=/^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2})$/.exec(String(value||""));
+ if(!match)return null;
+ const [year,month,day,hour,minute]=match.slice(1).map(Number);
+ const target=Date.UTC(year,month-1,day,hour,minute);
+ const format=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+ let guess=target;
+ for(let i=0;i<3;i++){
+  const parts=Object.fromEntries(format.formatToParts(new Date(guess)).map(part=>[part.type,part.value]));
+  const represented=Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),Number(parts.hour),Number(parts.minute));
+  const correction=target-represented;
+  guess+=correction;
+  if(correction===0)break;
+ }
+ return new Date(guess).toISOString();
+}
 let admin=null,challenges=[];
 function showStatus(text,error=false){$("status").textContent=text;$("status").classList.toggle("error",error);}
 function showTab(tab){document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));["create","manage","review"].forEach(k=>$("tab-"+k).hidden=k!==tab);}
@@ -223,7 +239,7 @@ $("challengeForm").addEventListener("submit",async event=>{
  if(!deliverables.length){$("createMessage").textContent="Add at least one deliverable so students know what to submit.";return;}
  if(deliverables.length>8||criteria.length>8){$("createMessage").textContent="Use no more than 8 deliverables and 8 evaluation criteria.";return;}
  const dateValue=$("challengeDue").value;let dueAt=null;
- if(dateValue){const parsed=new Date(dateValue);if(Number.isNaN(parsed.getTime())){$("createMessage").textContent="Check the deadline date and time.";return;}dueAt=parsed.toISOString();}
+ if(dateValue){try{dueAt=lagosDateTimeToIso(dateValue);}catch(_){dueAt=null;}if(!dueAt){$("createMessage").textContent="Check the deadline date and time in Africa/Lagos.";return;}}
  const button=$("saveChallenge");button.disabled=true;button.textContent="Saving…";
  const payload={title,summary,skill_area:skillArea,challenge_type:$("challengeType").value,difficulty:$("challengeDifficulty").value,brief,instructions:$("challengeInstructions").value.trim(),deliverables,evaluation_criteria:criteria,estimated_minutes:Number($("challengeMinutes").value),due_at:dueAt,timezone:"Africa/Lagos",allow_late_submissions:$("challengeLate").checked,status:$("challengePublish").value,created_by:admin.id,updated_at:new Date().toISOString()};
  const result=await db.from("dcds_reality_challenges").insert(payload);
