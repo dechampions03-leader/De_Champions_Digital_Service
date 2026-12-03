@@ -79,6 +79,10 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
 .mode-output strong{display:block;color:var(--dark);margin-bottom:3px}
 .privacy{margin-top:13px;padding:12px 14px;border:1px solid #eadff5;border-radius:12px;background:#faf6ff;color:#6c5680;font-size:9px;line-height:1.7}
 .privacy strong{display:block;margin-bottom:3px;color:#4f187f}
+.admin-chat-frame-wrap{margin-top:13px;overflow:hidden;border:1px solid var(--line);border-radius:15px;background:#fff}
+.admin-chat-frame-wrap[hidden]{display:none!important}
+.admin-chat-frame{display:block;width:100%;height:760px;border:0;background:#fff}
+@media(max-width:560px){.admin-chat-frame{height:740px}}
 .checks{display:grid;gap:8px}
 .check{display:flex;align-items:flex-start;gap:8px;color:var(--muted);font-size:10px;line-height:1.6}
 .check b{color:var(--green)}
@@ -170,6 +174,18 @@ footer{padding:18px 7px 0;text-align:center;color:#897a96;font-size:9px;letter-s
    </section>
   </div>
  </div>
+ <section class="panel" id="adminTalkToDeyriva">
+  <h2>Talk to Deyriva</h2>
+  <p class="sub">Chat with your DCDS AI companion directly from this preview. Your administrator conversation uses Deyriva's existing read-only administrator mode, saved administrator history and the normal adult-access checks.</p>
+  <div class="actions">
+   <button class="action primary" type="button" id="openAdminDeyrivaChat">Open Deyriva chat ↗</button>
+   <span class="pill">Administrator · Read-only</span>
+  </div>
+  <div class="admin-chat-frame-wrap" id="adminDeyrivaChatWrap" hidden>
+   <iframe class="admin-chat-frame" id="adminDeyrivaChatFrame" title="Deyriva read-only administrator chat" loading="lazy" allow="autoplay;microphone;clipboard-read;clipboard-write" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+  <p class="privacy"><strong>Privacy boundary</strong>This is your own administrator conversation, not a student session. It does not load sample learner figures into Deyriva, inspect real student progress or enable a student's Learning Twin personalisation.</p>
+ </section>
  <section class="panel">
   <h2>Administrator privacy and release checks</h2>
   <p class="sub">What is and is not available to this preview workspace.</p>
@@ -211,6 +227,23 @@ footer{padding:18px 7px 0;text-align:center;color:#897a96;font-size:9px;letter-s
  }
  $("demoOptIn").addEventListener("change",updateDemo);
  $("resetDemo").addEventListener("click",()=>{$("demoOptIn").checked=false;updateDemo();});
+ const adminChatFrame=$("adminDeyrivaChatFrame");
+ const adminChatWrap=$("adminDeyrivaChatWrap");
+ const openAdminChat=$("openAdminDeyrivaChat");
+ openAdminChat.addEventListener("click",()=>{
+  if(!adminChatWrap.hidden){
+   adminChatWrap.hidden=true;
+   openAdminChat.textContent="Open Deyriva chat ↗";
+   return;
+  }
+  adminChatWrap.hidden=false;
+  if(!adminChatFrame.dataset.initialized){
+   adminChatFrame.dataset.initialized="1";
+   adminChatFrame.src="ai-learning-assistant.html?source=learning-twin-admin&embedded=learning-twin-admin";
+  }
+  openAdminChat.textContent="Hide Deyriva chat";
+  adminChatWrap.scrollIntoView({behavior:"smooth",block:"nearest"});
+ });
  async function init(){
   if(!window.supabase){setStatus("The account service did not load. Refresh and try again.",true);return;}
   const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
