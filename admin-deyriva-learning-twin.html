@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#351052">
+<meta name="description" content="Administrator-only preview of Deyriva Learning Twin. Uses illustrative demo data and does not access student records.">
+<script id="dcds-persistent-shell-guard">
+(function(){
+  "use strict";
+  if(window.top!==window.self)return;
+  const current=new URL(window.location.href);
+  const base=new URL("./",current);
+  const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
+  const shell=new URL("app-shell.html",base);
+  shell.hash=encodeURIComponent(route||"admin-deyriva-learning-twin.html");
+  window.location.replace(shell.href);
+})();
+</script>
+<title>Admin Preview · Deyriva Learning Twin | DCDS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#7628d8;--deep:#21083f;--dark:#451078;--ink:#28183a;--muted:#756783;--line:#eadff5;--green:#17683a;--amber:#875b12;--red:#96324e}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;max-width:100%;min-height:100%;overflow-x:clip;font-family:'DM Sans',sans-serif;color:var(--ink)}
+body{min-height:100vh;min-height:100dvh;background:linear-gradient(145deg,#fbf9ff,#f1e8fb)}
+a{color:inherit}button{font:inherit}
+.wrap{width:min(1080px,calc(100% - 24px));margin:0 auto;padding:14px 0 46px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.brand{color:var(--dark);font-size:10px;font-weight:900;letter-spacing:.13em}
+.nav{display:flex;gap:7px;flex-wrap:wrap}
+.nav a,.action{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--dark);font-size:10px;font-weight:850;text-decoration:none;cursor:pointer}
+.hero{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:clamp(23px,4vw,38px);border:1px solid #4f1a7c;border-radius:23px;color:#fff;background:radial-gradient(circle at 91% 8%,#9657cb,transparent 34%),linear-gradient(125deg,#21083f,#451078 58%,#7025b7);box-shadow:0 18px 48px #35105f20}
+.kicker{color:#e4c9ff;font-size:10px;font-weight:900;letter-spacing:.2em}
+h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
+.hero p{max-width:740px;margin:0;color:#eadcf8;font-size:12px;line-height:1.8}
+.hero-art{width:78px;height:78px;flex:0 0 78px;overflow:hidden;border:2px solid #ffffff77;border-radius:22px;background:#fff2}
+.hero-art img{width:100%;height:100%;display:block;object-fit:cover}
+.status{margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--muted);font-size:11px;line-height:1.7}
+.status.error{border-color:#f0ced4;background:#fff6f7;color:var(--red)}
+.status[hidden],[hidden]{display:none!important}
+.demo-banner{display:flex;align-items:flex-start;gap:11px;margin:14px 0;padding:14px 16px;border:1px solid #ead49a;border-radius:13px;background:#fffaf0;color:#76551a;font-size:10px;line-height:1.7}
+.demo-banner strong{display:block;margin-bottom:2px;color:#553a11;font-size:11px}
+.banner-icon{font-size:20px;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;margin:14px 0}
+.stat{min-width:0;padding:15px;border:1px solid var(--line);border-radius:15px;background:#fff;box-shadow:0 7px 22px #32105f08}
+.stat strong{display:block;color:var(--dark);font:800 27px 'Playfair Display',serif}
+.stat span{display:block;margin-top:4px;color:var(--muted);font-size:9px;font-weight:850;line-height:1.45}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(270px,.8fr);gap:13px;align-items:start}
+.panel{min-width:0;margin-top:13px;padding:18px;border:1px solid var(--line);border-radius:17px;background:#fff;box-shadow:0 8px 24px #32105f08}
+.panel h2{margin:0;color:var(--deep);font:800 20px 'Playfair Display',serif}
+.sub{margin:5px 0 13px;color:var(--muted);font-size:10px;line-height:1.7}
+.rec{position:relative;overflow:hidden;border:1px solid #e1d0f0;border-radius:14px;padding:16px;background:linear-gradient(130deg,#fbf7ff,#f3e9fc)}
+.rec .eyebrow{color:#8b53bd;font-size:9px;font-weight:900;letter-spacing:.16em}
+.rec h3{margin:7px 0;color:var(--deep);font:800 18px 'Playfair Display',serif}
+.rec p{margin:0;color:#6f5c80;font-size:11px;line-height:1.75}
+.stack{display:grid;gap:9px}
+.course{padding:13px;border:1px solid #eee5f6;border-radius:13px;background:linear-gradient(145deg,#fff,#fcf9ff)}
+.course-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.course strong{display:block;color:var(--deep);font-size:11px;line-height:1.5}
+.course small{display:block;margin-top:3px;color:var(--muted);font-size:9px}
+.progress-track{height:7px;overflow:hidden;margin-top:10px;border-radius:999px;background:#eee5f6}
+.progress-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#9b5de1,#6321a4)}
+.course-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;color:var(--muted);font-size:9px}
+.pill{display:inline-flex;padding:5px 8px;border-radius:999px;background:#f2e8fc;color:#562182;font-size:9px;font-weight:900}
+.pill.good{background:#eaf7ef;color:#17683a}.pill.warn{background:#fff6e8;color:#875b12}.pill.demo{background:#fff3d3;color:#76551a}
+.pattern{padding:11px 12px;border:1px solid #eee5f6;border-radius:12px;background:#fff}
+.pattern strong{display:block;color:var(--deep);font-size:10px}
+.pattern p{margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.65}
+.toggle{display:flex;align-items:flex-start;gap:9px;padding:13px;border:1px solid var(--line);border-radius:11px;background:#fcfaff;color:var(--dark);font-size:10px;font-weight:750;line-height:1.6}
+.toggle input{width:17px;height:17px;flex:0 0 auto;margin:1px 0 0;accent-color:var(--purple)}
+.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px}
+.action.primary{border-color:#6c28a8;background:linear-gradient(110deg,#8d3bdb,#54168e);color:#fff}
+.action:disabled{opacity:.55;cursor:not-allowed}
+.mode-output{margin-top:11px;padding:12px;border:1px solid var(--line);border-radius:11px;background:#faf7fd;color:var(--muted);font-size:10px;line-height:1.7}
+.mode-output strong{display:block;color:var(--dark);margin-bottom:3px}
+.privacy{margin-top:13px;padding:12px 14px;border:1px solid #eadff5;border-radius:12px;background:#faf6ff;color:#6c5680;font-size:9px;line-height:1.7}
+.privacy strong{display:block;margin-bottom:3px;color:#4f187f}
+.checks{display:grid;gap:8px}
+.check{display:flex;align-items:flex-start;gap:8px;color:var(--muted);font-size:10px;line-height:1.6}
+.check b{color:var(--green)}
+footer{padding:18px 7px 0;text-align:center;color:#897a96;font-size:9px;letter-spacing:.08em}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.wrap{width:calc(100% - 18px);padding-top:9px}.hero{border-radius:18px;padding:22px 17px}.hero-art{width:62px;height:62px;flex-basis:62px;border-radius:17px}.panel{padding:14px}.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:24px}header{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
+<script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
+<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+</head>
+<body>
+<main class="wrap">
+<header>
+ <div class="brand">DE CHAMPIONS DIGITAL SERVICES · ADMIN OPERATIONS</div>
+ <nav class="nav">
+  <a href="student-management.html">← Admin Centre</a>
+  <a href="admin-learning-centre.html">Learning Operations</a>
+  <a href="deyriva-learning-twin.html">Student Twin Page ↗</a>
+ </nav>
+</header>
+<section class="hero">
+ <div>
+  <div class="kicker">PHASE 3 · ADMINISTRATOR PREVIEW</div>
+  <h1>Deyriva Learning Twin</h1>
+  <p>Inspect the student experience, understand its personalisation rules and simulate the opt-in flow. This workspace deliberately uses sample information only; it does not open student records.</p>
+ </div>
+ <div class="hero-art"><img src="assets/deyriva-ai-profile.webp" alt="Deyriva, your DCDS AI Companion"></div>
+</section>
+<div id="status" class="status" role="status" aria-live="polite">Verifying administrator access…</div>
+<section id="app" hidden>
+ <div class="demo-banner">
+  <div class="banner-icon" aria-hidden="true">ⓘ</div>
+  <div><strong>Illustrative preview — no student data loaded</strong>Every learner name, course figure, progress bar and practice signal shown below is fictional sample content for interface review. This page does not query student progress, quiz attempts, assignments or personalisation settings.</div>
+ </div>
+ <div class="stats">
+  <article class="stat"><strong>2</strong><span>Sample enrolled courses</span></article>
+  <article class="stat"><strong>7</strong><span>Sample lessons recorded complete</span></article>
+  <article class="stat"><strong>5</strong><span>Sample unfinished lessons</span></article>
+  <article class="stat"><strong>1</strong><span>Sample practice follow-up</span></article>
+ </div>
+ <div class="grid">
+  <div>
+   <section class="panel">
+    <h2>Student view preview</h2>
+    <p class="sub">Illustrative learner: Demo Learner A · This is not a real DCDS student.</p>
+    <div class="rec">
+     <div class="eyebrow">DEYRIVA'S SAMPLE SUGGESTION</div>
+     <h3 id="sampleNextTitle">Continue: Building a clean video timeline</h3>
+     <p id="sampleNextReason">The example learner has unfinished lessons in the Video Editing pathway. A short lesson followed by one practice task is a manageable next step.</p>
+     <div class="actions"><span class="pill demo">DEMO CONTENT</span><span class="pill">Not an assessment</span></div>
+    </div>
+   </section>
+   <section class="panel">
+    <h2>Sample course progress</h2>
+    <p class="sub">Activity counts are not skill ratings or proof of mastery.</p>
+    <div class="stack">
+     <article class="course">
+      <div class="course-top"><div><strong>Video Editing Foundations</strong><small>5 of 8 sample lessons complete</small></div><span class="pill demo">63%</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:63%"></div></div>
+      <div class="course-bottom"><span>3 unfinished lessons</span><span>Illustrative only</span></div>
+     </article>
+     <article class="course">
+      <div class="course-top"><div><strong>AI Image Creativity</strong><small>2 of 4 sample lessons complete</small></div><span class="pill demo">50%</span></div>
+      <div class="progress-track"><div class="progress-fill" style="width:50%"></div></div>
+      <div class="course-bottom"><span>2 unfinished lessons</span><span>Illustrative only</span></div>
+     </article>
+    </div>
+   </section>
+  </div>
+  <div>
+   <section class="panel">
+    <h2>Practice signals</h2>
+    <p class="sub">Examples of neutral guidance Deyriva may use when the student has enabled personalisation.</p>
+    <div class="stack">
+     <article class="pattern"><strong>Repeated quiz practice</strong><p>Sample: two attempts below the published pass mark. Deyriva can offer a different explanation and a new practice exercise; it must not label the learner as weak.</p><span class="pill demo">Fictional signal</span></article>
+     <article class="pattern"><strong>Assignment returned</strong><p>Sample: a task needs another attempt. The Twin may remind the learner to review the official assessment feedback, but it does not show private reviewer notes here.</p><span class="pill demo">Fictional signal</span></article>
+     <article class="pattern"><strong>Next unfinished lesson</strong><p>Sample: recommend the next recorded lesson in sequence, with the reason for the suggestion.</p><span class="pill demo">Fictional signal</span></article>
+    </div>
+   </section>
+   <section class="panel">
+    <h2>Personalisation opt-in simulator</h2>
+    <p class="sub">This switch changes only the sample display below. It does not change any student's database preferences or send context to Deyriva.</p>
+    <label class="toggle"><input id="demoOptIn" type="checkbox"><span><strong>Simulate student enabling Learning Twin personalisation</strong><br>Preview what the system is designed to include in that student's own future private Deyriva chats.</span></label>
+    <div id="modeOutput" class="mode-output" aria-live="polite"><strong>Personalisation simulation: OFF</strong>No Learning Twin summary would be attached to this sample chat while the student opt-in is off.</div>
+    <div class="actions"><button type="button" class="action primary" id="resetDemo">Reset sample preview</button></div>
+   </section>
+  </div>
+ </div>
+ <section class="panel">
+  <h2>Administrator privacy and release checks</h2>
+  <p class="sub">What is and is not available to this preview workspace.</p>
+  <div class="checks">
+   <div class="check"><b>✓</b><span>Student controls their own Learning Twin personalisation switch.</span></div>
+   <div class="check"><b>✓</b><span>Only a short summary of the signed-in student's own permitted learning activity can be supplied to their private Deyriva chat.</span></div>
+   <div class="check"><b>✓</b><span>Private chat transcripts, payment details, support messages, assignment text and URLs, reviewer feedback and other students' records are excluded.</span></div>
+   <div class="check"><b>✓</b><span>Administrator preview displays sample content only and provides no student-record search or export.</span></div>
+   <div class="check"><b>✓</b><span>Existing verified-account, adult AI eligibility and child-safety checks remain in force.</span></div>
+  </div>
+  <div class="privacy"><strong>Testing the live student experience</strong>To test actual personalisation, use a separate verified Development student account with approved adult AI eligibility. Open that account's Learning Twin, save its preferences, and opt in there. This administrator preview cannot impersonate a student or access their private learning summary.</div>
+  <div class="actions"><a class="action primary" href="deyriva-learning-twin-test.html">Open Student Learning Twin Test ↗</a><a class="action" href="ai-learning-assistant.html?source=learning-twin">Open Deyriva ↗</a><a class="action" href="student-management.html">Return to Admin Centre</a></div>
+ </section>
+</section>
+<footer>CREATE • LEARN • INNOVATE • EARN · DCDS</footer>
+</main>
+<script>
+"use strict";
+(function(){
+ const PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
+ const IS_NATIVE=window.Capacitor?.isNativePlatform?.()===true;
+ const IS_PRODUCTION=PRODUCTION_HOSTS.includes(location.hostname.toLowerCase())||IS_NATIVE;
+ const SUPABASE_URL=IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
+ const SUPABASE_KEY=IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
+ const $=id=>document.getElementById(id);
+ const status=$("status");
+ function setStatus(message,error=false){status.hidden=false;status.classList.toggle("error",error);status.textContent=message;}
+ function updateDemo(){
+  const enabled=$("demoOptIn").checked;
+  const output=$("modeOutput");
+  output.replaceChildren();
+  const heading=document.createElement("strong");
+  heading.textContent=enabled?"Personalisation simulation: ON":"Personalisation simulation: OFF";
+  const body=document.createElement("span");
+  body.textContent=enabled
+   ?"Illustrative summary only: the sample learner has two enrolled pathways, seven recorded completed lessons, five unfinished lessons, one repeated quiz-practice signal and one assignment follow-up. A real request would contain only the current student's own short server-generated summary after their opt-in."
+   :"No Learning Twin summary would be attached to this sample chat while the student opt-in is off.";
+  output.append(heading,body);
+ }
+ $("demoOptIn").addEventListener("change",updateDemo);
+ $("resetDemo").addEventListener("click",()=>{$("demoOptIn").checked=false;updateDemo();});
+ async function init(){
+  if(!window.supabase){setStatus("The account service did not load. Refresh and try again.",true);return;}
+  const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  const {data:{user},error}=await db.auth.getUser();
+  if(error||!user||(!user.email_confirmed_at&&!user.phone_confirmed_at)){
+   location.replace("index.html?login=required&next="+encodeURIComponent("admin-deyriva-learning-twin.html"));return;
+  }
+  const check=await db.from("dcds_admins").select("user_id").eq("user_id",user.id).maybeSingle();
+  if(check.error){setStatus("DCDS administrator access could not be verified. No student information was loaded.",true);return;}
+  if(!check.data){setStatus("Access denied. This page is restricted to registered DCDS administrators.",true);return;}
+  status.hidden=true;
+  $("app").hidden=false;
+ }
+ init().catch(error=>{console.error("DCDS Admin Learning Twin Preview",error);setStatus("The administrator preview could not start: "+error.message,true);});
+})();
+</script>
+</body>
+</html>
