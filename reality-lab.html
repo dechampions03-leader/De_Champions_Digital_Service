@@ -150,7 +150,7 @@ const SUPABASE_KEY=IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
-const dateText=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short"});};
+const dateText=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"});};
 const minutesText=value=>{const n=Number(value)||60;return n>=60?Math.floor(n/60)+" hr"+(Math.floor(n/60)===1?"":"s")+(n%60?" "+n%60+" min":""):n+" min";};
 let user=null,challenges=[],submissions=[],reviews=[],activeChallenge=null,activeTab="challenges";
 function setStatus(message,error=false){$("status").textContent=message;$("status").classList.toggle("error",error);}
