@@ -185,7 +185,7 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSe
 const $=id=>document.getElementById(id);
 let passportAvatarObjectUrl=null;
 window.addEventListener("pagehide",()=>{if(passportAvatarObjectUrl)URL.revokeObjectURL(passportAvatarObjectUrl);});
-function initials(name){const value=String(name||"DCDS Student").trim();const first=Array.from(value)[0]||"D";return /^[\\p{L}\\p{N}]$/u.test(first)?first.toUpperCase():"D";}
+function initials(name){const value=String(name||"DCDS Student").trim();const first=Array.from(value)[0]||"D";return /^[A-Za-z0-9]$/.test(first)?first.toUpperCase():"D";}
 async function loadPassportAvatar(path,token,name){
  const fallback=$("passportAvatarFallback"),img=$("passportAvatar");
  fallback.textContent=initials(name);
