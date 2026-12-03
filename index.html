@@ -2395,35 +2395,20 @@ async function submitAuth(e){
   const networkFailure=/failed to fetch|networkerror|load failed|fetch failed/i.test(rawMessage);
   const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
   if(networkFailure){
-
-   console.error("[DCDS Auth] Sign-in request did not receive a readable Auth response.",{
-
+   console.error("[DCDS Auth] Account request did not receive a readable Auth response.",{
     message:rawMessage,
-
     browserOnline:typeof navigator!=="undefined"?navigator.onLine:null,
-
     authHost:new URL(SUPABASE_URL).hostname,
-
     pageHost:window.location.hostname,
-
     turnstileEnabled:dcdsCaptchaEnabled()
-
    });
-
   }
-
   setAuthError(invalidLogin
-
    ?'We could not match that email/mobile number and password. Check your login details and try again after completing a fresh Cloudflare check.'
-
    :networkFailure
-
     ?(offline
-
       ?'Your device appears to be offline. Reconnect to the internet, complete the refreshed Cloudflare security check, then try again.'
-
-      :'DCDS did not receive a response from its sign-in service. This does not confirm that your password is wrong. Check your connection, try another network or browser, then complete the refreshed Cloudflare security check before trying again.')
-
+      :'DCDS did not receive a response from its account service. This does not confirm that your password is wrong. Check your connection, try another network or browser, then complete the refreshed Cloudflare security check before trying again.')
     :rawMessage);
   if(btn){btn.disabled=dcdsCaptchaEnabled()&&!dcdsAuthCaptchaToken;btn.textContent=authMode==='signup'?'Create student account':'Log in';}
  }
