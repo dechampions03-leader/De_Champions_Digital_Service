@@ -209,10 +209,9 @@ grant select (
 ) on public.dcds_creator_products to anon;
 
 grant select (
-  id, creator_user_id, creator_display_name, title, slug, short_description, description, category,
-  product_type, price_amount, currency, preview_url, license_type, license_terms,
-  ownership_attested, ownership_statement, refund_terms, moderation_status, creator_feedback,
-  published_at, created_at, updated_at
+  id, creator_display_name, title, slug, short_description, description, category, product_type,
+  price_amount, currency, preview_url, license_type, license_terms, refund_terms,
+  moderation_status, creator_feedback, published_at, created_at, updated_at
 ) on public.dcds_creator_products to authenticated;
 
 grant insert (
@@ -633,6 +632,97 @@ $$;
 
 revoke all on function public.dcds_admin_review_creator_product(uuid,text,text,text) from public, anon;
 grant execute on function public.dcds_admin_review_creator_product(uuid,text,text,text) to authenticated;
+
+-- Narrow creator read function avoids granting students access to creator identity UUIDs.
+create or replace function private.dcds_creator_my_products()
+returns table (
+  id uuid, creator_display_name text, title text, slug text, short_description text,
+  description text, category text, product_type text, price_amount numeric, currency text,
+  preview_url text, license_type text, license_terms text, refund_terms text,
+  moderation_status text, creator_feedback text, published_at timestamptz,
+  created_at timestamptz, updated_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Sign in to view your creator products.' using errcode = '28000';
+  end if;
+  return query
+  select p.id,p.creator_display_name,p.title,p.slug,p.short_description,p.description,
+         p.category,p.product_type,p.price_amount,p.currency,p.preview_url,p.license_type,
+         p.license_terms,p.refund_terms,p.moderation_status,p.creator_feedback,p.published_at,
+         p.created_at,p.updated_at
+  from public.dcds_creator_products p
+  where p.creator_user_id=(select auth.uid())
+  order by p.updated_at desc;
+end;
+$;
+revoke all on function private.dcds_creator_my_products() from public, anon, authenticated;
+grant execute on function private.dcds_creator_my_products() to authenticated;
+create or replace function public.dcds_creator_my_products()
+returns table (
+  id uuid, creator_display_name text, title text, slug text, short_description text,
+  description text, category text, product_type text, price_amount numeric, currency text,
+  preview_url text, license_type text, license_terms text, refund_terms text,
+  moderation_status text, creator_feedback text, published_at timestamptz,
+  created_at timestamptz, updated_at timestamptz
+)
+language sql
+security invoker
+set search_path = ''
+as $ select * from private.dcds_creator_my_products(); $;
+revoke all on function public.dcds_creator_my_products() from public, anon;
+grant execute on function public.dcds_creator_my_products() to authenticated;
+
+-- Admin queue returns private review fields only after a server-side admin check.
+create or replace function private.dcds_admin_list_creator_products()
+returns table (
+  id uuid, creator_user_id uuid, creator_display_name text, title text, slug text,
+  short_description text, description text, category text, product_type text,
+  price_amount numeric, currency text, preview_url text, license_type text, license_terms text,
+  ownership_attested boolean, ownership_statement text, refund_terms text,
+  moderation_status text, creator_feedback text, published_at timestamptz,
+  created_at timestamptz, updated_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $
+begin
+  if (select auth.uid()) is null or not (select public.is_dcds_admin()) then
+    raise exception 'Registered DCDS administrator access is required.' using errcode = '42501';
+  end if;
+  return query
+  select p.id,p.creator_user_id,p.creator_display_name,p.title,p.slug,p.short_description,
+         p.description,p.category,p.product_type,p.price_amount,p.currency,p.preview_url,
+         p.license_type,p.license_terms,p.ownership_attested,p.ownership_statement,p.refund_terms,
+         p.moderation_status,p.creator_feedback,p.published_at,p.created_at,p.updated_at
+  from public.dcds_creator_products p
+  order by p.created_at desc;
+end;
+$;
+revoke all on function private.dcds_admin_list_creator_products() from public, anon, authenticated;
+grant execute on function private.dcds_admin_list_creator_products() to authenticated;
+create or replace function public.dcds_admin_list_creator_products()
+returns table (
+  id uuid, creator_user_id uuid, creator_display_name text, title text, slug text,
+  short_description text, description text, category text, product_type text,
+  price_amount numeric, currency text, preview_url text, license_type text, license_terms text,
+  ownership_attested boolean, ownership_statement text, refund_terms text,
+  moderation_status text, creator_feedback text, published_at timestamptz,
+  created_at timestamptz, updated_at timestamptz
+)
+language sql
+security invoker
+set search_path = ''
+as $ select * from private.dcds_admin_list_creator_products(); $;
+revoke all on function public.dcds_admin_list_creator_products() from public, anon;
+grant execute on function public.dcds_admin_list_creator_products() to authenticated;
 
 create or replace view public.dcds_creator_public_products
 with (security_invoker = true)
