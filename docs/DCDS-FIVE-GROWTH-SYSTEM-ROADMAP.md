@@ -162,7 +162,18 @@ The first Reality Lab release uses three dedicated records rather than turning t
 
 ## Phase 5 — Creator-to-Commerce Studio
 
-Allow creators to list original digital products with clear ownership, licence, preview, price, refund terms and moderation status. Keep product revenue, platform fees, affiliate commissions and creator payouts as separate ledger events. Do not activate payouts until reconciliation, fraud controls, tax/legal requirements, dispute handling and admin review are tested. Add special safeguards for under-18 creators, including guardian and payout restrictions where legally required.
+Create a moderated catalogue for original digital products from the DCDS creator community. Product records capture a creator display name, description, category/type, display price and currency, optional HTTPS preview, ownership declaration, licence terms, refund terms and moderation history. Source files are stored in a private bucket, never in the public Creative Showcase bucket.
+
+The first release is a catalogue and moderation preview:
+- Only adults whose age eligibility has been reviewed and approved by DCDS may submit products.
+- Under-18 students retain access to learning and the existing Creative Showcase, but seller registration is not enabled for them in this release. A separate guardian-controlled youth-commerce flow and legal review must exist before this restriction changes.
+- DCDS administrators review source files, ownership declarations, licence terms and refund/support terms before publishing a listing.
+- The public catalogue exposes only approved listing fields. Creator account UUIDs, age-review notes, ownership evidence and product file paths remain private.
+- Checkout, customer downloads, creator payouts and financial ledger writes are disabled. Display prices are not purchase offers and no income is promised.
+- Future product revenue, platform fees, affiliate commissions and creator credits must use distinct, auditable ledger events. The existing course-affiliate 60/40 split must not be assumed to apply to creator products.
+- Do not activate checkout or payouts until provider verification, idempotent reconciliation, refunds, disputes, fraud controls, tax/legal requirements and administrator release tests are complete.
+
+Implementation in this branch includes the student Creator Studio, admin moderation/eligibility workspace, private source-file storage policies, separate commerce ledger tables with restricted service-role access, and an explicit checkout/payout-off release state. Apply only to Development after SQL review; Production must remain unchanged until a separate release approval.
 
 ## Release discipline
 
