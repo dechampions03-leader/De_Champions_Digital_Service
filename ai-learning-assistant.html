@@ -336,7 +336,7 @@ html.dcds-learning-twin-embed .twin-prompt-row button:focus-visible{outline:3px 
  });
  twinPromptRow.addEventListener('click',event=>{
   const button=event.target.closest('[data-twin-prompt]');
-  if(!button||!isPersistentStudent||input.disabled)return;
+  if(!button||(!isPersistentStudent&&!isSuperintendentAdminSession)||input.disabled)return;
   input.value=button.dataset.twinPrompt||'';updateCharacterCount();input.focus();
  });
  let client=null;
@@ -486,13 +486,13 @@ html.dcds-learning-twin-embed .twin-prompt-row button:focus-visible{outline:3px 
   if(actions.childElementCount)wrapper.appendChild(actions);
  }
  function applyPendingTwinPrompt(){
-  if(!isLearningTwinEmbed||!isPersistentStudent||input.disabled||!pendingTwinPrompt)return;
+  if(!isLearningTwinEmbed||(!isPersistentStudent&&!isSuperintendentAdminSession)||input.disabled||!pendingTwinPrompt)return;
   input.value=pendingTwinPrompt.slice(0,2500);pendingTwinPrompt='';updateCharacterCount();input.focus();
  }
  function setChatEnabled(enabled){
   input.disabled=!enabled;sendButton.disabled=!enabled;document.getElementById('newChat').disabled=!enabled;
   voiceButton.disabled=!enabled;
-  twinPromptRow.hidden=!(enabled&&isLearningTwinEmbed&&isPersistentStudent);
+  twinPromptRow.hidden=!(enabled&&isLearningTwinEmbed&&(isPersistentStudent||isSuperintendentAdminSession));
   if(!enabled){studentTools.hidden=true;historyPanel.hidden=true;memoryPanel.hidden=true;}
   else applyPendingTwinPrompt();
  }
