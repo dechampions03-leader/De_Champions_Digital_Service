@@ -30,6 +30,126 @@ create policy "Public read creator commerce availability"
   for select to anon, authenticated
   using (true);
 
+-- First release: only DCDS-admin-reviewed adults may submit products.
+-- The separate under-18 creator + guardian workflow is not enabled in this release.
+create table if not exists public.dcds_creator_eligibility (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users(id) on delete cascade,
+  age_band text not null check (age_band in ('13_17','18_plus','under_13')),
+  eligibility_status text not null default 'pending'
+    check (eligibility_status in ('pending','approved','rejected','blocked_minor')),
+  declaration_at timestamptz not null default now(),
+  reviewed_at timestamptz,
+  reviewed_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (
+    (eligibility_status = 'approved' and age_band = '18_plus' and reviewed_at is not null and reviewed_by is not null)
+    or (eligibility_status in ('pending','rejected') and reviewed_at is not null is false)
+    or (eligibility_status = 'blocked_minor' and age_band in ('13_17','under_13'))
+  )
+);
+
+alter table public.dcds_creator_eligibility enable row level security;
+revoke all on public.dcds_creator_eligibility from public, anon, authenticated;
+grant select (id,user_id,age_band,eligibility_status,declaration_at,reviewed_at,created_at,updated_at)
+  on public.dcds_creator_eligibility to authenticated;
+grant insert (user_id,age_band,eligibility_status)
+  on public.dcds_creator_eligibility to authenticated;
+
+drop policy if exists "Creators view own eligibility" on public.dcds_creator_eligibility;
+create policy "Creators view own eligibility"
+  on public.dcds_creator_eligibility for select to authenticated
+  using (user_id = (select auth.uid()));
+
+drop policy if exists "DCDS admins view creator eligibility" on public.dcds_creator_eligibility;
+create policy "DCDS admins view creator eligibility"
+  on public.dcds_creator_eligibility for select to authenticated
+  using ((select public.is_dcds_admin()));
+
+drop policy if exists "Creators submit own creator eligibility declaration" on public.dcds_creator_eligibility;
+create policy "Creators submit own creator eligibility declaration"
+  on public.dcds_creator_eligibility for insert to authenticated
+  with check (
+    user_id = (select auth.uid())
+    and (
+      (age_band = '18_plus' and eligibility_status = 'pending')
+      or (age_band in ('13_17','under_13') and eligibility_status = 'blocked_minor')
+    )
+  );
+
+create table if not exists public.dcds_creator_eligibility_reviews (
+  id uuid primary key default gen_random_uuid(),
+  eligibility_id uuid not null references public.dcds_creator_eligibility(id) on delete cascade,
+  reviewer_user_id uuid not null references auth.users(id) on delete restrict,
+  verification_reference text not null check (char_length(btrim(verification_reference)) between 8 and 160),
+  internal_note text not null default '' check (char_length(internal_note) <= 2000),
+  created_at timestamptz not null default now(),
+  unique (eligibility_id)
+);
+
+alter table public.dcds_creator_eligibility_reviews enable row level security;
+revoke all on public.dcds_creator_eligibility_reviews from public, anon, authenticated;
+grant select on public.dcds_creator_eligibility_reviews to authenticated;
+drop policy if exists "DCDS admins view private creator eligibility reviews" on public.dcds_creator_eligibility_reviews;
+create policy "DCDS admins view private creator eligibility reviews"
+  on public.dcds_creator_eligibility_reviews for select to authenticated
+  using ((select public.is_dcds_admin()));
+
+create or replace function private.dcds_admin_review_creator_eligibility(
+  p_eligibility_id uuid,
+  p_action text,
+  p_verification_reference text default null,
+  p_internal_note text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_row public.dcds_creator_eligibility%rowtype;
+  v_status text;
+  v_reference text := nullif(pg_catalog.btrim(coalesce(p_verification_reference,'')), '');
+  v_note text := pg_catalog.left(coalesce(p_internal_note,''),2000);
+begin
+  if (select auth.uid()) is null or not (select public.is_dcds_admin()) then
+    raise exception 'Registered DCDS administrator access is required.' using errcode = '42501';
+  end if;
+  select * into v_row from public.dcds_creator_eligibility where id=p_eligibility_id for update;
+  if not found then raise exception 'Creator eligibility request was not found.' using errcode = 'P0002'; end if;
+  v_status := case p_action when 'approve_adult' then 'approved' when 'reject' then 'rejected' when 'block_minor' then 'blocked_minor' else null end;
+  if v_status is null then raise exception 'Unsupported creator eligibility review action.' using errcode = '22023'; end if;
+  if p_action = 'approve_adult' and (v_row.age_band <> '18_plus' or v_reference is null or char_length(v_reference) < 8) then
+    raise exception 'Only an 18+ creator with a recorded DCDS age-verification reference can be approved.' using errcode = '42501';
+  end if;
+  if p_action = 'block_minor' and v_row.age_band not in ('13_17','under_13') then
+    raise exception 'The minor block action is only for under-18 requests.' using errcode = '22023';
+  end if;
+  update public.dcds_creator_eligibility
+     set eligibility_status=v_status, reviewed_at=pg_catalog.now(), reviewed_by=(select auth.uid()), updated_at=pg_catalog.now()
+   where id=p_eligibility_id;
+  insert into public.dcds_creator_eligibility_reviews(eligibility_id,reviewer_user_id,verification_reference,internal_note)
+  values(p_eligibility_id,(select auth.uid()),coalesce(v_reference,'Not approved for creator commerce in this release.'),v_note)
+  on conflict(eligibility_id) do update set reviewer_user_id=excluded.reviewer_user_id,
+    verification_reference=excluded.verification_reference,internal_note=excluded.internal_note,created_at=pg_catalog.now();
+  return pg_catalog.jsonb_build_object('success',true,'eligibility_id',p_eligibility_id,'status',v_status);
+end;
+$;
+revoke all on function private.dcds_admin_review_creator_eligibility(uuid,text,text,text) from public, anon, authenticated;
+grant execute on function private.dcds_admin_review_creator_eligibility(uuid,text,text,text) to authenticated;
+
+create or replace function public.dcds_admin_review_creator_eligibility(
+  p_eligibility_id uuid, p_action text, p_verification_reference text default null, p_internal_note text default null
+)
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $ select private.dcds_admin_review_creator_eligibility(p_eligibility_id,p_action,p_verification_reference,p_internal_note); $;
+revoke all on function public.dcds_admin_review_creator_eligibility(uuid,text,text,text) from public, anon;
+grant execute on function public.dcds_admin_review_creator_eligibility(uuid,text,text,text) to authenticated;
+
 create or replace view public.dcds_creator_public_commerce_status
 with (security_invoker = true)
 as
@@ -127,6 +247,13 @@ create policy "Creators create their own drafts"
   with check (
     creator_user_id = (select auth.uid())
     and moderation_status = 'draft'
+    and exists (
+      select 1 from public.dcds_creator_eligibility e
+      join public.dcds_creator_commerce_controls c on c.singleton_id = true
+      where e.user_id = (select auth.uid())
+        and e.age_band = '18_plus' and e.eligibility_status = 'approved'
+        and c.marketplace_enabled and c.creator_submissions_enabled
+    )
   );
 
 drop policy if exists "Creators edit draft or returned products" on public.dcds_creator_products;
@@ -135,10 +262,24 @@ create policy "Creators edit draft or returned products"
   using (
     creator_user_id = (select auth.uid())
     and moderation_status in ('draft','changes_requested')
+    and exists (
+      select 1 from public.dcds_creator_eligibility e
+      join public.dcds_creator_commerce_controls c on c.singleton_id = true
+      where e.user_id = (select auth.uid())
+        and e.age_band = '18_plus' and e.eligibility_status = 'approved'
+        and c.marketplace_enabled and c.creator_submissions_enabled
+    )
   )
   with check (
     creator_user_id = (select auth.uid())
     and moderation_status in ('draft','changes_requested')
+    and exists (
+      select 1 from public.dcds_creator_eligibility e
+      join public.dcds_creator_commerce_controls c on c.singleton_id = true
+      where e.user_id = (select auth.uid())
+        and e.age_band = '18_plus' and e.eligibility_status = 'approved'
+        and c.marketplace_enabled and c.creator_submissions_enabled
+    )
   );
 
 create table if not exists public.dcds_creator_product_assets (
@@ -324,6 +465,15 @@ begin
     raise exception 'Only a draft or returned product can be submitted.' using errcode = '55000';
   end if;
 
+  if not exists (
+    select 1 from public.dcds_creator_commerce_controls c
+    join public.dcds_creator_eligibility e on e.user_id = (select auth.uid())
+    where c.singleton_id = true and c.marketplace_enabled and c.creator_submissions_enabled
+      and e.age_band = '18_plus' and e.eligibility_status = 'approved'
+  ) then
+    raise exception 'Creator submissions are available only to DCDS-approved adult creators in this release.' using errcode = '42501';
+  end if;
+
   if v_product.ownership_attested is not true
      or char_length(btrim(v_product.ownership_statement)) < 30
      or char_length(btrim(v_product.license_terms)) < 20
@@ -416,6 +566,16 @@ begin
   end if;
 
   if p_action = 'publish' then
+    if v_product.moderation_status not in ('submitted','reviewing') then
+      raise exception 'Only a submitted product can be published.' using errcode = '55000';
+    end if;
+    if not exists (
+      select 1 from public.dcds_creator_eligibility e
+      where e.user_id = v_product.creator_user_id
+        and e.age_band = '18_plus' and e.eligibility_status = 'approved'
+    ) then
+      raise exception 'The creator must retain approved adult eligibility before publication.' using errcode = '42501';
+    end if;
     if v_product.ownership_attested is not true
        or v_product.price_amount <= 0
        or v_product.currency not in ('NGN','USD','GBP','EUR')
