@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#351052">
+<meta name="description" content="Protected DCDS Reality Lab administration — create challenges and review student submissions.">
+<script id="dcds-persistent-shell-guard">
+(function(){ "use strict"; if(window.top!==window.self)return; const current=new URL(location.href); const base=new URL("./",current); const route=current.pathname.slice(base.pathname.length)+current.search+current.hash; const shell=new URL("app-shell.html",base); shell.hash=encodeURIComponent(route||"admin-reality-lab.html"); location.replace(shell.href); })();
+</script>
+<title>Reality Lab Administration | DCDS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#7628d8;--deep:#21083f;--dark:#451078;--ink:#28183a;--muted:#756783;--line:#eadff5;--surface:#faf7fd;--green:#17683a;--amber:#875b12;--red:#96324e}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;max-width:100%;min-height:100%;overflow-x:clip;font-family:'DM Sans',sans-serif;color:var(--ink)}
+body{min-height:100vh;min-height:100dvh;background:linear-gradient(145deg,#fbf9ff,#f1e8fb)}
+a{color:inherit}button,input,textarea,select{font:inherit}
+.wrap{width:min(1120px,calc(100% - 26px));margin:0 auto;padding:15px 0 45px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.brand{color:var(--dark);font-size:11px;font-weight:900;letter-spacing:.13em}
+.nav{display:flex;gap:7px;flex-wrap:wrap}
+.nav a,.action{display:inline-flex;align-items:center;justify-content:center;min-height:39px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--dark);font-size:11px;font-weight:850;text-decoration:none;cursor:pointer}
+.hero{position:relative;overflow:hidden;padding:clamp(24px,4vw,39px);border:1px solid #4f1a7c;border-radius:24px;color:#fff;background:radial-gradient(circle at 91% 8%,#9657cb,transparent 34%),linear-gradient(125deg,#21083f,#451078 58%,#7025b7);box-shadow:0 18px 48px #35105f20}
+.kicker{color:#e4c9ff;font-size:10px;font-weight:900;letter-spacing:.2em}
+h1{margin:10px 0 9px;font:800 clamp(31px,5vw,44px)/1.1 'Playfair Display',serif}
+.hero p{max-width:780px;margin:0;color:#eadcf8;font-size:13px;line-height:1.75}
+.notice{margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--muted);font-size:12px;line-height:1.7}
+.notice.error{border-color:#f0ced4;background:#fff6f7;color:var(--red)}
+.notice[hidden],[hidden]{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}
+.stat{padding:15px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 7px 22px #32105f08}
+.stat strong{display:block;color:var(--dark);font:800 27px 'Playfair Display',serif}
+.stat span{display:block;margin-top:3px;color:var(--muted);font-size:10px;font-weight:800}
+.panel{margin-top:16px;padding:19px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 8px 24px #32105f08}
+.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:13px}
+.panel h2{margin:0;color:var(--deep);font:800 22px 'Playfair Display',serif}
+.sub{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.7}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.tab{padding:9px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--dark);font-size:10px;font-weight:850;cursor:pointer}
+.tab[aria-selected=true]{border-color:#6c28a8;background:#f2e7fc;color:#4f187f}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.field{display:grid;gap:6px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{color:var(--dark);font-size:10px;font-weight:900}
+.field input,.field textarea,.field select{width:100%;min-height:42px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:12px;outline:none}
+.field textarea{min-height:108px;resize:vertical;line-height:1.6}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:#9858d4;box-shadow:0 0 0 3px #7628d815}
+.field small{color:#8a7b98;font-size:9px;line-height:1.5}
+.check-row{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fcfaff;color:var(--dark);font-size:11px;font-weight:750}
+.check-row input{width:16px;height:16px;min-height:0}
+.form-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:13px}
+.action.primary{border-color:#6c28a8;background:linear-gradient(110deg,#8d3bdb,#54168e);color:#fff}
+.action.good{border-color:#bce3c8;background:#edf8f0;color:#17683a}
+.action.warn{border-color:#f0dfbc;background:#fff7e9;color:#875b12}
+.action.danger{border-color:#f0ccd4;background:#fff5f7;color:#96324e}
+.action:disabled{opacity:.55;cursor:not-allowed}
+.status-line{margin-top:9px;color:var(--muted);font-size:11px;line-height:1.6}
+.stack{display:grid;gap:10px}
+.card{padding:15px;border:1px solid #eee5f6;border-radius:14px;background:linear-gradient(145deg,#fff,#fcf9ff);min-width:0}
+.card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.card strong{display:block;color:var(--deep);font-size:12px;line-height:1.5}
+.card p{margin:7px 0 0;color:var(--muted);font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{display:inline-flex;padding:5px 8px;border-radius:999px;background:#f2e8fc;color:#562182;font-size:9px;font-weight:900}
+.pill.good{background:#eaf7ef;color:#17683a}.pill.warn{background:#fff6e8;color:#875b12}.pill.dark{background:#eee7f4;color:#665275}
+.link{display:inline-flex;margin-top:9px;color:var(--purple);font-size:10px;font-weight:900;text-decoration:none}
+.review-grid{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:10px;margin-top:12px}
+.review-grid textarea,.review-grid input,.review-grid select{width:100%;min-height:40px;padding:10px;border:1px solid var(--line);border-radius:9px;font-size:11px}
+.review-grid textarea{grid-column:1/-1;min-height:82px;resize:vertical}
+.empty{padding:15px;border:1px dashed #dfd1ec;border-radius:12px;background:#fcfaff;color:#81718f;font-size:11px;line-height:1.7}
+.helper{margin-top:11px;padding:11px 13px;border:1px solid #e8d9f4;border-radius:11px;background:#f8f2fc;color:#62477b;font-size:10px;line-height:1.7}
+@media(max-width:760px){.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}.review-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.wrap{width:calc(100% - 18px);padding-top:10px}.hero{border-radius:19px}.panel{padding:14px}.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:24px}header{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
+<script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
+<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+</head>
+<body>
+<main class="wrap">
+<header><div class="brand">DCDS ADMINISTRATION · REALITY LAB</div><nav class="nav"><a href="student-management.html">← Admin Centre</a><a href="student-learning-centre.html">Student Learning Centre ↗</a></nav></header>
+<section class="hero"><div class="kicker">PROTECTED ADMIN WORKSPACE</div><h1>Reality Lab Operations</h1><p>Publish practical challenges, define what students should deliver, set review criteria and assess submissions. Student work and feedback remain private; only work marked completed can feed into the student's private Skill Passport.</p></section>
+<div id="status" class="notice" role="status" aria-live="polite">Verifying DCDS administrator access…</div>
+<section id="app" hidden>
+ <div class="stats">
+  <article class="stat"><strong id="challengeTotal">0</strong><span>All challenges</span></article>
+  <article class="stat"><strong id="publishedTotal">0</strong><span>Published challenges</span></article>
+  <article class="stat"><strong id="pendingTotal">0</strong><span>Awaiting review</span></article>
+ </div>
+ <section class="panel">
+  <div class="tabs" role="tablist" aria-label="Reality Lab administration">
+   <button type="button" class="tab" data-tab="create" aria-selected="true">Create a challenge</button>
+   <button type="button" class="tab" data-tab="manage" aria-selected="false">Manage challenges</button>
+   <button type="button" class="tab" data-tab="review" aria-selected="false">Review submissions</button>
+  </div>
+  <section id="tab-create">
+   <h2>Create a practical brief</h2><p class="sub">Write a task a student can act on, list the expected deliverables and explain how DCDS reviewers will evaluate the work.</p>
+   <form id="challengeForm" style="margin-top:14px">
+    <div class="form-grid">
+     <div class="field"><label for="challengeTitle">Challenge title</label><input id="challengeTitle" required minlength="3" maxlength="160" placeholder="e.g. Build a product launch flyer"></div>
+     <div class="field"><label for="challengeSkill">Skill area</label><input id="challengeSkill" required minlength="2" maxlength="100" placeholder="Graphic Design, Video Editing…"></div>
+     <div class="field full"><label for="challengeSummary">Short summary</label><textarea id="challengeSummary" required minlength="10" maxlength="500" placeholder="Explain the task in a few sentences."></textarea></div>
+     <div class="field"><label for="challengeType">Challenge type</label><select id="challengeType"><option value="practice">Practice brief</option><option value="competition">Competition</option><option value="sponsored">Sponsored brief</option></select></div>
+     <div class="field"><label for="challengeDifficulty">Difficulty</label><select id="challengeDifficulty"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select></div>
+     <div class="field full"><label for="challengeBrief">The challenge brief</label><textarea id="challengeBrief" required minlength="20" maxlength="5000" placeholder="Describe the real-world scenario, the audience, the problem and what the student is being asked to solve."></textarea></div>
+     <div class="field full"><label for="challengeInstructions">Instructions and constraints</label><textarea id="challengeInstructions" maxlength="6000" placeholder="Add tools, dimensions, limits, format or context."></textarea></div>
+     <div class="field"><label for="challengeDeliverables">What students must deliver (one per line)</label><textarea id="challengeDeliverables" placeholder="One final design&#10;A short explanation of design choices"></textarea><small>Up to 8 deliverables.</small></div>
+     <div class="field"><label for="challengeCriteria">Evaluation criteria (one per line)</label><textarea id="challengeCriteria" placeholder="Brief alignment&#10;Creativity and clarity&#10;Technical quality"></textarea><small>Up to 8 review criteria.</small></div>
+     <div class="field"><label for="challengeMinutes">Estimated effort (minutes)</label><input id="challengeMinutes" type="number" min="10" max="10080" step="5" value="60" required></div>
+     <div class="field"><label for="challengeDue">Submission deadline (Africa/Lagos)</label><input id="challengeDue" type="datetime-local"><small>Leave blank for no deadline. Displayed as Africa/Lagos time.</small></div>
+     <div class="field full"><label class="check-row"><input id="challengeLate" type="checkbox"> Allow late submissions after the deadline</label></div>
+     <div class="field"><label for="challengePublish">Publication status</label><select id="challengePublish"><option value="draft">Save as draft</option><option value="published">Publish to verified students</option></select></div>
+    </div>
+    <div class="form-actions"><button class="action primary" type="submit" id="saveChallenge">Save challenge</button><button class="action" type="reset">Clear form</button></div>
+    <div class="status-line" id="createMessage" role="status" aria-live="polite"></div>
+   </form>
+   <div class="helper">Sponsored and competition labels describe the origin or format of a brief only. This workspace does not promise prizes, employment or payment and does not create payout obligations.</div>
+  </section>
+  <section id="tab-manage" hidden>
+   <div class="panel-head"><div><h2>Manage challenge briefs</h2><p class="sub">Publish drafts, close submissions or archive a finished brief.</p></div><button class="action" type="button" id="refreshChallenges">Refresh</button></div>
+   <div id="challengeList" class="stack"><div class="empty">Loading challenge records…</div></div>
+  </section>
+  <section id="tab-review" hidden>
+   <div class="panel-head"><div><h2>Review student submissions</h2><p class="sub">Choose a challenge to inspect its private submissions and record DCDS feedback.</p></div></div>
+   <div class="field" style="max-width:560px"><label for="reviewChallenge">Select challenge</label><select id="reviewChallenge"><option value="">Choose a challenge</option></select></div>
+   <div id="reviewList" class="stack" style="margin-top:13px"><div class="empty">Choose a challenge to load submissions.</div></div>
+  </section>
+ </section>
+</section>
+<script>
+"use strict";
+const PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
+const IS_PRODUCTION=PRODUCTION_HOSTS.includes(location.hostname.toLowerCase());
+const SUPABASE_URL=IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
+const SUPABASE_KEY=IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const dateText=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"});};
+function lagosDateTimeToIso(value){
+ const match=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(value||""));
+ if(!match)return null;
+ const [year,month,day,hour,minute]=match.slice(1).map(Number);
+ const target=Date.UTC(year,month-1,day,hour,minute);
+ const format=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+ let guess=target;
+ for(let i=0;i<3;i++){
+  const parts=Object.fromEntries(format.formatToParts(new Date(guess)).map(part=>[part.type,part.value]));
+  const represented=Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),Number(parts.hour),Number(parts.minute));
+  const correction=target-represented;
+  guess+=correction;
+  if(correction===0)break;
+ }
+ return new Date(guess).toISOString();
+}
+let admin=null,challenges=[];
+function showStatus(text,error=false){$("status").textContent=text;$("status").classList.toggle("error",error);}
+function showTab(tab){document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));["create","manage","review"].forEach(k=>$("tab-"+k).hidden=k!==tab);}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+function pills(c){return '<div class="pills"><span class="pill">'+esc(c.skill_area)+'</span><span class="pill dark">'+esc(c.difficulty)+'</span><span class="pill dark">'+esc(c.challenge_type)+'</span><span class="pill '+(c.status==="published"?"good":c.status==="closed"?"warn":"")+'">'+esc(c.status)+'</span></div>';}
+function lines(value){return String(value||"").split(/\r?\n/).map(x=>x.trim()).filter(Boolean);}
+async function loadChallenges(){
+ const r=await db.from("dcds_reality_challenges").select("*").order("created_at",{ascending:false}).limit(150);
+ if(r.error)throw r.error;challenges=r.data||[];
+ $("challengeTotal").textContent=String(challenges.length);$("publishedTotal").textContent=String(challenges.filter(x=>x.status==="published").length);
+ const ids=challenges.map(x=>x.id);
+ let subs=[];
+ if(ids.length){const sr=await db.from("dcds_reality_submissions").select("id,challenge_id").in("challenge_id",ids);if(sr.error)throw sr.error;subs=sr.data||[];}
+ let reviewed=[];
+ if(subs.length){const rr=await db.from("dcds_reality_reviews").select("submission_id,status").in("submission_id",subs.map(x=>x.id));if(rr.error)throw rr.error;reviewed=rr.data||[];}
+ $("pendingTotal").textContent=String(Math.max(0,subs.length-reviewed.length)+reviewed.filter(x=>x.status==="under_review").length);
+ const root=$("challengeList");root.replaceChildren();
+ $("reviewChallenge").innerHTML='<option value="">Choose a challenge</option>'+challenges.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.title)+' · '+esc(c.status)+'</option>').join("");
+ if(!challenges.length){root.innerHTML='<div class="empty">No Reality Lab challenges have been created.</div>';return;}
+ for(const c of challenges){
+  const count=subs.filter(x=>x.challenge_id===c.id).length;
+  const card=document.createElement("article");card.className="card";
+  card.innerHTML='<div class="card-top">'+pills(c)+'<small class="sub">'+count+' submission'+(count===1?"":"s")+'</small></div><strong style="margin-top:10px;font:700 18px Playfair Display,serif">'+esc(c.title)+'</strong><p>'+esc(c.summary)+'</p><p>Deadline: '+(c.due_at?esc(dateText(c.due_at)):"No deadline")+' · Effort: '+Number(c.estimated_minutes)+' minutes</p>';
+  const actions=document.createElement("div");actions.className="form-actions";
+  const review=document.createElement("button");review.type="button";review.className="action primary";review.textContent="Review submissions";review.addEventListener("click",()=>{$("reviewChallenge").value=c.id;showTab("review");loadSubmissions(c.id).catch(e=>alert("Could not load submissions: "+e.message));});actions.append(review);
+  const nextStatus=c.status==="draft"?"published":c.status==="published"?"closed":c.status==="closed"?"archived":"published";
+  const statusBtn=document.createElement("button");statusBtn.type="button";statusBtn.className="action";statusBtn.textContent=c.status==="draft"?"Publish":c.status==="published"?"Close submissions":c.status==="closed"?"Archive":"Republish";statusBtn.addEventListener("click",async()=>{statusBtn.disabled=true;const u=await db.from("dcds_reality_challenges").update({status:nextStatus,updated_at:new Date().toISOString()}).eq("id",c.id);statusBtn.disabled=false;if(u.error){alert("Could not update challenge: "+u.error.message);return;}await loadChallenges();});actions.append(statusBtn);
+  card.append(actions);root.append(card);
+ }
+}
+function reviewStateLabel(review){return review?.status?review.status.replaceAll("_"," "):"submitted · awaiting review";}
+function validUrl(value){if(!value)return null;try{const u=new URL(value);return ["http:","https:"].includes(u.protocol)?u.href:null;}catch(_){return null;}}
+async function loadSubmissions(challengeId){
+ const root=$("reviewList");root.replaceChildren();root.innerHTML='<div class="empty">Loading private submissions…</div>';
+ if(!challengeId){root.innerHTML='<div class="empty">Choose a challenge to load submissions.</div>';return;}
+ const r=await db.from("dcds_reality_submissions").select("id,user_id,submission_title,explanation,submission_url,submitted_at,revision_submitted_at,updated_at").eq("challenge_id",challengeId).order("submitted_at",{ascending:false});
+ if(r.error)throw r.error;const submissions=r.data||[];
+ if(!submissions.length){root.innerHTML='<div class="empty">No student submissions have been received for this challenge yet.</div>';return;}
+ const ids=submissions.map(x=>x.id);
+ const rr=await db.from("dcds_reality_reviews").select("id,submission_id,status,score,feedback,reviewed_at").in("submission_id",ids);
+ if(rr.error)throw rr.error;const reviews=rr.data||[];
+ root.replaceChildren();
+ submissions.forEach(s=>{
+  const existing=reviews.find(x=>x.submission_id===s.id);
+  const card=document.createElement("article");card.className="card";
+  const revised=existing?.status==="revision_requested"&&s.revision_submitted_at&&new Date(s.revision_submitted_at)>new Date(existing.reviewed_at);
+  const badge=document.createElement("div");badge.className="pills";const pill=document.createElement("span");pill.className="pill "+(existing?.status==="completed"?"good":existing?.status==="revision_requested"?"warn":"");pill.textContent=revised?"revision resubmitted":reviewStateLabel(existing);badge.append(pill);card.append(badge);
+  const strong=document.createElement("strong");strong.style.marginTop="9px";strong.textContent=s.submission_title;card.append(strong);
+  const student=document.createElement("p");student.textContent="Student account reference: "+s.user_id.slice(0,8)+" · Submitted "+dateText(s.submitted_at);card.append(student);
+  if(s.explanation){const detail=document.createElement("p");detail.textContent=s.explanation;card.append(detail);}
+  const url=validUrl(s.submission_url);if(url){const link=document.createElement("a");link.className="link";link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Open submitted work ↗";card.append(link);}
+  const grid=document.createElement("div");grid.className="review-grid";
+  const status=document.createElement("select");status.setAttribute("aria-label","Review status");
+  [["under_review","Under review"],["revision_requested","Request revision"],["completed","Mark completed"],["not_approved","Not approved"]].forEach(([v,l])=>{const o=document.createElement("option");o.value=v;o.textContent=l;status.append(o);});
+  status.value=existing?.status||"under_review";
+  const score=document.createElement("input");score.type="number";score.min="0";score.max="100";score.step="0.5";score.placeholder="Score / 100";score.value=existing?.score??"";score.setAttribute("aria-label","Score out of 100");
+  const feedback=document.createElement("textarea");feedback.maxLength=2500;feedback.placeholder="Private DCDS feedback for the student";feedback.value=existing?.feedback||"";feedback.setAttribute("aria-label","Private review feedback");
+  grid.append(status,score,feedback);card.append(grid);
+  const save=document.createElement("button");save.type="button";save.className="action primary";save.textContent=existing?"Update review":"Save review";
+  save.addEventListener("click",async()=>{
+   const value=score.value.trim();if(value!==""&&(!Number.isFinite(Number(value))||Number(value)<0||Number(value)>100)){alert("Score must be between 0 and 100.");return;}
+   if(status.value==="revision_requested"&&!feedback.value.trim()){alert("Add feedback explaining what the student should revise.");return;}
+   if(status.value==="completed"&&!feedback.value.trim()){alert("Add brief feedback before marking a challenge complete.");return;}
+   save.disabled=true;save.textContent="Saving…";
+   const payload={submission_id:s.id,status:status.value,score:value===""?null:Number(value),feedback:feedback.value.trim(),reviewed_by:admin.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+   const result=await db.from("dcds_reality_reviews").upsert(payload,{onConflict:"submission_id"});
+   save.disabled=false;save.textContent=existing?"Update review":"Save review";
+   if(result.error){alert("Review could not be saved: "+result.error.message);return;}
+   await loadSubmissions(challengeId);await loadChallenges();
+  });
+  card.append(save);root.append(card);
+ });
+}
+$("challengeForm").addEventListener("submit",async event=>{
+ event.preventDefault();const title=$("challengeTitle").value.trim(),summary=$("challengeSummary").value.trim(),skillArea=$("challengeSkill").value.trim(),brief=$("challengeBrief").value.trim();
+ const deliverables=lines($("challengeDeliverables").value),criteria=lines($("challengeCriteria").value);
+ if(!title||summary.length<10||brief.length<20){$("createMessage").textContent="Complete the title, summary and challenge brief.";return;}
+ if(!deliverables.length){$("createMessage").textContent="Add at least one deliverable so students know what to submit.";return;}
+ if(deliverables.length>8||criteria.length>8){$("createMessage").textContent="Use no more than 8 deliverables and 8 evaluation criteria.";return;}
+ const dateValue=$("challengeDue").value;let dueAt=null;
+ if(dateValue){try{dueAt=lagosDateTimeToIso(dateValue);}catch(_){dueAt=null;}if(!dueAt){$("createMessage").textContent="Check the deadline date and time in Africa/Lagos.";return;}}
+ const button=$("saveChallenge");button.disabled=true;button.textContent="Saving…";
+ const payload={title,summary,skill_area:skillArea,challenge_type:$("challengeType").value,difficulty:$("challengeDifficulty").value,brief,instructions:$("challengeInstructions").value.trim(),deliverables,evaluation_criteria:criteria,estimated_minutes:Number($("challengeMinutes").value),due_at:dueAt,timezone:"Africa/Lagos",allow_late_submissions:$("challengeLate").checked,status:$("challengePublish").value,created_by:admin.id,updated_at:new Date().toISOString()};
+ const result=await db.from("dcds_reality_challenges").insert(payload);
+ button.disabled=false;button.textContent="Save challenge";
+ if(result.error){$("createMessage").textContent="Challenge could not be saved: "+result.error.message;return;}
+ $("createMessage").textContent="✓ Challenge saved. "+(payload.status==="published"?"It is now visible to verified students.":"It remains a draft until you publish it.");
+ $("challengeForm").reset();$("challengeMinutes").value="60";$("challengePublish").value="draft";
+ await loadChallenges();showTab("manage");
+});
+$("refreshChallenges").addEventListener("click",()=>loadChallenges().catch(e=>alert("Refresh failed: "+e.message)));
+$("reviewChallenge").addEventListener("change",()=>loadSubmissions($("reviewChallenge").value).catch(e=>{$("reviewList").textContent="Could not load submissions: "+e.message;}));
+async function init(){
+ const auth=await db.auth.getUser();admin=auth.data?.user;
+ if(auth.error){showStatus("Administrator sign-in could not be verified: "+auth.error.message,true);return;}
+ if(!admin){location.replace("index.html?login=required&next="+encodeURIComponent("admin-reality-lab.html"));return;}
+ const check=await db.from("dcds_admins").select("user_id").eq("user_id",admin.id).maybeSingle();
+ if(check.error)throw check.error;
+ if(!check.data){showStatus("Access denied. This workspace is restricted to registered DCDS administrators.",true);return;}
+ $("status").hidden=true;$("app").hidden=false;
+ await loadChallenges();showTab("create");
+}
+init().catch(error=>{console.error("DCDS Reality Lab administration",error);showStatus("Reality Lab administration could not load: "+error.message,true);});
+</script>
+</body>
+</html>
