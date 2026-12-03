@@ -522,8 +522,10 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
   }
   openDeyrivaChat();
  });
- document.querySelectorAll('[href="#talkToDeyriva"]').forEach(link=>{
-  link.addEventListener("click",event=>{event.preventDefault();openDeyrivaChat();});
+ document.addEventListener("click",event=>{
+  const link=event.target.closest('a[href="#talkToDeyriva"]');
+  if(!link)return;
+  event.preventDefault();openDeyrivaChat();
  });
  document.querySelectorAll("[data-twin-chat-prompt]").forEach(button=>{
   button.addEventListener("click",()=>openDeyrivaChat(button.dataset.twinChatPrompt||""));
