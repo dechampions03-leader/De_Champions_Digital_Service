@@ -620,6 +620,30 @@ async function copyText(value){
  const input=document.createElement("textarea");input.value=value;input.setAttribute("readonly","");input.style.position="fixed";input.style.opacity="0";document.body.append(input);input.select();
  const copied=document.execCommand("copy");input.remove();if(!copied)throw new Error("Copy is unavailable in this browser.");
 }
+async function createPassportReference(userId){
+ const source=new TextEncoder().encode("DCDS-SKILL-PASSPORT:"+String(userId));
+ try{
+  if(window.crypto?.subtle){
+   const digest=await window.crypto.subtle.digest("SHA-256",source);
+   const code=Array.from(new Uint8Array(digest).slice(0,6)).map(byte=>byte.toString(16).padStart(2,"0")).join("").toUpperCase();
+   return "DCDS-SP-"+code;
+  }
+ }catch(error){console.warn("DCDS Passport reference used its local fallback.",error);}
+ let hash=2166136261;
+ for(const byte of source){hash^=byte;hash=Math.imul(hash,16777619);}
+ return "DCDS-SP-"+(hash>>>0).toString(16).padStart(8,"0").toUpperCase();
+}
+async function renderApprovedProfileQr(url){
+ const panel=$("passportQrPanel"),canvas=$("passportQr"),qr=window.QRCode;
+ panel.hidden=true;
+ if(!qr||typeof qr.toCanvas!=="function")return;
+ try{
+  await new Promise((resolve,reject)=>{
+   qr.toCanvas(canvas,url,{width:180,margin:1,color:{dark:"#32134f",light:"#ffffff"},errorCorrectionLevel:"M"},error=>error?reject(error):resolve());
+  });
+  panel.hidden=false;
+ }catch(error){console.warn("DCDS approved-profile QR could not be generated.",error);}
+}
 async function loadPassport(){
  const auth=await db.auth.getUser();const user=auth.data?.user;
  if(auth.error||!user||(!user.email_confirmed_at&&!user.phone_confirmed_at)){
@@ -644,9 +668,14 @@ async function loadPassport(){
  $("passportAvatarUpload").disabled=false;
  const career=careerRes.error?null:careerRes.data;
  const displayName=profile?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||"DCDS Champion";
+ const displayHandle=profile?.username?"@"+profile.username:"Your DCDS Skill Passport";
  $("passportName").textContent=displayName;
- $("passportHandle").textContent=profile?.username?"@"+profile.username:"Your DCDS Skill Passport";
+ $("passportHandle").textContent=displayHandle;
  $("passportHeadline").textContent=profile?.headline||"Your identity and professional learning evidence.";
+ $("passportRecordName").textContent=displayName;
+ $("passportRecordHandle").textContent=displayHandle;
+ $("passportReference").textContent=await createPassportReference(user.id);
+ $("passportIssueDate").textContent=formatDate(new Date().toISOString());
  const session=(await db.auth.getSession()).data?.session;
  loadPassportAvatar(profile?.avatar_path,session?.access_token,displayName).catch(error=>console.warn("DCDS Skill Passport profile photo:",error));
  const certificates=certRes.error?[]:(certRes.data||[]);
@@ -657,6 +686,9 @@ async function loadPassport(){
  $("lessonCount").textContent=lessonRes.error?"—":String((lessonRes.data||[]).length);
  $("assignmentCount").textContent=assignmentRes.error?"—":String((assignmentRes.data||[]).length);
  $("enrollmentCount").textContent=enrollmentRes.error?"—":String((enrollmentRes.data||[]).length);
+ $("lessonCountPrint").textContent=$("lessonCount").textContent;
+ $("assignmentCountPrint").textContent=$("assignmentCount").textContent;
+ $("enrollmentCountPrint").textContent=$("enrollmentCount").textContent;
  renderSkills(profile,career);
  if(certRes.error)empty($("certificates"),"Your DCDS certificate records could not be loaded. Please return to your Student Dashboard and try again.");else{
   const courseIds=[...new Set(certificates.map(x=>x.course_id).filter(Boolean))];
@@ -683,6 +715,7 @@ async function loadPassport(){
   const username=String(profile.username||"").toLowerCase();
   if(/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){
    const link=new URL("student-profile.html",window.location.href);link.searchParams.set("username",username);
+   await renderApprovedProfileQr(link.href);
    $("shareTitle").textContent="Your DCDS profile is approved for age-matched sharing.";
    $("shareDescription").textContent="This opens your existing DCDS public profile. Viewers must sign in and pass the same verified age-band checks. Your full private Skill Passport is not shared.";
    $("copyProfile").hidden=false;$("copyProfile").dataset.url=link.href;
