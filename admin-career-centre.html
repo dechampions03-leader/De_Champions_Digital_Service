@@ -30,7 +30,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .hero{padding:25px;border-radius:22px;color:#fff;background:radial-gradient(circle at 90% 0,#9654ce,transparent 36%),linear-gradient(125deg,#21083f,#451078 62%,#7025b7);box-shadow:0 15px 40px #35105f20}
 .kicker{font-size:10px;letter-spacing:.2em;color:#f3d98e;font-weight:900}.hero h1{font:800 clamp(27px,5vw,38px)/1.08 'Playfair Display',serif;margin:10px 0}.hero p{font-size:13px;line-height:1.7;color:#eadcf8;margin:0;max-width:780px}
 #status{margin:14px 0;padding:13px;border:1px dashed #d9c8e8;border-radius:12px;background:#fff;color:var(--muted);font-size:12px;line-height:1.6}#app[hidden],#status[hidden]{display:none!important}
-.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:15px 0}
+.metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin:15px 0}
 .metric{min-width:0;border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px}.metric strong{display:block;font:800 25px 'Playfair Display',serif;color:var(--deep)}.metric span{font-size:10px;color:var(--muted);font-weight:800}
 .tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:15px 0;position:sticky;top:5px;z-index:4;padding:5px;border:1px solid var(--line);border-radius:14px;background:#f7f1fc}
 .tabs button{min-width:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--dark);padding:11px 6px;font:800 11px 'DM Sans',sans-serif;cursor:pointer}
@@ -72,12 +72,14 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <div class="metric"><strong id="metricRequests">—</strong><span>Open mentor requests</span></div>
 <div class="metric"><strong id="metricOpportunities">—</strong><span>Live opportunities</span></div>
 <div class="metric"><strong id="metricApplications">—</strong><span>Applications to review</span></div>
+<div class="metric"><strong id="metricReports">—</strong><span>Open listing reports</span></div>
 </div>
 <nav class="tabs" aria-label="Career administration sections">
 <button type="button" data-tab="mentors" aria-selected="true">🤝 Mentors</button>
 <button type="button" data-tab="requests" aria-selected="false">📅 Mentorship</button>
 <button type="button" data-tab="opportunities" aria-selected="false">🚀 Opportunities</button>
 <button type="button" data-tab="applications" aria-selected="false">📨 Applications</button>
+<button type="button" data-tab="reports" aria-selected="false">⚑ Safety Reports</button>
 <button type="button" data-tab="outcomes" aria-selected="false">🏆 Outcomes</button>
 <button type="button" data-tab="overview" aria-selected="false">📊 Overview</button>
 </nav>
@@ -101,7 +103,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <div id="requestList" class="stack"><div class="notice">Loading mentorship requests…</div></div>
 </section>
 <section class="panel" id="tab-opportunities" hidden>
-<h2>Career Opportunities Board</h2><p class="sub">Publish only genuine opportunities with accurate organisation details, eligibility, deadline and application instructions. DCDS does not promise jobs, scholarships or income.</p>
+<h2>Career Opportunities Board</h2><p class="sub">Publish only opportunities with a checked official source, accurate organisation details, structured skills and interest tags, clear eligibility and a current deadline. DCDS does not promise jobs, scholarships or income. The source URL is required before publication.</p>
 <form id="opportunityForm" class="form">
 <div class="row"><label>Opportunity type<select id="oppType"><option value="internship">Internship</option><option value="job">Job</option><option value="freelance">Freelance</option><option value="scholarship">Scholarship</option><option value="apprenticeship">Apprenticeship</option></select></label><label>Opportunity title<input id="oppTitle" minlength="3" maxlength="160" required></label></div>
 <label>Organisation / programme name<input id="oppOrganisation" minlength="2" maxlength="160" required></label>
@@ -109,8 +111,11 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <label>Requirements<textarea id="oppRequirements" maxlength="3000"></textarea></label>
 <label>Eligibility<textarea id="oppEligibility" maxlength="2000"></textarea></label>
 <div class="row"><label>Location<input id="oppLocation" maxlength="160" placeholder="City / country or Remote"></label><label>Application deadline<input id="oppDeadline" type="date"></label></div>
-<label class="check"><input id="oppRemote" type="checkbox"> This opportunity can be done remotely.</label>
-<label>External application details URL (optional)<input id="oppUrl" type="url" placeholder="https://…"></label>
+<div class="row"><label>Work arrangement<select id="oppWorkMode"><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></label><label>Official organisation website (optional)<input id="oppWebsite" type="url" placeholder="https://…"></label></div>
+<div class="row"><label>Required skills (comma-separated)<input id="oppRequiredSkills" maxlength="600" placeholder="Graphic design, video editing, writing"></label><label>Interest tags (comma-separated)<input id="oppInterestTags" maxlength="600" placeholder="Creative technology, marketing, education"></label></div>
+<label>Original opportunity source / official programme page<input id="oppSourceUrl" type="url" required placeholder="https://official-organisation-domain/opportunity"></label>
+<label>Direct application URL (optional)<input id="oppUrl" type="url" placeholder="https://…"></label>
+<label>Private DCDS verification notes (administrator-only)<textarea id="oppVerificationNotes" maxlength="1500" placeholder="Record what you checked, such as the official careers page or organisation contact. Not visible to students."></textarea></label>
 <label class="check"><input id="oppVerified" type="checkbox"> I confirm this opportunity, organisation, requirements, deadline and application instructions have been checked.</label>
 <label>Publication status<select id="oppStatus"><option value="draft">Draft</option><option value="published">Publish to students</option></select></label>
 <button class="btn" type="submit">Create opportunity</button><div id="oppMessage" class="status-line" role="status"></div>
@@ -120,6 +125,11 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <section class="panel" id="tab-applications" hidden>
 <h2>Student Applications</h2><p class="sub">Update application status and provide constructive feedback that the student can see. Do not put private internal notes in student-facing feedback.</p>
 <div id="applicationList" class="stack"><div class="notice">Loading applications…</div></div>
+</section>
+<section class="panel" id="tab-reports" hidden>
+<h2>Opportunity Safety Reports</h2>
+<p class="sub">Review student reports about suspicious fees, fake organisations, misleading listings or suspicious application links. Report details are private to DCDS administrators and the reporting student. Close or correct the opportunity using the Opportunities tab when needed.</p>
+<div id="opportunityReportList" class="stack"><div class="notice">Loading student safety reports…</div></div>
 </section>
 <section class="panel" id="tab-outcomes" hidden>
 <h2>Graduate Outcomes</h2><p class="sub">Only records where students consented to anonymous aggregate statistics are counted in the overview. Individual records below are visible only to authorised administrators and the student who submitted them.</p>
@@ -137,7 +147,8 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 "use strict";
 // GitHub Pages is the live DCDS site. All other hosts (including Cloudflare previews and local tests) use the isolated Development project.
 const DCDS_PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
-const IS_DCDS_PRODUCTION=DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
+const IS_DCDS_NATIVE=window.Capacitor?.isNativePlatform?.()===true;
+const IS_DCDS_PRODUCTION=DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase())||IS_DCDS_NATIVE;
 const SUPABASE_URL=IS_DCDS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
 const SUPABASE_KEY=IS_DCDS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -158,9 +169,10 @@ async function refreshMetrics(){
   db.from("dcds_mentors").select("id",{count:"exact",head:true}).eq("status","active"),
   db.from("dcds_mentorship_requests").select("id",{count:"exact",head:true}).in("status",["pending","accepted","scheduled"]),
   db.from("dcds_career_opportunities").select("id",{count:"exact",head:true}).eq("status","published"),
-  db.from("dcds_career_applications").select("id",{count:"exact",head:true}).in("status",["submitted","reviewing"])
+  db.from("dcds_career_applications").select("id",{count:"exact",head:true}).in("status",["submitted","reviewing"]),
+  db.from("dcds_opportunity_reports").select("id",{count:"exact",head:true}).in("status",["open","reviewing"])
  ]);
- const ids=["metricProfiles","metricMentors","metricRequests","metricOpportunities","metricApplications"];
+ const ids=["metricProfiles","metricMentors","metricRequests","metricOpportunities","metricApplications","metricReports"];
  queries.forEach((q,i)=>$(ids[i]).textContent=q.error?"—":String(q.count??0));
 }
 async function loadMentors(){
@@ -221,21 +233,21 @@ $("requestList").addEventListener("submit",async e=>{
  btn.disabled=false;if(r.error){msg.textContent="Update could not be saved: "+r.error.message;return;}msg.textContent="✓ Update saved.";await loadRequests();await refreshMetrics();
 });
 async function loadOpportunities(){
- const root=$("opportunityList"),r=await db.from("dcds_career_opportunities").select("id,opportunity_type,title,organisation,description,requirements,eligibility,location,is_remote,application_url,application_deadline,status,verified_at,created_at").order("created_at",{ascending:false}).limit(150);
+ const root=$("opportunityList"),r=await db.from("dcds_career_opportunities").select("id,opportunity_type,title,organisation,description,requirements,eligibility,location,is_remote,work_mode,required_skills,interest_tags,application_url,source_url,organisation_website,verification_notes,application_deadline,status,verified_at,verified_by,created_at").order("created_at",{ascending:false}).limit(150);
  if(r.error)throw r.error;opportunities=r.data||[];root.replaceChildren();if(!opportunities.length){notice(root,"No career opportunities have been created yet.");return;}
  opportunities.forEach(o=>{
   const card=document.createElement("article");card.className="card";const meta=document.createElement("div");meta.className="meta";const status=document.createElement("span");status.className="pill "+(o.status==="published"?"good":"warn");status.textContent=labels[o.status]||o.status;const type=document.createElement("span");type.textContent=o.opportunity_type;const deadline=document.createElement("span");deadline.textContent=o.application_deadline?"Deadline "+o.application_deadline:"No deadline";meta.append(status,type,deadline);if(o.verified_at){const verified=document.createElement("span");verified.className="pill good";verified.textContent="Verified "+new Date(o.verified_at).toLocaleDateString();meta.appendChild(verified);}
   const h=document.createElement("h3");h.textContent=o.title+" · "+o.organisation;const p=document.createElement("p");p.textContent=o.description;
-  const small=document.createElement("p");small.className="small";small.textContent=[o.location,o.is_remote?"Remote":"",o.eligibility].filter(Boolean).join(" · ");
+  const small=document.createElement("p");small.className="small";small.textContent=[o.location,o.work_mode|| (o.is_remote?"remote":"onsite"),o.eligibility].filter(Boolean).join(" · ");const tags=document.createElement("p");tags.className="small";tags.textContent="Required skills: "+((o.required_skills||[]).join(", ")||"Not tagged")+" · Interests: "+((o.interest_tags||[]).join(", ")||"Not tagged");const source=document.createElement("p");source.className="small";source.textContent="Official source: "+(o.source_url||"Missing");const verification=document.createElement("p");verification.className="small";verification.textContent=o.verification_notes?"Private verification note: "+o.verification_notes:"No private verification note recorded.";
   const row=document.createElement("div");row.className="review-grid";const sel=document.createElement("select");sel.className="inline";["draft","published","closed"].forEach(v=>{const x=document.createElement("option");x.value=v;x.textContent=labels[v];sel.appendChild(x);});sel.value=o.status;
-  const btn=document.createElement("button");btn.type="button";btn.className="btn secondary";btn.textContent="Save status";btn.addEventListener("click",async()=>{if(sel.value==="published"&&!confirm("Confirm the organisation, opportunity details, eligibility and deadline have been verified?"))return;btn.disabled=true;const now=new Date().toISOString();const payload={status:sel.value,verified_at:sel.value==="published"?now:o.verified_at,verified_by:sel.value==="published"?admin.id:null,updated_at:now};const u=await db.from("dcds_career_opportunities").update(payload).eq("id",o.id);btn.disabled=false;if(u.error){alert("Opportunity status could not be saved: "+u.error.message);return;}await loadOpportunities();await refreshMetrics();});
-  row.append(sel,btn);card.append(meta,h,p,small,row);root.appendChild(card);
+  const btn=document.createElement("button");btn.type="button";btn.className="btn secondary";btn.textContent="Save status";btn.addEventListener("click",async()=>{if(sel.value==="published"&&!o.source_url){alert("Add the original official source URL before publishing this opportunity.");return;}if(sel.value==="published"&&!confirm("Confirm the organisation, original source, opportunity details, eligibility and deadline have been verified?"))return;btn.disabled=true;const now=new Date().toISOString();const payload={status:sel.value,verified_at:sel.value==="published"?now:o.verified_at,verified_by:sel.value==="published"?admin.id:null,updated_at:now};const u=await db.from("dcds_career_opportunities").update(payload).eq("id",o.id);btn.disabled=false;if(u.error){alert("Opportunity status could not be saved: "+u.error.message);return;}await loadOpportunities();await refreshMetrics();});
+  row.append(sel,btn);card.append(meta,h,p,small,tags,source,verification,row);root.appendChild(card);
  });
 }
 $("opportunityForm").addEventListener("submit",async e=>{
- e.preventDefault();const url=$("oppUrl").value.trim();if(!validUrl(url)){message("oppMessage","Enter a valid http or https application URL, or leave it blank.");return;}if($("oppStatus").value==="published"&&!$("oppVerified").checked){message("oppMessage","Confirm opportunity verification before publishing this listing.");return;}const deadline=$("oppDeadline").value;if($("oppStatus").value==="published"&&deadline&&deadline<new Date().toISOString().slice(0,10)){message("oppMessage","This deadline has passed. Update it or keep the listing as a draft.");return;}
+ e.preventDefault();const url=$("oppUrl").value.trim(),sourceUrl=$("oppSourceUrl").value.trim(),website=$("oppWebsite").value.trim(),mode=$("oppWorkMode").value;if(!sourceUrl||!validUrl(sourceUrl)||!validUrl(url)||!validUrl(website)){message("oppMessage","Provide a valid official source URL. Optional organisation and application links must also be valid http or https URLs.");return;}if($("oppStatus").value==="published"&&!$("oppVerified").checked){message("oppMessage","Confirm the official source and organisation verification before publishing this listing.");return;}const deadline=$("oppDeadline").value;if($("oppStatus").value==="published"&&deadline&&deadline<new Date().toISOString().slice(0,10)){message("oppMessage","This deadline has passed. Update it or keep the listing as a draft.");return;}
  const btn=e.submitter;btn.disabled=true;message("oppMessage","Creating opportunity…");
- const r=await db.from("dcds_career_opportunities").insert({opportunity_type:$("oppType").value,title:$("oppTitle").value.trim(),organisation:$("oppOrganisation").value.trim(),description:$("oppDescription").value.trim(),requirements:$("oppRequirements").value.trim(),eligibility:$("oppEligibility").value.trim(),location:$("oppLocation").value.trim(),is_remote:$("oppRemote").checked,application_url:url||null,application_deadline:$("oppDeadline").value||null,status:$("oppStatus").value,verified_at:$("oppStatus").value==="published"?new Date().toISOString():null,verified_by:$("oppStatus").value==="published"?admin.id:null,created_by:admin.id});
+ const r=await db.from("dcds_career_opportunities").insert({opportunity_type:$("oppType").value,title:$("oppTitle").value.trim(),organisation:$("oppOrganisation").value.trim(),description:$("oppDescription").value.trim(),requirements:$("oppRequirements").value.trim(),eligibility:$("oppEligibility").value.trim(),location:$("oppLocation").value.trim(),is_remote:mode==="remote",work_mode:mode,required_skills:splitTags($("oppRequiredSkills").value).slice(0,20),interest_tags:splitTags($("oppInterestTags").value).slice(0,20),application_url:url||null,source_url:sourceUrl,organisation_website:website||null,verification_notes:$("oppVerificationNotes").value.trim(),application_deadline:$("oppDeadline").value||null,status:$("oppStatus").value,verified_at:$("oppStatus").value==="published"?new Date().toISOString():null,verified_by:$("oppStatus").value==="published"?admin.id:null,created_by:admin.id});
  btn.disabled=false;if(r.error){message("oppMessage","Opportunity could not be saved: "+r.error.message);return;}
  $("opportunityForm").reset();message("oppMessage","✓ Opportunity created. Review its details before publishing.");await loadOpportunities();await refreshMetrics();
 });
@@ -267,6 +279,58 @@ $("applicationList").addEventListener("submit",async e=>{
  const r=await db.from("dcds_career_applications").update({status,admin_feedback:feedback||null,updated_at:new Date().toISOString()}).eq("id",form.dataset.applicationId);
  btn.disabled=false;if(r.error){msg.textContent="Application update failed: "+r.error.message;return;}msg.textContent="✓ Student application updated.";await refreshMetrics();
 });
+
+async function loadOpportunityReports(){
+ const root=$("opportunityReportList");
+ const result=await db.from("dcds_opportunity_reports").select("id,opportunity_id,student_user_id,report_reason,report_details,status,admin_resolution,reviewed_by,reviewed_at,created_at").order("created_at",{ascending:false}).limit(250);
+ if(result.error){notice(root,"Safety reports could not be loaded: "+result.error.message);return;}
+ const reports=result.data||[];root.replaceChildren();
+ if(!reports.length){notice(root,"There are no opportunity safety reports yet.");return;}
+ const ids=[...new Set(reports.map(x=>x.opportunity_id))];let opportunityMap=new Map();
+ if(ids.length){
+  const found=await db.from("dcds_career_opportunities").select("id,title,organisation,status").in("id",ids);
+  if(found.error){notice(root,"Report records loaded, but opportunity titles could not be fetched: "+found.error.message);return;}
+  opportunityMap=new Map((found.data||[]).map(x=>[x.id,x]));
+ }
+ reports.forEach(report=>{
+  const card=document.createElement("article");card.className="card";
+  const meta=document.createElement("div");meta.className="meta";
+  const pill=document.createElement("span");pill.className="pill "+(["resolved","dismissed"].includes(report.status)?"good":"warn");pill.textContent=report.status.replaceAll("_"," ");
+  const reason=document.createElement("span");reason.textContent=report.report_reason.replaceAll("_"," ");
+  const date=document.createElement("span");date.textContent="Reported "+new Date(report.created_at).toLocaleString();meta.append(pill,reason,date);
+  const opportunity=opportunityMap.get(report.opportunity_id);
+  const heading=document.createElement("h3");heading.textContent=(opportunity?.title||"Opportunity listing")+" · "+(opportunity?.organisation||"Organisation unavailable");
+  const student=document.createElement("p");student.className="small";student.textContent="Student reference: "+report.student_user_id.slice(0,8);
+  const details=document.createElement("p");details.textContent=report.report_details||"No additional details were supplied.";
+  const form=document.createElement("form");form.className="form";form.dataset.reportId=report.id;
+  const statusLabel=document.createElement("label");statusLabel.textContent="Review status";
+  const select=document.createElement("select");
+  [["open","Open"],["reviewing","Under review"],["resolved","Resolved"],["dismissed","Dismissed"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;select.appendChild(option);});
+  select.value=report.status;statusLabel.appendChild(select);
+  const noteLabel=document.createElement("label");noteLabel.textContent="Private DCDS resolution note (visible only to DCDS and the reporting student)";
+  const note=document.createElement("textarea");note.maxLength=1500;note.value=report.admin_resolution||"";noteLabel.appendChild(note);
+  const save=document.createElement("button");save.className="btn";save.type="submit";save.textContent="Save report review";
+  const messageLine=document.createElement("div");messageLine.className="status-line";
+  form.append(statusLabel,noteLabel,save,messageLine);
+  const closeHint=document.createElement("p");closeHint.className="small";closeHint.textContent="If the listing is confirmed as misleading or unsafe, use the Opportunities tab to close it. A report never appears publicly on the opportunity card.";
+  card.append(meta,heading,student,details,form,closeHint);root.appendChild(card);
+ });
+}
+$("opportunityReportList").addEventListener("submit",async event=>{
+ const form=event.target.closest("form[data-report-id]");if(!form)return;event.preventDefault();
+ const status=form.querySelector("select").value,note=form.querySelector("textarea").value.trim(),button=form.querySelector("button"),line=form.querySelector(".status-line");
+ const closed=["resolved","dismissed"].includes(status);
+ button.disabled=true;line.textContent="Saving the safety review…";
+ const update=await db.from("dcds_opportunity_reports").update({
+  status,admin_resolution:note||null,
+  reviewed_by:closed?admin.id:null,reviewed_at:closed?new Date().toISOString():null,
+  updated_at:new Date().toISOString()
+ }).eq("id",form.dataset.reportId);
+ button.disabled=false;
+ if(update.error){line.textContent="The report could not be updated: "+update.error.message;return;}
+ line.textContent="✓ Report review saved.";await loadOpportunityReports();await refreshMetrics();
+});
+
 async function loadOutcomes(){
  const root=$("outcomeList"),r=await db.from("dcds_graduate_outcomes").select("student_user_id,outcome_type,job_title,organisation,industry,location,employment_type,started_on,consent_to_aggregate,updated_at").order("updated_at",{ascending:false}).limit(150);
  if(r.error)throw r.error;root.replaceChildren();const consented=(r.data||[]).filter(x=>x.consent_to_aggregate);
@@ -301,6 +365,7 @@ document.addEventListener("click",e=>{
  const tab=e.target.closest("[data-tab]");if(!tab)return;
  if(tab.dataset.tab==="requests")loadRequests().catch(err=>notice($("requestList"),"Could not load requests: "+err.message));
  if(tab.dataset.tab==="applications")loadApplications().catch(err=>notice($("applicationList"),"Could not load applications: "+err.message));
+  if(tab.dataset.tab==="reports")loadOpportunityReports().catch(err=>notice($("opportunityReportList"),"Could not load safety reports: "+err.message));
  if(tab.dataset.tab==="outcomes")loadOutcomes().catch(err=>notice($("outcomeList"),"Could not load outcomes: "+err.message));
  if(tab.dataset.tab==="overview")loadOverview();
 });
