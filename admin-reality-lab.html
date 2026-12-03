@@ -253,7 +253,8 @@ $("refreshChallenges").addEventListener("click",()=>loadChallenges().catch(e=>al
 $("reviewChallenge").addEventListener("change",()=>loadSubmissions($("reviewChallenge").value).catch(e=>{$("reviewList").textContent="Could not load submissions: "+e.message;}));
 async function init(){
  const auth=await db.auth.getUser();admin=auth.data?.user;
- if(auth.error||!admin){showStatus("Sign in with your DCDS administrator account.",true);return;}
+ if(auth.error){showStatus("Administrator sign-in could not be verified: "+auth.error.message,true);return;}
+ if(!admin){location.replace("index.html?login=required&next="+encodeURIComponent("admin-reality-lab.html"));return;}
  const check=await db.from("dcds_admins").select("user_id").eq("user_id",admin.id).maybeSingle();
  if(check.error)throw check.error;
  if(!check.data){showStatus("Access denied. This workspace is restricted to registered DCDS administrators.",true);return;}
