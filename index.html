@@ -2025,6 +2025,23 @@ function dcdsCaptchaMarkup(){
   : '';
 }
 let dcdsTurnstileRenderSequence=0;
+let dcdsTurnstileWatchdogTimer=null;
+function clearDcdsTurnstileWatchdog(){
+ if(dcdsTurnstileWatchdogTimer!==null){window.clearTimeout(dcdsTurnstileWatchdogTimer);dcdsTurnstileWatchdogTimer=null;}
+}
+function armDcdsTurnstileWatchdog(){
+ clearDcdsTurnstileWatchdog();
+ if(dcdsAuthCaptchaToken)return;
+ const renderSequence=dcdsTurnstileRenderSequence;
+ dcdsTurnstileWatchdogTimer=window.setTimeout(()=>{
+  dcdsTurnstileWatchdogTimer=null;
+  const host=$("dcdsAuthCaptcha");
+  if(renderSequence!==dcdsTurnstileRenderSequence||!host?.isConnected||dcdsAuthCaptchaToken)return;
+  const hint=$("dcdsAuthCaptchaHint"),retry=$("dcdsCaptchaRetry");
+  if(hint)hint.textContent="Cloudflare is taking longer than expected. Retry the security check or switch networks.";
+  if(retry){retry.hidden=false;retry.disabled=false;retry.textContent="Retry security check";}
+ },30000);
+}
 function loadDcdsTurnstile(){
  if(window.turnstile?.render)return Promise.resolve();
  if(dcdsTurnstileLoader)return dcdsTurnstileLoader;
@@ -2075,6 +2092,7 @@ function loadDcdsTurnstile(){
  return dcdsTurnstileLoader;
 }
 function resetDcdsTurnstile(){
+ clearDcdsTurnstileWatchdog();
  dcdsAuthCaptchaToken="";
  const submitButton=$("authSubmit");
  if(submitButton&&dcdsCaptchaEnabled())submitButton.disabled=true;
@@ -2085,6 +2103,7 @@ function resetDcdsTurnstile(){
   try{
    window.turnstile.reset(dcdsAuthTurnstileWidgetId);
    if(hint)hint.textContent="Security check refreshed. Complete it before continuing.";
+   armDcdsTurnstileWatchdog();
   }catch(error){
    if(hint)hint.textContent="The security check needs to be reloaded.";
    if(retry)retry.hidden=false;
@@ -2103,6 +2122,15 @@ function dcdsTurnstileFailureMessage(errorCode){
  if(code==="200500"){
   return "Your browser or network could not load Cloudflare's verification frame. Allow challenges.cloudflare.com, then retry or switch between Wi-Fi and mobile data.";
  }
+  if(code==="110600"||code==="110620"){
+   return "The Cloudflare security check timed out. Retry the check and keep this login screen open until verification completes.";
+  }
+  if(code==="200100"){
+   return "Cloudflare detected a browser clock or cached-challenge problem. Set your device time automatically, reload DCDS and retry the check.";
+  }
+  if(code.startsWith("300")||code.startsWith("600")){
+   return "Cloudflare could not verify this browser session. Retry the check, disable any VPN or content blocker temporarily, or switch networks.";
+  }
  if(["110100","110110","400020","400070"].includes(code)){
   return "The DCDS Cloudflare widget configuration needs attention (error "+code+"). The login is still protected; please try again later.";
  }
@@ -2110,6 +2138,7 @@ function dcdsTurnstileFailureMessage(errorCode){
 }
 async function renderDcdsTurnstile(){
  if(!dcdsCaptchaEnabled())return;
+ clearDcdsTurnstileWatchdog();
  const host=$("dcdsAuthCaptcha");
  if(!host)return;
  const renderSequence=++dcdsTurnstileRenderSequence;
@@ -2137,28 +2166,32 @@ async function renderDcdsTurnstile(){
    callback:token=>{
     if(renderSequence!==dcdsTurnstileRenderSequence||!host.isConnected)return;
     dcdsAuthCaptchaToken=token;
-    if(hint)hint.textContent="Security check completed.";
+    clearDcdsTurnstileWatchdog();
+     if(hint)hint.textContent="Security check completed.";
     if(retry)retry.hidden=true;
     if(submitButton)submitButton.disabled=false;
    },
    "expired-callback":()=>{
     if(renderSequence!==dcdsTurnstileRenderSequence)return;
     dcdsAuthCaptchaToken="";
-    if(submitButton)submitButton.disabled=true;
+    clearDcdsTurnstileWatchdog();
+     if(submitButton)submitButton.disabled=true;
     if(hint)hint.textContent="The security check expired. Complete it again.";
     if(retry)retry.hidden=false;
    },
    "timeout-callback":()=>{
     if(renderSequence!==dcdsTurnstileRenderSequence)return;
     dcdsAuthCaptchaToken="";
-    if(submitButton)submitButton.disabled=true;
+    clearDcdsTurnstileWatchdog();
+     if(submitButton)submitButton.disabled=true;
     if(hint)hint.textContent="The security check took too long. Please retry it.";
     if(retry)retry.hidden=false;
    },
    "error-callback":errorCode=>{
     if(renderSequence!==dcdsTurnstileRenderSequence)return true;
     dcdsAuthCaptchaToken="";
-    if(submitButton)submitButton.disabled=true;
+    clearDcdsTurnstileWatchdog();
+     if(submitButton)submitButton.disabled=true;
     if(hint)hint.textContent=dcdsTurnstileFailureMessage(errorCode);
     if(retry)retry.hidden=false;
     return true;
@@ -2168,8 +2201,10 @@ async function renderDcdsTurnstile(){
   if(hint&&hint.textContent==="Loading the Cloudflare security check…"){
    hint.textContent="Cloudflare security check is loading. Complete it before continuing.";
   }
+  armDcdsTurnstileWatchdog();
  }catch(error){
   if(renderSequence!==dcdsTurnstileRenderSequence||!host.isConnected)return;
+   clearDcdsTurnstileWatchdog();
   dcdsAuthCaptchaToken="";
   if(submitButton)submitButton.disabled=true;
   if(hint)hint.textContent=error?.message||"Cloudflare security check could not load.";
@@ -2178,6 +2213,7 @@ async function renderDcdsTurnstile(){
  }
 }
 async function retryDcdsTurnstile(){
+ clearDcdsTurnstileWatchdog();
  const retry=$("dcdsCaptchaRetry");
  const hint=$("dcdsAuthCaptchaHint");
  if(retry){retry.disabled=true;retry.textContent="Retrying…";}
@@ -2207,7 +2243,7 @@ function getDcdsCaptchaToken(){
  dcdsAuthCaptchaToken=token;
  return token;
 }
-function closeModal(){ $('modalBackdrop').classList.remove('open'); document.body.style.overflow=''; selectedCourseIndex=null; }
+function closeModal(){ clearDcdsTurnstileWatchdog(); $('modalBackdrop').classList.remove('open'); document.body.style.overflow=''; selectedCourseIndex=null; }
   $('modalClose').addEventListener('click',closeModal);
 $('modalBackdrop').addEventListener('click',e=>{if(e.target===$('modalBackdrop'))closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
@@ -2358,12 +2394,21 @@ async function submitAuth(e){
   const invalidLogin=authMode==='login'&&(err?.code==='invalid_credentials'||/invalid login credentials/i.test(rawMessage));
   const networkFailure=/failed to fetch|networkerror|load failed|fetch failed/i.test(rawMessage);
   const offline=typeof navigator!=='undefined'&&navigator.onLine===false;
+  if(networkFailure){
+   console.error("[DCDS Auth] Account request did not receive a readable Auth response.",{
+    message:rawMessage,
+    browserOnline:typeof navigator!=="undefined"?navigator.onLine:null,
+    authHost:new URL(SUPABASE_URL).hostname,
+    pageHost:window.location.hostname,
+    turnstileEnabled:dcdsCaptchaEnabled()
+   });
+  }
   setAuthError(invalidLogin
    ?'We could not match that email/mobile number and password. Check your login details and try again after completing a fresh Cloudflare check.'
    :networkFailure
     ?(offline
-      ?'Your device appears to be offline. Reconnect to the internet, wait for Cloudflare security check to complete, then try again.'
-      :'DCDS could not reach the sign-in service. Check your internet connection or switch between Wi-Fi and mobile data, wait until Cloudflare says the security check is complete, then try again. Your security check has been refreshed.')
+      ?'Your device appears to be offline. Reconnect to the internet, complete the refreshed Cloudflare security check, then try again.'
+      :'DCDS could not reach the sign-in service. This does not confirm that your password is wrong. Check your connection, try another network or browser, then complete the refreshed Cloudflare security check before trying again.')
     :rawMessage);
   if(btn){btn.disabled=dcdsCaptchaEnabled()&&!dcdsAuthCaptchaToken;btn.textContent=authMode==='signup'?'Create student account':'Log in';}
  }
