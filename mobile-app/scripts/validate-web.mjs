@@ -12,6 +12,8 @@ const requiredPages = [
   "student-dashboard.html",
   "student-career-centre.html",
   "admin-career-centre.html",
+  "creator-studio.html",
+  "admin-creator-commerce.html",
   "student-skill-passport.html",
   "admin-career-centre.html",
   "student-career-centre.html",

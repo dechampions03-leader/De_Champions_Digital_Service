@@ -15,6 +15,8 @@ const publicFiles = [
   "student-dashboard.html",
   "student-career-centre.html",
   "admin-career-centre.html",
+  "creator-studio.html",
+  "admin-creator-commerce.html",
   "student-skill-passport.html",
   "student-career-centre.html",
   "admin-career-centre.html",
