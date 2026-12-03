@@ -13,6 +13,8 @@ const requiredPages = [
   "student-career-centre.html",
   "admin-career-centre.html",
   "student-skill-passport.html",
+  "admin-career-centre.html",
+  "student-career-centre.html",
   "reality-lab.html",
   "admin-reality-lab.html",
   "admin-deyriva-learning-twin.html",
