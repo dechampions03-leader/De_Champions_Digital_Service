@@ -385,7 +385,7 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
    const completed=lessons.filter(x=>completedIds.has(x.id)).length;
    const total=lessons.length,remaining=lessons.filter(x=>!completedIds.has(x.id));
    return {...course,total,completed,remaining:remaining.length,percent:total?Math.round(completed/total*100):0,remainingLessons:remaining};
-  }).sort((a,b)=>a.completed/a.total-b.completed/b.total);
+  }).sort((a,b)=>(a.total?a.percent:0)-(b.total?b.percent:0));
   const returnedAssignments=[],missingAssignments=[];
   const latestSubmissions=new Map();
   submissionRows.forEach(row=>{
@@ -425,7 +425,7 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
   if(!nextLesson)nextLesson=nextLessonCandidates[0]||null;
   const result={
    courses:courseProgress,
-   completedLessonCount:progressRows.filter(x=>courseIds.includes(x.course_id)).length,
+   completedLessonCount:completedIds.size,
    remainingLessonCount:courseProgress.reduce((sum,x)=>sum+x.remaining,0),
    returnedAssignments,missingAssignments,quizDifficulties,nextLesson
   };
