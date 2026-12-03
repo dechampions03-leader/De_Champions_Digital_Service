@@ -242,7 +242,7 @@ async function dcdsIdentityImageSha256(blob){
       (ageRequest.age_band==="18_plus"&&ageRequest.guardian_consent_status==="not_required")||
       (ageRequest.age_band==="13_17"&&ageRequest.guardian_consent_status==="verified")
     );
-    hasAgeRequest=!!ageRequest&&["pending","verified"].includes(ageRequest.status);
+    hasAgeRequest=!!ageRequest&&["pending","verified"].includes(ageRequest.status)&&["13_17","18_plus"].includes(ageRequest.age_band);
     const publicRequest=$("dcdsIdentityRequestVisibility");
     const alreadyPublic=profile?.visibility==="public"||profile?.visibility==="cohort";
     publicRequest.disabled=!hasAgeRequest&&!alreadyPublic;
@@ -329,7 +329,7 @@ async function dcdsIdentityImageSha256(blob){
       const selectedVisibility=document.querySelector('input[name="dcdsIdentityVisibility"]:checked')?.value||"private";
       if(selectedVisibility==="pending_review"&&!hasAgeRequest)throw new Error("Submit a DCDS age-band review request before requesting a public profile.");
       if(selectedVisibility==="public"&&!["public","cohort"].includes(profile?.visibility||""))throw new Error("A DCDS administrator must approve your public profile before it becomes visible.");
-      const approvedVisibility=selectedVisibility;
+      const approvedVisibility=selectedVisibility==="public"&&profile?.visibility==="cohort"?"cohort":selectedVisibility;
       const payload={
         user_id:user.id,display_name:name,username,headline:profile?.headline||"",
         bio:$("dcdsIdentityBio").value.trim(),skill_tags:tags($("dcdsIdentitySkills").value),
@@ -339,8 +339,27 @@ async function dcdsIdentityImageSha256(blob){
         show_certificates:$("dcdsIdentityShowCertificates").checked&&learning.certificates.length>0,
         updated_at:new Date().toISOString()
       };
-      const result=await client.from("dcds_community_profiles").upsert(payload,{onConflict:"user_id"});
-      if(result.error)throw result.error;
+      let result;
+      if(profile?.user_id){
+        // An existing profile must use UPDATE. Upsert also evaluates the INSERT
+        // policy, which intentionally rejects already-approved public profiles.
+        result=await client.from("dcds_community_profiles")
+          .update(payload).eq("user_id",user.id).select("user_id").maybeSingle();
+        if(result.error)throw result.error;
+        if(!result.data)throw new Error("Your existing DCDS profile could not be updated. Please reopen the profile and try again.");
+      }else{
+        // Only first-time profiles use INSERT. RLS allows private or pending_review;
+        // public visibility is granted later by an authorised DCDS administrator.
+        result=await client.from("dcds_community_profiles")
+          .insert(payload).select("user_id").maybeSingle();
+        if(result.error?.code==="23505"){
+          // A second tab may have created the profile after this wizard loaded.
+          result=await client.from("dcds_community_profiles")
+            .update(payload).eq("user_id",user.id).select("user_id").maybeSingle();
+        }
+        if(result.error)throw result.error;
+        if(!result.data)throw new Error("Your DCDS profile was not created. Please reopen the profile and try again.");
+      }
       profile=payload;try{localStorage.removeItem("dcdsIdentitySnoozed:"+user.id);}catch(_){}
       $("dcdsIdentityModal").hidden=true;document.body.classList.remove("dcds-identity-modal-open");
       const banner=$("dcdsIdentityTitle");if(banner)banner.textContent="Your DCDS Identity is ready";

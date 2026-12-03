@@ -837,12 +837,16 @@ $("profileForm").addEventListener("submit",async e=>{
   if(newCoverPath)try{await dcdsProfileImageDelete(newCoverPath);}catch(cleanupError){console.warn("Unlinked cover needs cleanup:",cleanupError);}
   btn.disabled=false;setMsg("profileMessage","Profile images could not be uploaded: "+error.message);return;
  }
- const payload={user_id:user.id,display_name:name,username,headline:$("profileHeadline").value.trim(),bio:$("profileBio").value.trim(),skill_tags:tagArray($("profileSkills").value),interest_tags:tagArray($("profileInterests").value),avatar_path:avatarPath,cover_path:coverPath,visibility,profile_completed_at:profile?.profile_completed_at||new Date().toISOString(),show_courses:$("profileShowCourses").checked,show_certificates:$("profileShowCertificates").checked,updated_at:new Date().toISOString()};
- const r=await db.from("dcds_community_profiles").upsert(payload,{onConflict:"user_id"});btn.disabled=false;
- if(r.error){
+ const persistedVisibility=visibility==="public"&&profile?.visibility==="cohort"?"cohort":visibility;
+ const payload={user_id:user.id,display_name:name,username,headline:$("profileHeadline").value.trim(),bio:$("profileBio").value.trim(),skill_tags:tagArray($("profileSkills").value),interest_tags:tagArray($("profileInterests").value),avatar_path:avatarPath,cover_path:coverPath,visibility:persistedVisibility,profile_completed_at:profile?.profile_completed_at||new Date().toISOString(),show_courses:$("profileShowCourses").checked,show_certificates:$("profileShowCertificates").checked,updated_at:new Date().toISOString()};
+ const r=profile?.user_id
+  ?await db.from("dcds_community_profiles").update(payload).eq("user_id",user.id).select("user_id").maybeSingle()
+  :await db.from("dcds_community_profiles").insert(payload).select("user_id").maybeSingle();
+ btn.disabled=false;
+ if(r.error||!r.data){
   if(newAvatarPath)try{await dcdsProfileImageDelete(newAvatarPath);}catch(cleanupError){console.warn("Unlinked avatar needs cleanup:",cleanupError);}
   if(newCoverPath)try{await dcdsProfileImageDelete(newCoverPath);}catch(cleanupError){console.warn("Unlinked cover needs cleanup:",cleanupError);}
-  setMsg("profileMessage","Profile could not be saved: "+r.error.message);return;
+  setMsg("profileMessage","Profile could not be saved: "+(r.error?.message||"The profile was not returned after saving."));return;
  }
  profile=payload;
  if(oldAvatarPath&&oldAvatarPath!==avatarPath)try{await dcdsProfileImageDelete(oldAvatarPath);}catch(cleanupError){console.warn("Previous avatar cleanup needs review:",cleanupError);}
