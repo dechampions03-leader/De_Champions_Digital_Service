@@ -147,11 +147,45 @@ footer{text-align:center;color:#8a7b96;font-size:11px;letter-spacing:.04em;paddi
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
 <script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+<script id="dcds-learning-twin-embed-mode">
+(function(){
+ try{
+  const embedMode=new URLSearchParams(window.location.search).get("embedded");
+  if(embedMode==="learning-twin"||embedMode==="learning-twin-admin"){
+   document.documentElement.classList.add("dcds-learning-twin-embed");
+  }
+ }catch(_){}
+})();
+</script>
+<style id="dcds-learning-twin-embed-styles">
+html.dcds-learning-twin-embed body{background:#fff;min-height:100%}
+html.dcds-learning-twin-embed header.top,
+html.dcds-learning-twin-embed main>.hero,
+html.dcds-learning-twin-embed .side-column,
+html.dcds-learning-twin-embed footer{display:none!important}
+html.dcds-learning-twin-embed main{max-width:none;margin:0;padding:0}
+html.dcds-learning-twin-embed .layout{display:block;margin:0}
+html.dcds-learning-twin-embed .chat-card{border:0;border-radius:0;box-shadow:none}
+html.dcds-learning-twin-embed .messages{height:min(48vh,440px);min-height:290px}
+html.dcds-learning-twin-embed .status{margin:0;border-radius:0 0 12px 12px}
+html.dcds-learning-twin-embed .twin-prompt-row{display:flex;gap:7px;flex-wrap:wrap;padding:10px 13px;border-bottom:1px solid var(--line);background:#fcf9ff}
+html.dcds-learning-twin-embed .twin-prompt-row[hidden]{display:none!important}
+html.dcds-learning-twin-embed .twin-prompt-heading{width:100%;color:#806d91;font-size:9px;font-weight:850;letter-spacing:.08em}
+html.dcds-learning-twin-embed .twin-prompt-row button{border:1px solid #e3d3f2;border-radius:999px;padding:8px 10px;background:#fff;color:#5d218e;font:800 10px 'DM Sans',sans-serif;cursor:pointer}
+html.dcds-learning-twin-embed .twin-prompt-row button:focus-visible{outline:3px solid #d8bdff;outline-offset:2px}
+@media(max-width:580px){
+ html.dcds-learning-twin-embed main{padding:0}
+ html.dcds-learning-twin-embed .messages{height:44vh;min-height:250px;padding:11px}
+ html.dcds-learning-twin-embed .chat-head{padding:12px}
+ html.dcds-learning-twin-embed .chat-tools{padding:8px 10px}
+ html.dcds-learning-twin-embed .composer{padding:9px}
+}
+</style>
 </head>
 <body>
 <header class="top">
  <div class="brand">DE CHAMPIONS DIGITAL SERVICES · DCDS</div>
- <div class="top-actions"><a href="student-dashboard.html">Student dashboard</a><a href="index.html">Main website</a></div>
+ <div class="top-actions"><a href="deyriva-learning-twin.html">My Learning Twin</a><a href="student-dashboard.html">Student dashboard</a><a href="index.html">Main website</a></div>
 </header>
 <main>
  <section class="hero">
@@ -194,6 +228,12 @@ footer{text-align:center;color:#8a7b96;font-size:11px;letter-spacing:.04em;paddi
    <div class="chat-tools" id="studentTools" hidden>
     <button class="tool-btn" id="historyToggle" type="button">◷ Conversation history</button>
     <button class="tool-btn" id="memoryToggle" type="button">✦ Learning memory</button>
+   </div>
+   <div class="twin-prompt-row" id="twinPromptRow" hidden aria-label="Suggested Learning Twin questions">
+    <span class="twin-prompt-heading">START WITH A LEARNING QUESTION</span>
+    <button type="button" data-twin-prompt="Teach me my next unfinished lesson step by step.">Teach my next lesson</button>
+    <button type="button" data-twin-prompt="Give me a practical exercise based on what I am learning.">Give me an exercise</button>
+    <button type="button" data-twin-prompt="Explain my current learning progress and suggest one useful next step.">Explain my progress</button>
    </div>
    <section class="history-panel" id="historyPanel" hidden aria-label="Saved DCDS AI conversations">
     <div class="panel-heading"><span>Your saved conversations</span><button class="panel-action" id="clearAllConversations" type="button">Delete all</button></div>
@@ -246,8 +286,11 @@ footer{text-align:center;color:#8a7b96;font-size:11px;letter-spacing:.04em;paddi
 <footer>© 2026 De Champions Digital Services.<strong>CREATE • LEARN • INNOVATE • EARN.</strong></footer>
 <script>
 (async function(){
- const SUPABASE_URL='https://qxsenflgaweeadvggnyp.supabase.co';
- const SUPABASE_PUBLISHABLE_KEY='sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP';
+ const PRODUCTION_HOSTS=['dechampions03-leader.github.io','dechampionsdigital.com','www.dechampionsdigital.com'];
+ const IS_NATIVE=window.Capacitor?.isNativePlatform?.()===true;
+ const IS_PRODUCTION=PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase())||IS_NATIVE;
+ const SUPABASE_URL=IS_PRODUCTION?'https://qxsenflgaweeadvggnyp.supabase.co':'https://tjgsxbmkpvktlqulbktv.supabase.co';
+ const SUPABASE_PUBLISHABLE_KEY=IS_PRODUCTION?'sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP':'sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn';
  const loginUrl='index.html';
  const statusEl=document.getElementById('status');
  const messagesEl=document.getElementById('messages');
@@ -259,6 +302,10 @@ footer{text-align:center;color:#8a7b96;font-size:11px;letter-spacing:.04em;paddi
  const voiceButton=document.getElementById('voiceButton');
  const voiceStatus=document.getElementById('voiceStatus');
  const studentTools=document.getElementById('studentTools');
+ const embedMode=new URLSearchParams(window.location.search).get('embedded');
+ const isLearningTwinEmbed=embedMode==='learning-twin'||embedMode==='learning-twin-admin';
+ const twinPromptRow=document.getElementById('twinPromptRow');
+ let pendingTwinPrompt='';
  const historyPanel=document.getElementById('historyPanel');
  const historyList=document.getElementById('conversationList');
  const memoryPanel=document.getElementById('memoryPanel');
@@ -278,6 +325,20 @@ footer{text-align:center;color:#8a7b96;font-size:11px;letter-spacing:.04em;paddi
  const guestCaptchaHost=document.getElementById('dcdsGuestCaptcha');
  const guestCaptchaHint=document.getElementById('dcdsGuestCaptchaHint');
  const conversation=[];
+ window.addEventListener('message',event=>{
+  if(!isLearningTwinEmbed||event.origin!==window.location.origin||event.source!==window.parent)return;
+  const data=event.data;
+  if(!data||data.type!=='DCDS_LEARNING_TWIN_PROMPT'||typeof data.prompt!=='string')return;
+  const prompt=data.prompt.trim().slice(0,1200);
+  if(!prompt)return;
+  pendingTwinPrompt=prompt;
+  applyPendingTwinPrompt();
+ });
+ twinPromptRow.addEventListener('click',event=>{
+  const button=event.target.closest('[data-twin-prompt]');
+  if(!button||!isPersistentStudent||input.disabled)return;
+  input.value=button.dataset.twinPrompt||'';updateCharacterCount();input.focus();
+ });
  let client=null;
  let currentUser=null;
  let isPersistentStudent=false;
@@ -424,10 +485,16 @@ footer{text-align:center;color:#8a7b96;font-size:11px;letter-spacing:.04em;paddi
   });
   if(actions.childElementCount)wrapper.appendChild(actions);
  }
+ function applyPendingTwinPrompt(){
+  if(!isLearningTwinEmbed||!isPersistentStudent||input.disabled||!pendingTwinPrompt)return;
+  input.value=pendingTwinPrompt.slice(0,2500);pendingTwinPrompt='';updateCharacterCount();input.focus();
+ }
  function setChatEnabled(enabled){
   input.disabled=!enabled;sendButton.disabled=!enabled;document.getElementById('newChat').disabled=!enabled;
   voiceButton.disabled=!enabled;
+  twinPromptRow.hidden=!(enabled&&isLearningTwinEmbed&&isPersistentStudent);
   if(!enabled){studentTools.hidden=true;historyPanel.hidden=true;memoryPanel.hidden=true;}
+  else applyPendingTwinPrompt();
  }
  function updateCharacterCount(){
   charCount.textContent=input.value.length.toLocaleString()+' / 2,500';
