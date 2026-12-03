@@ -42,9 +42,46 @@
 7. The existing age-matched profile route remains the only profile-sharing route.
 8. The page is included in the website and Capacitor mobile bundles.
 
-## Phase 2 — Reality Lab
+## Phase 2 — Reality Lab (development implementation)
 
-Introduce challenge briefs with a defined skill area, difficulty, deadline, deliverables, judging rubric and safety rules. Students submit work through a private draft/review flow. Approved submissions can become Skill Passport evidence only after moderation. Challenges should be clearly marked as practice, competition or sponsored work; participation must never imply guaranteed payment.
+The first Reality Lab release uses three dedicated records rather than turning the course assignments table into a second challenge catalogue:
+
+- `dcds_reality_challenges`: administrator-managed briefs, skill area, practice/competition/sponsored type, difficulty, deliverables, review criteria, estimated effort, Africa/Lagos deadline, late-submission rule and publication state.
+- `dcds_reality_submissions`: one private submission per student per challenge, with a project title, explanation and optional reviewer-accessible URL. This first release does not upload or host student project files.
+- `dcds_reality_reviews`: private DCDS review status, 0–100 score, feedback and reviewer audit timestamps.
+
+### Student experience
+- Open published challenges, inspect the brief, deliverables, evaluation criteria and deadline.
+- Submit an explanation and optional work link.
+- Track their own submission and DCDS feedback.
+- Revise work only when a reviewer requests changes.
+- See approved completions in the private Skill Passport. The Passport shows the reviewed challenge title, skill area, completion date and optional score; it does not expose submission text, links or private feedback.
+
+### Administrator experience
+- Create and save draft challenges or publish them to verified students.
+- Close or archive briefs.
+- Review each student's private submission, optionally score it, request a revision, mark it completed or record that it was not approved.
+- Record feedback before completing or requesting a revision.
+
+### Privacy and release boundaries
+- Verified students can read published briefs and only their own submissions and reviews.
+- DCDS administrators manage briefs and review all submissions.
+- Anonymous access is not granted to the challenge, submission or review tables.
+- A competition or sponsored label does not guarantee a prize, job, client or payment.
+- This phase stores links to student work; it does not create a public file bucket or add new storage costs.
+- Development migration only: production remains unchanged until the branch is reviewed, merged and the migration is deliberately released.
+
+### Acceptance checks
+1. A signed-out visitor cannot query the Reality Lab tables.
+2. A verified student can see published briefs but cannot see draft briefs.
+3. A student can create only one submission per challenge and cannot assign it to another account.
+4. Students cannot read or update another student's submission or review.
+5. A reviewer can request changes; the owner can revise and resubmit.
+6. A student cannot mark their own challenge completed or write reviewer feedback.
+7. Only a DCDS reviewer can mark a challenge completed.
+8. The private Skill Passport shows completed reviews only and does not reveal submitted work links or private feedback.
+9. Admin challenge deadlines are interpreted and displayed in Africa/Lagos time.
+10. Both Reality Lab pages are included in the website routes and Capacitor mobile bundle.
 
 ## Phase 3 — Deyriva Learning Twin
 
