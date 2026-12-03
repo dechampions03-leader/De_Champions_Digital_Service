@@ -145,7 +145,7 @@ returns jsonb
 language sql
 security invoker
 set search_path = ''
-as $ select private.dcds_admin_review_creator_eligibility(p_eligibility_id,p_action,p_verification_reference,p_internal_note); $;
+as $$ select private.dcds_admin_review_creator_eligibility(p_eligibility_id,p_action,p_verification_reference,p_internal_note); $$;
 revoke all on function public.dcds_admin_review_creator_eligibility(uuid,text,text,text) from public, anon;
 grant execute on function public.dcds_admin_review_creator_eligibility(uuid,text,text,text) to authenticated;
 
@@ -688,7 +688,7 @@ returns table (
 language sql
 security invoker
 set search_path = ''
-as $ select * from private.dcds_creator_my_products(); $;
+as $$ select * from private.dcds_creator_my_products(); $$;
 revoke all on function public.dcds_creator_my_products() from public, anon;
 grant execute on function public.dcds_creator_my_products() to authenticated;
 
@@ -734,7 +734,7 @@ returns table (
 language sql
 security invoker
 set search_path = ''
-as $ select * from private.dcds_admin_list_creator_products(); $;
+as $$ select * from private.dcds_admin_list_creator_products(); $$;
 revoke all on function public.dcds_admin_list_creator_products() from public, anon;
 grant execute on function public.dcds_admin_list_creator_products() to authenticated;
 
