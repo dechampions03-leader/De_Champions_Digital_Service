@@ -199,6 +199,12 @@ jobs:
                   "groundingMetadata" in function and "Sources checked:" in function,
               "general learning is not limited to the static brain":
                   "Do not limit useful teaching to facts in the DCDS knowledge files" in function,
+              "main Deyriva and Learning Twin have separate response modes but one AI identity":
+                  "experience_mode:isLearningTwinExperience?'learning_twin':'companion'" in ai_page
+                  and 'const experienceMode = body.experience_mode === "learning_twin" ? "learning_twin" : "companion";' in function
+                  and "Do not mention the Learning Twin unprompted." in function
+                  and "You are still Deyriva, the one official DCDS AI Companion." in function
+                  and "If the user directly asks about the Learning Twin" in function,
               "shared DCDS facts require official source confirmation":
                   "If a DCDS-specific fact cannot be confirmed" in Path("ai-config/DCDS-MASTER-BRAIN.md").read_text(encoding="utf-8"),
               "student memory remains owner-controlled":
