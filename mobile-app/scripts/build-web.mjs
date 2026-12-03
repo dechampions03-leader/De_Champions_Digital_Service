@@ -16,6 +16,8 @@ const publicFiles = [
   "student-career-centre.html",
   "admin-career-centre.html",
   "student-skill-passport.html",
+  "student-career-centre.html",
+  "admin-career-centre.html",
   "reality-lab.html",
   "admin-reality-lab.html",
   "admin-deyriva-learning-twin.html",
