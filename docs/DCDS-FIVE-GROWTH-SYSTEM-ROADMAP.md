@@ -122,7 +122,43 @@ The first Reality Lab release uses three dedicated records rather than turning t
 
 ## Phase 4 — Opportunity Radar
 
-Use administrator-curated opportunities and explicit eligibility information. Matching can consider skills, approved evidence, stated interests, location and remote preferences, but must explain why an item is suggested. Add closing dates, organisation verification, reporting and anti-scam warnings. Do not promise jobs, clients, scholarships or income.
+### Existing DCDS foundation reused
+- Upgrades the Career & Mentorship Centre; does not create a duplicate opportunities marketplace.
+- Reuses private career profiles, current administrator-curated opportunities, existing applications, mentor relationships and graduate outcomes.
+- Reuses only the signed-in student's verified external credentials and completed, reviewed Reality Lab skill areas as evidence signals.
+
+### Student Radar experience
+- Displays active DCDS-curated internships, jobs, freelance roles, scholarships and apprenticeships with location/work mode, closing date, DCDS-checked source, organisation website and application instructions.
+- Explains why a listing appears. Verified credentials and completed reviewed Reality Lab work are shown as **evidence alignment**; self-listed career-profile skills and interests remain **profile alignment**.
+- Personal matching is optional and uses only the student's own career profile preferences: opportunity type, remote/on-site/hybrid mode and preferred locations. Students can still browse and save listings when personal matching is off.
+- Students can search, filter, save/remove private opportunity bookmarks, continue to the existing DCDS application form and review their own submitted safety reports and DCDS resolution.
+- Applications continue through the existing DCDS application workflow. Saving an interest on DCDS does not automatically submit an application to an employer.
+
+### Administrator and safety experience
+- Administrator listings include structured required skills and interest tags, remote/on-site/hybrid mode, official source URL, organisation website and private verification notes.
+- The official source URL is required before publication; publication requires a DCDS verification timestamp and administrator identity.
+- Student safety reports (suspected scam, requests for payment, misleading details, fake organisation, suspicious link, unsafe/discriminatory content or other) appear in a private admin review queue. Reviewers can set open/reviewing/resolved/dismissed and leave a private note for the reporting student.
+- Student reports, saves and administrator verification notes are not exposed to other students or the public.
+
+### Privacy and trust boundaries
+- Opportunity matching reads only the current student's own career profile, own approved credential metadata, own Reality Lab submissions and their completed review/skill area, and published opportunity fields. It does not query another student's passport, application, private file or chat.
+- The match is a discovery explanation, not an eligibility decision, skill score, mastery assessment or guarantee of employment, client work, scholarship or income.
+- DCDS checks the official source and listing details before publishing, but students should independently verify organisations, never pay recruiters to secure an offer, and never share passwords or one-time codes.
+- Development migration only: production remains unchanged until review, merge and deliberate release.
+
+### Acceptance checks
+1. A signed-out or unverified visitor cannot access the private student Career Centre.
+2. A student can browse published opportunities; drafts and closed items stay hidden.
+3. Personal matching is opt-in. When off, all published listings remain browseable and there are no personalised evidence/profile claims.
+4. When enabled, the Radar distinguishes reviewed evidence from self-listed skills and explains each suggestion without a composite score.
+5. A student can save/remove only their own opportunities and cannot see another student's saved list.
+6. A student can report only a current published listing; reports are visible only to that student and registered DCDS administrators.
+7. Admins can review reports and write a private resolution visible only to the reporting student and admins.
+8. An opportunity cannot be published without a checked official source URL, verification time and verifying administrator.
+9. Closing dates are interpreted using Africa/Lagos calendar dates for the student board.
+10. Existing mentor requests, applications, outcome records and graduate consent behaviour remain unchanged.
+11. Both Career Centre pages are included in the website and Capacitor mobile bundle; Node-based packaging must be run in the release environment.
+12. Production Supabase remains unchanged until the review is approved.
 
 ## Phase 5 — Creator-to-Commerce Studio
 
