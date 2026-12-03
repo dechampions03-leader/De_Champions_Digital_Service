@@ -30,7 +30,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .hero{padding:25px;border-radius:22px;color:#fff;background:radial-gradient(circle at 90% 0,#9654ce,transparent 36%),linear-gradient(125deg,#21083f,#451078 62%,#7025b7);box-shadow:0 15px 40px #35105f20}
 .kicker{font-size:10px;letter-spacing:.2em;color:#f3d98e;font-weight:900}.hero h1{font:800 clamp(27px,5vw,38px)/1.08 'Playfair Display',serif;margin:10px 0}.hero p{font-size:13px;line-height:1.7;color:#eadcf8;margin:0;max-width:780px}
 #status{margin:14px 0;padding:13px;border:1px dashed #d9c8e8;border-radius:12px;background:#fff;color:var(--muted);font-size:12px;line-height:1.6}#app[hidden],#status[hidden]{display:none!important}
-.metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:15px 0}
+.metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin:15px 0}
 .metric{min-width:0;border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px}.metric strong{display:block;font:800 25px 'Playfair Display',serif;color:var(--deep)}.metric span{font-size:10px;color:var(--muted);font-weight:800}
 .tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;margin:15px 0;position:sticky;top:5px;z-index:4;padding:5px;border:1px solid var(--line);border-radius:14px;background:#f7f1fc}
 .tabs button{min-width:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--dark);padding:11px 6px;font:800 11px 'DM Sans',sans-serif;cursor:pointer}
@@ -72,12 +72,14 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <div class="metric"><strong id="metricRequests">—</strong><span>Open mentor requests</span></div>
 <div class="metric"><strong id="metricOpportunities">—</strong><span>Live opportunities</span></div>
 <div class="metric"><strong id="metricApplications">—</strong><span>Applications to review</span></div>
+<div class="metric"><strong id="metricReports">—</strong><span>Open listing reports</span></div>
 </div>
 <nav class="tabs" aria-label="Career administration sections">
 <button type="button" data-tab="mentors" aria-selected="true">🤝 Mentors</button>
 <button type="button" data-tab="requests" aria-selected="false">📅 Mentorship</button>
 <button type="button" data-tab="opportunities" aria-selected="false">🚀 Opportunities</button>
 <button type="button" data-tab="applications" aria-selected="false">📨 Applications</button>
+<button type="button" data-tab="reports" aria-selected="false">⚑ Safety Reports</button>
 <button type="button" data-tab="outcomes" aria-selected="false">🏆 Outcomes</button>
 <button type="button" data-tab="overview" aria-selected="false">📊 Overview</button>
 </nav>
@@ -101,7 +103,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <div id="requestList" class="stack"><div class="notice">Loading mentorship requests…</div></div>
 </section>
 <section class="panel" id="tab-opportunities" hidden>
-<h2>Career Opportunities Board</h2><p class="sub">Publish only genuine opportunities with accurate organisation details, eligibility, deadline and application instructions. DCDS does not promise jobs, scholarships or income.</p>
+<h2>Career Opportunities Board</h2><p class="sub">Publish only opportunities with a checked official source, accurate organisation details, structured skills and interest tags, clear eligibility and a current deadline. DCDS does not promise jobs, scholarships or income. The source URL is required before publication.</p>
 <form id="opportunityForm" class="form">
 <div class="row"><label>Opportunity type<select id="oppType"><option value="internship">Internship</option><option value="job">Job</option><option value="freelance">Freelance</option><option value="scholarship">Scholarship</option><option value="apprenticeship">Apprenticeship</option></select></label><label>Opportunity title<input id="oppTitle" minlength="3" maxlength="160" required></label></div>
 <label>Organisation / programme name<input id="oppOrganisation" minlength="2" maxlength="160" required></label>
@@ -109,8 +111,11 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <label>Requirements<textarea id="oppRequirements" maxlength="3000"></textarea></label>
 <label>Eligibility<textarea id="oppEligibility" maxlength="2000"></textarea></label>
 <div class="row"><label>Location<input id="oppLocation" maxlength="160" placeholder="City / country or Remote"></label><label>Application deadline<input id="oppDeadline" type="date"></label></div>
-<label class="check"><input id="oppRemote" type="checkbox"> This opportunity can be done remotely.</label>
-<label>External application details URL (optional)<input id="oppUrl" type="url" placeholder="https://…"></label>
+<div class="row"><label>Work arrangement<select id="oppWorkMode"><option value="onsite">On-site</option><option value="hybrid">Hybrid</option><option value="remote">Remote</option></select></label><label>Official organisation website (optional)<input id="oppWebsite" type="url" placeholder="https://…"></label></div>
+<div class="row"><label>Required skills (comma-separated)<input id="oppRequiredSkills" maxlength="600" placeholder="Graphic design, video editing, writing"></label><label>Interest tags (comma-separated)<input id="oppInterestTags" maxlength="600" placeholder="Creative technology, marketing, education"></label></div>
+<label>Original opportunity source / official programme page<input id="oppSourceUrl" type="url" required placeholder="https://official-organisation-domain/opportunity"></label>
+<label>Direct application URL (optional)<input id="oppUrl" type="url" placeholder="https://…"></label>
+<label>Private DCDS verification notes (administrator-only)<textarea id="oppVerificationNotes" maxlength="1500" placeholder="Record what you checked, such as the official careers page or organisation contact. Not visible to students."></textarea></label>
 <label class="check"><input id="oppVerified" type="checkbox"> I confirm this opportunity, organisation, requirements, deadline and application instructions have been checked.</label>
 <label>Publication status<select id="oppStatus"><option value="draft">Draft</option><option value="published">Publish to students</option></select></label>
 <button class="btn" type="submit">Create opportunity</button><div id="oppMessage" class="status-line" role="status"></div>
@@ -120,6 +125,11 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <section class="panel" id="tab-applications" hidden>
 <h2>Student Applications</h2><p class="sub">Update application status and provide constructive feedback that the student can see. Do not put private internal notes in student-facing feedback.</p>
 <div id="applicationList" class="stack"><div class="notice">Loading applications…</div></div>
+</section>
+<section class="panel" id="tab-reports" hidden>
+<h2>Opportunity Safety Reports</h2>
+<p class="sub">Review student reports about suspicious fees, fake organisations, misleading listings or suspicious application links. Report details are private to DCDS administrators and the reporting student. Close or correct the opportunity using the Opportunities tab when needed.</p>
+<div id="opportunityReportList" class="stack"><div class="notice">Loading student safety reports…</div></div>
 </section>
 <section class="panel" id="tab-outcomes" hidden>
 <h2>Graduate Outcomes</h2><p class="sub">Only records where students consented to anonymous aggregate statistics are counted in the overview. Individual records below are visible only to authorised administrators and the student who submitted them.</p>
