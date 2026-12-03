@@ -21,7 +21,7 @@
 </head>
 <body>
 <div class="wrap">
-<header class="top"><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav class="nav"><a href="student-dashboard.html">Student Dashboard</a><a href="index.html#dcds-showcase">Creative Showcase</a><a href="student-management.html">DCDS Admin</a></nav></header>
+<header class="top"><div class="brand">De Champions Digital services</div><nav class="nav"><a href="student-dashboard.html">Student Dashboard</a><a href="index.html#dcds-showcase">Creative Showcase</a><a href="student-management.html">DCDS Admin</a></nav></header>
 <section class="hero">
 <div class="eyebrow">PHASE 5 · DCDS FIVE-FEATURE GROWTH SYSTEM</div>
 <h1>Creator-to-Commerce Studio</h1>
@@ -46,6 +46,7 @@
 <div id="creatorFormWrap" class="hide">
 <h3 style="font-family:'Playfair Display',serif;color:#32164e;margin:22px 0 4px">Submit an original digital product</h3>
 <p class="muted">Provide accurate product details, ownership and licence terms. One private source file is required for DCDS review. Do not upload work you do not own or have permission to distribute.</p>
+<div id="editingHint" class="notice hide">You are editing a returned or saved draft. Your source file can be replaced, or left unchanged. <button class="btn secondary" id="cancelEdit" type="button">Cancel editing</button></div>
 <form id="productForm">
 <div class="form-grid">
 <div class="field"><label for="creatorName">Creator display name</label><input id="creatorName" maxlength="60" required placeholder="Name shown on the listing"></div>
@@ -58,7 +59,7 @@
 <div class="field"><label for="priceCurrency">Currency</label><select id="priceCurrency"><option value="NGN">NGN — Naira</option><option value="USD">USD — US dollar</option><option value="GBP">GBP — Pound sterling</option><option value="EUR">EUR — Euro</option></select></div>
 <div class="field full"><label for="previewUrl">Preview URL (optional, HTTPS only)</label><input id="previewUrl" type="url" placeholder="https://…"></div>
 <div class="field"><label for="licenseType">Licence basis</label><select id="licenseType" required><option value="">Choose licence basis</option><option value="original">Original work owned by me</option><option value="licensed">Used under a licence that permits resale</option><option value="public_domain">Public-domain material, with sources declared</option></select></div>
-<div class="field"><label for="productFile">Private source file</label><input id="productFile" type="file" required accept=".pdf,.zip,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mp3,.m4a,.txt"></div>
+<div class="field"><label for="productFile">Private source file (required for new products; optional when editing)</label><input id="productFile" type="file" accept=".pdf,.zip,.docx,.xlsx,.pptx,.jpg,.jpeg,.png,.webp,.mp4,.webm,.mp3,.m4a,.txt"></div>
 <div class="field full"><label for="licenseTerms">Licence terms for the customer</label><textarea id="licenseTerms" minlength="20" maxlength="1500" required placeholder="Explain permitted personal or commercial use, redistribution limits and any restrictions."></textarea></div>
 <div class="field full"><label for="ownershipStatement">Ownership / distribution-rights statement</label><textarea id="ownershipStatement" minlength="30" maxlength="1200" required placeholder="Explain why you own this work or have permission to distribute it. Include source/permission references where relevant."></textarea></div>
 <div class="field full"><label for="refundTerms">Refund and support terms</label><textarea id="refundTerms" minlength="30" maxlength="1500" required placeholder="Explain the proposed refund conditions, how a customer can contact DCDS, and what happens if a file is defective."></textarea></div>
@@ -86,7 +87,7 @@ const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt=(amount,currency)=>{try{return new Intl.NumberFormat("en-NG",{style:"currency",currency}).format(Number(amount));}catch(_){return currency+" "+Number(amount).toFixed(2);}};
 const STATUS_LABEL={draft:"Draft",submitted:"Submitted for review",reviewing:"Under DCDS review",changes_requested:"Changes requested",published:"Published",rejected:"Not approved",archived:"Archived"};
-let currentUser=null,eligibility=null,controls={marketplace_enabled:false,creator_submissions_enabled:false,checkout_enabled:false,creator_payouts_enabled:false},catalogue=[];
+let currentUser=null,eligibility=null,controls={marketplace_enabled:false,creator_submissions_enabled:false,checkout_enabled:false,creator_payouts_enabled:false},catalogue=[],myProductRows=[],editingProductId=null;
 function setStatus(id,text,error){const el=$(id);el.textContent=text||"";el.className="status"+(error?" error":"");}
 function productCard(p){const card=document.createElement("article");card.className="product";card.innerHTML='<div class="product-top"><span class="type">'+esc(String(p.category||"").replaceAll("-"," "))+'</span><span class="small">'+esc(String(p.product_type||"").replaceAll("-"," "))+'</span></div><h3>'+esc(p.title)+'</h3><div class="creator">By '+esc(p.creator_display_name)+'</div><p>'+esc(p.short_description)+'</p><div class="price-row"><div><div class="price">'+esc(fmt(p.price_amount,p.currency))+'</div><div class="small">Display price · checkout unavailable</div></div></div><details><summary>Product, licence and refund details</summary><p>'+esc(p.description)+'</p><p><strong>Licence:</strong> '+esc(p.license_terms)+'</p><p><strong>Refund terms:</strong> '+esc(p.refund_terms)+'</p>'+(p.preview_url?'<p><a class="pill-link" href="'+esc(p.preview_url)+'" target="_blank" rel="noopener noreferrer">Open creator preview ↗</a></p>':"")+'</details>';return card;}
 function renderCatalogue(){const grid=$("catalogGrid");grid.innerHTML="";const q=$("searchProducts").value.trim().toLowerCase();const rows=catalogue.filter(p=>[p.title,p.creator_display_name,p.short_description,p.description,p.category,p.product_type].join(" ").toLowerCase().includes(q));$("catalogCount").textContent=rows.length+" product"+(rows.length===1?"":"s")+" listed";if(!rows.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1">'+(catalogue.length?"No products match your search yet.":"No creator products have been published yet. Approved products will appear here after DCDS review.")+'</div>';return;}rows.forEach(p=>grid.appendChild(productCard(p)));}
@@ -98,22 +99,97 @@ else if(status==="blocked_minor"){box.innerHTML='<div class="gate"><div class="i
 else{box.innerHTML='<div class="gate"><div class="ico">ℹ️</div><div><h3>Creator registration was not approved</h3><p>Creator selling access is not active on this account. Contact DCDS Support if you believe this decision needs review.</p></div></div>';}}
 async function requestEligibility(){const check=$("adultDeclaration"),btn=$("requestEligibility");if(!check?.checked){setStatus("eligibilityMessage","Confirm the 18+ declaration before submitting.",true);return;}btn.disabled=true;btn.textContent="Submitting…";const r=await db.from("dcds_creator_eligibility").insert({user_id:currentUser.id,age_band:"18_plus",eligibility_status:"pending"});if(r.error){setStatus("eligibilityMessage",r.error.message||"Eligibility request could not be saved.",true);btn.disabled=false;btn.textContent="Request adult eligibility review";return;}await loadWorkspace();}
 async function loadWorkspace(){if(!currentUser)return;const e=await db.from("dcds_creator_eligibility").select("id,user_id,age_band,eligibility_status,declaration_at,reviewed_at,created_at,updated_at").eq("user_id",currentUser.id).maybeSingle();if(e.error)throw e.error;eligibility=e.data||null;renderEligibility();const mine=await db.rpc("dcds_creator_my_products");if(mine.error){$("myProducts").innerHTML='<div class="empty">Your product submissions could not be loaded.</div>';console.error(mine.error);return;}renderMine(mine.data||[]);}
-function renderMine(rows){const root=$("myProducts");root.innerHTML="";if(!rows.length){root.innerHTML='<div class="empty">You have not submitted any products yet.</div>';return;}rows.forEach(p=>{const item=document.createElement("div");item.className="mine-item";item.innerHTML='<div><strong>'+esc(p.title)+'</strong><small>'+esc(fmt(p.price_amount,p.currency))+' · Updated '+esc(new Date(p.updated_at).toLocaleDateString())+'</small>'+(p.creator_feedback?'<div class="small" style="margin-top:5px">DCDS feedback: '+esc(p.creator_feedback)+'</div>':"")+'</div><span class="status-chip">'+esc(STATUS_LABEL[p.moderation_status]||p.moderation_status)+'</span>';root.appendChild(item);});}
+function renderMine(rows){
+myProductRows=rows||[];
+const root=$("myProducts");root.innerHTML="";
+if(!myProductRows.length){root.innerHTML='<div class="empty">You have not submitted any products yet.</div>';return;}
+myProductRows.forEach(p=>{
+ const item=document.createElement("div");item.className="mine-item";
+ item.innerHTML='<div><strong>'+esc(p.title)+'</strong><small>'+esc(fmt(p.price_amount,p.currency))+' · Updated '+esc(new Date(p.updated_at).toLocaleDateString())+'</small>'+(p.creator_feedback?'<div class="small" style="margin-top:5px">DCDS feedback: '+esc(p.creator_feedback)+'</div>':"")+'</div><span class="status-chip">'+esc(STATUS_LABEL[p.moderation_status]||p.moderation_status)+'</span>';
+ if(["draft","changes_requested"].includes(p.moderation_status)){
+  const edit=document.createElement("button");edit.type="button";edit.className="btn secondary";edit.textContent=p.moderation_status==="changes_requested"?"Edit and resubmit":"Continue draft";edit.addEventListener("click",()=>editProduct(p.id));item.appendChild(edit);
+ }
+ root.appendChild(item);
+});
+}
+function editProduct(id){
+ const p=myProductRows.find(x=>x.id===id);if(!p)return;
+ editingProductId=id;
+ $("creatorName").value=p.creator_display_name||"";
+ $("productTitle").value=p.title||"";
+ $("shortDescription").value=p.short_description||"";
+ $("productDescription").value=p.description||"";
+ $("productCategory").value=p.category||"";
+ $("productType").value=p.product_type||"";
+ $("priceAmount").value=p.price_amount||"";
+ $("priceCurrency").value=p.currency||"NGN";
+ $("previewUrl").value=p.preview_url||"";
+ $("licenseType").value=p.license_type||"";
+ $("licenseTerms").value=p.license_terms||"";
+ $("ownershipStatement").value=p.ownership_statement||"";
+ $("refundTerms").value=p.refund_terms||"";
+ $("ownershipAttested").checked=true;
+ $("productFile").value="";
+ $("editingHint").classList.remove("hide");
+ $("submitProduct").textContent="Save changes and resubmit";
+ setStatus("productMessage","Editing "+p.title+". DCDS will review the updated version.",false);
+ $("productForm").scrollIntoView({behavior:"smooth",block:"start"});
+}
+function cancelEdit(){
+ editingProductId=null;$("productForm").reset();$("editingHint").classList.add("hide");
+ $("submitProduct").textContent="Save and submit for review";setStatus("productMessage","Editing cancelled.",false);
+}
 function slugify(v){return String(v).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,100)||"creator-product";}
 function guessMime(file){if(!file)return '';if(file.type)return file.type;const ext=(file.name.split(".").pop()||"").toLowerCase();return ({pdf:"application/pdf",zip:"application/zip",docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation",jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp",mp4:"video/mp4",webm:"video/webm",mp3:"audio/mpeg",m4a:"audio/mp4",txt:"text/plain"})[ext]||"";}
-async function submitProduct(ev){ev.preventDefault();const btn=$("submitProduct"),file=$("productFile").files[0];const mime=guessMime(file||{});const allowed=["application/pdf","application/zip","application/x-zip-compressed","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation","image/jpeg","image/png","image/webp","video/mp4","video/webm","audio/mpeg","audio/mp4","text/plain"];if(!file){setStatus("productMessage","Choose the original product file.",true);return;}if(!allowed.includes(mime)){setStatus("productMessage","This file type is not supported. Use PDF, ZIP, Office, image, MP4/WebM, MP3/M4A or text.",true);return;}if(file.size<=0||file.size>104857600){setStatus("productMessage","The source file must be smaller than or equal to 100 MB.",true);return;}const preview=$("previewUrl").value.trim();if(preview){try{if(new URL(preview).protocol!=="https:")throw new Error();}catch(_){setStatus("productMessage","Preview links must use HTTPS.",true);return;}}const amount=Number($("priceAmount").value);if(!Number.isFinite(amount)||amount<=0){setStatus("productMessage","Enter a valid display price.",true);return;}if(!$("ownershipAttested").checked){setStatus("productMessage","Confirm the ownership declaration.",true);return;}
-btn.disabled=true;btn.textContent="Saving product…";setStatus("productMessage","Creating a private draft…",false);
-const title=$("productTitle").value.trim(),slug=slugify(title)+"-"+Math.random().toString(36).slice(2,9),displayName=$("creatorName").value.trim();
-const row={creator_user_id:currentUser.id,creator_display_name:displayName,title,slug,short_description:$("shortDescription").value.trim(),description:$("productDescription").value.trim(),category:$("productCategory").value,product_type:$("productType").value,price_amount:amount,currency:$("priceCurrency").value,preview_url:preview||null,license_type:$("licenseType").value,license_terms:$("licenseTerms").value.trim(),ownership_attested:true,ownership_statement:$("ownershipStatement").value.trim(),refund_terms:$("refundTerms").value.trim(),moderation_status:"draft"};
-const created=await db.from("dcds_creator_products").insert(row).select("id").single();if(created.error){setStatus("productMessage",created.error.message||"The product draft could not be saved.",true);btn.disabled=false;btn.textContent="Save and submit for review";return;}
-const cleanName=file.name.replace(/[^A-Za-z0-9._-]+/g,"_").slice(-140)||"product-file";const path=currentUser.id+"/"+created.data.id+"/"+Date.now()+"-"+cleanName;
-const upload=await db.storage.from("dcds-creator-product-files").upload(path,file,{upsert:false,contentType:mime,cacheControl:"3600"});if(upload.error){setStatus("productMessage","Your draft was saved, but the source file could not upload: "+upload.error.message,true);btn.disabled=false;btn.textContent="Save and submit for review";await loadWorkspace();return;}
-const asset=await db.from("dcds_creator_product_assets").insert({product_id:created.data.id,creator_user_id:currentUser.id,storage_path:path,file_name:file.name.slice(0,180),mime_type:mime,file_size_bytes:file.size});if(asset.error){await db.storage.from("dcds-creator-product-files").remove([path]);setStatus("productMessage","Your draft was saved, but its file record failed: "+asset.error.message,true);btn.disabled=false;btn.textContent="Save and submit for review";await loadWorkspace();return;}
-const submitted=await db.rpc("dcds_submit_creator_product",{p_product_id:created.data.id});if(submitted.error){setStatus("productMessage","Your draft and file are saved, but DCDS could not submit it: "+submitted.error.message,true);}else{setStatus("productMessage","Your product has been submitted for DCDS review. It will appear publicly only after approval.",false);$("productForm").reset();}
-btn.disabled=false;btn.textContent="Save and submit for review";await loadWorkspace();}
+async function submitProduct(ev){
+ev.preventDefault();
+const btn=$("submitProduct"),file=$("productFile").files[0]||null,mime=guessMime(file);
+const allowed=["application/pdf","application/zip","application/x-zip-compressed","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation","image/jpeg","image/png","image/webp","video/mp4","video/webm","audio/mpeg","audio/mp4","text/plain"];
+if(file&&!allowed.includes(mime)){setStatus("productMessage","This file type is not supported. Use PDF, ZIP, Office, image, MP4/WebM, MP3/M4A or text.",true);return;}
+if(file&&(file.size<=0||file.size>104857600)){setStatus("productMessage","The source file must be smaller than or equal to 100 MB.",true);return;}
+if(!file&&!editingProductId){setStatus("productMessage","Choose the original product file.",true);return;}
+const preview=$("previewUrl").value.trim();
+if(preview){try{if(new URL(preview).protocol!=="https:")throw new Error();}catch(_){setStatus("productMessage","Preview links must use HTTPS.",true);return;}}
+const amount=Number($("priceAmount").value);
+if(!Number.isFinite(amount)||amount<=0){setStatus("productMessage","Enter a valid display price.",true);return;}
+if(!$("ownershipAttested").checked){setStatus("productMessage","Confirm the ownership declaration.",true);return;}
+btn.disabled=true;btn.textContent="Saving product…";setStatus("productMessage","Saving your product details…",false);
+const title=$("productTitle").value.trim(),displayName=$("creatorName").value.trim();
+const fields={creator_display_name:displayName,title,slug:slugify(title)+"-"+Math.random().toString(36).slice(2,9),short_description:$("shortDescription").value.trim(),description:$("productDescription").value.trim(),category:$("productCategory").value,product_type:$("productType").value,price_amount:amount,currency:$("priceCurrency").value,preview_url:preview||null,license_type:$("licenseType").value,license_terms:$("licenseTerms").value.trim(),ownership_attested:true,ownership_statement:$("ownershipStatement").value.trim(),refund_terms:$("refundTerms").value.trim()};
+let productId=editingProductId;
+if(productId){
+ const updated=await db.from("dcds_creator_products").update(fields).eq("id",productId);
+ if(updated.error){setStatus("productMessage",updated.error.message||"Your changes could not be saved.",true);btn.disabled=false;btn.textContent="Save changes and resubmit";return;}
+}else{
+ const created=await db.from("dcds_creator_products").insert({...fields,creator_user_id:currentUser.id}).select("id").single();
+ if(created.error){setStatus("productMessage",created.error.message||"The product draft could not be saved.",true);btn.disabled=false;btn.textContent="Save and submit for review";return;}
+ productId=created.data.id;editingProductId=productId;
+}
+if(file){
+ const old=await db.from("dcds_creator_product_assets").select("id,storage_path").eq("product_id",productId).maybeSingle();
+ if(old.error){setStatus("productMessage","Product details are saved, but the existing private file could not be checked: "+old.error.message,true);btn.disabled=false;btn.textContent="Save changes and resubmit";await loadWorkspace();return;}
+ if(old.data){
+  const removed=await db.storage.from("dcds-creator-product-files").remove([old.data.storage_path]);
+  if(removed.error){setStatus("productMessage","Product details are saved, but the old private file could not be replaced: "+removed.error.message,true);btn.disabled=false;btn.textContent="Save changes and resubmit";await loadWorkspace();return;}
+  const deleted=await db.from("dcds_creator_product_assets").delete().eq("id",old.data.id);
+  if(deleted.error){setStatus("productMessage","The old file was removed but its private record could not be updated. Contact DCDS Support before resubmitting.",true);btn.disabled=false;btn.textContent="Save changes and resubmit";await loadWorkspace();return;}
+ }
+ const cleanName=file.name.replace(/[^A-Za-z0-9._-]+/g,"_").slice(-140)||"product-file";
+ const path=currentUser.id+"/"+productId+"/"+Date.now()+"-"+cleanName;
+ const upload=await db.storage.from("dcds-creator-product-files").upload(path,file,{upsert:false,contentType:mime,cacheControl:"3600"});
+ if(upload.error){setStatus("productMessage","Your product details are saved, but the source file could not upload: "+upload.error.message,true);btn.disabled=false;btn.textContent="Save changes and resubmit";await loadWorkspace();return;}
+ const asset=await db.from("dcds_creator_product_assets").insert({product_id:productId,creator_user_id:currentUser.id,storage_path:path,file_name:file.name.slice(0,180),mime_type:mime,file_size_bytes:file.size});
+ if(asset.error){await db.storage.from("dcds-creator-product-files").remove([path]);setStatus("productMessage","Your details are saved, but the private file record failed: "+asset.error.message,true);btn.disabled=false;btn.textContent="Save changes and resubmit";await loadWorkspace();return;}
+}
+const submitted=await db.rpc("dcds_submit_creator_product",{p_product_id:productId});
+if(submitted.error){setStatus("productMessage","Your product is saved as a draft, but DCDS could not submit it: "+submitted.error.message,true);btn.disabled=false;btn.textContent="Save changes and resubmit";await loadWorkspace();return;}
+editingProductId=null;$("productForm").reset();$("editingHint").classList.add("hide");setStatus("productMessage","Your product has been submitted for DCDS review. It will appear publicly only after approval.",false);
+btn.disabled=false;btn.textContent="Save and submit for review";await loadWorkspace();
+}
 async function boot(){try{const c=await db.from("dcds_creator_public_commerce_status").select("marketplace_enabled,creator_submissions_enabled,checkout_enabled,creator_payouts_enabled").maybeSingle();if(c.error)throw c.error;controls=c.data||controls;if(controls.marketplace_enabled){const r=await db.from("dcds_creator_public_products").select("id,slug,creator_display_name,title,short_description,description,category,product_type,price_amount,currency,preview_url,license_type,license_terms,refund_terms,published_at").order("published_at",{ascending:false}).limit(60);if(r.error)throw r.error;catalogue=r.data||[];}else{$("catalogGrid").innerHTML='<div class="empty" style="grid-column:1/-1">The DCDS creator marketplace is temporarily unavailable.</div>';$("catalogCount").textContent="Marketplace paused";}renderCatalogue();const session=await db.auth.getSession();if(session.error)throw session.error;currentUser=session.data.session?.user||null;if(currentUser&&!currentUser.is_anonymous){$("signedOut").classList.add("hide");$("signedIn").classList.remove("hide");await loadWorkspace();}else{$("signedOut").classList.remove("hide");$("signedIn").classList.add("hide");}}catch(error){console.error("Creator Studio load:",error);$("catalogGrid").innerHTML='<div class="empty" style="grid-column:1/-1">The creator catalogue could not be loaded. Please refresh or contact DCDS Support.</div>';$("catalogCount").textContent="Catalogue unavailable";}}
 $("searchProducts").addEventListener("input",renderCatalogue);
 $("productForm").addEventListener("submit",submitProduct);
+$("cancelEdit").addEventListener("click",cancelEdit);
 boot();
 </script>
 </body>
