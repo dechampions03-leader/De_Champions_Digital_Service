@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#351052">
+<meta name="description" content="DCDS Reality Lab — practise real-world digital skills through guided creative challenges.">
+<script id="dcds-persistent-shell-guard">
+(function(){ "use strict"; if(window.top!==window.self)return; const current=new URL(location.href); const base=new URL("./",current); const route=current.pathname.slice(base.pathname.length)+current.search+current.hash; const shell=new URL("app-shell.html",base); shell.hash=encodeURIComponent(route||"reality-lab.html"); location.replace(shell.href); })();
+</script>
+<title>Reality Lab | DCDS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#7628d8;--deep:#21083f;--dark:#451078;--ink:#28183a;--muted:#756783;--line:#eadff5;--surface:#faf7fd;--green:#17683a;--amber:#875b12;--red:#96324e}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;max-width:100%;min-height:100%;overflow-x:clip;font-family:'DM Sans',sans-serif;color:var(--ink)}
+body{min-height:100vh;min-height:100dvh;background:linear-gradient(145deg,#fbf9ff,#f1e8fb)}
+a{color:inherit}button,input,textarea,select{font:inherit}
+.wrap{width:min(1120px,calc(100% - 26px));margin:0 auto;padding:15px 0 45px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.brand{color:var(--dark);font-size:11px;font-weight:900;letter-spacing:.13em}
+.nav-links{display:flex;gap:7px;flex-wrap:wrap}
+.nav-links a,.action{display:inline-flex;align-items:center;justify-content:center;min-height:39px;padding:9px 12px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--dark);font-size:11px;font-weight:850;text-decoration:none;cursor:pointer}
+.hero{position:relative;overflow:hidden;padding:clamp(24px,4vw,39px);border:1px solid #4f1a7c;border-radius:24px;color:#fff;background:radial-gradient(circle at 91% 8%,#9657cb,transparent 34%),linear-gradient(125deg,#21083f,#451078 58%,#7025b7);box-shadow:0 18px 48px #35105f20}
+.hero:after{content:"";position:absolute;width:220px;height:220px;right:-65px;bottom:-145px;border:1px solid #ffffff3b;border-radius:50%;box-shadow:0 0 0 25px #ffffff0a,0 0 0 50px #ffffff06;pointer-events:none}
+.kicker{position:relative;z-index:1;color:#e4c9ff;font-size:10px;font-weight:900;letter-spacing:.2em}
+h1{position:relative;z-index:1;margin:10px 0 9px;font:800 clamp(31px,5vw,46px)/1.1 'Playfair Display',serif}
+.hero p{position:relative;z-index:1;max-width:780px;margin:0;color:#eadcf8;font-size:13px;line-height:1.75}
+.hero-actions{position:relative;z-index:1;display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
+.hero-actions a{border-color:#ffffff45;background:#ffffff16;color:#fff}
+.notice{margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--muted);font-size:12px;line-height:1.7}
+.notice.error{border-color:#f0ced4;background:#fff6f7;color:var(--red)}
+.notice[hidden],[hidden]{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:15px 0}
+.stat{padding:15px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 7px 22px #32105f08}
+.stat strong{display:block;color:var(--dark);font:800 27px 'Playfair Display',serif}
+.stat span{display:block;margin-top:3px;color:var(--muted);font-size:10px;font-weight:800}
+.panel{margin-top:16px;padding:19px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 8px 24px #32105f08}
+.panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:13px}
+.panel h2{margin:0;color:var(--deep);font:800 22px 'Playfair Display',serif}
+.sub{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.7}
+.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
+.tab{padding:9px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--dark);font-size:10px;font-weight:850;cursor:pointer}
+.tab[aria-selected=true]{border-color:#6c28a8;background:#f2e7fc;color:#4f187f}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.challenge{display:flex;flex-direction:column;min-width:0;padding:16px;border:1px solid #eadff5;border-radius:15px;background:linear-gradient(145deg,#fff,#fcf9ff)}
+.challenge-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{display:inline-flex;padding:5px 8px;border-radius:999px;background:#f2e8fc;color:#562182;font-size:9px;font-weight:900}
+.pill.dark{background:#eee7f4;color:#665275}
+.pill.good{background:#eaf7ef;color:#17683a}
+.pill.warn{background:#fff6e8;color:#875b12}
+.challenge h3{margin:12px 0 6px;color:var(--deep);font:700 19px/1.25 'Playfair Display',serif}
+.challenge p{margin:0;color:var(--muted);font-size:11px;line-height:1.7}
+.challenge-meta{display:flex;gap:10px;flex-wrap:wrap;margin:13px 0;color:#80718e;font-size:10px;font-weight:800}
+.challenge .action{align-self:flex-start;margin-top:auto}
+.action.primary{border-color:#6c28a8;background:linear-gradient(110deg,#8d3bdb,#54168e);color:#fff}
+.action:disabled{opacity:.55;cursor:not-allowed}
+.empty{padding:15px;border:1px dashed #dfd1ec;border-radius:12px;background:#fcfaff;color:#81718f;font-size:11px;line-height:1.7}
+.detail-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(250px,.8fr);gap:14px}
+.detail-card{padding:16px;border:1px solid #eee5f6;border-radius:14px;background:#fcfaff}
+.detail-card h3{margin:0 0 8px;color:var(--deep);font:700 17px 'Playfair Display',serif}
+.detail-card p{margin:0;color:#665a73;font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.detail-list{display:grid;gap:7px;margin:0;padding-left:19px;color:#665a73;font-size:11px;line-height:1.7}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.field{display:grid;gap:6px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{color:var(--dark);font-size:10px;font-weight:900}
+.field input,.field textarea{width:100%;min-height:42px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-size:12px;outline:none}
+.field textarea{min-height:108px;resize:vertical;line-height:1.6}
+.field input:focus,.field textarea:focus{border-color:#9858d4;box-shadow:0 0 0 3px #7628d815}
+.field small{color:#8a7b98;font-size:9px;line-height:1.5}
+.form-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:13px}
+.status-line{margin-top:9px;color:var(--muted);font-size:11px;line-height:1.6}
+.submission{padding:13px;border:1px solid #eee5f6;border-radius:13px;background:#fcfaff}
+.submission+ .submission{margin-top:9px}
+.submission-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.submission strong{color:var(--deep);font-size:12px}
+.submission p{margin:7px 0 0;color:var(--muted);font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.submission a{display:inline-flex;margin-top:8px;color:var(--purple);font-size:10px;font-weight:900;text-decoration:none}
+.feedback{margin-top:9px;padding:10px 11px;border-radius:10px;background:#f3eafb;color:#542080;font-size:10px;line-height:1.7;white-space:pre-wrap}
+@media(max-width:760px){.grid,.detail-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.wrap{width:calc(100% - 18px);padding-top:10px}.hero{border-radius:19px}.panel{padding:14px}.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:24px}.stat span{font-size:9px}.form-grid{grid-template-columns:1fr}.field.full{grid-column:auto}header{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
+<script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
+<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+</head>
+<body>
+<main class="wrap">
+<header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav class="nav-links"><a href="student-dashboard.html">Student Dashboard</a><a href="student-learning-hub.html">Learning Hub</a><a href="student-skill-passport.html">Skill Passport</a></nav></header>
+<section class="hero">
+  <div class="kicker">DCDS · LEARN BY DOING</div>
+  <h1>Reality Lab</h1>
+  <p>Take on practical challenges inspired by real creative and digital work. Build something, submit your solution and receive structured feedback from DCDS. Your completed, reviewed challenges can become part of your private Skill Passport.</p>
+  <div class="hero-actions"><a href="student-skill-passport.html">Open my Skill Passport ↗</a><a href="student-learning-centre.html">Professional Learning Centre ↗</a></div>
+</section>
+<div id="status" class="notice" role="status" aria-live="polite">Checking your secure DCDS account…</div>
+<section id="lab" hidden>
+  <div class="stats">
+    <article class="stat"><strong id="openCount">0</strong><span>Open challenges</span></article>
+    <article class="stat"><strong id="submissionCount">0</strong><span>My submissions</span></article>
+    <article class="stat"><strong id="completedCount">0</strong><span>Reviewed completions</span></article>
+  </div>
+
+  <section class="panel">
+    <div class="panel-head"><div><h2>Explore challenges</h2><p class="sub">Choose a brief that matches the skill you want to practise. Every submission is private to you and authorised DCDS reviewers.</p></div></div>
+    <div class="tabs" role="tablist" aria-label="Reality Lab views">
+      <button class="tab" type="button" data-view="challenges" aria-selected="true">Open challenges</button>
+      <button class="tab" type="button" data-view="submissions" aria-selected="false">My submissions</button>
+    </div>
+    <div id="challengeList" class="grid"><div class="empty">Loading published challenges…</div></div>
+    <div id="submissionList" hidden><div class="empty">Loading your submissions…</div></div>
+  </section>
+
+  <section class="panel" id="challengeDetail" hidden>
+    <div class="panel-head">
+      <div><div id="detailPills" class="pills"></div><h2 id="detailTitle" style="margin-top:9px">Challenge details</h2><p class="sub" id="detailSummary"></p></div>
+      <button class="action" id="closeDetail" type="button">Close</button>
+    </div>
+    <div class="detail-grid">
+      <div class="detail-card"><h3>The brief</h3><p id="detailBrief"></p><h3 style="margin-top:15px">Instructions</h3><p id="detailInstructions"></p></div>
+      <div class="detail-card"><h3>What to deliver</h3><ul id="detailDeliverables" class="detail-list"></ul><h3 style="margin-top:15px">How it will be reviewed</h3><ul id="detailCriteria" class="detail-list"></ul><p class="sub" id="detailMeta" style="margin-top:13px"></p></div>
+    </div>
+    <form id="submissionForm" class="panel" style="margin:14px 0 0;box-shadow:none">
+      <h2 style="font-size:19px">Submit your work</h2>
+      <p class="sub" id="submissionHint">Describe what you created and add a link to your work if you have one. Use a share link that DCDS reviewers can open.</p>
+      <div class="form-grid" style="margin-top:13px">
+        <div class="field full"><label for="submissionTitle">Project title</label><input id="submissionTitle" maxlength="160" minlength="3" required placeholder="Give your work a clear title"></div>
+        <div class="field full"><label for="submissionExplanation">What did you create, and how did you approach the challenge?</label><textarea id="submissionExplanation" maxlength="4000" placeholder="Explain your process, decisions and the result. Add at least 10 characters when you are not providing a work link."></textarea></div>
+        <div class="field full"><label for="submissionUrl">Link to your project (optional)</label><input id="submissionUrl" type="url" maxlength="1000" placeholder="https://…"><small>Use a public or reviewer-accessible link. DCDS does not upload or host your project files in this first release.</small></div>
+      </div>
+      <div class="form-actions"><button class="action primary" id="submitWork" type="submit">Submit challenge work</button><span class="status-line" id="submissionStatus" role="status" aria-live="polite"></span></div>
+    </form>
+  </section>
+  <p class="sub" style="margin:14px 3px">Reality Lab challenges are learning and assessment activities. A competition or sponsored brief does not guarantee a prize, employment, clients or income.</p>
+</section>
+</main>
+<script>
+"use strict";
+const PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
+const IS_PRODUCTION=PRODUCTION_HOSTS.includes(location.hostname.toLowerCase());
+const SUPABASE_URL=IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
+const SUPABASE_KEY=IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const dateText=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"});};
+const minutesText=value=>{const n=Number(value)||60;return n>=60?Math.floor(n/60)+" hr"+(Math.floor(n/60)===1?"":"s")+(n%60?" "+n%60+" min":""):n+" min";};
+let user=null,challenges=[],submissions=[],reviews=[],activeChallenge=null,activeTab="challenges";
+function setStatus(message,error=false){$("status").textContent=message;$("status").classList.toggle("error",error);}
+function makePill(label,cls=""){const e=document.createElement("span");e.className="pill"+(cls?" "+cls:"");e.textContent=label;return e;}
+function safeHttpUrl(value){try{const u=new URL(value);return u.protocol==="https:"||u.protocol==="http:"?u.href:null;}catch(_){return null;}}
+function renderChallenges(){
+ const root=$("challengeList");root.replaceChildren();
+ const visible=challenges.filter(c=>c.status==="published"||c.status==="closed");
+ const open=visible.filter(c=>c.status==="published");
+ $("openCount").textContent=String(open.length);
+ if(!visible.length){const e=document.createElement("div");e.className="empty";e.textContent="There are no published challenges yet. Check back for the next DCDS practical brief.";root.append(e);return;}
+ visible.forEach(c=>{
+  const submitted=submissions.find(s=>s.challenge_id===c.id);
+  const review=submitted?reviews.find(r=>r.submission_id===submitted.id):null;
+  const card=document.createElement("article");card.className="challenge";
+  const top=document.createElement("div");top.className="challenge-top";const pills=document.createElement("div");pills.className="pills";
+  pills.append(makePill(c.skill_area),makePill(c.difficulty,"dark"),makePill(c.challenge_type.replaceAll("_"," "),"dark"));
+  if(c.status==="closed")pills.append(makePill("CLOSED","warn"));
+  top.append(pills);card.append(top);
+  const h=document.createElement("h3");h.textContent=c.title;card.append(h);
+  const p=document.createElement("p");p.textContent=c.summary;card.append(p);
+  const meta=document.createElement("div");meta.className="challenge-meta";meta.textContent=minutesText(c.estimated_minutes)+" estimated · "+(c.due_at?"Due "+dateText(c.due_at):"No closing date");card.append(meta);
+  const button=document.createElement("button");button.type="button";button.className="action primary";button.textContent=submitted?"View my work":"View challenge";button.addEventListener("click",()=>openChallenge(c.id));card.append(button);
+  if(review){const label=review.status==="completed"?"COMPLETED":review.status==="revision_requested"?"REVISION REQUESTED":review.status.replaceAll("_"," ").toUpperCase();card.append(makePill(label,review.status==="completed"?"good":"warn"));}
+  root.append(card);
+ });
+}
+function reviewLabel(review,submission){
+ if(!review)return submission.revision_submitted_at?"Revision resubmitted · awaiting DCDS review":"Submitted · awaiting review";
+ return ({under_review:"Under review",revision_requested:submission.revision_submitted_at&&new Date(submission.revision_submitted_at)>new Date(review.reviewed_at)?"Revision resubmitted · awaiting review":"Revision requested",completed:"Completed · DCDS reviewed",not_approved:"Not approved"})[review.status]||"Submitted";
+}
+function renderSubmissions(){
+ const root=$("submissionList");root.replaceChildren();
+ $("submissionCount").textContent=String(submissions.length);
+ const completed=reviews.filter(r=>r.status==="completed").length;$("completedCount").textContent=String(completed);
+ if(!submissions.length){const e=document.createElement("div");e.className="empty";e.textContent="You have not submitted any Reality Lab challenges yet. Choose an open brief to get started.";root.append(e);return;}
+ const titleById=new Map(challenges.map(c=>[c.id,c.title]));
+ submissions.forEach(s=>{
+  const r=reviews.find(x=>x.submission_id===s.id);const c=challenges.find(x=>x.id===s.challenge_id);
+  const card=document.createElement("article");card.className="submission";
+  const head=document.createElement("div");head.className="submission-head";
+  const strong=document.createElement("strong");strong.textContent=s.submission_title;
+  const badge=makePill(reviewLabel(r,s),r?.status==="completed"?"good":r?.status==="revision_requested"?"warn":"");
+  head.append(strong,badge);card.append(head);
+  const p=document.createElement("p");p.textContent=(titleById.get(s.challenge_id)||"DCDS Reality Lab challenge")+" · Submitted "+dateText(s.submitted_at);card.append(p);
+  if(r?.score!==null&&r?.score!==undefined){const score=document.createElement("p");score.textContent="DCDS score: "+Number(r.score).toFixed(1)+" / 100";card.append(score);}
+  if(r?.feedback){const feedback=document.createElement("div");feedback.className="feedback";feedback.textContent="DCDS feedback: "+r.feedback;card.append(feedback);}
+  const actions=document.createElement("div");actions.className="form-actions";
+  if(c){const open=document.createElement("button");open.type="button";open.className="action";open.textContent=r?.status==="revision_requested"?"Revise submission":"Open challenge";open.addEventListener("click",()=>openChallenge(c.id));actions.append(open);}
+  if(s.submission_url){const url=safeHttpUrl(s.submission_url);if(url){const link=document.createElement("a");link.className="action";link.href=url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="My work ↗";actions.append(link);}}
+  card.append(actions);root.append(card);
+ });
+}
+function showTab(tab){
+ activeTab=tab;
+ document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.view===tab)));
+ $("challengeList").hidden=tab!=="challenges";$("submissionList").hidden=tab!=="submissions";
+}
+function listItems(root,items,emptyMessage){
+ root.replaceChildren();
+ const clean=(items||[]).map(x=>String(x||"").trim()).filter(Boolean);
+ if(!clean.length){const li=document.createElement("li");li.textContent="No additional items listed.";root.append(li);return;}
+ clean.forEach(value=>{const li=document.createElement("li");li.textContent=value;root.append(li);});
+}
+async function openChallenge(id){
+ const c=challenges.find(x=>x.id===id);if(!c)return;activeChallenge=c;
+ $("challengeDetail").hidden=false;
+ $("detailPills").replaceChildren(makePill(c.skill_area),makePill(c.difficulty,"dark"),makePill(c.challenge_type.replaceAll("_"," "),"dark"));
+ $("detailTitle").textContent=c.title;$("detailSummary").textContent=c.summary;
+ $("detailBrief").textContent=c.brief;$("detailInstructions").textContent=c.instructions||"Follow the deliverables and evaluation criteria listed beside this brief.";
+ listItems($("detailDeliverables"),c.deliverables);listItems($("detailCriteria"),c.evaluation_criteria);
+ $("detailMeta").textContent=minutesText(c.estimated_minutes)+" estimated · "+(c.due_at?"Due "+dateText(c.due_at):"No closing date")+" · "+(c.timezone||"Africa/Lagos");
+ const existing=submissions.find(s=>s.challenge_id===id);
+ const review=existing?reviews.find(r=>r.submission_id===existing.id):null;
+ const duePassed=!!(c.due_at&&new Date(c.due_at).getTime()<Date.now());
+ const challengeOpen=c.status==="published"&&(!duePassed||c.allow_late_submissions);
+ const editable=!existing||!review||review.status==="revision_requested";
+ $("submissionTitle").value=existing?.submission_title||"";
+ $("submissionExplanation").value=existing?.explanation||"";
+ $("submissionUrl").value=existing?.submission_url||"";
+ const button=$("submitWork");
+ button.disabled=!challengeOpen||!editable;
+ button.textContent=existing?(review?.status==="revision_requested"?"Resubmit revised work":"Update my submission"):"Submit challenge work";
+ $("submissionHint").textContent=existing?(review?.status==="revision_requested"?"DCDS requested a revision. Update your work and submit it again for review.":editable?"Your submission is saved. You may still update it until a reviewer begins assessment.":"Your submission is being reviewed or has a final decision. The submission form is locked."):"Describe what you created and add a link to your work if you have one. Use a share link that DCDS reviewers can open.";
+ if(c.status==="closed")$("submissionStatus").textContent="This challenge is closed to new submissions.";
+ else if(duePassed&&!c.allow_late_submissions)$("submissionStatus").textContent="The deadline has passed. New submissions are closed.";
+ else if(!editable)$("submissionStatus").textContent="This submission is locked while DCDS reviews it or after a final decision.";
+ else $("submissionStatus").textContent=existing?"Your existing submission is loaded.":"Submissions are private to you and authorised DCDS reviewers.";
+ $("challengeDetail").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("closeDetail").addEventListener("click",()=>{$("challengeDetail").hidden=true;activeChallenge=null;});
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.view)));
+$("submissionForm").addEventListener("submit",async event=>{
+ event.preventDefault();if(!user||!activeChallenge)return;
+ const title=$("submissionTitle").value.trim(),explanation=$("submissionExplanation").value.trim(),urlRaw=$("submissionUrl").value.trim();
+ const url=urlRaw?safeHttpUrl(urlRaw):null;
+ if(!title){$("submissionStatus").textContent="Add a project title.";return;}
+ if(explanation.length<10&&!url){$("submissionStatus").textContent="Add at least 10 characters describing your work, or provide a project link.";return;}
+ if(urlRaw&&!url){$("submissionStatus").textContent="Enter a valid HTTP or HTTPS project link.";return;}
+ const existing=submissions.find(s=>s.challenge_id===activeChallenge.id);
+ const button=$("submitWork");button.disabled=true;button.textContent=existing?"Saving revision…":"Submitting…";
+ const payload={submission_title:title,explanation,submission_url:url,updated_at:new Date().toISOString()};
+ const result=existing
+  ?await db.from("dcds_reality_submissions").update(payload).eq("id",existing.id).eq("user_id",user.id).select("id").maybeSingle()
+  :await db.from("dcds_reality_submissions").insert({...payload,challenge_id:activeChallenge.id,user_id:user.id}).select("id").single();
+ if(result.error){
+  button.disabled=false;button.textContent=existing?"Resubmit revised work":"Submit challenge work";
+  $("submissionStatus").textContent="Your work could not be saved: "+result.error.message;return;
+ }
+ $("submissionStatus").textContent="✓ Your private submission has been saved.";
+ await loadData();
+ const c=activeChallenge;await openChallenge(c.id);showTab("submissions");
+});
+async function loadData(){
+ const [challengeRes,submissionRes]=await Promise.all([
+  db.from("dcds_reality_challenges").select("id,title,summary,skill_area,challenge_type,difficulty,brief,instructions,deliverables,evaluation_criteria,estimated_minutes,due_at,timezone,allow_late_submissions,status").in("status",["published","closed","archived"]).order("created_at",{ascending:false}).limit(100),
+  db.from("dcds_reality_submissions").select("id,challenge_id,user_id,submission_title,explanation,submission_url,submitted_at,revision_submitted_at,updated_at").eq("user_id",user.id).order("submitted_at",{ascending:false}).limit(100)
+ ]);
+ if(challengeRes.error)throw challengeRes.error;if(submissionRes.error)throw submissionRes.error;
+ challenges=challengeRes.data||[];submissions=submissionRes.data||[];
+ const ids=submissions.map(s=>s.id);
+ if(ids.length){
+  const reviewsRes=await db.from("dcds_reality_reviews").select("id,submission_id,status,score,feedback,reviewed_at").in("submission_id",ids);
+  if(reviewsRes.error)throw reviewsRes.error;reviews=reviewsRes.data||[];
+ }else reviews=[];
+ renderChallenges();renderSubmissions();showTab(activeTab);
+}
+async function init(){
+ const auth=await db.auth.getUser();user=auth.data?.user;
+ if(auth.error||!user||(!user.email_confirmed_at&&!user.phone_confirmed_at)){
+  const next="reality-lab.html";location.replace("index.html?login=required&next="+encodeURIComponent(next));return;
+ }
+ $("status").hidden=true;$("lab").hidden=false;
+ try{await loadData();}
+ catch(error){console.error("DCDS Reality Lab load",error);setStatus("The Reality Lab could not load your student records. Refresh or return to your Student Dashboard. "+error.message,true);}
+}
+init();
+</script>
+</body>
+</html>
