@@ -151,7 +151,7 @@ footer{text-align:center;color:#8a7b96;font-size:11px;letter-spacing:.04em;paddi
 <body>
 <header class="top">
  <div class="brand">DE CHAMPIONS DIGITAL SERVICES · DCDS</div>
- <div class="top-actions"><a href="student-dashboard.html">Student dashboard</a><a href="index.html">Main website</a></div>
+ <div class="top-actions"><a href="deyriva-learning-twin.html">My Learning Twin</a><a href="student-dashboard.html">Student dashboard</a><a href="index.html">Main website</a></div>
 </header>
 <main>
  <section class="hero">
@@ -246,8 +246,10 @@ footer{text-align:center;color:#8a7b96;font-size:11px;letter-spacing:.04em;paddi
 <footer>© 2026 De Champions Digital Services.<strong>CREATE • LEARN • INNOVATE • EARN.</strong></footer>
 <script>
 (async function(){
- const SUPABASE_URL='https://qxsenflgaweeadvggnyp.supabase.co';
- const SUPABASE_PUBLISHABLE_KEY='sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP';
+ const PRODUCTION_HOSTS=['dechampions03-leader.github.io','dechampionsdigital.com','www.dechampionsdigital.com'];
+ const IS_PRODUCTION=PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
+ const SUPABASE_URL=IS_PRODUCTION?'https://qxsenflgaweeadvggnyp.supabase.co':'https://tjgsxbmkpvktlqulbktv.supabase.co';
+ const SUPABASE_PUBLISHABLE_KEY=IS_PRODUCTION?'sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP':'sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn';
  const loginUrl='index.html';
  const statusEl=document.getElementById('status');
  const messagesEl=document.getElementById('messages');
