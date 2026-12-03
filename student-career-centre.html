@@ -271,7 +271,7 @@ $("mentorList").addEventListener("submit",async e=>{
  form.reset();status.textContent="✓ Request sent. DCDS will review and coordinate the next step.";await loadMentorRequests();
 });
 async function loadOpportunities(){
- const root=$("opportunityList");const today=new Date().toISOString().slice(0,10);const r=await db.from("dcds_career_opportunities").select("id,opportunity_type,title,organisation,description,requirements,eligibility,location,is_remote,application_url,application_deadline").eq("status","published").or("application_deadline.is.null,application_deadline.gte."+today).order("application_deadline",{ascending:true,nullsFirst:false}).limit(100);
+ const root=$("opportunityList");const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const r=await db.from("dcds_career_opportunities").select("id,opportunity_type,title,organisation,description,requirements,eligibility,location,is_remote,work_mode,required_skills,interest_tags,application_url,source_url,organisation_website,application_deadline,verified_at,verified_by").eq("status","published").or("application_deadline.is.null,application_deadline.gte."+today).order("application_deadline",{ascending:true,nullsFirst:false}).limit(100);
  if(r.error){notice(root,"The opportunity board could not be loaded. Please refresh and try again.");return;}
  opportunities=r.data||[];root.replaceChildren();if(!opportunities.length){notice(root,"There are no current opportunities listed. DCDS will add verified listings when partners and opportunities are confirmed.");return;}
  const existing=new Set(applications.map(a=>a.opportunity_id));
@@ -284,7 +284,7 @@ async function loadOpportunities(){
   const req=document.createElement("p");req.className="small";req.textContent=o.requirements?"Requirements: "+o.requirements:"";
   const elig=document.createElement("p");elig.className="small";elig.textContent=o.eligibility?"Eligibility: "+o.eligibility:"";
   card.append(meta,h,org,desc);if(req.textContent)card.appendChild(req);if(elig.textContent)card.appendChild(elig);
-  if(o.application_url&&validUrl(o.application_url)){const a=document.createElement("a");a.href=o.application_url;a.target="_blank";a.rel="noopener noreferrer";a.className="link";a.textContent="Open application details ↗";card.appendChild(a);}
+  if(o.source_url&&validUrl(o.source_url)){const source=document.createElement("a");source.href=o.source_url;source.target="_blank";source.rel="noopener noreferrer";source.className="link";source.textContent="View DCDS-checked source ↗";card.appendChild(source);}if(o.organisation_website&&validUrl(o.organisation_website)){const site=document.createElement("a");site.href=o.organisation_website;site.target="_blank";site.rel="noopener noreferrer";site.className="link";site.textContent="Organisation website ↗";card.appendChild(site);}if(o.application_url&&validUrl(o.application_url)){const a=document.createElement("a");a.href=o.application_url;a.target="_blank";a.rel="noopener noreferrer";a.className="link";a.textContent="Open application details ↗";card.appendChild(a);}
   if(existing.has(o.id)){const p=document.createElement("span");p.className="pill good";p.textContent="Application already recorded";card.appendChild(p);}
   else {
    const form=document.createElement("form");form.className="form";form.dataset.opportunityId=o.id;
@@ -300,6 +300,187 @@ async function loadOpportunities(){
   root.appendChild(card);
  });
 }
+
+let radarSavedIds=new Set(),radarEvidenceLabels=[],radarReports=[];
+let radarOpenToMatches=false;
+function radarNormal(value){return String(value||"").toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
+function radarTagMatch(tag,values){
+ const n=radarNormal(tag);if(!n)return false;
+ return values.some(value=>{const v=radarNormal(value);return v&&(v===n||v.includes(n)||n.includes(v));});
+}
+function radarDateLabel(value){return value?new Date(value+"T12:00:00").toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"}):"No deadline";}
+function radarReasons(opportunity){
+ if(!radarOpenToMatches)return [];
+ const reasons=[],required=opportunity.required_skills||[];
+ required.forEach(tag=>{
+  const evidence=radarEvidenceLabels.find(item=>radarTagMatch(tag,[item.skill]));
+  if(evidence)reasons.push({kind:"evidence",text:evidence.label+" · "+tag});
+ });
+ const skillMatches=(careerProfile?.skill_tags||[]).filter(tag=>radarTagMatch(tag,required));
+ skillMatches.slice(0,3).forEach(tag=>reasons.push({kind:"profile",text:"Self-listed skill · "+tag}));
+ const interests=(careerProfile?.interest_tags||[]).filter(tag=>radarTagMatch(tag,opportunity.interest_tags||[]));
+ interests.slice(0,3).forEach(tag=>reasons.push({kind:"profile",text:"Interest match · "+tag}));
+ if((careerProfile?.preferred_opportunity_types||[]).includes(opportunity.opportunity_type))reasons.push({kind:"neutral",text:"Preferred opportunity type"});
+ const mode=opportunity.work_mode||(opportunity.is_remote?"remote":"onsite");
+ if(careerProfile?.preferred_remote_mode==="remote_only"&&mode==="remote")reasons.push({kind:"neutral",text:"Matches remote preference"});
+ if(careerProfile?.preferred_remote_mode==="onsite_or_hybrid"&&["onsite","hybrid"].includes(mode))reasons.push({kind:"neutral",text:"Matches on-site / hybrid preference"});
+ const locations=[...(careerProfile?.preferred_locations||[]),careerProfile?.location].filter(Boolean);
+ if(mode!=="remote"&&opportunity.location&&locations.some(location=>radarTagMatch(location,[opportunity.location])))reasons.push({kind:"neutral",text:"Location preference · "+opportunity.location});
+ return reasons;
+}
+function radarMatchesFilter(opportunity){
+ const search=radarNormal($("radarSearch").value),type=$("radarTypeFilter").value,mode=$("radarModeFilter").value;
+ const actualMode=opportunity.work_mode||(opportunity.is_remote?"remote":"onsite");
+ if(type&&opportunity.opportunity_type!==type)return false;
+ if(mode&&actualMode!==mode)return false;
+ if(search){
+  const text=[opportunity.title,opportunity.organisation,opportunity.description,opportunity.requirements,opportunity.eligibility,opportunity.location,...(opportunity.required_skills||[]),...(opportunity.interest_tags||[])].join(" ");
+  if(!radarNormal(text).includes(search))return false;
+ }
+ if(radarOpenToMatches){
+  const prefTypes=careerProfile?.preferred_opportunity_types||[],prefMode=careerProfile?.preferred_remote_mode||"any",prefLocations=careerProfile?.preferred_locations||[];
+  if(prefTypes.length&&!prefTypes.includes(opportunity.opportunity_type))return false;
+  if(prefMode==="remote_only"&&actualMode!=="remote")return false;
+  if(prefMode==="onsite_or_hybrid"&&actualMode==="remote")return false;
+  if(prefLocations.length&&actualMode!=="remote"&&!prefLocations.some(x=>radarTagMatch(x,[opportunity.location])))return false;
+ }
+ return true;
+}
+function radarCreateSourceLink(value,label){
+ if(!value||!validUrl(value))return null;
+ const link=document.createElement("a");link.href=value;link.target="_blank";link.rel="noopener noreferrer";link.className="link";link.textContent=label+" ↗";return link;
+}
+function radarBuildCard(o){
+ const card=document.createElement("article");card.className="card";
+ const meta=document.createElement("div");meta.className="meta";
+ const type=document.createElement("span");type.className="pill";type.textContent=String(o.opportunity_type||"opportunity").replaceAll("_"," ");meta.append(type);
+ const mode=document.createElement("span");mode.className="pill";mode.textContent=(o.work_mode||(o.is_remote?"remote":"onsite")).replaceAll("_"," ");meta.append(mode);
+ if(o.application_deadline){const deadline=document.createElement("span");deadline.textContent="Closes "+radarDateLabel(o.application_deadline);meta.append(deadline);}
+ if(o.verified_at&&o.verified_by&&o.source_url){const verified=document.createElement("span");verified.className="pill good";verified.textContent="DCDS source checked";meta.append(verified);}
+ const heading=document.createElement("h3");heading.textContent=o.title;
+ const organisation=document.createElement("p");organisation.textContent=o.organisation;
+ const description=document.createElement("p");description.textContent=o.description;
+ const details=document.createElement("p");details.className="small";details.textContent=[o.location,o.requirements,o.eligibility].filter(Boolean).join(" · ");
+ card.append(meta,heading,organisation,description);if(details.textContent)card.appendChild(details);
+ const reasons=radarReasons(o),reasonWrap=document.createElement("div");reasonWrap.className="radar-reasons";
+ const badge=document.createElement("span");badge.className="pill "+(reasons.some(x=>x.kind==="evidence")?"evidence":reasons.some(x=>x.kind==="profile")?"profile":"neutral");badge.textContent=reasons.some(x=>x.kind==="evidence")?"Evidence aligned":reasons.some(x=>x.kind==="profile")?"Profile aligned":"Explore opportunity";reasonWrap.appendChild(badge);
+ reasons.slice(0,5).forEach(reason=>{const item=document.createElement("span");item.className="pill "+(reason.kind==="evidence"?"evidence":reason.kind==="profile"?"profile":"neutral");item.textContent=reason.text;reasonWrap.appendChild(item);});
+ const rationale=document.createElement("p");rationale.className="small";rationale.textContent=reasons.length?"Why this appears: "+reasons.map(x=>x.text).join("; "):"No direct match is recorded yet. You can still review this listing and decide whether it interests you.";
+ card.append(reasonWrap,rationale);
+ const links=document.createElement("div");links.className="actions";
+ const source=radarCreateSourceLink(o.source_url,"View DCDS-checked source");if(source)links.appendChild(source);
+ const website=radarCreateSourceLink(o.organisation_website,"Organisation website");if(website)links.appendChild(website);
+ const application=radarCreateSourceLink(o.application_url,"Application instructions");if(application)links.appendChild(application);
+ const apply=document.createElement("button");apply.type="button";apply.className="btn";
+ const alreadyApplied=applications.some(x=>x.opportunity_id===o.id&&x.status!=="withdrawn");
+ apply.textContent=alreadyApplied?"View application":"Continue to DCDS application";
+ apply.addEventListener("click",()=>{
+  setTab("opportunities");
+  const target=[...document.querySelectorAll("#opportunityList form[data-opportunity-id]")].find(x=>x.dataset.opportunityId===o.id);
+  const existingCard=[...document.querySelectorAll("#opportunityList .card")].find(x=>x.querySelector("h3")?.textContent===o.title);
+  (target||existingCard||$("opportunityList")).scrollIntoView({behavior:"smooth",block:"center"});
+ });
+ links.appendChild(apply);
+ const save=document.createElement("button");save.type="button";save.className="btn secondary";save.textContent=radarSavedIds.has(o.id)?"Remove saved":"Save opportunity";
+ save.addEventListener("click",async()=>{
+  save.disabled=true;
+  const result=radarSavedIds.has(o.id)
+   ?await db.from("dcds_opportunity_saves").delete().eq("student_user_id",user.id).eq("opportunity_id",o.id)
+   :await db.from("dcds_opportunity_saves").insert({student_user_id:user.id,opportunity_id:o.id});
+  save.disabled=false;
+  if(result.error){$("radarPersonalisationNotice").textContent="This opportunity could not be saved: "+result.error.message;return;}
+  await loadOpportunityRadar();
+ });
+ links.appendChild(save);
+ const report=document.createElement("button");report.type="button";report.className="btn secondary";report.textContent="Report listing";
+ report.addEventListener("click",()=>{
+  let form=card.querySelector(".radar-report-form");if(form){form.remove();return;}
+  form=document.createElement("form");form.className="radar-report-form";form.dataset.reportOpportunityId=o.id;
+  const reason=document.createElement("select");
+  [["suspected_scam","Suspected scam or fraud"],["request_for_payment","Recruiter asks for payment"],["misleading_details","Misleading or inaccurate details"],["fake_organisation","Organisation may be fake"],["suspicious_link","Suspicious application link"],["unsafe_or_discriminatory","Unsafe or discriminatory content"],["other","Other concern"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;reason.appendChild(option);});
+  const details=document.createElement("textarea");details.maxLength=1500;details.placeholder="Describe what concerns you (optional). Do not include passwords, PINs or one-time codes.";
+  const submit=document.createElement("button");submit.type="submit";submit.className="btn";submit.textContent="Send private report";
+  const status=document.createElement("div");status.className="status-line";form.append(reason,details,submit,status);
+  form.addEventListener("submit",async event=>{
+   event.preventDefault();submit.disabled=true;status.textContent="Sending private report…";
+   const saved=await db.from("dcds_opportunity_reports").insert({opportunity_id:o.id,student_user_id:user.id,report_reason:reason.value,report_details:details.value.trim(),status:"open"});
+   submit.disabled=false;
+   if(saved.error){status.textContent=saved.code==="23505"?"You already have an open report for this listing. DCDS will review it.":"Your report could not be sent: "+saved.error.message;return;}
+   form.replaceChildren();const done=document.createElement("p");done.className="small";done.textContent="Thank you. Your report is private and has been sent to DCDS for review.";form.appendChild(done);await loadOpportunityRadar();
+  });
+  card.appendChild(form);
+ });
+ links.appendChild(report);card.appendChild(links);
+ const warning=document.createElement("p");warning.className="small";warning.textContent="DCDS checks submitted source details before publishing. Always verify independently. Never pay a recruiter for an application or offer.";card.appendChild(warning);
+ return card;
+}
+async function loadOpportunityRadar(){
+ const root=$("radarList"),savedRoot=$("savedRadarList"),reportsRoot=$("radarReports"),career=careerProfile||{};
+ radarOpenToMatches=career.open_to_opportunities===true;
+ $("radarPersonalisationNotice").textContent=radarOpenToMatches
+  ?"Personal matching is on. DCDS compares your private, self-listed skills and interests with structured opportunity tags, and separately checks approved DCDS evidence. It does not share your profile with employers."
+  :"Personal matching is off. You can browse current listings and save them. Open My Profile and enable relevant opportunity matching to receive private explanations based on your skills, interests and reviewed evidence.";
+ const search=$("radarSearch").value,type=$("radarTypeFilter").value,mode=$("radarModeFilter").value;
+ notice(root,"Matching your profile and reviewed evidence to current published opportunities…");
+ const [saveResult,reportResult,credentialResult,submissionResult]=await Promise.all([
+  db.from("dcds_opportunity_saves").select("opportunity_id,created_at").eq("student_user_id",user.id).order("created_at",{ascending:false}).limit(150),
+  db.from("dcds_opportunity_reports").select("id,opportunity_id,report_reason,report_details,status,created_at,admin_resolution").eq("student_user_id",user.id).order("created_at",{ascending:false}).limit(60),
+  db.from("dcds_community_credentials").select("title,issuer,verification_status").eq("user_id",user.id).eq("verification_status","verified").limit(100),
+  db.from("dcds_reality_submissions").select("id,challenge_id").eq("user_id",user.id).limit(100)
+ ]);
+ if(saveResult.error||reportResult.error||credentialResult.error||submissionResult.error){notice(root,"Some matching records could not be loaded. Your profile and applications have not been changed. Refresh to retry.");return;}
+ radarSavedIds=new Set((saveResult.data||[]).map(x=>x.opportunity_id));radarReports=reportResult.data||[];
+ radarEvidenceLabels=[];
+ (credentialResult.data||[]).forEach(x=>radarEvidenceLabels.push({skill:x.title,label:"Verified credential · "+x.title}));
+ const submissions=submissionResult.data||[],submissionIds=submissions.map(x=>x.id);
+ let completedReviews=[];
+ if(submissionIds.length){
+  const reviewResult=await db.from("dcds_reality_reviews").select("submission_id,status,reviewed_at").in("submission_id",submissionIds).eq("status","completed");
+  if(reviewResult.error){notice(root,"Your completed Reality Lab evidence could not be checked. Other Radar listings remain available.");return;}
+  completedReviews=reviewResult.data||[];
+ }
+ const completedIds=new Set(completedReviews.map(x=>x.submission_id));
+ const challengeIds=[...new Set(submissions.filter(x=>completedIds.has(x.id)).map(x=>x.challenge_id))];
+ if(challengeIds.length){
+  const challengeResult=await db.from("dcds_reality_challenges").select("id,title,skill_area").in("id",challengeIds);
+  if(challengeResult.error){notice(root,"Your completed Reality Lab evidence could not be checked. Other Radar listings remain available.");return;}
+  (challengeResult.data||[]).forEach(x=>radarEvidenceLabels.push({skill:x.skill_area,label:"Completed Reality Lab · "+x.title}));
+ }
+ const ranked=(opportunities||[]).filter(radarMatchesFilter).map(o=>({opportunity:o,reasons:radarReasons(o)})).sort((a,b)=>{
+  const ea=a.reasons.filter(x=>x.kind==="evidence").length,eb=b.reasons.filter(x=>x.kind==="evidence").length;
+  if(ea!==eb)return eb-ea;
+  if(a.reasons.length!==b.reasons.length)return b.reasons.length-a.reasons.length;
+  if(a.opportunity.application_deadline&&b.opportunity.application_deadline)return a.opportunity.application_deadline.localeCompare(b.opportunity.application_deadline);
+  return a.opportunity.title.localeCompare(b.opportunity.title);
+ });
+ root.replaceChildren();
+ const evidenceCount=ranked.filter(x=>x.reasons.some(r=>r.kind==="evidence")).length;
+ const profileCount=ranked.filter(x=>x.reasons.some(r=>r.kind==="profile")&&!x.reasons.some(r=>r.kind==="evidence")).length;
+ $("radarEvidenceCount").textContent=String(evidenceCount);$("radarProfileCount").textContent=String(profileCount);$("radarSavedCount").textContent=String(radarSavedIds.size);
+ if(!ranked.length)notice(root,opportunities.length?"No published opportunity matches these filters. Clear a filter or browse all current listings.":"No current published opportunities are listed yet. DCDS will add opportunities after source checks.");
+ else ranked.forEach(x=>root.appendChild(radarBuildCard(x.opportunity)));
+ savedRoot.replaceChildren();
+ const savedLive=(opportunities||[]).filter(x=>radarSavedIds.has(x.id));
+ if(!savedLive.length)notice(savedRoot,"You have not saved any current opportunities yet. Use Save opportunity to build your private shortlist.");
+ else savedLive.forEach(x=>savedRoot.appendChild(radarBuildCard(x)));
+ reportsRoot.replaceChildren();
+ if(!radarReports.length)notice(reportsRoot,"You have not reported an opportunity listing.");
+ else radarReports.forEach(report=>{
+  const card=document.createElement("article");card.className="card";const title=document.createElement("h3");
+  const opportunity=opportunities.find(x=>x.id===report.opportunity_id);title.textContent=opportunity?opportunity.title:"Reported opportunity";
+  const meta=document.createElement("div");meta.className="meta";const status=document.createElement("span");status.className="pill "+(["resolved","dismissed"].includes(report.status)?"good":"warn");status.textContent=report.status.replaceAll("_"," ");
+  const reason=document.createElement("span");reason.textContent=report.report_reason.replaceAll("_"," ");meta.append(status,reason);
+  const details=document.createElement("p");details.textContent=report.report_details||"No additional details supplied.";card.append(meta,title,details);
+  if(report.admin_resolution){const resolution=document.createElement("p");resolution.className="small";resolution.textContent="DCDS update: "+report.admin_resolution;card.appendChild(resolution);}
+  reportsRoot.appendChild(card);
+ });
+ $("radarSearch").value=search;$("radarTypeFilter").value=type;$("radarModeFilter").value=mode;
+}
+["radarSearch","radarTypeFilter","radarModeFilter"].forEach(id=>$(id).addEventListener(id==="radarSearch"?"input":"change",()=>{
+ notice($("radarList"),"Updating your Radar…");
+ window.clearTimeout(window.__dcdsRadarTimer);window.__dcdsRadarTimer=window.setTimeout(()=>loadOpportunityRadar(),180);
+}));
+
 $("opportunityList").addEventListener("submit",async e=>{
  const form=e.target.closest("form[data-opportunity-id]");if(!form)return;e.preventDefault();
  const fields=form.querySelectorAll("textarea,input"),cover=fields[0].value.trim(),resume=fields[1].value.trim(),portfolio=fields[2].value.trim(),button=form.querySelector("button"),st=form.querySelector(".status-line");
@@ -345,7 +526,7 @@ async function init(){
  user=session?.user;
  if(!user||user.is_anonymous||(!user.email_confirmed_at&&!user.phone_confirmed_at)){window.location.replace("index.html?login=required&next="+encodeURIComponent("student-career-centre.html"));return;}
  const results=await Promise.all([
-  db.from("dcds_career_profiles").select("headline,career_goal,bio,skill_tags,interest_tags,location,portfolio_url,resume_url,linkedin_url,website_url,open_to_opportunities").eq("user_id",user.id).maybeSingle(),
+  db.from("dcds_career_profiles").select("headline,career_goal,bio,skill_tags,interest_tags,location,preferred_remote_mode,preferred_locations,preferred_opportunity_types,portfolio_url,resume_url,linkedin_url,website_url,open_to_opportunities").eq("user_id",user.id).maybeSingle(),
   db.from("dcds_graduate_outcomes").select("outcome_type,job_title,organisation,industry,location,employment_type,started_on,private_story,consent_to_aggregate").eq("student_user_id",user.id).maybeSingle()
  ]);
  if(results[0].error)throw results[0].error;if(results[1].error)throw results[1].error;
@@ -355,7 +536,7 @@ async function init(){
  const work=await Promise.allSettled([loadCareerTracks(),loadMentors(),loadApplications(),loadMentorRequests()]);
  const bad=work.filter(x=>x.status==="rejected");if(bad.length)console.warn("Some career sections did not load:",bad);
  // Opportunities depend on the application list being known so duplicate applications are not encouraged.
- await loadOpportunities();
+ await loadOpportunities();await loadOpportunityRadar();
 }
 init().catch(error=>{console.error("DCDS Career Centre:",error);$("status").textContent="The Career Centre could not load. Please return to your Student Dashboard and try again. Your existing course and account records have not been changed.";});
 </script>
