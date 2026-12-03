@@ -93,14 +93,10 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
 .action.primary{background:linear-gradient(110deg,#8d3bdb,#54168e);border-color:#6c28a8;color:#fff}
 .action:disabled{opacity:.55;cursor:wait}
 .footer-note{margin:16px 0 0;color:#8b7d96;font-size:10px;line-height:1.7;text-align:center}
-.passport-export-panel{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:15px 0;padding:17px 19px;border:1px solid #e4d6f0;border-radius:17px;background:linear-gradient(110deg,#fff,#faf5ff);box-shadow:0 8px 24px #32105f08}
-.passport-export-copy{min-width:0}
-.passport-export-copy h2{margin:4px 0 5px;color:var(--deep);font:800 19px 'Playfair Display',serif}
-.passport-export-copy p{margin:0;color:var(--muted);font-size:11px;line-height:1.6}
-.passport-export-copy small{display:block;margin-top:5px;color:#8a7898;font-size:10px;line-height:1.5}
-.passport-export-button{flex:0 0 auto;min-height:46px;padding:12px 16px}
+.passport-export-button{min-height:43px;padding:11px 15px;background:#fff!important;color:var(--dark)!important;border:1px solid #ffffffa8!important;box-shadow:0 5px 16px #19052c2c}
+.passport-export-note{display:block;flex-basis:100%;margin-top:-3px;color:#e6d5f6;font-size:10px;line-height:1.5}
 .passport-print-header,.passport-print-footer{display:none}
-@media(max-width:560px){.passport-export-panel{align-items:stretch;flex-direction:column;padding:15px}.passport-export-copy h2{font-size:18px}.passport-export-button{width:100%}}
+@media(max-width:560px){.passport-export-button{width:100%}.passport-export-note{margin-top:0}}
 @media print{
  @page{size:A4 portrait;margin:12mm}
  *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
@@ -156,7 +152,7 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
 </head>
 <body>
 <main class="wrap">
-<header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav class="header-actions"><a class="header-link" href="deyriva-learning-twin.html">Deyriva Learning Twin</a><a class="header-link" href="student-dashboard.html">← Student Dashboard</a></nav></header>
+<header><div class="brand">De Champions Digital services</div><nav class="header-actions"><a class="header-link" href="deyriva-learning-twin.html">Deyriva Learning Twin</a><a class="header-link" href="student-dashboard.html">← Student Dashboard</a></nav></header>
 <section class="hero">
   <div class="kicker">DCDS · EVIDENCE OF YOUR GROWTH</div>
   <h1>My Skill Passport</h1>
@@ -174,23 +170,16 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
     <a class="action primary" href="student-learning-hub.html">Continue learning ↗</a>
     <a class="action" href="student-community.html">Update my skills ↗</a>
     <a class="action" href="student-career-centre.html">Career Centre ↗</a>
+    <button class="action passport-export-button" id="downloadPassportPdf" type="button" disabled>Generate / Download PDF ↓</button>
+    <small class="passport-export-note">Your Passport is assembled from your own Supabase records. In the print menu, choose “Save as PDF” to download or print it.</small>
   </div>
 </section>
 <div id="status" class="notice" role="status" aria-live="polite">Checking your secure DCDS student account…</div>
 <section id="passport" hidden>
   <div class="passport-print-header">
-    <div><div class="passport-print-brand">DE CHAMPIONS DIGITAL SERVICES</div><div class="passport-print-meta">Student Skill Passport · Private account copy</div></div>
+    <div><div class="passport-print-brand">De Champions Digital services</div><div class="passport-print-meta">Student Skill Passport · Private account copy</div></div>
     <div class="passport-print-stamp">DCDS<br><span id="passportPrintDate"></span></div>
   </div>
-  <section class="passport-export-panel" aria-labelledby="passportExportTitle">
-    <div class="passport-export-copy">
-      <div class="eyebrow">YOUR PORTABLE DCDS RECORD</div>
-      <h2 id="passportExportTitle">Download your Skill Passport</h2>
-      <p>Create a print-ready copy of your current certificates, verified credentials, approved work and learning activity.</p>
-      <small>In the print menu, choose <strong>Save as PDF</strong> to download it to your phone or computer.</small>
-    </div>
-    <button class="action primary passport-export-button" id="downloadPassportPdf" type="button">Download / Print PDF ↓</button>
-  </section>
   <div class="stats" aria-label="Skill Passport evidence summary">
     <article class="stat"><strong id="certificateCount">0</strong><span>DCDS certificates</span></article>
     <article class="stat"><strong id="credentialCount">0</strong><span>Admin-verified credentials</span></article>
@@ -381,22 +370,20 @@ function restorePassportPrintState(){
  const button=$("downloadPassportPdf");
  if(button){button.disabled=false;button.textContent="Download / Print PDF ↓";}
 }
-async function downloadPassportPdf(){
+function downloadPassportPdf(){
  const button=$("downloadPassportPdf");
  if(!button||button.disabled)return;
- button.disabled=true;button.textContent="Preparing your Passport…";
  const printName=String($("passportName").textContent||"DCDS Student").trim();
  const safeName=printName.normalize("NFKD").replace(/[^a-z0-9]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,50)||"DCDS-Student";
  $("passportPrintDate").textContent=new Date().toLocaleDateString("en-NG",{day:"2-digit",month:"short",year:"numeric"});
  passportPrintOriginalTitle=document.title;
  document.title="DCDS-Skill-Passport-"+safeName;
+ button.disabled=true;button.textContent="Opening print options…";
+ setStatus("Choose “Save as PDF” in the print options to download your DCDS Skill Passport, or choose a printer to print it.");
  try{
-  if(document.fonts?.ready)await document.fonts.ready;
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  setStatus("Your print-ready Skill Passport is open. Choose Save as PDF in the print options to download a copy.");
-  button.textContent="Print menu opened…";
+  // Call print synchronously from the user's tap so mobile browsers retain the user gesture.
   window.print();
-  passportPrintRecoveryTimer=window.setTimeout(restorePassportPrintState,60000);
+  passportPrintRecoveryTimer=window.setTimeout(restorePassportPrintState,45000);
  }catch(error){
   restorePassportPrintState();
   setStatus("The PDF print view could not open. Try your browser's Print option or refresh the Passport.",true);
@@ -538,6 +525,7 @@ async function loadPassport(){
   finally{window.setTimeout(()=>{button.disabled=false;button.textContent="Copy profile link";},1800);}
  });
  $("passport").hidden=false;
+  $("downloadPassportPdf").disabled=false;
  const partialErrors=[profileRes,careerRes,certRes,credentialRes,projectRes,lessonRes,quizRes,assignmentRes,enrollmentRes,realitySubRes,realityReviewRes,realityChallengeRes].filter(x=>x.error).length;
  setStatus(partialErrors?"Your private Skill Passport is open. "+partialErrors+" record section(s) could not be loaded; refresh or return later to retry.":"Your private Skill Passport is ready. Verified records and learning activity are shown separately.");
 }
