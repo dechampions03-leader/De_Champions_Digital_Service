@@ -150,7 +150,8 @@ footer{text-align:center;color:#8a7b96;font-size:11px;letter-spacing:.04em;paddi
 <script id="dcds-learning-twin-embed-mode">
 (function(){
  try{
-  if(new URLSearchParams(window.location.search).get("embedded")==="learning-twin"){
+  const embedMode=new URLSearchParams(window.location.search).get("embedded");
+  if(embedMode==="learning-twin"||embedMode==="learning-twin-admin"){
    document.documentElement.classList.add("dcds-learning-twin-embed");
   }
  }catch(_){}
@@ -301,7 +302,8 @@ html.dcds-learning-twin-embed .twin-prompt-row button:focus-visible{outline:3px 
  const voiceButton=document.getElementById('voiceButton');
  const voiceStatus=document.getElementById('voiceStatus');
  const studentTools=document.getElementById('studentTools');
- const isLearningTwinEmbed=new URLSearchParams(window.location.search).get('embedded')==='learning-twin';
+ const embedMode=new URLSearchParams(window.location.search).get('embedded');
+ const isLearningTwinEmbed=embedMode==='learning-twin'||embedMode==='learning-twin-admin';
  const twinPromptRow=document.getElementById('twinPromptRow');
  let pendingTwinPrompt='';
  const historyPanel=document.getElementById('historyPanel');
