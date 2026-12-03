@@ -214,7 +214,8 @@ h1{margin:10px 0 9px;font:800 clamp(29px,5vw,43px)/1.1 'Playfair Display',serif}
 "use strict";
 (function(){
  const PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
- const IS_PRODUCTION=PRODUCTION_HOSTS.includes(location.hostname.toLowerCase());
+ const IS_NATIVE=window.Capacitor?.isNativePlatform?.()===true;
+ const IS_PRODUCTION=PRODUCTION_HOSTS.includes(location.hostname.toLowerCase())||IS_NATIVE;
  const SUPABASE_URL=IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
  const SUPABASE_KEY=IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
  const $=id=>document.getElementById(id);
