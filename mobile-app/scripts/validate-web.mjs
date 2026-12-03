@@ -10,6 +10,7 @@ const outputDirectory = path.join(mobileDirectory, "www");
 const requiredPages = [
   "index.html",
   "student-dashboard.html",
+  "student-skill-passport.html",
   "student-management.html",
   "admin-account-deletions.html",
   "privacy-policy.html",
