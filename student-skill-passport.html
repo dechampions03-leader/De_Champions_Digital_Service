@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#351052">
+<meta name="description" content="Your private DCDS Skill Passport: verified credentials, certificates, approved work and learning evidence.">
+<script id="dcds-persistent-shell-guard">
+(function(){
+  "use strict";
+  if(window.top!==window.self)return;
+  const current=new URL(window.location.href);
+  const base=new URL("./",current);
+  const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
+  const shell=new URL("app-shell.html",base);
+  shell.hash=encodeURIComponent(route||"student-skill-passport.html");
+  window.location.replace(shell.href);
+})();
+</script>
+<title>My Skill Passport | DCDS</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#7628d8;--deep:#21083f;--dark:#451078;--ink:#28183a;--muted:#756783;--line:#eadff5;--surface:#faf7fd;--white:#fff;--green:#17683a;--amber:#875b12}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;max-width:100%;min-height:100%;overflow-x:clip;font-family:'DM Sans',sans-serif;color:var(--ink)}
+body{min-height:100vh;min-height:100dvh;background:linear-gradient(145deg,#fbf9ff,#f1e8fb)}
+a{color:inherit}
+button{font:inherit}
+.wrap{width:min(1080px,calc(100% - 26px));margin:0 auto;padding:16px 0 44px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
+.brand{font-size:11px;font-weight:900;letter-spacing:.13em;color:var(--dark)}
+.header-link,.action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:10px 13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--dark);text-decoration:none;font-size:11px;font-weight:850}
+.hero{position:relative;overflow:hidden;padding:clamp(23px,4vw,38px);border:1px solid #4f1a7c;border-radius:24px;color:#fff;background:radial-gradient(circle at 90% 12%,#9657cb,transparent 34%),linear-gradient(125deg,#21083f,#451078 58%,#7025b7);box-shadow:0 18px 48px #35105f20}
+.hero:after{content:"";position:absolute;width:210px;height:210px;right:-52px;bottom:-130px;border:1px solid #ffffff3b;border-radius:50%;box-shadow:0 0 0 22px #ffffff0b,0 0 0 45px #ffffff08;pointer-events:none}
+.kicker{font-size:10px;font-weight:900;letter-spacing:.2em;color:#e4c9ff}
+h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1.12 'Playfair Display',serif}
+.hero p{position:relative;z-index:1;max-width:740px;margin:0;color:#eadcf8;font-size:13px;line-height:1.75}
+.hero-actions{position:relative;z-index:1;display:flex;gap:9px;flex-wrap:wrap;margin-top:19px}
+.hero-actions .action{border-color:#ffffff45;background:#ffffff15;color:#fff}
+.hero-actions .action.primary{background:#fff;color:#451078;border-color:#fff}
+.notice{margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--muted);font-size:12px;line-height:1.7}
+.notice.error{border-color:#f0ced4;background:#fff6f7;color:#96324e}
+.notice[hidden],.hidden{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:15px 0}
+.stat{min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 7px 22px #32105f08}
+.stat strong{display:block;color:var(--dark);font:800 28px 'Playfair Display',serif}
+.stat span{display:block;margin-top:4px;color:var(--muted);font-size:10px;font-weight:800;line-height:1.45}
+.section{margin-top:17px;padding:19px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 8px 24px #32105f08}
+.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:13px}
+.section-title{margin:0;color:var(--deep);font:800 21px 'Playfair Display',serif}
+.section-sub{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.65}
+.eyebrow{color:var(--purple);font-size:9px;font-weight:900;letter-spacing:.15em}
+.tags{display:flex;flex-wrap:wrap;gap:8px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid #e8d9f4;border-radius:999px;background:#f5edfc;color:#542080;font-size:10px;font-weight:850}
+.tag small{font-size:8px;color:#836c98;font-weight:800}
+.list{display:grid;gap:10px}
+.item{min-width:0;padding:14px;border:1px solid #eee5f6;border-radius:14px;background:linear-gradient(145deg,#fff,#fcf9ff)}
+.item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.item strong{display:block;color:#3a1c55;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+.item p{margin:7px 0 0;color:#665a73;font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.item small{display:block;margin-top:8px;color:#887a94;font-size:9px;line-height:1.5}
+.status-pill{display:inline-flex;flex:0 0 auto;padding:6px 9px;border-radius:999px;background:#edf8f0;color:var(--green);font-size:9px;font-weight:900;letter-spacing:.04em}
+.status-pill.pending{background:#fff6e8;color:var(--amber)}
+.item-link{display:inline-flex;margin-top:10px;color:var(--purple);font-size:10px;font-weight:900;text-decoration:none}
+.empty{padding:15px;border:1px dashed #dfd1ec;border-radius:12px;background:#fcfaff;color:#81718f;font-size:11px;line-height:1.7}
+.learning-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.learning-cell{padding:13px;border:1px solid #eee5f6;border-radius:13px;background:#fcfaff}
+.learning-cell strong{display:block;color:var(--dark);font:800 22px 'Playfair Display',serif}
+.learning-cell span{display:block;margin-top:4px;color:var(--muted);font-size:10px;font-weight:800;line-height:1.45}
+.share-card{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px;border:1px solid #e5d8f1;border-radius:14px;background:linear-gradient(120deg,#faf6ff,#fff)}
+.share-copy{min-width:0}
+.share-copy strong{display:block;color:var(--deep);font-size:12px}
+.share-copy p{margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.65}
+.share-actions{display:flex;gap:8px;flex-wrap:wrap}
+.action.primary{background:linear-gradient(110deg,#8d3bdb,#54168e);border-color:#6c28a8;color:#fff}
+.action:disabled{opacity:.55;cursor:wait}
+.footer-note{margin:16px 0 0;color:#8b7d96;font-size:10px;line-height:1.7;text-align:center}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.share-card{align-items:flex-start;flex-direction:column}.learning-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.wrap{width:calc(100% - 18px);padding-top:10px}.hero{border-radius:19px}.section{padding:15px}.section-title{font-size:19px}.stat{padding:13px}.stat strong{font-size:25px}.learning-grid{grid-template-columns:1fr}.learning-cell{display:flex;align-items:center;justify-content:space-between;gap:12px}.learning-cell strong{font-size:20px}.header-link{padding:9px 10px;font-size:10px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+<link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
+<script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
+<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+</head>
+<body>
+<main class="wrap">
+<header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><a class="header-link" href="student-dashboard.html">← Student Dashboard</a></header>
+<section class="hero">
+  <div class="kicker">DCDS · EVIDENCE OF YOUR GROWTH</div>
+  <h1>My Skill Passport</h1>
+  <p>One private place for your verified credentials, DCDS certificates, approved creative work and learning progress. It brings your evidence together without confusing course enrolment with proven ability.</p>
+  <div class="hero-actions">
+    <a class="action primary" href="student-learning-hub.html">Continue learning ↗</a>
+    <a class="action" href="student-community.html">Update my skills ↗</a>
+    <a class="action" href="student-career-centre.html">Career Centre ↗</a>
+  </div>
+</section>
+<div id="status" class="notice" role="status" aria-live="polite">Checking your secure DCDS student account…</div>
+<section id="passport" hidden>
+  <div class="stats" aria-label="Skill Passport evidence summary">
+    <article class="stat"><strong id="certificateCount">0</strong><span>DCDS certificates</span></article>
+    <article class="stat"><strong id="credentialCount">0</strong><span>Admin-verified credentials</span></article>
+    <article class="stat"><strong id="projectCount">0</strong><span>Approved projects</span></article>
+    <article class="stat"><strong id="quizCount">0</strong><span>Passed DCDS quizzes</span></article>
+  </div>
+
+  <section class="section">
+    <div class="section-head">
+      <div><div class="eyebrow">YOUR CAPABILITIES</div><h2 class="section-title">Skills I am developing</h2><p class="section-sub">These tags come from your DCDS profile and career profile. They describe skills you have listed, not an independent assessment of mastery.</p></div>
+    </div>
+    <div id="skillTags" class="tags"><div class="empty">Loading your skills…</div></div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><div class="eyebrow">OFFICIAL DCDS RECORDS</div><h2 class="section-title">DCDS Certificates</h2><p class="section-sub">Certificates are read from your own DCDS account. Each verification link opens the separate public certificate registry record.</p></div>
+    </div>
+    <div id="certificates" class="list"><div class="empty">Loading certificates…</div></div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><div class="eyebrow">REVIEWED BY DCDS</div><h2 class="section-title">Verified professional credentials</h2><p class="section-sub">Only the credential title and review status appear here. Uploaded files, file paths and private administrator notes are never displayed or shared through this page.</p></div>
+    </div>
+    <div id="credentials" class="list"><div class="empty">Loading reviewed credentials…</div></div>
+    <p id="credentialQueue" class="section-sub" aria-live="polite"></p>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><div class="eyebrow">PRACTICAL WORK</div><h2 class="section-title">Approved creative projects</h2><p class="section-sub">Only your own moderator-approved project titles and descriptions are shown. Private attachments are not exposed.</p></div>
+    </div>
+    <div id="projects" class="list"><div class="empty">Loading approved projects…</div></div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><div class="eyebrow">LEARNING ACTIVITY</div><h2 class="section-title">My learning record</h2><p class="section-sub">These figures reflect activity recorded in DCDS. They are progress indicators, not professional qualifications.</p></div>
+    </div>
+    <div class="learning-grid">
+      <div class="learning-cell"><strong id="lessonCount">0</strong><span>Lessons completed</span></div>
+      <div class="learning-cell"><strong id="assignmentCount">0</strong><span>Assignments submitted</span></div>
+      <div class="learning-cell"><strong id="enrollmentCount">0</strong><span>Course enrolments</span></div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head">
+      <div><div class="eyebrow">CONTROLLED SHARING</div><h2 class="section-title">Share my DCDS profile</h2><p class="section-sub">Your full Skill Passport remains private. An approved profile link is available only through DCDS's existing verified, age-matched profile rules.</p></div>
+    </div>
+    <div id="shareCard" class="share-card">
+      <div class="share-copy"><strong id="shareTitle">Your profile is not approved for sharing yet.</strong><p id="shareDescription">You can still use your private Skill Passport. Manage your profile and request review through the DCDS Community.</p></div>
+      <div class="share-actions"><a class="action" href="student-community.html">Manage profile ↗</a><button class="action primary" id="copyProfile" type="button" hidden>Copy profile link</button></div>
+    </div>
+  </section>
+</section>
+<p class="footer-note">DCDS distinguishes self-listed skills, learning activity, approved work and administrator-verified credentials. No course enrolment or quiz count is presented as proof of professional mastery.</p>
+</main>
+<script>
+"use strict";
+const PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
+const IS_PRODUCTION=PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
+const SUPABASE_URL=IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
+const SUPABASE_KEY=IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const formatDate=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"});};
+function setStatus(message,isError=false){$("status").textContent=message;$("status").classList.toggle("error",isError);}
+function empty(root,message){root.replaceChildren();const node=document.createElement("div");node.className="empty";node.textContent=message;root.append(node);}
+function makeItem(title,detail,meta){const card=document.createElement("article");card.className="item";const strong=document.createElement("strong");strong.textContent=title||"DCDS record";card.append(strong);if(detail){const p=document.createElement("p");p.textContent=detail;card.append(p);}if(meta){const small=document.createElement("small");small.textContent=meta;card.append(small);}return card;}
+function renderCertificates(rows,courseMap){
+ const root=$("certificates");root.replaceChildren();
+ if(!rows.length){empty(root,"No active DCDS certificates have been issued to this account yet. Certificates will appear here when the course completion requirements are met.");return;}
+ rows.forEach(row=>{
+  const title=courseMap.get(row.course_id)||"DCDS course";
+  const card=makeItem(title,"Certificate number: "+(row.certificate_number||"Available in certificate record"),"Issued "+formatDate(row.issued_at)+" · "+(row.status==="admin_verified"?"Administrator verified":"Issued by DCDS"));
+  const link=document.createElement("a");link.className="item-link";link.href="verify-certificate.html?id="+encodeURIComponent(row.id);link.target="_blank";link.rel="noopener noreferrer";link.textContent="Verify this certificate ↗";card.append(link);root.append(card);
+ });
+}
+function renderCredentials(rows){
+ const root=$("credentials");root.replaceChildren();
+ const verified=rows.filter(x=>x.verification_status==="verified");
+ const pending=rows.filter(x=>x.verification_status==="pending");
+ const rejected=rows.filter(x=>x.verification_status==="rejected");
+ $("credentialCount").textContent=String(verified.length);
+ $("credentialQueue").textContent=pending.length+" awaiting DCDS review"+(pending.length===1?"":"s")+(rejected.length?" · "+rejected.length+" require attention in the Community credentials area":"")+".";
+ if(!verified.length){empty(root,"No external credentials have been verified by DCDS yet. You can submit relevant certificates or awards through Student Community → My Professional Credentials.");return;}
+ verified.forEach(row=>{
+  const parts=[row.credential_type.replaceAll("_"," "),row.issuer||"Issuer not supplied"];
+  if(row.issued_year)parts.push(String(row.issued_year));
+  const card=makeItem(row.title,parts.join(" · "),"DCDS administrator verified"+(row.reviewed_at?" · "+formatDate(row.reviewed_at):""));
+  const pill=document.createElement("span");pill.className="status-pill";pill.textContent="VERIFIED";card.querySelector(".item-top")?.append(pill);root.append(card);
+ });
+}
+function renderProjects(rows){
+ const root=$("projects");root.replaceChildren();
+ $("projectCount").textContent=String(rows.length);
+ if(!rows.length){empty(root,"No approved creative projects are available yet. Submit your practical work in the DCDS Community and wait for moderator review.");return;}
+ rows.forEach(row=>root.append(makeItem(row.title,row.body||"Approved DCDS community project","Approved project · "+formatDate(row.created_at))));
+}
+function renderSkills(profile,career){
+ const root=$("skillTags");root.replaceChildren();
+ const values=[...(profile?.skill_tags||[]),...(career?.skill_tags||[])].map(x=>String(x).trim()).filter(Boolean);
+ const unique=[...new Map(values.map(x=>[x.toLowerCase(),x])).values()].slice(0,40);
+ if(!unique.length){empty(root,"You have not listed any skills yet. Add your skills in Student Community or the Career & Mentorship Centre.");return;}
+ unique.forEach(value=>{const tag=document.createElement("span");tag.className="tag";tag.textContent=value;const note=document.createElement("small");note.textContent="SELF-LISTED";tag.append(note);root.append(tag);});
+}
+async function copyText(value){
+ if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(value);return;}
+ const input=document.createElement("textarea");input.value=value;input.setAttribute("readonly","");input.style.position="fixed";input.style.opacity="0";document.body.append(input);input.select();
+ const copied=document.execCommand("copy");input.remove();if(!copied)throw new Error("Copy is unavailable in this browser.");
+}
+async function loadPassport(){
+ const auth=await db.auth.getUser();const user=auth.data?.user;
+ if(auth.error||!user||(!user.email_confirmed_at&&!user.phone_confirmed_at)){
+  setStatus("Sign in with your verified DCDS account to open your private Skill Passport.",true);return;
+ }
+ const requests=await Promise.all([
+  db.from("dcds_community_profiles").select("display_name,username,headline,skill_tags,visibility,show_courses,show_certificates").eq("user_id",user.id).maybeSingle(),
+  db.from("dcds_career_profiles").select("skill_tags,career_goal,headline").eq("user_id",user.id).maybeSingle(),
+  db.from("certificates").select("id,course_id,certificate_number,status,issued_at,verified_at").eq("user_id",user.id).in("status",["issued","admin_verified"]).order("issued_at",{ascending:false}).limit(100),
+  db.from("dcds_community_credentials").select("id,credential_type,title,issuer,issued_year,verification_status,reviewed_at,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(100),
+  db.from("dcds_community_posts").select("id,title,body,post_type,status,created_at").eq("author_id",user.id).eq("post_type","project").eq("status","approved").order("created_at",{ascending:false}).limit(30),
+  db.from("lesson_progress").select("id").eq("user_id",user.id).limit(500),
+  db.from("quiz_attempts").select("id,passed").eq("user_id",user.id).eq("passed",true).limit(500),
+  db.from("assignment_submissions").select("id").eq("user_id",user.id).limit(500),
+  db.from("enrollments").select("course_id").eq("user_id",user.id).limit(200)
+ ]);
+ const [profileRes,careerRes,certRes,credentialRes,projectRes,lessonRes,quizRes,assignmentRes,enrollmentRes]=requests;
+ const profile=profileRes.error?null:profileRes.data;
+ const career=careerRes.error?null:careerRes.data;
+ const certificates=certRes.error?[]:(certRes.data||[]);
+ const credentials=credentialRes.error?[]:(credentialRes.data||[]);
+ const projects=projectRes.error?[]:(projectRes.data||[]);
+ $("certificateCount").textContent=certRes.error?"—":String(certificates.length);
+ $("quizCount").textContent=quizRes.error?"—":String((quizRes.data||[]).length);
+ $("lessonCount").textContent=lessonRes.error?"—":String((lessonRes.data||[]).length);
+ $("assignmentCount").textContent=assignmentRes.error?"—":String((assignmentRes.data||[]).length);
+ $("enrollmentCount").textContent=enrollmentRes.error?"—":String((enrollmentRes.data||[]).length);
+ renderSkills(profile,career);
+ if(certRes.error)empty($("certificates"),"Your DCDS certificate records could not be loaded. Please return to your Student Dashboard and try again.");else{
+  const courseIds=[...new Set(certificates.map(x=>x.course_id).filter(Boolean))];
+  let courseMap=new Map();
+  if(courseIds.length){const courses=await db.from("courses").select("id,title").in("id",courseIds);if(!courses.error)courseMap=new Map((courses.data||[]).map(x=>[x.id,x.title]));}
+  renderCertificates(certificates,courseMap);
+ }
+ if(credentialRes.error){empty($("credentials"),"Your private credential review records could not be loaded. Open Student Community to check them securely.");$("credentialQueue").textContent="";}else renderCredentials(credentials);
+ if(projectRes.error)empty($("projects"),"Approved project records are temporarily unavailable. Your submitted work has not been changed.");else renderProjects(projects);
+ const displayName=profile?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||"DCDS Champion";
+ if(profile?.visibility==="public"||profile?.visibility==="cohort"){
+  const username=String(profile.username||"").toLowerCase();
+  if(/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){
+   const link=new URL("student-profile.html",window.location.href);link.searchParams.set("username",username);
+   $("shareTitle").textContent="Your DCDS profile is approved for age-matched sharing.";
+   $("shareDescription").textContent="This opens your existing DCDS public profile. Viewers must sign in and pass the same verified age-band checks. Your full private Skill Passport is not shared.";
+   $("copyProfile").hidden=false;$("copyProfile").dataset.url=link.href;
+  }
+ }
+ $("copyProfile").addEventListener("click",async()=>{
+  const button=$("copyProfile");button.disabled=true;button.textContent="Copying…";
+  try{await copyText(button.dataset.url);button.textContent="Copied ✓";}
+  catch(_){button.textContent="Copy unavailable";$("shareDescription").textContent="Your approved profile link is available, but this browser did not permit copying. Open your profile from DCDS Community instead.";}
+  finally{window.setTimeout(()=>{button.disabled=false;button.textContent="Copy profile link";},1800);}
+ });
+ $("passport").hidden=false;
+ const partialErrors=[profileRes,careerRes,certRes,credentialRes,projectRes,lessonRes,quizRes,assignmentRes,enrollmentRes].filter(x=>x.error).length;
+ setStatus(partialErrors?"Your private Skill Passport is open. "+partialErrors+" record section(s) could not be loaded; refresh or return later to retry.":"Your private Skill Passport is ready. Verified records and learning activity are shown separately.");
+}
+loadPassport().catch(error=>{
+ console.error("DCDS Skill Passport load error:",error);
+ setStatus("Your Skill Passport could not load right now. Your student records have not been changed. Please refresh or return to your Student Dashboard.",true);
+});
+</script>
+</body>
+</html>
