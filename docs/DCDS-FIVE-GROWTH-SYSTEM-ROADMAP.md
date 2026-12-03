@@ -83,9 +83,38 @@ The first Reality Lab release uses three dedicated records rather than turning t
 9. Admin challenge deadlines are interpreted and displayed in Africa/Lagos time.
 10. Both Reality Lab pages are included in the website routes and Capacitor mobile bundle.
 
-## Phase 3 — Deyriva Learning Twin
+## Phase 3 — Deyriva Learning Twin (development implementation)
 
-Use permitted student-owned learning records to identify unfinished lessons, repeated quiz difficulties and missing practice. Deyriva should recommend the next lesson or exercise and explain why. Students must be able to inspect and reset optional learning preferences. Keep the current verified-user and child-safety controls; do not use private conversations as public evidence or expose one student's learning history to another.
+### Student experience
+- A private, signed-in student page summarises the student's own enrolled courses, recorded lesson completion, unfinished lessons, recent resume point, repeated below-pass quiz attempts and published assignment follow-up.
+- A next-step panel prioritises an assignment returned for revision, repeated quiz practice, a published assignment with no submission, or the next unfinished lesson. Each suggestion explains the recorded signal behind it.
+- Students can set a learning goal, preferred learning style, pace, weekly lesson goal, available study time and up to eight focus skill areas.
+- The student can reset these preferences without deleting official learning progress or saved Deyriva conversations.
+- A separate opt-in allows the short Learning Twin summary to be used in that student's private Deyriva chats. The default is off.
+
+### Data and privacy boundaries
+- Reuses student_learning_settings, enrollments, course_lessons, lesson_progress, student_course_activity, quiz_attempts, quizzes, assignments and the student's own assignment_submissions.
+- The Learning Twin summary is returned by dcds_get_my_learning_twin_context(). It is a SECURITY INVOKER function, takes no user ID argument, is executable by authenticated users only, and relies on existing row-level security for every underlying record.
+- The function returns nothing unless the authenticated student has enabled deyriva_personalization_enabled.
+- The Deyriva Development Edge Function calls this function with the signed-in user's JWT and includes the result only in that student's private AI request. A missing summary does not block ordinary tutoring.
+- The summary excludes private chat transcripts, assignment submission text and URLs, reviewer feedback, support message content, payments, receipts, wallet data, referrals, payouts and every other student's records.
+- Learner-entered goals and focus areas are untrusted preferences, not AI instructions. Lesson counts and quiz patterns are practice signals, not proof of mastery, ability, qualifications, job readiness or earning potential.
+- Deyriva continues to enforce existing verified-contact, adult eligibility, provider and child-safety controls. This phase does not relax age restrictions for AI access.
+- The Development Supabase project and Development Deyriva Edge Function only are updated. Production Supabase and Production Deyriva AI are unchanged.
+
+### Acceptance checks
+1. A signed-out or unverified user cannot view the private Learning Twin.
+2. Existing adult AI eligibility is checked before a student's learning data is loaded.
+3. The Twin page reads only the signed-in student's own course, lesson, quiz and assignment records.
+4. A student with the personalization switch off gets no Learning Twin summary in Deyriva chat.
+5. Turning personalization on supplies only the short server-generated summary to that student's private Deyriva chat.
+6. Another user's ID or browser-supplied summary cannot be used to retrieve another student's Learning Twin.
+7. Submission text, submitted work URLs, private reviewer feedback, chat transcripts and payment/support records are not part of the summary.
+8. Repeated quiz attempts are described as practice signals, never as ability scores or official grades.
+9. Resetting preferences switches personalization off and preserves course activity and saved chats.
+10. The page is included in the student dashboard, Learning Hub, Professional Learning Centre, Deyriva navigation and Capacitor mobile bundle.
+11. Validate the Dev Edge Function version, RLS function privileges, SQL migration and branch preview before any production release.
+
 
 ## Phase 4 — Opportunity Radar
 
