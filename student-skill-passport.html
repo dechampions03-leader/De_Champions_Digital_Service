@@ -43,6 +43,11 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
 .passport-avatar-wrap{position:relative;flex:0 0 88px;width:88px;height:88px;padding:4px;border:1px solid #ffffff70;border-radius:50%;background:#ffffff20;box-shadow:0 7px 22px #17052c45}
 .passport-avatar-fallback,.passport-avatar{display:grid;place-items:center;width:100%;height:100%;border:2px solid #ffffff80;border-radius:50%;object-fit:cover;background:linear-gradient(145deg,#f3eafb,#d9c2ee);color:#542080;font:800 31px 'Playfair Display',serif}
 .passport-avatar{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
+.passport-avatar-upload{position:absolute;right:-2px;bottom:-2px;z-index:4;display:grid;place-items:center;width:32px;height:32px;padding:0;border:2px solid #fff;border-radius:50%;background:#fff;color:#542080;font:900 25px/1 'DM Sans',sans-serif;box-shadow:0 4px 12px #16052655;cursor:pointer}
+.passport-avatar-upload:disabled{opacity:.55;cursor:not-allowed}
+.passport-avatar-upload:focus-visible{outline:3px solid #e4c8ff;outline-offset:3px}
+.passport-photo-input{display:none}
+.passport-photo-note{display:block;position:relative;z-index:1;margin-top:7px;color:#e8d6fa;font-size:10px;line-height:1.55}
 .passport-identity-copy{min-width:0}
 .passport-identity-copy strong{display:block;color:#fff;font:800 clamp(18px,3vw,23px) 'Playfair Display',serif;overflow-wrap:anywhere}
 .passport-identity-copy span{display:block;margin-top:4px;color:#e8d6fa;font-size:11px;font-weight:800}
@@ -104,8 +109,13 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
   <div class="kicker">DCDS · EVIDENCE OF YOUR GROWTH</div>
   <h1>My Skill Passport</h1>
   <div class="passport-identity" aria-label="Student identity">
-    <div class="passport-avatar-wrap"><div class="passport-avatar-fallback" id="passportAvatarFallback" aria-hidden="true">D</div><img class="passport-avatar" id="passportAvatar" alt="Your uploaded DCDS profile photo" hidden></div>
-    <div class="passport-identity-copy"><strong id="passportName">DCDS Student</strong><span id="passportHandle">Your personal skill record</span><p id="passportHeadline">Your DCDS identity and professional learning evidence.</p></div>
+    <div class="passport-avatar-wrap">
+      <div class="passport-avatar-fallback" id="passportAvatarFallback" aria-hidden="true">D</div>
+      <img class="passport-avatar" id="passportAvatar" alt="Your uploaded DCDS profile photo" hidden>
+      <button class="passport-avatar-upload" id="passportAvatarUpload" type="button" aria-label="Upload or change passport photo" title="Upload or change passport photo" disabled>＋</button>
+      <input class="passport-photo-input" id="passportAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose passport profile photo">
+    </div>
+    <div class="passport-identity-copy"><strong id="passportName">DCDS Student</strong><span id="passportHandle">Your personal skill record</span><p id="passportHeadline">Your DCDS identity and professional learning evidence.</p><small class="passport-photo-note">Your photo appears on this Skill Passport and, when your DCDS Community profile is approved for age-matched sharing, as your Community profile picture. Your full Passport stays private.</small></div>
   </div>
   <p>One private place for your verified credentials, DCDS certificates, approved creative work and learning progress. It brings your evidence together without confusing course enrolment with proven ability.</p>
   <div class="hero-actions">
@@ -193,6 +203,8 @@ const MEDIA_API=IS_PRODUCTION?"https://dcds-public-media.dechampions03.workers.d
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
 let passportAvatarObjectUrl=null;
+let passportUser=null;
+let passportProfile=null;
 window.addEventListener("pagehide",()=>{if(passportAvatarObjectUrl)URL.revokeObjectURL(passportAvatarObjectUrl);});
 function initials(name){const value=String(name||"DCDS Student").trim();const first=Array.from(value)[0]||"D";return /^[A-Za-z0-9]$/.test(first)?first.toUpperCase():"D";}
 async function loadPassportAvatar(path,token,name){
@@ -217,6 +229,78 @@ async function loadPassportAvatar(path,token,name){
  img.src=url;
  img.hidden=false;
 }
+function passportImageHasValidSignature(file,bytes){
+ if(file.type==="image/jpeg")return bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
+ if(file.type==="image/png")return bytes.length>=8&&bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4e&&bytes[3]===0x47&&bytes[4]===0x0d&&bytes[5]===0x0a&&bytes[6]===0x1a&&bytes[7]===0x0a;
+ if(file.type==="image/webp")return bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==="RIFF"&&String.fromCharCode(...bytes.slice(8,12))==="WEBP";
+ return false;
+}
+async function removeFailedPassportUpload(path,token){
+ try{
+  await fetch(MEDIA_API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":path}});
+ }catch(error){console.warn("DCDS kept an unlinked Passport photo for later cleanup:",error);}
+}
+async function uploadPassportPhoto(file){
+ const button=$("passportAvatarUpload");
+ if(!file||!passportUser)return;
+ button.disabled=true;button.textContent="…";
+ let objectKey="",token="";
+ try{
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)||!file.size||file.size>3*1024*1024)
+   throw new Error("Choose a JPEG, PNG or WebP photo no larger than 3 MB.");
+  const signature=new Uint8Array(await file.slice(0,12).arrayBuffer());
+  if(!passportImageHasValidSignature(file,signature))throw new Error("The selected file does not match a supported image format.");
+  const sessionResult=await db.auth.getSession();
+  if(sessionResult.error)throw sessionResult.error;
+  const session=sessionResult.data?.session;
+  if(!session?.access_token||session.user?.id!==passportUser.id)throw new Error("Your secure DCDS session has expired. Please sign in again.");
+  token=session.access_token;
+  const ext=file.type==="image/jpeg"?"jpg":file.type==="image/png"?"png":"webp";
+  const unique=crypto.randomUUID?crypto.randomUUID():Date.now()+"-"+Math.random().toString(16).slice(2);
+  objectKey=passportUser.id+"/avatar-"+unique+"."+ext;
+  const upload=await fetch(MEDIA_API+"/private/upload",{
+   method:"POST",
+   headers:{"Authorization":"Bearer "+token,"Content-Type":file.type,"X-Object-Key":objectKey,"X-File-Size":String(file.size)},
+   body:file
+  });
+  let stored={};try{stored=await upload.json();}catch(_){}
+  if(!upload.ok||stored.success!==true||Number(stored.size)!==file.size)
+   throw new Error(stored.error||"Cloudflare could not save and verify the selected photo.");
+  const existing=await db.from("dcds_community_profiles")
+   .select("user_id,display_name,username,headline,bio,skill_tags,interest_tags,avatar_path,visibility,show_courses,show_certificates")
+   .eq("user_id",passportUser.id).maybeSingle();
+  if(existing.error)throw existing.error;
+  let saved;
+  if(existing.data){
+   saved=await db.from("dcds_community_profiles").update({avatar_path:objectKey,updated_at:new Date().toISOString()})
+    .eq("user_id",passportUser.id).select("user_id,avatar_path").maybeSingle();
+  }else{
+   const displayName=String(passportUser.user_metadata?.full_name||passportUser.user_metadata?.name||"DCDS Champion").trim().slice(0,60);
+   saved=await db.from("dcds_community_profiles").insert({
+    user_id:passportUser.id,display_name:displayName,headline:"",bio:"",
+    skill_tags:[],interest_tags:[],avatar_path:objectKey,visibility:"private"
+   }).select("user_id,avatar_path").maybeSingle();
+  }
+  if(saved.error||!saved.data)throw new Error(saved.error?.message||"The photo was uploaded but its private profile record could not be saved.");
+  passportProfile={...(existing.data||{}),user_id:passportUser.id,avatar_path:objectKey};
+  const name=passportProfile.display_name||passportUser.user_metadata?.full_name||passportUser.user_metadata?.name||"DCDS Champion";
+  try{
+   await loadPassportAvatar(objectKey,token,name);
+   setStatus("Your Skill Passport photo has been updated. It will also appear as your DCDS Community profile picture wherever your approved profile is allowed to appear.");
+  }catch(imageError){
+   setStatus("Your photo was saved securely, but the preview could not refresh. Reopen your Skill Passport to load it.",true);
+  }
+ }catch(error){
+  if(objectKey&&token)await removeFailedPassportUpload(objectKey,token);
+  setStatus("Passport photo could not be updated: "+(error?.message||"Please try again."),true);
+ }finally{
+  button.disabled=false;button.textContent="＋";
+  $("passportAvatarFile").value="";
+ }
+}
+$("passportAvatarUpload").addEventListener("click",()=>$("passportAvatarFile").click());
+$("passportAvatarFile").addEventListener("change",event=>uploadPassportPhoto(event.target.files?.[0]));
+
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const formatDate=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"});};
 function setStatus(message,isError=false){$("status").textContent=message;$("status").classList.toggle("error",isError);}
@@ -285,7 +369,7 @@ async function loadPassport(){
   setStatus("Sign in with your verified DCDS account to open your private Skill Passport.",true);return;
  }
  const requests=await Promise.all([
-  db.from("dcds_community_profiles").select("display_name,username,headline,skill_tags,avatar_path,visibility,show_courses,show_certificates").eq("user_id",user.id).maybeSingle(),
+  db.from("dcds_community_profiles").select("user_id,display_name,username,headline,skill_tags,avatar_path,visibility,show_courses,show_certificates").eq("user_id",user.id).maybeSingle(),
   db.from("dcds_career_profiles").select("skill_tags,career_goal,headline").eq("user_id",user.id).maybeSingle(),
   db.from("certificates").select("id,course_id,certificate_number,status,issued_at,verified_at").eq("user_id",user.id).in("status",["issued","admin_verified"]).order("issued_at",{ascending:false}).limit(100),
   db.from("dcds_community_credentials").select("id,credential_type,title,issuer,issued_year,verification_status,reviewed_at,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(100),
@@ -298,6 +382,9 @@ async function loadPassport(){
  ]);
  const [profileRes,careerRes,certRes,credentialRes,projectRes,lessonRes,quizRes,assignmentRes,enrollmentRes,realitySubRes]=requests;
  const profile=profileRes.error?null:profileRes.data;
+ passportUser=user;
+ passportProfile=profile;
+ $("passportAvatarUpload").disabled=false;
  const career=careerRes.error?null:careerRes.data;
  const displayName=profile?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||"DCDS Champion";
  $("passportName").textContent=displayName;
