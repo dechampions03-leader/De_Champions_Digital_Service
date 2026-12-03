@@ -91,6 +91,8 @@ The first Reality Lab release uses three dedicated records rather than turning t
 - Students can set a learning goal, preferred learning style, pace, weekly lesson goal, available study time and up to eight focus skill areas.
 - The student can reset these preferences without deleting official learning progress or saved Deyriva conversations.
 - A separate opt-in allows the short Learning Twin summary to be used in that student's private Deyriva chats. The default is off.
+- A **Talk to Deyriva** section embeds the existing private Deyriva text/voice chat directly in the Learning Twin. It reuses normal account checks, saved private conversations, microphone controls and server-side AI safeguards rather than creating a second chat engine.
+- Suggested in-page prompts can be selected to prefill the chat composer; they do not send automatically. The embedded message bridge accepts only same-origin messages from its parent Learning Twin page.
 
 ### Data and privacy boundaries
 - Reuses student_learning_settings, enrollments, course_lessons, lesson_progress, student_course_activity, quiz_attempts, quizzes, assignments and the student's own assignment_submissions.
