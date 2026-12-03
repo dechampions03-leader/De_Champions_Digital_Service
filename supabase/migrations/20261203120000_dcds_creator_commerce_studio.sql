@@ -105,7 +105,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 declare
   v_row public.dcds_creator_eligibility%rowtype;
   v_status text;
@@ -134,7 +134,7 @@ begin
     verification_reference=excluded.verification_reference,internal_note=excluded.internal_note,created_at=pg_catalog.now();
   return pg_catalog.jsonb_build_object('success',true,'eligibility_id',p_eligibility_id,'status',v_status);
 end;
-$;
+$$;
 revoke all on function private.dcds_admin_review_creator_eligibility(uuid,text,text,text) from public, anon, authenticated;
 grant execute on function private.dcds_admin_review_creator_eligibility(uuid,text,text,text) to authenticated;
 
@@ -318,7 +318,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select exists (
     select 1
     from public.dcds_creator_products p
@@ -332,7 +332,7 @@ as $
       and c.marketplace_enabled
       and c.creator_submissions_enabled
   );
-$;
+$$;
 revoke all on function private.dcds_creator_can_manage_product_file(uuid) from public, anon, authenticated;
 grant execute on function private.dcds_creator_can_manage_product_file(uuid) to authenticated;
 
@@ -654,7 +654,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) is null then
     raise exception 'Sign in to view your creator products.' using errcode = '28000';
@@ -668,7 +668,7 @@ begin
   where p.creator_user_id=(select auth.uid())
   order by p.updated_at desc;
 end;
-$;
+$$;
 revoke all on function private.dcds_creator_my_products() from public, anon, authenticated;
 grant execute on function private.dcds_creator_my_products() to authenticated;
 create or replace function public.dcds_creator_my_products()
@@ -700,7 +700,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) is null or not (select public.is_dcds_admin()) then
     raise exception 'Registered DCDS administrator access is required.' using errcode = '42501';
@@ -713,7 +713,7 @@ begin
   from public.dcds_creator_products p
   order by p.created_at desc;
 end;
-$;
+$$;
 revoke all on function private.dcds_admin_list_creator_products() from public, anon, authenticated;
 grant execute on function private.dcds_admin_list_creator_products() to authenticated;
 create or replace function public.dcds_admin_list_creator_products()
@@ -1135,7 +1135,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) is null then
     raise exception 'Sign in to view your creator products.' using errcode = '28000';
@@ -1149,7 +1149,7 @@ begin
   where p.creator_user_id=(select auth.uid())
   order by p.updated_at desc;
 end;
-$;
+$$;
 revoke all on function private.dcds_creator_my_products() from public, anon, authenticated;
 grant execute on function private.dcds_creator_my_products() to authenticated;
 create or replace function public.dcds_creator_my_products()
@@ -1181,7 +1181,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) is null or not (select public.is_dcds_admin()) then
     raise exception 'Registered DCDS administrator access is required.' using errcode = '42501';
@@ -1194,7 +1194,7 @@ begin
   from public.dcds_creator_products p
   order by p.created_at desc;
 end;
-$;
+$$;
 revoke all on function private.dcds_admin_list_creator_products() from public, anon, authenticated;
 grant execute on function private.dcds_admin_list_creator_products() to authenticated;
 create or replace function public.dcds_admin_list_creator_products()
@@ -1596,7 +1596,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) is null then
     raise exception 'Sign in to view your creator products.' using errcode = '28000';
@@ -1610,7 +1610,7 @@ begin
   where p.creator_user_id=(select auth.uid())
   order by p.updated_at desc;
 end;
-$;
+$$;
 revoke all on function private.dcds_creator_my_products() from public, anon, authenticated;
 grant execute on function private.dcds_creator_my_products() to authenticated;
 create or replace function public.dcds_creator_my_products()
@@ -1642,7 +1642,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) is null or not (select public.is_dcds_admin()) then
     raise exception 'Registered DCDS administrator access is required.' using errcode = '42501';
@@ -1655,7 +1655,7 @@ begin
   from public.dcds_creator_products p
   order by p.created_at desc;
 end;
-$;
+$$;
 revoke all on function private.dcds_admin_list_creator_products() from public, anon, authenticated;
 grant execute on function private.dcds_admin_list_creator_products() to authenticated;
 create or replace function public.dcds_admin_list_creator_products()
@@ -2077,7 +2077,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) is null then
     raise exception 'Sign in to view your creator products.' using errcode = '28000';
@@ -2091,7 +2091,7 @@ begin
   where p.creator_user_id=(select auth.uid())
   order by p.updated_at desc;
 end;
-$;
+$$;
 revoke all on function private.dcds_creator_my_products() from public, anon, authenticated;
 grant execute on function private.dcds_creator_my_products() to authenticated;
 create or replace function public.dcds_creator_my_products()
@@ -2123,7 +2123,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if (select auth.uid()) is null or not (select public.is_dcds_admin()) then
     raise exception 'Registered DCDS administrator access is required.' using errcode = '42501';
@@ -2136,7 +2136,7 @@ begin
   from public.dcds_creator_products p
   order by p.created_at desc;
 end;
-$;
+$$;
 revoke all on function private.dcds_admin_list_creator_products() from public, anon, authenticated;
 grant execute on function private.dcds_admin_list_creator_products() to authenticated;
 create or replace function public.dcds_admin_list_creator_products()
