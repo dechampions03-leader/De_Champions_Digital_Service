@@ -307,7 +307,7 @@ let radarOpenToMatches=false;
 function radarNormal(value){return String(value||"").toLocaleLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();}
 function radarTagMatch(tag,values){
  const n=radarNormal(tag);if(!n)return false;
- return values.some(value=>{const v=radarNormal(value);return v&&(v===n||v.includes(n)||n.includes(v));});
+ return values.some(value=>{const v=radarNormal(value);if(!v)return false;return v===n||(" "+v+" ").includes(" "+n+" ")||(" "+n+" ").includes(" "+v+" ");});
 }
 function radarDateLabel(value){return value?new Date(value+"T12:00:00").toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"}):"No deadline";}
 function radarReasons(opportunity){
