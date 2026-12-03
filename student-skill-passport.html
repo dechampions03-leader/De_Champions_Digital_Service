@@ -237,7 +237,8 @@ function passportImageHasValidSignature(file,bytes){
 }
 async function removeFailedPassportUpload(path,token){
  try{
-  await fetch(MEDIA_API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":path}});
+  const response=await fetch(MEDIA_API+"/private/object",{method:"DELETE",headers:{"Authorization":"Bearer "+token,"X-Object-Key":path}});
+  if(!response.ok&&response.status!==404)console.warn("DCDS could not confirm Passport photo cleanup:",response.status);
  }catch(error){console.warn("DCDS kept an unlinked Passport photo for later cleanup:",error);}
 }
 async function uploadPassportPhoto(file){
@@ -270,6 +271,7 @@ async function uploadPassportPhoto(file){
    .select("user_id,display_name,username,headline,bio,skill_tags,interest_tags,avatar_path,visibility,show_courses,show_certificates")
    .eq("user_id",passportUser.id).maybeSingle();
   if(existing.error)throw existing.error;
+  const oldPath=existing.data?.avatar_path||null;
   let saved;
   if(existing.data){
    saved=await db.from("dcds_community_profiles").update({avatar_path:objectKey,updated_at:new Date().toISOString()})
@@ -282,6 +284,7 @@ async function uploadPassportPhoto(file){
    }).select("user_id,avatar_path").maybeSingle();
   }
   if(saved.error||!saved.data)throw new Error(saved.error?.message||"The photo was uploaded but its private profile record could not be saved.");
+  if(oldPath&&oldPath!==objectKey)await removeFailedPassportUpload(oldPath,token);
   passportProfile={...(existing.data||{}),user_id:passportUser.id,avatar_path:objectKey};
   const name=passportProfile.display_name||passportUser.user_metadata?.full_name||passportUser.user_metadata?.name||"DCDS Champion";
   try{
