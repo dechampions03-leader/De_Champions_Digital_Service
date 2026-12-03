@@ -56,6 +56,24 @@ header a,.link{display:inline-flex;align-items:center;gap:6px;padding:9px 11px;b
 .small{font-size:10px;color:var(--muted);line-height:1.55}.track{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
 @media(max-width:760px){.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.wrap{width:calc(100% - 18px);padding-top:10px}.hero{padding:20px}.tabs{grid-template-columns:repeat(2,minmax(0,1fr));top:4px}.panel{padding:14px}.grid,.form .row{grid-template-columns:1fr}header{align-items:flex-start;flex-direction:column}header nav{justify-content:flex-start}.brand{line-height:1.5}}
+.radar-toolbar{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(2,minmax(130px,.7fr));gap:9px;margin:13px 0}
+.radar-toolbar input,.radar-toolbar select{width:100%;min-width:0;padding:10px 11px;border:1px solid #ded0ec;border-radius:10px;background:#fff;color:var(--ink);font:500 12px 'DM Sans',sans-serif}
+.radar-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.radar-summary .card{padding:11px}.radar-summary strong{display:block;color:var(--dark);font:800 21px 'Playfair Display',serif}
+.radar-summary span{display:block;margin-top:3px;color:var(--muted);font-size:9px;line-height:1.45}
+.radar-reasons{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.radar-reasons .pill{font-size:9px}.pill.evidence{background:#e8f7ed;color:#17683a}.pill.profile{background:#f1e5ff;color:#552080}.pill.neutral{background:#f4f0f7;color:#655575}
+.radar-safety{padding:13px 14px;border:1px solid #ead49a;border-radius:12px;background:#fffaf0;color:#76551a;font-size:11px;line-height:1.65;margin:12px 0}
+.radar-safety strong{display:block;color:#553a11;margin-bottom:3px}
+.radar-subheading{margin:22px 0 9px;color:var(--deep);font:700 19px 'Playfair Display',serif}
+.radar-report-form{display:grid;gap:8px;margin-top:12px;padding:12px;border:1px solid #eadff5;border-radius:12px;background:#fcf9ff}
+.radar-report-form select,.radar-report-form textarea{width:100%;padding:10px;border:1px solid #ded0ec;border-radius:9px;background:#fff;font:500 12px 'DM Sans',sans-serif}
+.radar-report-form textarea{min-height:68px;resize:vertical}
+.radar-filter-checks{display:flex;gap:9px;flex-wrap:wrap}
+.radar-filter-checks label{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:750;color:var(--dark)}
+.radar-filter-checks input{width:15px;height:15px;accent-color:var(--purple)}
+@media(max-width:700px){.radar-toolbar{grid-template-columns:1fr 1fr}.radar-toolbar input{grid-column:1/-1}}
+@media(max-width:560px){.radar-toolbar{grid-template-columns:1fr}.radar-toolbar input{grid-column:auto}.radar-summary{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
@@ -65,18 +83,40 @@ header a,.link{display:inline-flex;align-items:center;gap:6px;padding:9px 11px;b
 </head>
 <body>
 <main class="wrap">
-<header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav><a href="student-dashboard.html">← Student Dashboard</a><a href="student-learning-hub.html">Learning Hub</a></nav></header>
+<header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav><a href="student-dashboard.html">← Student Dashboard</a><a href="student-skill-passport.html">Skill Passport</a><a href="deyriva-learning-twin.html">Learning Twin</a></nav></header>
 <section class="hero"><div class="kicker">YOUR NEXT CHAPTER STARTS HERE</div><h1>Career & Mentorship Centre</h1><p>Build a career-ready profile, connect with experienced mentors, discover curated opportunities and keep your applications and career progress organised in one private space.</p></section>
 <div id="status" role="status" aria-live="polite">Verifying your student account…</div>
 <section id="app" hidden>
 <nav class="tabs" aria-label="Career sections">
-<button type="button" data-tab="profile" aria-selected="true">👤 My Profile</button>
+<button type="button" data-tab="radar" aria-selected="true">🎯 Opportunity Radar</button>
+<button type="button" data-tab="profile" aria-selected="false">👤 My Profile</button>
 <button type="button" data-tab="mentors" aria-selected="false">🤝 Mentors</button>
-<button type="button" data-tab="opportunities" aria-selected="false">🚀 Opportunities</button>
+<button type="button" data-tab="opportunities" aria-selected="false">🚀 Browse All</button>
 <button type="button" data-tab="applications" aria-selected="false">📨 Applications</button>
 <button type="button" data-tab="outcomes" aria-selected="false">🏆 My Progress</button>
 </nav>
-<section class="panel" id="tab-profile">
+<section class="panel" id="tab-radar">
+ <h2>Your Opportunity Radar</h2>
+ <p class="sub">Discover DCDS-curated roles, internships, freelance briefs, scholarships and apprenticeships. Recommendations explain the profile or reviewed evidence that made a listing relevant.</p>
+ <div class="radar-safety"><strong>Stay safe while exploring opportunities</strong>DCDS checks the source and listing details before publication, but that is not a guarantee of selection or future employment. Never pay a recruiter to secure a job, never share passwords or one-time codes, and verify important details through the organisation's official website. Use Report listing when something looks suspicious.</div>
+ <div id="radarPersonalisationNotice" class="notice">Loading your matching preferences…</div>
+ <div class="radar-summary">
+  <article class="card"><strong id="radarEvidenceCount">—</strong><span>Evidence-aligned listings</span></article>
+  <article class="card"><strong id="radarProfileCount">—</strong><span>Profile-aligned listings</span></article>
+  <article class="card"><strong id="radarSavedCount">—</strong><span>Saved opportunities</span></article>
+ </div>
+ <div class="radar-toolbar">
+  <input id="radarSearch" type="search" maxlength="100" placeholder="Search roles, organisations or skills">
+  <select id="radarTypeFilter"><option value="">All opportunity types</option><option value="job">Jobs</option><option value="internship">Internships</option><option value="freelance">Freelance</option><option value="scholarship">Scholarships</option><option value="apprenticeship">Apprenticeships</option></select>
+  <select id="radarModeFilter"><option value="">All work arrangements</option><option value="remote">Remote</option><option value="hybrid">Hybrid</option><option value="onsite">On-site</option></select>
+ </div>
+ <div id="radarList" class="grid"><div class="notice">Finding current opportunities…</div></div>
+ <h3 class="radar-subheading">My saved opportunities</h3>
+ <div id="savedRadarList" class="grid"><div class="notice">Loading your saved opportunities…</div></div>
+ <h3 class="radar-subheading">My safety reports</h3>
+ <div id="radarReports" class="stack"><div class="notice">Loading your listing reports…</div></div>
+</section>
+<section class="panel" id="tab-profile" hidden>
 <h2>My Career Profile</h2><p class="sub">Tell DCDS what you are learning, the roles you are working towards and the skills you want to use. This profile is private to you and authorised DCDS administrators.</p>
 <form id="profileForm" class="form">
 <label>Professional headline<input id="headline" maxlength="140" placeholder="e.g. Beginner Graphic Designer | AI-assisted Content Creator"></label>
@@ -84,6 +124,15 @@ header a,.link{display:inline-flex;align-items:center;gap:6px;padding:9px 11px;b
 <label>About me<textarea id="bio" maxlength="2000" placeholder="A short introduction about your experience and interests"></textarea></label>
 <div class="row"><label>Skills (comma-separated)<input id="skills" maxlength="900" placeholder="Graphic design, video editing, HTML"></label><label>Career interests (comma-separated)<input id="interests" maxlength="900" placeholder="Brand design, remote work, marketing"></label></div>
 <div class="row"><label>Location / preferred market<input id="location" maxlength="120" placeholder="City or country"></label><label>Portfolio URL<input id="portfolioUrl" type="url" placeholder="https://…"></label></div>
+<div class="row"><label>Preferred work arrangement<select id="preferredRemoteMode"><option value="any">Any arrangement</option><option value="remote_only">Remote only</option><option value="onsite_or_hybrid">On-site or hybrid</option></select></label><label>Preferred locations (comma-separated)<input id="preferredLocations" maxlength="500" placeholder="Edo State, Lagos, Remote"></label></div>
+<label>Opportunity types I want to explore</label>
+<div class="radar-filter-checks">
+<label><input type="checkbox" name="preferredOpportunityType" value="job"> Jobs</label>
+<label><input type="checkbox" name="preferredOpportunityType" value="internship"> Internships</label>
+<label><input type="checkbox" name="preferredOpportunityType" value="freelance"> Freelance</label>
+<label><input type="checkbox" name="preferredOpportunityType" value="scholarship"> Scholarships</label>
+<label><input type="checkbox" name="preferredOpportunityType" value="apprenticeship"> Apprenticeships</label>
+</div>
 <div class="row"><label>CV / Resume link<input id="resumeUrl" type="url" placeholder="https://…"></label><label>LinkedIn profile<input id="linkedinUrl" type="url" placeholder="https://…"></label></div>
 <label>Personal website (optional)<input id="websiteUrl" type="url" placeholder="https://…"></label>
 <label class="check"><input id="openToOpportunities" type="checkbox"> I am open to relevant job, internship and freelance opportunities.</label>
@@ -150,15 +199,18 @@ function fillProfile(p){
  $("location").value=p?.location||"";$("portfolioUrl").value=p?.portfolio_url||"";$("resumeUrl").value=p?.resume_url||"";
  $("linkedinUrl").value=p?.linkedin_url||"";$("websiteUrl").value=p?.website_url||"";
  $("openToOpportunities").checked=!!p?.open_to_opportunities;
+ $("preferredRemoteMode").value=p?.preferred_remote_mode||"any";
+ $("preferredLocations").value=(p?.preferred_locations||[]).join(", ");
+ document.querySelectorAll('input[name="preferredOpportunityType"]').forEach(x=>{x.checked=(p?.preferred_opportunity_types||[]).includes(x.value);});
 }
 $("profileForm").addEventListener("submit",async e=>{
  e.preventDefault();const urls=[$("portfolioUrl").value.trim(),$("resumeUrl").value.trim(),$("linkedinUrl").value.trim(),$("websiteUrl").value.trim()];
  if(urls.some(x=>!validUrl(x))){message("profileMessage","Please use a valid http or https link for each URL.");return;}
  const btn=$("saveProfile");btn.disabled=true;message("profileMessage","Saving your private career profile…");
- const payload={user_id:user.id,headline:$("headline").value.trim(),career_goal:$("careerGoal").value.trim(),bio:$("bio").value.trim(),skill_tags:splitTags($("skills").value),interest_tags:splitTags($("interests").value),location:$("location").value.trim(),portfolio_url:urls[0]||null,resume_url:urls[1]||null,linkedin_url:urls[2]||null,website_url:urls[3]||null,open_to_opportunities:$("openToOpportunities").checked,updated_at:new Date().toISOString()};
+ const payload={user_id:user.id,headline:$("headline").value.trim(),career_goal:$("careerGoal").value.trim(),bio:$("bio").value.trim(),skill_tags:splitTags($("skills").value),interest_tags:splitTags($("interests").value),location:$("location").value.trim(),preferred_remote_mode:$("preferredRemoteMode").value,preferred_locations:splitTags($("preferredLocations").value).slice(0,10),preferred_opportunity_types:[...document.querySelectorAll('input[name="preferredOpportunityType"]:checked')].map(x=>x.value),portfolio_url:urls[0]||null,resume_url:urls[1]||null,linkedin_url:urls[2]||null,website_url:urls[3]||null,open_to_opportunities:$("openToOpportunities").checked,updated_at:new Date().toISOString()};
  const r=await db.from("dcds_career_profiles").upsert(payload,{onConflict:"user_id"});btn.disabled=false;
  if(r.error){message("profileMessage","Profile could not be saved: "+r.error.message);return;}
- careerProfile=payload;message("profileMessage","✓ Your career profile is saved privately.");
+ careerProfile=payload;message("profileMessage","✓ Your career profile is saved privately.");await loadOpportunityRadar();
 });
 async function loadCareerTracks(){
  const root=$("careerTracks");const r=await db.from("dcds_learning_paths").select("slug,title,summary,course_slugs").eq("is_published",true).order("sort_order");
