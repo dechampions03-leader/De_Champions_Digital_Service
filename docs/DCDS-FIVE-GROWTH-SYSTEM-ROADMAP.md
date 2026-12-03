@@ -104,6 +104,7 @@ The first Reality Lab release uses three dedicated records rather than turning t
 - Deyriva continues to enforce existing verified-contact, adult eligibility, provider and child-safety controls. This phase does not relax age restrictions for AI access.
 - The Development Supabase project and Development Deyriva Edge Function only are updated. Production Supabase and Production Deyriva AI are unchanged.
 - An administrator-only preview uses fictional sample data and a local-only opt-in simulator. It does not query student learning records or update student preferences. Registered admins can open it from the Admin Centre or Professional Learning administration.
+- The administrator preview also includes a separate Talk to Deyriva button that opens the existing read-only administrator chat, subject to Deyriva's own account and adult-access checks. This administrator conversation does not receive fictional sample metrics or a student's Learning Twin context.
 
 ### Acceptance checks
 1. A signed-out or unverified user cannot view the private Learning Twin.
