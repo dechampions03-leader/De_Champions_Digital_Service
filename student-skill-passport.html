@@ -23,126 +23,209 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--purple:#7628d8;--deep:#21083f;--dark:#451078;--ink:#28183a;--muted:#756783;--line:#eadff5;--surface:#faf7fd;--white:#fff;--green:#17683a;--amber:#875b12}
+:root{--dcds-purple:#7924cf;--dcds-violet:#4c0b83;--dcds-deep:#21083f;--dcds-ink:#29163f;--dcds-muted:#766987;--dcds-gold:#d7b45d;--dcds-paper:#fffdfd;--dcds-line:#e8def1;--dcds-lilac:#f5effb}
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;max-width:100%;min-height:100%;overflow-x:clip;font-family:'DM Sans',sans-serif;color:var(--ink)}
-body{min-height:100vh;min-height:100dvh;background:linear-gradient(145deg,#fbf9ff,#f1e8fb)}
+html,body{margin:0;width:100%;max-width:100%;min-height:100%;overflow-x:clip;font-family:'DM Sans',sans-serif;color:var(--dcds-ink);scroll-behavior:smooth}
+body{min-height:100vh;min-height:100dvh;background:radial-gradient(circle at 8% 5%,#fff 0,transparent 34%),linear-gradient(145deg,#faf7ff,#eee6f8)}
 a{color:inherit}
 button{font:inherit}
-.wrap{width:min(1080px,calc(100% - 26px));margin:0 auto;padding:16px 0 44px}
-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-.brand{font-size:11px;font-weight:900;letter-spacing:.13em;color:var(--dark)}
+.wrap{width:min(1120px,calc(100% - 26px));margin:0 auto;padding:16px 0 46px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.brand-wrap{display:flex;align-items:center;gap:9px;min-width:0}
+.brand-wrap img{width:35px;height:35px;display:block;border-radius:11px}
+.brand{font-size:10px;font-weight:900;letter-spacing:.1em;color:var(--dcds-violet);line-height:1.35}
 .header-actions{display:flex;align-items:center;justify-content:flex-end;gap:7px;flex-wrap:wrap}
-.header-link,.action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:10px 13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--dark);text-decoration:none;font-size:11px;font-weight:850}
-.hero{position:relative;overflow:hidden;padding:clamp(23px,4vw,38px);border:1px solid #4f1a7c;border-radius:24px;color:#fff;background:radial-gradient(circle at 90% 12%,#9657cb,transparent 34%),linear-gradient(125deg,#21083f,#451078 58%,#7025b7);box-shadow:0 18px 48px #35105f20}
-.hero:after{content:"";position:absolute;width:210px;height:210px;right:-52px;bottom:-130px;border:1px solid #ffffff3b;border-radius:50%;box-shadow:0 0 0 22px #ffffff0b,0 0 0 45px #ffffff08;pointer-events:none}
-.kicker{font-size:10px;font-weight:900;letter-spacing:.2em;color:#e4c9ff}
-h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1.12 'Playfair Display',serif}
-.hero p{position:relative;z-index:1;max-width:740px;margin:0;color:#eadcf8;font-size:13px;line-height:1.75}
-.passport-identity{position:relative;z-index:1;display:flex;align-items:center;gap:15px;margin:16px 0 17px}
-.passport-avatar-wrap{position:relative;flex:0 0 88px;width:88px;height:88px;padding:4px;border:1px solid #ffffff70;border-radius:50%;background:#ffffff20;box-shadow:0 7px 22px #17052c45}
-.passport-avatar-fallback,.passport-avatar{display:grid;place-items:center;width:100%;height:100%;border:2px solid #ffffff80;border-radius:50%;object-fit:cover;background:linear-gradient(145deg,#f3eafb,#d9c2ee);color:#542080;font:800 31px 'Playfair Display',serif}
+.header-link,.action{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:10px 13px;border:1px solid var(--dcds-line);border-radius:12px;background:#fff;color:var(--dcds-violet);text-decoration:none;font-size:11px;font-weight:850}
+.header-link:focus-visible,.action:focus-visible,.book-tab:focus-visible{outline:3px solid #d9b5ff;outline-offset:2px}
+.passport-cover{position:relative;isolation:isolate;overflow:hidden;min-height:390px;padding:clamp(22px,4vw,42px);border:1px solid #8e5cc0;border-radius:28px;color:#fff;background:radial-gradient(ellipse at 13% 5%,#a950f0 0,transparent 34%),radial-gradient(ellipse at 88% 14%,#802ad1 0,transparent 42%),linear-gradient(125deg,#260744 0%,#42106e 48%,#5e159d 100%);box-shadow:0 22px 55px #32105f2c}
+.passport-cover:before{content:"";position:absolute;inset:9px;border:1px solid #e0bd765e;border-radius:21px;pointer-events:none;z-index:-1}
+.passport-cover:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,transparent 0 15px,#ffffff04 16px 17px),radial-gradient(ellipse at 50% 110%,#b55aff1a,transparent 47%);pointer-events:none;z-index:-1}
+.cover-watermark{position:absolute;z-index:-1;right:-64px;bottom:-110px;width:min(48vw,460px);opacity:.105;filter:grayscale(1) brightness(2.5);transform:rotate(-9deg);mix-blend-mode:screen;pointer-events:none}
+.cover-watermark img{display:block;width:100%;height:auto}
+.cover-top{position:relative;z-index:1;display:flex;align-items:center;gap:14px}
+.cover-logo{width:70px;height:70px;flex:0 0 70px;border:1px solid #e0bd76;border-radius:19px;box-shadow:0 10px 22px #16032770}
+.cover-brand-copy{min-width:0}
+.cover-brand-copy strong{display:block;color:#fff;font:700 clamp(17px,2.2vw,23px) 'Playfair Display',serif;line-height:1.2}
+.cover-brand-copy span{display:block;margin-top:5px;color:#ead8ff;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.cover-label{margin-left:auto;padding:8px 12px;border:1px solid #dfbb7159;border-radius:999px;color:#f0dba6;font-size:9px;font-weight:900;letter-spacing:.15em;text-align:center}
+.cover-main{position:relative;z-index:1;max-width:730px;margin:31px 0 22px}
+.cover-eyebrow{display:block;color:#e4c8ff;font-size:10px;font-weight:900;letter-spacing:.23em}
+.cover-main h1{margin:10px 0 8px;color:#fff;font:800 clamp(42px,8vw,76px)/.98 'Playfair Display',serif;letter-spacing:-.04em;text-shadow:0 4px 20px #17012c5c}
+.cover-main h1 span{display:block;color:#e7caff}
+.cover-main p{max-width:580px;margin:13px 0 0;color:#e9dcf8;font-size:13px;line-height:1.7}
+.cover-bottom{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:17px;border-top:1px solid #ffffff3b}
+.passport-identity{display:flex;align-items:center;gap:13px;min-width:0}
+.passport-avatar-wrap{position:relative;flex:0 0 68px;width:68px;height:68px;padding:4px;border:1px solid #f1d996;border-radius:50%;background:#ffffff18;box-shadow:0 8px 24px #17052c55}
+.passport-avatar-fallback,.passport-avatar{display:grid;place-items:center;width:100%;height:100%;border:2px solid #ffffffa6;border-radius:50%;object-fit:cover;background:linear-gradient(145deg,#f3eafb,#d9c2ee);color:#542080;font:800 28px 'Playfair Display',serif}
 .passport-avatar{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
-.passport-avatar-upload{position:absolute;right:-2px;bottom:-2px;z-index:4;display:grid;place-items:center;width:32px;height:32px;padding:0;border:2px solid #fff;border-radius:50%;background:#fff;color:#542080;font:900 25px/1 'DM Sans',sans-serif;box-shadow:0 4px 12px #16052655;cursor:pointer}
+.passport-avatar-upload{position:absolute;right:-3px;bottom:-3px;z-index:4;display:grid;place-items:center;width:29px;height:29px;padding:0;border:2px solid #fff;border-radius:50%;background:#fff;color:#542080;font:900 23px/1 'DM Sans',sans-serif;box-shadow:0 4px 12px #16052655;cursor:pointer}
 .passport-avatar-upload:disabled{opacity:.55;cursor:not-allowed}
 .passport-avatar-upload:focus-visible{outline:3px solid #e4c8ff;outline-offset:3px}
 .passport-photo-input{display:none}
-.passport-photo-note{display:block;position:relative;z-index:1;margin-top:7px;color:#e8d6fa;font-size:10px;line-height:1.55}
 .passport-identity-copy{min-width:0}
-.passport-identity-copy strong{display:block;color:#fff;font:800 clamp(18px,3vw,23px) 'Playfair Display',serif;overflow-wrap:anywhere}
-.passport-identity-copy span{display:block;margin-top:4px;color:#e8d6fa;font-size:11px;font-weight:800}
-.passport-identity-copy p{margin:5px 0 0;color:#ddcbed;font-size:10px;line-height:1.55}
-@media(max-width:520px){.passport-identity{gap:12px}.passport-avatar-wrap{flex-basis:76px;width:76px;height:76px}.passport-identity-copy strong{font-size:18px}}
-.hero-actions{position:relative;z-index:1;display:flex;gap:9px;flex-wrap:wrap;margin-top:19px}
-.hero-actions .action{border-color:#ffffff45;background:#ffffff15;color:#fff}
-.hero-actions .action.primary{background:#fff;color:#451078;border-color:#fff}
-.notice{margin:14px 0;padding:14px 16px;border:1px solid var(--line);border-radius:13px;background:#fff;color:var(--muted);font-size:12px;line-height:1.7}
+.passport-identity-copy strong{display:block;color:#fff;font:800 clamp(17px,2.5vw,22px) 'Playfair Display',serif;overflow-wrap:anywhere}
+.passport-identity-copy span{display:block;margin-top:4px;color:#e6d3fa;font-size:11px;font-weight:800}
+.passport-identity-copy p{margin:4px 0 0;color:#d9c6ed;font-size:10px;line-height:1.5}
+.passport-photo-note{display:block;margin-top:4px;color:#d8c4ee;font-size:9px;line-height:1.5}
+.cover-private-mark{flex:0 0 auto;max-width:210px;padding:11px 14px;border:1px solid #d8b76a80;border-radius:14px;background:#ffffff0c;color:#f1dca9;text-align:center}
+.cover-private-mark strong{display:block;font-size:10px;letter-spacing:.16em}
+.cover-private-mark span{display:block;margin-top:4px;color:#e9d9f7;font-size:9px;line-height:1.5}
+.passport-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px 0}
+.toolbar-links{display:flex;gap:8px;flex-wrap:wrap}
+.passport-export-button{min-height:44px;padding:11px 17px;background:linear-gradient(110deg,#8f39df,#501082)!important;color:#fff!important;border-color:#6b27a9!important;box-shadow:0 7px 18px #4b138a22}
+.passport-export-note{display:block;margin-top:5px;color:#837391;font-size:9px;line-height:1.5}
+.action:disabled{opacity:.55;cursor:wait}
+.notice{margin:14px 0;padding:14px 16px;border:1px solid var(--dcds-line);border-radius:13px;background:#fff;color:var(--dcds-muted);font-size:12px;line-height:1.7}
 .notice.error{border-color:#f0ced4;background:#fff6f7;color:#96324e}
 .notice[hidden],.hidden{display:none!important}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:15px 0}
-.stat{min-width:0;padding:16px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 7px 22px #32105f08}
-.stat strong{display:block;color:var(--dark);font:800 28px 'Playfair Display',serif}
-.stat span{display:block;margin-top:4px;color:var(--muted);font-size:10px;font-weight:800;line-height:1.45}
-.section{margin-top:17px;padding:19px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:0 8px 24px #32105f08}
-.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:13px}
-.section-title{margin:0;color:var(--deep);font:800 21px 'Playfair Display',serif}
-.section-sub{margin:5px 0 0;color:var(--muted);font-size:11px;line-height:1.65}
-.eyebrow{color:var(--purple);font-size:9px;font-weight:900;letter-spacing:.15em}
-.tags{display:flex;flex-wrap:wrap;gap:8px}
-.tag{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid #e8d9f4;border-radius:999px;background:#f5edfc;color:#542080;font-size:10px;font-weight:850}
-.tag small{font-size:8px;color:#836c98;font-weight:800}
-.list{display:grid;gap:10px}
-.item{min-width:0;padding:14px;border:1px solid #eee5f6;border-radius:14px;background:linear-gradient(145deg,#fff,#fcf9ff)}
-.item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
-.item strong{display:block;color:#3a1c55;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
-.item p{margin:7px 0 0;color:#665a73;font-size:11px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
-.item small{display:block;margin-top:8px;color:#887a94;font-size:9px;line-height:1.5}
-.status-pill{display:inline-flex;flex:0 0 auto;padding:6px 9px;border-radius:999px;background:#edf8f0;color:var(--green);font-size:9px;font-weight:900;letter-spacing:.04em}
-.status-pill.pending{background:#fff6e8;color:var(--amber)}
-.item-link{display:inline-flex;margin-top:10px;color:var(--purple);font-size:10px;font-weight:900;text-decoration:none}
-.empty{padding:15px;border:1px dashed #dfd1ec;border-radius:12px;background:#fcfaff;color:#81718f;font-size:11px;line-height:1.7}
-.learning-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.learning-cell{padding:13px;border:1px solid #eee5f6;border-radius:13px;background:#fcfaff}
-.learning-cell strong{display:block;color:var(--dark);font:800 22px 'Playfair Display',serif}
-.learning-cell span{display:block;margin-top:4px;color:var(--muted);font-size:10px;font-weight:800;line-height:1.45}
-.share-card{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px;border:1px solid #e5d8f1;border-radius:14px;background:linear-gradient(120deg,#faf6ff,#fff)}
-.share-copy{min-width:0}
-.share-copy strong{display:block;color:var(--deep);font-size:12px}
-.share-copy p{margin:5px 0 0;color:var(--muted);font-size:10px;line-height:1.65}
-.share-actions{display:flex;gap:8px;flex-wrap:wrap}
-.action.primary{background:linear-gradient(110deg,#8d3bdb,#54168e);border-color:#6c28a8;color:#fff}
-.action:disabled{opacity:.55;cursor:wait}
-.footer-note{margin:16px 0 0;color:#8b7d96;font-size:10px;line-height:1.7;text-align:center}
-.passport-export-button{min-height:43px;padding:11px 15px;background:#fff!important;color:var(--dark)!important;border:1px solid #ffffffa8!important;box-shadow:0 5px 16px #19052c2c}
-.passport-export-note{display:block;flex-basis:100%;margin-top:-3px;color:#e6d5f6;font-size:10px;line-height:1.5}
 .passport-print-header,.passport-print-footer{display:none}
-@media(max-width:560px){.passport-export-button{width:100%}.passport-export-note{margin-top:0}}
-@media print{
- @page{size:A4 portrait;margin:12mm}
- *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
- html,body{width:100%!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;background:#fff!important;color:#28183a!important;overflow:visible!important}
- .wrap{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
- header,.passport-export-panel,#status,.hero-actions,.share-actions,.passport-avatar-upload,.passport-photo-input,.passport-photo-note,.item-link,button[style*="position:fixed"],button[style*="position: fixed"],#dcdsSignatureSoundToggle,.dcds-signature-sound-control{display:none!important}
- .passport-print-header{display:flex!important;align-items:center;justify-content:space-between;gap:12px;margin:0 0 7mm;padding:0 0 4mm;border-bottom:1.2px solid #d9c6ec;color:#451078}
- .passport-print-brand{font:900 11pt 'DM Sans',sans-serif;letter-spacing:.12em}
- .passport-print-meta{margin-top:3px;color:#756783;font-size:8pt}
- .passport-print-stamp{text-align:right;color:#7628d8;font-size:8pt;font-weight:900;letter-spacing:.12em}
- .hero{margin:0 0 6mm;padding:9mm;border:1px solid #66249d;border-radius:7mm;background:linear-gradient(125deg,#21083f,#451078 58%,#7025b7)!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid}
- .hero:after{display:none!important}
- .hero h1{font-size:27pt!important}
- .hero>p{font-size:9pt!important;line-height:1.6!important}
- .passport-identity{gap:5mm!important;margin:5mm 0!important}
- .passport-avatar-wrap{flex-basis:26mm!important;width:26mm!important;height:26mm!important}
- .passport-identity-copy strong{font-size:15pt!important}
- .passport-identity-copy span{font-size:8pt!important}
- .passport-identity-copy p{font-size:7.5pt!important}
- .stats{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3mm!important;margin:0 0 5mm!important}
- .stat{padding:4mm!important;border:1px solid #e4d6f0!important;border-radius:4mm!important;box-shadow:none!important;break-inside:avoid}
- .stat strong{font-size:20pt!important}
- .stat span{font-size:7.5pt!important}
- .section{margin:0 0 4mm!important;padding:5mm!important;border:1px solid #e4d6f0!important;border-radius:4mm!important;box-shadow:none!important;break-inside:auto}
- .section-head{margin-bottom:3mm!important}
- .section-title{font-size:15pt!important}
- .section-sub{font-size:8pt!important;line-height:1.5!important}
- .tags{gap:2mm!important}
- .tag{padding:2mm 3mm!important;font-size:7.5pt!important}
- .list{gap:2.5mm!important}
- .item{padding:3mm!important;border:1px solid #eee5f6!important;box-shadow:none!important;break-inside:avoid;page-break-inside:avoid}
- .item strong{font-size:8.5pt!important}
- .item p{font-size:7.5pt!important}
- .item small{font-size:6.5pt!important}
- .learning-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3mm!important}
- .learning-cell{padding:3mm!important;break-inside:avoid}
- .learning-cell strong{font-size:15pt!important}
- .learning-cell span{font-size:7pt!important}
- .share-card{padding:4mm!important;border:1px solid #e4d6f0!important;box-shadow:none!important;break-inside:avoid}
- .share-copy strong{font-size:8.5pt!important}
- .share-copy p{font-size:7.5pt!important}
- .footer-note{display:none!important}
- .passport-print-footer{display:block!important;margin:5mm 0 0;padding-top:3mm;border-top:1px solid #e4d6f0;color:#81718f;font-size:7pt;text-align:center}
+.passport-book-nav{display:flex;gap:7px;overflow-x:auto;padding:2px 0 11px;margin:0 0 5px;scrollbar-width:thin}
+.book-tab{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;padding:10px 13px;border:1px solid #e1d5ec;border-radius:999px;background:#fff;color:#562485;text-decoration:none;font-size:10px;font-weight:900;white-space:nowrap}
+.book-tab span{display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:#f1e5fc;color:#7128b8;font-size:9px}
+.passport-page-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:start}
+.passport-page{position:relative;min-width:0;overflow:hidden;padding:clamp(16px,2.2vw,23px);border:1px solid #ded0ed;border-radius:19px;background:radial-gradient(circle at 96% 2%,#f5eafb 0,transparent 30%),repeating-linear-gradient(0deg,#fff 0 31px,#fcfaff 32px 33px);box-shadow:0 10px 28px #35105f0d}
+.passport-page:before{content:"";position:absolute;inset:7px;border:1px solid #ede4f5;border-radius:13px;pointer-events:none}
+.passport-page>*{position:relative;z-index:1}
+.page-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 15px;padding-bottom:11px;border-bottom:1px solid #e6d9f0}
+.page-kicker{display:block;color:#8a46c5;font-size:9px;font-weight:900;letter-spacing:.18em}
+.page-heading h2{margin:4px 0 0;color:#2c0f4d;font:800 21px 'Playfair Display',serif}
+.page-number{flex:0 0 auto;padding:6px 8px;border:1px solid #ddc895;border-radius:8px;color:#805d20;background:#fffaf0;font-size:9px;font-weight:900;letter-spacing:.08em}
+.passport-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 13px}
+.passport-fact{min-width:0;padding:10px 11px;border:1px solid #e9e0f1;border-radius:10px;background:#fff}
+.passport-fact small{display:block;color:#887796;font-size:8px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.passport-fact strong{display:block;margin-top:4px;color:#3d1a60;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.passport-qr-panel{display:flex;align-items:center;gap:12px;margin:12px 0;padding:11px;border:1px solid #e3d5ef;border-radius:12px;background:#fff}
+.passport-qr-panel canvas{width:92px!important;height:92px!important;max-width:92px;flex:0 0 92px;border:5px solid #fff;box-shadow:0 0 0 1px #ded0eb;border-radius:7px}
+.passport-qr-panel strong{display:block;color:#3f1762;font-size:10px}
+.passport-qr-panel p{margin:4px 0 0;color:#82718e;font-size:9px;line-height:1.55}
+.passport-qr-panel[hidden]{display:none!important}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 15px}
+.stat{min-width:0;padding:11px 9px;border:1px solid #e7dced;border-radius:12px;background:linear-gradient(145deg,#fff,#faf6ff);text-align:center}
+.stat strong{display:block;color:#511a80;font:800 23px 'Playfair Display',serif}
+.stat span{display:block;margin-top:4px;color:#776783;font-size:8px;font-weight:850;line-height:1.4}
+.section{min-width:0;margin-top:14px;padding:14px;border:1px solid #e9e0f1;border-radius:13px;background:#fff}
+.section:first-child{margin-top:0}
+.section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:11px}
+.section-title{margin:3px 0 0;color:#2b0e4c;font:800 18px 'Playfair Display',serif}
+.section-sub{margin:5px 0 0;color:#796b86;font-size:9px;line-height:1.6}
+.eyebrow{color:#8240b9;font-size:8px;font-weight:900;letter-spacing:.15em}
+.tags{display:flex;flex-wrap:wrap;gap:7px}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #e7d9f2;border-radius:999px;background:#f5edfc;color:#542080;font-size:9px;font-weight:850}
+.tag small{font-size:7px;color:#836c98;font-weight:800}
+.list{display:grid;gap:8px}
+.item{min-width:0;padding:11px;border:1px solid #eee5f6;border-radius:11px;background:linear-gradient(145deg,#fff,#fcf9ff)}
+.item-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.item strong{display:block;color:#3a1c55;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.item p{margin:6px 0 0;color:#665a73;font-size:9px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.item small{display:block;margin-top:6px;color:#887a94;font-size:8px;line-height:1.5}
+.status-pill{display:inline-flex;flex:0 0 auto;padding:5px 8px;border-radius:999px;background:#edf8f0;color:#17683a;font-size:8px;font-weight:900;letter-spacing:.04em}
+.status-pill.pending{background:#fff6e8;color:#875b12}
+.item-link{display:inline-flex;margin-top:8px;color:#7628d8;font-size:9px;font-weight:900;text-decoration:none}
+.empty{padding:13px;border:1px dashed #dfd1ec;border-radius:10px;background:#fcfaff;color:#81718f;font-size:10px;line-height:1.65}
+.learning-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.learning-cell{min-width:0;padding:11px;border:1px solid #eee5f6;border-radius:10px;background:#fcfaff}
+.learning-cell strong{display:block;color:#511a80;font:800 21px 'Playfair Display',serif}
+.learning-cell span{display:block;margin-top:4px;color:#756783;font-size:8px;font-weight:850;line-height:1.4}
+.share-card{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #e5d8f1;border-radius:12px;background:linear-gradient(120deg,#faf6ff,#fff)}
+.share-copy{min-width:0}
+.share-copy strong{display:block;color:#32134e;font-size:10px}
+.share-copy p{margin:5px 0 0;color:#756783;font-size:9px;line-height:1.6}
+.share-actions{display:flex;gap:7px;flex-wrap:wrap}
+.action.primary{background:linear-gradient(110deg,#8d3bdb,#54168e);border-color:#6c28a8;color:#fff}
+.footer-note{margin:14px 0 0;color:#8b7d96;font-size:9px;line-height:1.65;text-align:center}
+@media(max-width:800px){.passport-page-grid{grid-template-columns:1fr}.passport-cover{min-height:0}.cover-label{display:none}.passport-page{padding:18px}}
+@media(max-width:560px){
+ .wrap{width:calc(100% - 18px);padding-top:10px}
+ header{align-items:flex-start}
+ .brand-wrap img{width:31px;height:31px}
+ .brand{font-size:8px;letter-spacing:.07em}
+ .header-actions{gap:5px}
+ .header-link{min-height:36px;padding:8px 9px;font-size:9px}
+ .passport-cover{padding:18px;border-radius:20px}
+ .passport-cover:before{inset:6px;border-radius:15px}
+ .cover-logo{width:52px;height:52px;flex-basis:52px;border-radius:14px}
+ .cover-top{gap:10px}
+ .cover-brand-copy strong{font-size:16px}
+ .cover-brand-copy span{font-size:8px;letter-spacing:.08em}
+ .cover-main{margin:25px 0 17px}
+ .cover-main h1{font-size:clamp(38px,12vw,54px)}
+ .cover-main p{font-size:11px;line-height:1.6}
+ .cover-watermark{width:86vw;right:-40px;bottom:-80px;opacity:.08}
+ .cover-bottom{align-items:flex-start;flex-direction:column;gap:12px}
+ .cover-private-mark{max-width:none;width:100%;text-align:left}
+ .passport-identity{gap:11px}
+ .passport-avatar-wrap{flex-basis:61px;width:61px;height:61px}
+ .passport-identity-copy strong{font-size:17px}
+ .passport-identity-copy span{font-size:9px}
+ .passport-identity-copy p,.passport-photo-note{font-size:8px}
+ .passport-toolbar{align-items:stretch;flex-direction:column}
+ .passport-export-button{width:100%}
+ .toolbar-links{display:grid;grid-template-columns:1fr 1fr}
+ .toolbar-links .action{min-width:0;padding:9px;font-size:9px}
+ .passport-page{padding:15px;border-radius:15px}
+ .page-heading h2{font-size:19px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stat{padding:10px 8px}
+ .stat strong{font-size:21px}
+ .passport-facts{gap:6px}
+ .passport-fact{padding:9px}
+ .learning-grid{grid-template-columns:1fr}
+ .learning-cell{display:flex;align-items:center;justify-content:space-between;gap:12px}
+ .learning-cell strong{font-size:19px}
+ .share-card{align-items:stretch;flex-direction:column}
+ .share-actions .action{flex:1}
 }
-@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.share-card{align-items:flex-start;flex-direction:column}.learning-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:520px){.wrap{width:calc(100% - 18px);padding-top:10px}.hero{border-radius:19px}.section{padding:15px}.section-title{font-size:19px}.stat{padding:13px}.stat strong{font-size:25px}.learning-grid{grid-template-columns:1fr}.learning-cell{display:flex;align-items:center;justify-content:space-between;gap:12px}.learning-cell strong{font-size:20px}.header-link{padding:9px 10px;font-size:10px}}
+@media print{
+ @page{size:A4 portrait;margin:10mm}
+ *{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+ html,body{width:100%!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;background:#fff!important;color:#29163f!important;overflow:visible!important}
+ .wrap{width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+ header,.passport-toolbar,#status,.passport-book-nav,.hero-actions,.share-actions,.passport-avatar-upload,.passport-photo-input,.passport-photo-note,.item-link,button[style*="position:fixed"],button[style*="position: fixed"],#dcdsSignatureSoundToggle,.dcds-signature-sound-control{display:none!important}
+ .passport-cover{display:block!important;min-height:0!important;height:245mm!important;margin:0 0 8mm!important;padding:16mm!important;border-radius:0!important;break-after:page;page-break-after:always;box-shadow:none!important}
+ .passport-cover:before{inset:4mm!important;border-radius:0!important}
+ .cover-watermark{width:115mm!important;right:-12mm!important;bottom:-18mm!important;opacity:.09!important}
+ .cover-top{gap:7mm!important}
+ .cover-logo{width:25mm!important;height:25mm!important;flex-basis:25mm!important}
+ .cover-main{margin:27mm 0 22mm!important}
+ .cover-main h1{font-size:46pt!important}
+ .cover-main p{font-size:10pt!important}
+ .cover-bottom{margin-top:25mm!important}
+ #passport{display:block!important}
+ .passport-print-header{display:flex!important;align-items:center;justify-content:space-between;gap:8mm;margin:0 0 6mm;padding:0 0 4mm;border-bottom:1px solid #d9c6ec;color:#451078}
+ .passport-print-brand{display:flex;align-items:center;gap:4mm;font:900 10pt 'DM Sans',sans-serif;letter-spacing:.08em}
+ .passport-print-brand img{width:12mm;height:12mm;border-radius:3mm}
+ .passport-print-meta{margin-top:2mm;color:#756783;font-size:7pt}
+ .passport-print-stamp{text-align:right;color:#7628d8;font-size:7pt;font-weight:900;letter-spacing:.12em}
+ .passport-page-grid{display:block!important}
+ .passport-page{min-height:245mm!important;margin:0 0 6mm!important;padding:8mm!important;border:1px solid #ded0ed!important;border-radius:4mm!important;box-shadow:none!important;break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid}
+ .passport-page:last-child{break-after:auto!important;page-break-after:auto!important}
+ .page-heading h2{font-size:18pt!important}
+ .page-kicker{font-size:7pt!important}
+ .passport-fact{padding:3mm!important}
+ .passport-fact small{font-size:6pt!important}
+ .passport-fact strong{font-size:8pt!important}
+ .passport-qr-panel canvas{width:27mm!important;height:27mm!important;max-width:27mm!important;flex-basis:27mm!important}
+ .stats{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:2mm!important}
+ .stat{padding:3mm!important;box-shadow:none!important}
+ .stat strong{font-size:17pt!important}
+ .stat span{font-size:6.5pt!important}
+ .section{margin:3mm 0 0!important;padding:4mm!important;box-shadow:none!important;break-inside:avoid}
+ .section-title{font-size:13pt!important}
+ .section-sub{font-size:7pt!important}
+ .tag{padding:2mm 3mm!important;font-size:7pt!important}
+ .list{gap:2mm!important}
+ .item{padding:3mm!important;break-inside:avoid;page-break-inside:avoid}
+ .item strong{font-size:7.5pt!important}
+ .item p{font-size:7pt!important}
+ .item small{font-size:6pt!important}
+ .learning-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ .learning-cell{padding:3mm!important}
+ .learning-cell strong{font-size:14pt!important}
+ .learning-cell span{font-size:6.5pt!important}
+ .share-card{padding:4mm!important;box-shadow:none!important}
+ .passport-print-footer{display:block!important;margin:5mm 0 0;padding-top:3mm;border-top:1px solid #e4d6f0;color:#81718f;font-size:7pt;text-align:center}
+ .footer-note{display:none!important}
+}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
@@ -152,102 +235,189 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
 </head>
 <body>
 <main class="wrap">
-<header><div class="brand">De Champions Digital services</div><nav class="header-actions"><a class="header-link" href="deyriva-learning-twin.html">Deyriva Learning Twin</a><a class="header-link" href="student-dashboard.html">← Student Dashboard</a></nav></header>
-<section class="hero">
-  <div class="kicker">DCDS · EVIDENCE OF YOUR GROWTH</div>
-  <h1>My Skill Passport</h1>
-  <div class="passport-identity" aria-label="Student identity">
-    <div class="passport-avatar-wrap">
-      <div class="passport-avatar-fallback" id="passportAvatarFallback" aria-hidden="true">D</div>
-      <img class="passport-avatar" id="passportAvatar" alt="Your uploaded DCDS profile photo" hidden>
-      <button class="passport-avatar-upload" id="passportAvatarUpload" type="button" aria-label="Upload or change passport photo" title="Upload or change passport photo" disabled>＋</button>
-      <input class="passport-photo-input" id="passportAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose passport profile photo">
-    </div>
-    <div class="passport-identity-copy"><strong id="passportName">DCDS Student</strong><span id="passportHandle">Your personal skill record</span><p id="passportHeadline">Your DCDS identity and professional learning evidence.</p><small class="passport-photo-note">Your photo appears on this Skill Passport and, when your DCDS Community profile is approved for age-matched sharing, as your Community profile picture. Your full Passport stays private.</small></div>
+<header>
+  <div class="brand-wrap">
+    <img src="./assets/dcds-brand-icon-v3.svg" alt="DCDS logo">
+    <div class="brand">DE CHAMPIONS<br>DIGITAL SERVICES</div>
   </div>
-  <p>One private place for your verified credentials, DCDS certificates, approved creative work and learning progress. It brings your evidence together without confusing course enrolment with proven ability.</p>
-  <div class="hero-actions">
-    <a class="action primary" href="student-learning-hub.html">Continue learning ↗</a>
-    <a class="action" href="student-community.html">Update my skills ↗</a>
-    <a class="action" href="student-career-centre.html">Career Centre ↗</a>
-    <button class="action passport-export-button" id="downloadPassportPdf" type="button" disabled>Generate / Download PDF ↓</button>
-    <small class="passport-export-note">Your Passport is assembled from your own Supabase records. In the print menu, choose “Save as PDF” to download or print it.</small>
+  <nav class="header-actions" aria-label="Passport navigation">
+    <a class="header-link" href="deyriva-learning-twin.html">Deyriva Learning Twin</a>
+    <a class="header-link" href="student-dashboard.html">← Student Dashboard</a>
+  </nav>
+</header>
+
+<section class="passport-cover" aria-label="DCDS Skill Passport cover">
+  <div class="cover-watermark" aria-hidden="true"><img src="./assets/dcds-brand-icon-v3.svg" alt=""></div>
+  <div class="cover-top">
+    <img class="cover-logo" src="./assets/dcds-brand-icon-v3.svg" alt="Official DCDS logo">
+    <div class="cover-brand-copy">
+      <strong>De Champions Digital services</strong>
+      <span>Create. Learn. Innovate. Earn.</span>
+    </div>
+    <div class="cover-label">DCDS · PERSONAL CREDENTIAL BOOKLET</div>
+  </div>
+  <div class="cover-main">
+    <span class="cover-eyebrow">YOUR RECORD OF SKILLS, LEARNING &amp; GROWTH</span>
+    <h1>SKILL <span>PASSPORT</span></h1>
+    <p>A personal record of your DCDS learning journey, verified certificates, approved practical work and growing capabilities.</p>
+  </div>
+  <div class="cover-bottom">
+    <div class="passport-identity" aria-label="Passport holder">
+      <div class="passport-avatar-wrap">
+        <div class="passport-avatar-fallback" id="passportAvatarFallback" aria-hidden="true">D</div>
+        <img class="passport-avatar" id="passportAvatar" alt="Your uploaded DCDS profile photo" hidden>
+        <button class="passport-avatar-upload" id="passportAvatarUpload" type="button" aria-label="Upload or change passport photo" title="Upload or change passport photo" disabled>＋</button>
+        <input class="passport-photo-input" id="passportAvatarFile" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose passport profile photo">
+      </div>
+      <div class="passport-identity-copy">
+        <strong id="passportName">DCDS Student</strong>
+        <span id="passportHandle">Your personal skill record</span>
+        <p id="passportHeadline">Your DCDS identity and professional learning evidence.</p>
+        <small class="passport-photo-note">Your photo appears on this Passport and, where approved, on your age-matched DCDS Community profile. Your full Passport remains private.</small>
+      </div>
+    </div>
+    <div class="cover-private-mark">
+      <strong>PRIVATE STUDENT RECORD</strong>
+      <span>Generated from the signed-in DCDS account. Credentials remain subject to DCDS verification.</span>
+    </div>
   </div>
 </section>
+
+<div class="passport-toolbar">
+  <div>
+    <button class="action passport-export-button" id="downloadPassportPdf" type="button" disabled>Generate / Download PDF ↓</button>
+    <small class="passport-export-note">Print the booklet or choose “Save as PDF” to keep a digital copy.</small>
+  </div>
+  <div class="toolbar-links">
+    <a class="action" href="student-learning-hub.html">Continue learning ↗</a>
+    <a class="action" href="student-community.html">Manage my skills ↗</a>
+  </div>
+</div>
+
 <div id="status" class="notice" role="status" aria-live="polite">Checking your secure DCDS student account…</div>
+
 <section id="passport" hidden>
   <div class="passport-print-header">
-    <div><div class="passport-print-brand">De Champions Digital services</div><div class="passport-print-meta">Student Skill Passport · Private account copy</div></div>
+    <div>
+      <div class="passport-print-brand"><img src="./assets/dcds-brand-icon-v3.svg" alt="">De Champions Digital services</div>
+      <div class="passport-print-meta">DCDS Skill Passport · Private account copy</div>
+    </div>
     <div class="passport-print-stamp">DCDS<br><span id="passportPrintDate"></span></div>
   </div>
-  <div class="stats" aria-label="Skill Passport evidence summary">
-    <article class="stat"><strong id="certificateCount">0</strong><span>DCDS certificates</span></article>
-    <article class="stat"><strong id="credentialCount">0</strong><span>Admin-verified credentials</span></article>
-    <article class="stat"><strong id="projectCount">0</strong><span>Approved projects</span></article>
-    <article class="stat"><strong id="quizCount">0</strong><span>Passed quiz attempts</span></article>
-    <article class="stat"><strong id="realityCount">0</strong><span>Reality Lab completions</span></article>
+
+  <nav class="passport-book-nav" aria-label="Passport pages">
+    <a class="book-tab" href="#passportIdentityPage"><span>01</span> Identity &amp; skills</a>
+    <a class="book-tab" href="#passportCredentialsPage"><span>02</span> Certificates</a>
+    <a class="book-tab" href="#passportExperiencePage"><span>03</span> Practical work</a>
+    <a class="book-tab" href="#passportProgressPage"><span>04</span> Progress &amp; sharing</a>
+  </nav>
+
+  <div class="passport-page-grid">
+    <section class="passport-page" id="passportIdentityPage" aria-labelledby="passportIdentityTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · IDENTITY</span><h2 id="passportIdentityTitle">Passport holder</h2></div>
+        <span class="page-number">PAGE 01 / 04</span>
+      </div>
+      <div class="passport-facts">
+        <div class="passport-fact"><small>Full name</small><strong id="passportRecordName">DCDS Student</strong></div>
+        <div class="passport-fact"><small>DCDS username</small><strong id="passportRecordHandle">Not set</strong></div>
+        <div class="passport-fact"><small>Passport reference</small><strong id="passportReference">Generating…</strong></div>
+        <div class="passport-fact"><small>Record generated</small><strong id="passportIssueDate">—</strong></div>
+      </div>
+      <div class="passport-qr-panel" id="passportQrPanel" hidden>
+        <canvas id="passportQr" width="180" height="180" aria-label="QR code linking to your approved DCDS profile"></canvas>
+        <div><strong>Approved profile QR</strong><p>Scan to open your approved, age-matched DCDS Community profile. This code does not expose your private Passport pages.</p></div>
+      </div>
+      <div class="eyebrow">YOUR DIGITAL CREDENTIAL SUMMARY</div>
+      <div class="stats" aria-label="Skill Passport evidence summary">
+        <article class="stat"><strong id="certificateCount">0</strong><span>DCDS certificates</span></article>
+        <article class="stat"><strong id="credentialCount">0</strong><span>Admin-verified credentials</span></article>
+        <article class="stat"><strong id="projectCount">0</strong><span>Approved projects</span></article>
+        <article class="stat"><strong id="quizCount">0</strong><span>Passed quiz attempts</span></article>
+        <article class="stat"><strong id="realityCount">0</strong><span>Reality Lab completions</span></article>
+        <article class="stat"><strong id="lessonCount">0</strong><span>Lessons completed</span></article>
+        <article class="stat"><strong id="assignmentCount">0</strong><span>Assignments submitted</span></article>
+        <article class="stat"><strong id="enrollmentCount">0</strong><span>Course enrolments</span></article>
+      </div>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">YOUR CAPABILITIES</div><h2 class="section-title">Skills I am developing</h2><p class="section-sub">These tags come from your DCDS profile and career profile. They describe skills you have listed, not an independent assessment of mastery.</p></div>
+        </div>
+        <div id="skillTags" class="tags"><div class="empty">Loading your skills…</div></div>
+      </section>
+    </section>
+
+    <section class="passport-page" id="passportCredentialsPage" aria-labelledby="passportCredentialsTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · RECOGNITION</span><h2 id="passportCredentialsTitle">Certificates &amp; credentials</h2></div>
+        <span class="page-number">PAGE 02 / 04</span>
+      </div>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">OFFICIAL DCDS RECORDS</div><h2 class="section-title">DCDS Certificates</h2><p class="section-sub">Certificates are read from your own DCDS account. Each verification link opens the separate public certificate registry record.</p></div>
+        </div>
+        <div id="certificates" class="list"><div class="empty">Loading certificates…</div></div>
+      </section>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">REVIEWED BY DCDS</div><h2 class="section-title">Verified professional credentials</h2><p class="section-sub">Only credential titles and review status appear here. Uploaded files, file paths and private administrator notes are never displayed or shared through this page.</p></div>
+        </div>
+        <div id="credentials" class="list"><div class="empty">Loading reviewed credentials…</div></div>
+        <p id="credentialQueue" class="section-sub" aria-live="polite"></p>
+      </section>
+      <p class="section-sub">A course enrolment, self-listed skill or quiz attempt is not automatically a certificate or professional qualification.</p>
+    </section>
+
+    <section class="passport-page" id="passportExperiencePage" aria-labelledby="passportExperienceTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · EXPERIENCE</span><h2 id="passportExperienceTitle">Projects &amp; practical work</h2></div>
+        <span class="page-number">PAGE 03 / 04</span>
+      </div>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">PRACTICAL WORK</div><h2 class="section-title">Approved creative projects</h2><p class="section-sub">Only your own moderator-approved project titles and descriptions are shown. Private attachments are not exposed.</p></div>
+        </div>
+        <div id="projects" class="list"><div class="empty">Loading approved projects…</div></div>
+      </section>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">REVIEWED PRACTICAL CHALLENGES</div><h2 class="section-title">Reality Lab accomplishments</h2><p class="section-sub">Only challenges that DCDS has reviewed and marked completed appear here. Your submission text, project link and private feedback are not shared through this section.</p></div>
+        </div>
+        <div id="realityEvidence" class="list"><div class="empty">Loading completed Reality Lab challenges…</div></div>
+      </section>
+    </section>
+
+    <section class="passport-page" id="passportProgressPage" aria-labelledby="passportProgressTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · GROWTH</span><h2 id="passportProgressTitle">Progress &amp; sharing</h2></div>
+        <span class="page-number">PAGE 04 / 04</span>
+      </div>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">LEARNING ACTIVITY</div><h2 class="section-title">My learning record</h2><p class="section-sub">These figures reflect activity recorded in DCDS. They are progress indicators, not professional qualifications.</p></div>
+        </div>
+        <div class="learning-grid">
+          <div class="learning-cell"><strong id="lessonCountPrint">0</strong><span>Lessons completed</span></div>
+          <div class="learning-cell"><strong id="assignmentCountPrint">0</strong><span>Assignments submitted</span></div>
+          <div class="learning-cell"><strong id="enrollmentCountPrint">0</strong><span>Course enrolments</span></div>
+        </div>
+      </section>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">CONTROLLED SHARING</div><h2 class="section-title">Share my DCDS profile</h2><p class="section-sub">Your full Skill Passport remains private. An approved profile link is available only through DCDS's existing verified, age-matched profile rules.</p></div>
+        </div>
+        <div id="shareCard" class="share-card">
+          <div class="share-copy"><strong id="shareTitle">Your profile is not approved for sharing yet.</strong><p id="shareDescription">You can still use your private Skill Passport. Manage your profile and request review through the DCDS Community.</p></div>
+          <div class="share-actions"><a class="action" href="student-community.html">Manage profile ↗</a><button class="action primary" id="copyProfile" type="button" hidden>Copy profile link</button></div>
+        </div>
+      </section>
+    </section>
   </div>
-
-  <section class="section">
-    <div class="section-head">
-      <div><div class="eyebrow">YOUR CAPABILITIES</div><h2 class="section-title">Skills I am developing</h2><p class="section-sub">These tags come from your DCDS profile and career profile. They describe skills you have listed, not an independent assessment of mastery.</p></div>
-    </div>
-    <div id="skillTags" class="tags"><div class="empty">Loading your skills…</div></div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <div><div class="eyebrow">OFFICIAL DCDS RECORDS</div><h2 class="section-title">DCDS Certificates</h2><p class="section-sub">Certificates are read from your own DCDS account. Each verification link opens the separate public certificate registry record.</p></div>
-    </div>
-    <div id="certificates" class="list"><div class="empty">Loading certificates…</div></div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <div><div class="eyebrow">REVIEWED BY DCDS</div><h2 class="section-title">Verified professional credentials</h2><p class="section-sub">Only the credential title and review status appear here. Uploaded files, file paths and private administrator notes are never displayed or shared through this page.</p></div>
-    </div>
-    <div id="credentials" class="list"><div class="empty">Loading reviewed credentials…</div></div>
-    <p id="credentialQueue" class="section-sub" aria-live="polite"></p>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <div><div class="eyebrow">PRACTICAL WORK</div><h2 class="section-title">Approved creative projects</h2><p class="section-sub">Only your own moderator-approved project titles and descriptions are shown. Private attachments are not exposed.</p></div>
-    </div>
-    <div id="projects" class="list"><div class="empty">Loading approved projects…</div></div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <div><div class="eyebrow">REVIEWED PRACTICAL CHALLENGES</div><h2 class="section-title">Reality Lab accomplishments</h2><p class="section-sub">Only challenges that DCDS has reviewed and marked completed appear here. Your submission text, project link and private feedback are not shared through this section.</p></div>
-    </div>
-    <div id="realityEvidence" class="list"><div class="empty">Loading completed Reality Lab challenges…</div></div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <div><div class="eyebrow">LEARNING ACTIVITY</div><h2 class="section-title">My learning record</h2><p class="section-sub">These figures reflect activity recorded in DCDS. They are progress indicators, not professional qualifications.</p></div>
-    </div>
-    <div class="learning-grid">
-      <div class="learning-cell"><strong id="lessonCount">0</strong><span>Lessons completed</span></div>
-      <div class="learning-cell"><strong id="assignmentCount">0</strong><span>Assignments submitted</span></div>
-      <div class="learning-cell"><strong id="enrollmentCount">0</strong><span>Course enrolments</span></div>
-    </div>
-  </section>
-
-  <section class="section">
-    <div class="section-head">
-      <div><div class="eyebrow">CONTROLLED SHARING</div><h2 class="section-title">Share my DCDS profile</h2><p class="section-sub">Your full Skill Passport remains private. An approved profile link is available only through DCDS's existing verified, age-matched profile rules.</p></div>
-    </div>
-    <div id="shareCard" class="share-card">
-      <div class="share-copy"><strong id="shareTitle">Your profile is not approved for sharing yet.</strong><p id="shareDescription">You can still use your private Skill Passport. Manage your profile and request review through the DCDS Community.</p></div>
-      <div class="share-actions"><a class="action" href="student-community.html">Manage profile ↗</a><button class="action primary" id="copyProfile" type="button" hidden>Copy profile link</button></div>
-    </div>
-  </section>
   <p class="passport-print-footer">Private DCDS student record · Generated from the signed-in account · Not a government identity document</p>
 </section>
 <p class="footer-note">DCDS distinguishes self-listed skills, learning activity, approved work and administrator-verified credentials. No course enrolment or quiz count is presented as proof of professional mastery.</p>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
 <script>
 "use strict";
 const PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
