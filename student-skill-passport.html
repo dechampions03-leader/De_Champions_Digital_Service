@@ -38,6 +38,15 @@ header{display:flex;align-items:center;justify-content:space-between;gap:10px;ma
 .kicker{font-size:10px;font-weight:900;letter-spacing:.2em;color:#e4c9ff}
 h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1.12 'Playfair Display',serif}
 .hero p{position:relative;z-index:1;max-width:740px;margin:0;color:#eadcf8;font-size:13px;line-height:1.75}
+.passport-identity{position:relative;z-index:1;display:flex;align-items:center;gap:15px;margin:16px 0 17px}
+.passport-avatar-wrap{position:relative;flex:0 0 88px;width:88px;height:88px;padding:4px;border:1px solid #ffffff70;border-radius:50%;background:#ffffff20;box-shadow:0 7px 22px #17052c45}
+.passport-avatar-fallback,.passport-avatar{display:grid;place-items:center;width:100%;height:100%;border:2px solid #ffffff80;border-radius:50%;object-fit:cover;background:linear-gradient(145deg,#f3eafb,#d9c2ee);color:#542080;font:800 31px 'Playfair Display',serif}
+.passport-avatar{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
+.passport-identity-copy{min-width:0}
+.passport-identity-copy strong{display:block;color:#fff;font:800 clamp(18px,3vw,23px) 'Playfair Display',serif;overflow-wrap:anywhere}
+.passport-identity-copy span{display:block;margin-top:4px;color:#e8d6fa;font-size:11px;font-weight:800}
+.passport-identity-copy p{margin:5px 0 0;color:#ddcbed;font-size:10px;line-height:1.55}
+@media(max-width:520px){.passport-identity{gap:12px}.passport-avatar-wrap{flex-basis:76px;width:76px;height:76px}.passport-identity-copy strong{font-size:18px}}
 .hero-actions{position:relative;z-index:1;display:flex;gap:9px;flex-wrap:wrap;margin-top:19px}
 .hero-actions .action{border-color:#ffffff45;background:#ffffff15;color:#fff}
 .hero-actions .action.primary{background:#fff;color:#451078;border-color:#fff}
@@ -93,6 +102,10 @@ h1{position:relative;z-index:1;margin:10px 0 8px;font:800 clamp(30px,5vw,44px)/1
 <section class="hero">
   <div class="kicker">DCDS · EVIDENCE OF YOUR GROWTH</div>
   <h1>My Skill Passport</h1>
+  <div class="passport-identity" aria-label="Student identity">
+    <div class="passport-avatar-wrap"><div class="passport-avatar-fallback" id="passportAvatarFallback" aria-hidden="true">D</div><img class="passport-avatar" id="passportAvatar" alt="Your uploaded DCDS profile photo" hidden></div>
+    <div class="passport-identity-copy"><strong id="passportName">DCDS Student</strong><span id="passportHandle">Your personal skill record</span><p id="passportHeadline">Your DCDS identity and professional learning evidence.</p></div>
+  </div>
   <p>One private place for your verified credentials, DCDS certificates, approved creative work and learning progress. It brings your evidence together without confusing course enrolment with proven ability.</p>
   <div class="hero-actions">
     <a class="action primary" href="student-learning-hub.html">Continue learning ↗</a>
@@ -167,8 +180,34 @@ const PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com
 const IS_PRODUCTION=PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
 const SUPABASE_URL=IS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
 const SUPABASE_KEY=IS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
+const MEDIA_API=IS_PRODUCTION?"https://dcds-public-media.dechampions03.workers.dev":"https://dcds-dev-private-media.dechampions03.workers.dev";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
+let passportAvatarObjectUrl=null;
+window.addEventListener("pagehide",()=>{if(passportAvatarObjectUrl)URL.revokeObjectURL(passportAvatarObjectUrl);});
+function initials(name){const value=String(name||"DCDS Student").trim();const first=Array.from(value)[0]||"D";return /^[\\p{L}\\p{N}]$/u.test(first)?first.toUpperCase():"D";}
+async function loadPassportAvatar(path,token,name){
+ const fallback=$("passportAvatarFallback"),img=$("passportAvatar");
+ fallback.textContent=initials(name);
+ img.hidden=true;
+ if(!path||!token)return;
+ const mediaUrl=MEDIA_API+"/private/media?key="+encodeURIComponent(path);
+ let response=await fetch(mediaUrl,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+ if(response.status===404){
+  const legacy=await db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+  if(legacy.error)throw legacy.error;
+  response=await fetch(legacy.data.signedUrl,{cache:"no-store"});
+ }
+ if(!response.ok)throw new Error("The private profile photo could not be opened.");
+ const blob=await response.blob();
+ if(!blob.size||!["image/jpeg","image/png","image/webp"].includes(blob.type))throw new Error("The profile photo format is not supported.");
+ const url=URL.createObjectURL(blob);
+ img.alt="Uploaded DCDS profile photo for "+String(name||"student");
+ img.onload=()=>{fallback.hidden=true;if(passportAvatarObjectUrl)URL.revokeObjectURL(passportAvatarObjectUrl);passportAvatarObjectUrl=url;};
+ img.onerror=()=>{img.hidden=true;fallback.hidden=false;URL.revokeObjectURL(url);};
+ img.src=url;
+ img.hidden=false;
+}
 const escapeHtml=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const formatDate=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleDateString("en-NG",{day:"numeric",month:"short",year:"numeric"});};
 function setStatus(message,isError=false){$("status").textContent=message;$("status").classList.toggle("error",isError);}
@@ -222,7 +261,7 @@ async function loadPassport(){
   setStatus("Sign in with your verified DCDS account to open your private Skill Passport.",true);return;
  }
  const requests=await Promise.all([
-  db.from("dcds_community_profiles").select("display_name,username,headline,skill_tags,visibility,show_courses,show_certificates").eq("user_id",user.id).maybeSingle(),
+  db.from("dcds_community_profiles").select("display_name,username,headline,skill_tags,avatar_path,visibility,show_courses,show_certificates").eq("user_id",user.id).maybeSingle(),
   db.from("dcds_career_profiles").select("skill_tags,career_goal,headline").eq("user_id",user.id).maybeSingle(),
   db.from("certificates").select("id,course_id,certificate_number,status,issued_at,verified_at").eq("user_id",user.id).in("status",["issued","admin_verified"]).order("issued_at",{ascending:false}).limit(100),
   db.from("dcds_community_credentials").select("id,credential_type,title,issuer,issued_year,verification_status,reviewed_at,created_at").eq("user_id",user.id).order("created_at",{ascending:false}).limit(100),
@@ -235,6 +274,12 @@ async function loadPassport(){
  const [profileRes,careerRes,certRes,credentialRes,projectRes,lessonRes,quizRes,assignmentRes,enrollmentRes]=requests;
  const profile=profileRes.error?null:profileRes.data;
  const career=careerRes.error?null:careerRes.data;
+ const displayName=profile?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||"DCDS Champion";
+ $("passportName").textContent=displayName;
+ $("passportHandle").textContent=profile?.username?"@"+profile.username:"Your DCDS Skill Passport";
+ $("passportHeadline").textContent=profile?.headline||"Your identity and professional learning evidence.";
+ const session=(await db.auth.getSession()).data?.session;
+ loadPassportAvatar(profile?.avatar_path,session?.access_token,displayName).catch(error=>console.warn("DCDS Skill Passport profile photo:",error));
  const certificates=certRes.error?[]:(certRes.data||[]);
  const credentials=credentialRes.error?[]:(credentialRes.data||[]);
  const projects=projectRes.error?[]:(projectRes.data||[]);
@@ -252,7 +297,6 @@ async function loadPassport(){
  }
  if(credentialRes.error){empty($("credentials"),"Your private credential review records could not be loaded. Open Student Community to check them securely.");$("credentialQueue").textContent="";}else renderCredentials(credentials);
  if(projectRes.error)empty($("projects"),"Approved project records are temporarily unavailable. Your submitted work has not been changed.");else renderProjects(projects);
- const displayName=profile?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||"DCDS Champion";
  if(profile?.visibility==="public"||profile?.visibility==="cohort"){
   const username=String(profile.username||"").toLowerCase();
   if(/^[a-z0-9][a-z0-9_]{2,29}$/.test(username)){
