@@ -20,6 +20,7 @@
 - 15 MiB voice-note limit and playback speed options (0.75×, 1×, 1.25×, 1.5×, 2×).
 - Administrator-only image, video and PDF chat attachments; ordinary members may send voice notes.
 - Administrator media selection is staged in the composer with a removable preview; selecting a file does not upload it. The message caption and attachment are saved together after the administrator presses Send.
+- Admin chat now shows reaction totals and a compact emoji reaction picker. Development adds a protected admin-only RLS exception for reacting to visible messages; a transaction test passed and rolled back with zero leftover test rows.
 - The member and administrator chat composers follow the same message-first pattern: attachment controls precede the text field, while voice-note and send controls remain at the far edge. Admin room settings and moderation queues are separate secondary panels.
 - Admin voice notes have explicit pause/resume, stop-to-preview, cancel, send and discard controls; stopping a recording does not auto-publish it.
 
@@ -57,9 +58,12 @@
 - Development preflight found six active cohort rooms, one authorised admin, zero active community-access records, zero active room memberships, and zero call records before interactive testing. One age-review request is pending; it must be processed using the normal independent review workflow.
 - No production project, production Worker, branch merge or live rollout was changed.
 
+## Messenger UX reference audit
+
+Design review used documented patterns from WhatsApp Groups, Telegram Groups, Microsoft Teams Chat, Apple Human Interface Guidelines and the MUI Chat Composer. DCDS adopts a message-first room layout, visible sender identity, quoted replies, pinned-message actions, grouped reactions, attachment previews in the composer, a predictable send action and distinct voice-note controls. DCDS does not adopt public/open group discovery, external member tags, online presence, read receipts or member-to-member direct messages because those do not fit the current safeguarding model.
 ## Latest messenger UX changes
 
-The Development branch now puts the actual room conversation first in the administrator chat workspace. Messages are rendered as left/right bubbles with date dividers, reply context, attachment cards and per-message moderation actions. The administrator composer now stages an attachment for preview and uploads only after Send; a caption can be sent with the file. The member and administrator interfaces show protected DCDS ADMIN / SUPERINTENDENT ADMIN badges. Both administrator chips use purple and gold. DCDS ADMIN uses purple with gold trim; SUPERINTENDENT ADMIN uses a deeper purple shield treatment with brighter gold detail.
+The Development branch now puts the actual room conversation first in the administrator chat workspace. Messages are rendered as left/right bubbles with date dividers, reply context, attachment cards and per-message moderation actions. The administrator composer now stages an attachment for preview and uploads only after Send; a caption can be sent with the file. The member and administrator interfaces show protected DCDS ADMIN / SUPERINTENDENT ADMIN badges. Both are purple and gold: the regular admin badge is purple with gold trim and the superintendent badge uses a deeper purple shield with brighter gold detail. Both administrator chips use purple and gold. DCDS ADMIN uses purple with gold trim; SUPERINTENDENT ADMIN uses a deeper purple shield treatment with brighter gold detail.
 
 The Pages deployment for the last verified UI commit completed successfully. Later UX commits are still awaiting their latest preview deployment result. The newest browser-rendering test request was rate-limited by Cloudflare, so this turn did not produce a fresh authenticated mobile screenshot or a live send/receive test. These still require a final in-browser check using the user's Development administrator session and a separate approved non-admin member.
 ## Required before a release can be considered
