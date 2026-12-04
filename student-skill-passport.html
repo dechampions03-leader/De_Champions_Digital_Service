@@ -828,14 +828,14 @@ const formatDate=value=>{const d=new Date(value);return Number.isNaN(d.getTime()
 function setStatus(message,isError=false){$("status").textContent=message;$("status").classList.toggle("error",isError);}
 let passportPdfLibraryPromise=null;
 async function loadPassportPdfTools(){
- if(typeof window.html2canvas==="function"&&typeof window.jspdf?.jsPDF==="function"){
-  return {html2canvas:window.html2canvas,jsPDF:window.jspdf.jsPDF};
+ if(typeof window.html2canvas==="function"&&typeof window.PDFLib?.PDFDocument==="function"){
+  return {html2canvas:window.html2canvas,PDFDocument:window.PDFLib.PDFDocument};
  }
  if(passportPdfLibraryPromise)return passportPdfLibraryPromise;
  passportPdfLibraryPromise=(async()=>{
   const libraries=[
-   {name:"html2canvas",url:"https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",check:()=>typeof window.html2canvas==="function"},
-   {name:"jsPDF",url:"https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",check:()=>typeof window.jspdf?.jsPDF==="function"}
+   {name:"Page renderer",url:"https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",check:()=>typeof window.html2canvas==="function"},
+   {name:"PDF document generator",url:"https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js",check:()=>typeof window.PDFLib?.PDFDocument==="function"}
   ];
   for(const library of libraries){
    if(library.check())continue;
@@ -848,7 +848,7 @@ async function loadPassportPdfTools(){
     document.head.append(script);
    });
   }
-  return {html2canvas:window.html2canvas,jsPDF:window.jspdf.jsPDF};
+  return {html2canvas:window.html2canvas,PDFDocument:window.PDFLib.PDFDocument};
  })();
  try{return await passportPdfLibraryPromise;}
  catch(error){passportPdfLibraryPromise=null;throw error;}
@@ -894,21 +894,34 @@ function makePassportPdfPage(source,breakAfter=true){
  }
  return page;
 }
+function passportJpegDataUrlToBytes(dataUrl){
+ if(typeof dataUrl!=="string"||!dataUrl.startsWith("data:image/jpeg;base64,")){
+  throw new Error("A Passport page could not be converted into a JPEG image.");
+ }
+ const encoded=dataUrl.slice(dataUrl.indexOf(",")+1);
+ const binary=atob(encoded);
+ const bytes=new Uint8Array(binary.length);
+ for(let index=0;index<binary.length;index++)bytes[index]=binary.charCodeAt(index);
+ return bytes;
+}
 async function downloadPassportPdf(){
  const button=$("downloadPassportPdf");
  if(!button||button.disabled)return;
  let renderRoot=null;
+ let stage="loading the PDF generator";
  button.disabled=true;
  button.textContent="Preparing your booklet…";
  try{
   setStatus("Preparing your 13-page Skill Passport. Your records are being assembled on this device.");
-  const {html2canvas,jsPDF}=await loadPassportPdfTools();
+  const {html2canvas,PDFDocument}=await loadPassportPdfTools();
   const sourceCover=document.querySelector(".passport-cover");
   const sourcePages=[...document.querySelectorAll("#passport .passport-page")];
   const sourceBackCover=document.querySelector(".passport-back-cover");
   if(!sourceCover||sourcePages.length!==11||!sourceBackCover){
    throw new Error("The eleven inside pages and both covers are not ready yet. Refresh the Passport and try again.");
   }
+
+  stage="building your booklet pages";
   $("passportPrintDate").textContent=new Date().toLocaleDateString("en-NG",{day:"2-digit",month:"short",year:"numeric"});
   renderRoot=document.createElement("div");
   renderRoot.className="passport-pdf-render";
@@ -923,22 +936,32 @@ async function downloadPassportPdf(){
    renderRoot.append(page);
   });
   document.body.append(renderRoot);
+
+  stage="loading Passport photographs and logos";
   await passportWaitForImages(renderRoot);
   if(document.fonts?.ready)await document.fonts.ready;
 
+  stage="creating the PDF document";
   button.textContent="Generating PDF…";
   setStatus("Rendering 13 A4 pages. Each page is processed separately to keep memory use lower on mobile devices.");
   const safeName=String($("passportName").textContent||"DCDS-Student").normalize("NFKD").replace(/[^a-z0-9]+/gi,"-").replace(/^-+|-+$/g,"").slice(0,50)||"DCDS-Student";
   const filename="DCDS-Skill-Passport-"+safeName+".pdf";
-  const pdf=new jsPDF({unit:"mm",format:"a4",orientation:"portrait",compress:true,putOnlyUsedFonts:true});
-  const pdfWidth=210,pdfHeight=297;
+  const pdf=await PDFDocument.create();
+  pdf.setTitle("DCDS Skill Passport - "+String($("passportName").textContent||"DCDS Student"));
+  pdf.setAuthor("De Champions Digital services");
+  pdf.setSubject("Private student learning and credential record");
+  pdf.setCreator("DCDS Skill Passport");
+  pdf.setProducer("DCDS Skill Passport");
+  const pdfWidth=595.28;
+  const pdfHeight=841.89;
   const totalPages=pages.length;
 
   for(let index=0;index<pages.length;index++){
-   const page=pages[index];
+   stage="rendering Passport page "+(index+1)+" of "+totalPages;
    setStatus("Preparing Passport page "+(index+1)+" of "+totalPages+"…");
+   const page=pages[index];
    const canvas=await html2canvas(page,{
-    scale:1.2,
+    scale:1.15,
     useCORS:true,
     allowTaint:false,
     backgroundColor:"#ffffff",
@@ -954,16 +977,27 @@ async function downloadPassportPdf(){
      if(clonedPage){clonedPage.style.opacity="1";clonedPage.style.visibility="visible";}
     }
    });
-   const imageData=canvas.toDataURL("image/jpeg",0.94);
-   if(index>0)pdf.addPage("a4","portrait");
-   pdf.addImage(imageData,"JPEG",0,0,pdfWidth,pdfHeight,undefined,"FAST");
-   canvas.width=0;canvas.height=0;
+   if(!(canvas instanceof HTMLCanvasElement)||!canvas.width||!canvas.height){
+    throw new Error("The page renderer returned an empty page image.");
+   }
+   stage="embedding Passport page "+(index+1)+" of "+totalPages;
+   const imageData=canvas.toDataURL("image/jpeg",0.93);
+   const imageBytes=passportJpegDataUrlToBytes(imageData);
+   const embeddedImage=await pdf.embedJpg(imageBytes);
+   const pdfPage=pdf.addPage([pdfWidth,pdfHeight]);
+   pdfPage.drawImage(embeddedImage,{x:0,y:0,width:pdfWidth,height:pdfHeight});
+   canvas.width=0;
+   canvas.height=0;
   }
 
-  const pdfBlob=pdf.output("blob");
+  stage="saving the completed PDF";
+  const pdfBytes=await pdf.save({useObjectStreams:true});
+  const pdfBlob=new Blob([pdfBytes],{type:"application/pdf"});
   if(!(pdfBlob instanceof Blob)||pdfBlob.size<1500){
    throw new Error("The PDF was created without enough content. Please retry after refreshing the Passport.");
   }
+
+  stage="sending the PDF to your device";
   const downloadUrl=URL.createObjectURL(pdfBlob);
   const downloadLink=document.createElement("a");
   downloadLink.href=downloadUrl;
@@ -976,8 +1010,8 @@ async function downloadPassportPdf(){
   setStatus("Your DCDS Skill Passport PDF has been generated and downloaded to your device.");
   button.textContent="PDF downloaded ✓";
  }catch(error){
-  console.error("DCDS Skill Passport PDF download failed:",error);
-  setStatus("The PDF could not be downloaded: "+(error?.message||"Please check your connection and try again."),true);
+  console.error("DCDS Skill Passport PDF download failed at "+stage+":",error,error?.stack||"");
+  setStatus("PDF download stopped while "+stage+". "+(error?.message||"Please check your connection and try again."),true);
   button.textContent="Try PDF download again ↓";
  }finally{
   if(renderRoot)renderRoot.remove();
