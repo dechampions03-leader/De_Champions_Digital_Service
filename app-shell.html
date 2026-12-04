@@ -57,7 +57,7 @@ html.dcds-launch-active #dcds-signature-sound-control{
     try{target=new URL(raw,base);}catch(_){return false;}
     if(target.origin!==base.origin||
        !target.pathname.startsWith(base.pathname)||
-       !/\\.html$/i.test(target.pathname)||
+       !/\.html$/i.test(target.pathname)||
        target.pathname.endsWith("/app-shell.html"))return false;
     const next=routeHash(target);
     if(window.location.hash!==next){
