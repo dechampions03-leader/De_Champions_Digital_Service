@@ -251,6 +251,7 @@ async function requestToSpeak() {
   setDisabled("dcdsRequestSpeak", true);
   try {
     await callApi("/calls/request-speaking", { call_id: activeCall.id });
+    await refreshCallPanel();
     callMessage("Your request has been sent to the administrator. Your microphone stays OFF until approval and you manually unmute.");
   } catch (error) {
     callMessage(error.message || "Your speaking request could not be sent.", true);

@@ -122,7 +122,7 @@ function presetFor(env, callType, isAdmin, approved) {
   if (!preset) throw fail(503, "The DCDS call roles are not fully configured yet.");
   return preset;
 }
-async async function getAdminUserIds(env, jwt, callCreatorId) {
+async function getAdminUserIds(env, jwt, callCreatorId) {
   const ids = new Set(callCreatorId ? [callCreatorId] : []);
   try {
     const rows = await sbRequest(env, jwt, "dcds_admins?select=user_id", "GET");
