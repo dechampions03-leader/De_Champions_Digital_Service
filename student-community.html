@@ -743,8 +743,14 @@ function refreshRoomButtons(){
 }
 function setChatComposerState(){
  const locked=!!currentRoom&&currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin;
- $("chatComposer").hidden=locked;
+ // Keep the message history visible and interactive while only hiding the composer.
+ $("chatComposer").hidden=false;
+ $("messageForm").hidden=locked;
+ $("chatMediaTools").hidden=locked;
  $("chatClosedNotice").hidden=!currentRoom||currentRoom.posting_mode!=="admin_only";
+ const fileLabel=$("chatFile")?.closest(".chat-attach-label");
+ if(fileLabel)fileLabel.hidden=!isCommunityAdmin;
+ $("sendAttachment").hidden=!isCommunityAdmin;
  if(currentRoom&&currentRoom.posting_mode==="admin_only"){
   $("chatClosedNotice").textContent=isCommunityAdmin
    ?"🔒 Admin-only mode is active. Members can read and react; DCDS administrators can continue posting."
