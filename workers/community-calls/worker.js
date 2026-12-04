@@ -4,7 +4,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "";
   const allowed = origin === "https://dechampions03-leader.github.io" ||
-    /^https:\/\/[a-z0-9-]+\.pages\.dev$/i.test(origin);
+    /^https:\/\/(?:[a-z0-9-]+\.)?dcds-dev-auth-preview\.pages\.dev$/i.test(origin);
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "https://dechampions03-leader.github.io",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
