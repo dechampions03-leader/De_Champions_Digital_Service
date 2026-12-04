@@ -209,6 +209,9 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .chat-message{position:relative;width:fit-content;max-width:min(86%,620px);padding:10px 12px;border:1px solid #e8e1ed;border-radius:16px 16px 16px 5px;background:#fff;box-shadow:0 2px 6px rgba(37,15,53,.045)}
 .chat-message.mine{align-self:flex-end;border-color:#e0d1ef;border-radius:16px 16px 5px 16px;background:#f0e7f8}
 .chat-message .who{display:flex;align-items:center;gap:7px;color:#4e266e;font-size:10px;font-weight:850}
+.chat-avatar{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:50%;border:1px solid #e8d9f2;background:linear-gradient(145deg,#f4e8fc,#e9daf4);color:#54247a;font:850 10px 'DM Sans',sans-serif}
+.chat-sender-name{min-width:0;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 .chat-message .body{margin-top:5px;color:#281b32;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 .chat-message .when{margin-top:5px;color:#877a90;font-size:9px;text-align:right}
 .chat-message .pill{padding:3px 6px;font-size:8px}
@@ -1111,10 +1114,16 @@ async function loadMessages(){
  if(!msgs.length){showNotice(root,"No messages in this room yet. Be the first to share a helpful message.");return;}
  msgs.forEach(m=>{
   const box=document.createElement("article");box.className="chat-message"+(m.author_id===user.id?" mine":"");
-  const who=document.createElement("div");who.className="who";who.textContent=m.author_id===user.id?"You":(names.get(m.author_id)||"DCDS learner");
+  const displayName=m.author_id===user.id?"You":(names.get(m.author_id)||"DCDS learner");
+  const who=document.createElement("div");who.className="who";
+  const avatar=document.createElement("span");avatar.className="chat-avatar";avatar.textContent=(displayName.trim().charAt(0)||"D").toUpperCase();avatar.setAttribute("aria-hidden","true");
+  const nameLabel=document.createElement("span");nameLabel.className="chat-sender-name";nameLabel.textContent=displayName;
+  who.append(avatar,nameLabel);
   if(staffIds.has(m.author_id))appendOfficialBadge(who);
-  const badge=document.createElement("span");badge.className="pill "+(m.status==="pending"?"warn":"good");
-  badge.textContent=m.status==="pending"?"Awaiting review":m.status==="hidden"?"Hidden":m.status==="removed"?"Removed":"Published";who.appendChild(badge);
+  if(m.status!=="visible"){
+   const badge=document.createElement("span");badge.className="pill "+(m.status==="pending"?"warn":"bad");
+   badge.textContent=m.status==="pending"?"In DCDS review":m.status==="hidden"?"Hidden by DCDS":"Removed";who.appendChild(badge);
+  }
   if(pins.has(m.id)){const pin=document.createElement("span");pin.className="chat-pin-label";pin.textContent="📌 Pinned";who.appendChild(pin);}
   const messageAttachments=attachments.get(m.id)||[];
   const isVoicePlaceholder=messageAttachments.some(a=>a.media_kind==="voice")&&m.body.startsWith("[Voice note · ")&&m.body.endsWith("]");
