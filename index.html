@@ -3125,7 +3125,7 @@ $('courseSearch').addEventListener('input',()=>{const q=$('courseSearch').value.
     ];
     const found=new Set();
     selectors.forEach(selector=>document.querySelectorAll(selector).forEach(el=>{
-      if(el.closest("[data-dcds-motion-ignore]")||el.closest("#courses")) return;
+      if(el.closest("[data-dcds-motion-ignore]")||el.closest("#courses,#services")) return;
       found.add(el);
     }));
     const targets=[...found];
@@ -3228,6 +3228,74 @@ html.dcds-motion-ready #courses [data-dcds-child]{
   else init();
 })();
 </script>
+<style id="dcds-services-alternating-glide-style">
+/* A separate, viewport-triggered motion treatment for Services only. */
+#services [data-dcds-service-reveal]{
+  opacity:0;
+  transition:opacity .72s ease,transform .86s cubic-bezier(.2,.75,.25,1);
+  will-change:opacity,transform;
+}
+#services [data-dcds-service-reveal="left"]{transform:translate3d(-38px,8px,0)}
+#services [data-dcds-service-reveal="right"]{transform:translate3d(38px,8px,0)}
+#services [data-dcds-service-reveal="heading"]{transform:translate3d(0,22px,0)}
+#services [data-dcds-service-reveal].dcds-service-reveal-visible{
+  opacity:1;
+  transform:translate3d(0,0,0);
+}
+#services .service-card[data-dcds-service-reveal].dcds-service-reveal-visible:hover{
+  transform:translate3d(0,-4px,0);
+}
+@media(max-width:650px){
+  #services [data-dcds-service-reveal="left"],
+  #services [data-dcds-service-reveal="right"]{
+    transform:translate3d(0,22px,0);
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #services [data-dcds-service-reveal]{
+    opacity:1!important;transform:none!important;filter:none!important;
+    transition:none!important;animation:none!important;will-change:auto!important;
+  }
+}
+</style>
+<script id="dcds-services-alternating-glide-script">
+(()=>{
+  "use strict";
+  if(window.__DCDSServicesAlternatingGlideInstalled)return;
+  window.__DCDSServicesAlternatingGlideInstalled=true;
+  const init=()=>{
+    const section=document.getElementById("services");
+    if(!section)return;
+    const heading=section.querySelector(".section-heading");
+    const cards=[...section.querySelectorAll(".service-card")];
+    const targets=[...(heading?[heading]:[]),...cards];
+    if(!targets.length)return;
+
+    if(heading)heading.setAttribute("data-dcds-service-reveal","heading");
+    cards.forEach((card,index)=>{
+      card.setAttribute("data-dcds-service-reveal",index%2===0?"left":"right");
+      card.style.setProperty("--dcds-service-reveal-delay",Math.min(index*100,700)+"ms");
+      card.style.transitionDelay=Math.min(index*100,700)+"ms";
+    });
+
+    const reduced=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(reduced||!("IntersectionObserver" in window)){
+      targets.forEach(target=>target.classList.add("dcds-service-reveal-visible"));
+      return;
+    }
+
+    const observer=new IntersectionObserver(entries=>{
+      entries.forEach(entry=>{
+        if(entry.isIntersecting)entry.target.classList.add("dcds-service-reveal-visible");
+        else entry.target.classList.remove("dcds-service-reveal-visible");
+      });
+    },{threshold:.12,rootMargin:"0px 0px -34px 0px"});
+    targets.forEach(target=>observer.observe(target));
+  };
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
+  else init();
+})();
+</script>
 <script id="dcds-universal-text-motion">
 (()=> {
  if(window.__DCDSUniversalTextMotion) return;
@@ -3253,7 +3321,7 @@ html.dcds-motion-ready #courses [data-dcds-child]{
    if(!scope||!scope.querySelectorAll)return;
    scope.querySelectorAll(selector).forEach(el=>{
     if(observed.has(el)||el.hasAttribute("data-dcds-motion-ignore"))return;
-    if(el.closest("#courses,script,style,noscript,svg,template,[hidden],.hidden,[aria-hidden='true'],[data-dcds-motion-ignore]"))return;
+    if(el.closest("#courses,#services,script,style,noscript,svg,template,[hidden],.hidden,[aria-hidden='true'],[data-dcds-motion-ignore]"))return;
     if(!el.textContent||!el.textContent.trim())return;
     observed.add(el);
     const modes=["lift","soft","focus"];
