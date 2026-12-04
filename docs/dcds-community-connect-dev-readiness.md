@@ -31,6 +31,7 @@
 - Reply parent must be visible, belong to the same room, and not be blocked.
 - Edit/delete procedures enforce ownership, message age and current access; attached media cannot be edited/deleted by those actions.
 - Public RPCs are SECURITY INVOKER wrappers. Privileged implementations live in the private schema.
+- Group-call history reads, participant registration, token issuance and speaking requests require active membership in the exact room, not age-cohort access alone.
 - Anonymous execution is denied for message edit/delete and call participant/speaking-request RPCs.
 
 ## Checks completed
