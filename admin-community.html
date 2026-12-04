@@ -898,8 +898,14 @@ async function sendAdminChatMedia(file,forcedKind){
    p_content_type:policy.mime,p_file_size_bytes:file.size
   });
   if(result.error)throw result.error;
+  const audit=await db.from("dcds_community_moderation_actions").insert({
+   moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data,
+   action:"admin_post",note:"Official administrator "+policy.kind+" upload to "+room.title
+  });
+  if(audit.error)console.warn("Administrator media announcement posted, but its audit note needs review:",audit.error.message);
   $("adminMessageBody").value="";$("adminChatMedia").value="";
   setMsg("adminMessageStatus","✓ "+policy.kind+" uploaded to private Cloudflare R2 and posted to "+room.title+".");
+  await loadMessages();await refreshMetrics();
  }catch(error){
   try{await fetch(DCDS_PRIVATE_MEDIA_API+"/private/object",{method:"DELETE",headers:{Authorization:"Bearer "+token,"X-Object-Key":key}});}catch(_){}
   throw error;
