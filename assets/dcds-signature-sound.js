@@ -387,6 +387,51 @@
           }
         }catch(_){}
       }
+      // Point-sample the speaker's clear area for small text/control overlaps.
+      // A text hit counts only when the sampled point lies inside a real non-whitespace glyph box.
+      if(typeof doc.elementFromPoint==='function') {
+        var sample=[0.12,0.31,0.50,0.69,0.88];
+        var charRange=doc.createRange?doc.createRange():null;
+        for(var yi=0;yi<sample.length;yi++) {
+          for(var xi=0;xi<sample.length;xi++) {
+            var screenX=speakerRect.left+(speakerRect.right-speakerRect.left)*sample[xi];
+            var screenY=speakerRect.top+(speakerRect.bottom-speakerRect.top)*sample[yi];
+            var pageX=(screenX-page.rect.left)/scaleX;
+            var pageY=(screenY-page.rect.top)/scaleY;
+            var hit=null;
+            try { hit=doc.elementFromPoint(pageX,pageY); } catch(_) {}
+            if(!hit||!isVisuallyPresent(hit))continue;
+            if(hit.closest(selector)||hit.closest('img,video,object,embed,[role="img"]'))return true;
+            var caret=null,node=null,offset=0;
+            try {
+              if(typeof doc.caretRangeFromPoint==='function') {
+                caret=doc.caretRangeFromPoint(pageX,pageY);
+                if(caret){node=caret.startContainer;offset=caret.startOffset;}
+              } else if(typeof doc.caretPositionFromPoint==='function') {
+                caret=doc.caretPositionFromPoint(pageX,pageY);
+                if(caret){node=caret.offsetNode;offset=caret.offset;}
+              }
+              if(node&&node.nodeType===3&&node.nodeValue&&charRange) {
+                var length=node.nodeValue.length;
+                var candidates=[
+                  Math.min(Math.max(0,offset),Math.max(0,length-1)),
+                  Math.max(0,Math.min(length-1,offset-1))
+                ];
+                for(var ci=0;ci<candidates.length;ci++) {
+                  var charIndex=candidates[ci],character=node.nodeValue.charAt(charIndex);
+                  if(!character||/\\s/.test(character))continue;
+                  charRange.setStart(node,charIndex);
+                  charRange.setEnd(node,charIndex+1);
+                  var glyph=charRange.getBoundingClientRect();
+                  if(glyph&&glyph.width>0&&glyph.height>0&&
+                    pageX>=glyph.left-1&&pageX<=glyph.right+1&&
+                    pageY>=glyph.top-1&&pageY<=glyph.bottom+1)return true;
+                }
+              }
+            } catch(_) {}
+          }
+        }
+      }
       return false;
     }
 
@@ -418,8 +463,8 @@
     // Scroll/DOM changes are debounced. The button does not follow the page:
     // it stays still during the gesture and fades only after the layout settles.
     function scheduleScan(delay) {
-      if(scanTimer!==null)window.clearTimeout(scanTimer);
-      scanTimer=window.setTimeout(scan,typeof delay==='number'?delay:150);
+      if(scanTimer!==null)return;
+      scanTimer=window.setTimeout(scan,typeof delay==='number'?delay:100);
     }
 
     function observePage() {
@@ -445,7 +490,7 @@
     }
 
     function onPageScroll() {
-      scheduleScan(180);
+      scheduleScan(75);
     }
 
     window.addEventListener('resize',function(){scheduleScan(100);},{passive:true});
