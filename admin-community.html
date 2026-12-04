@@ -128,6 +128,9 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-attachment-preview{display:flex;align-items:center;gap:9px;min-width:0;padding:8px 10px;border:1px solid #e6d8f0;border-radius:11px;background:linear-gradient(110deg,#faf6ff,#fff);color:#512572;font-size:10px}
 .dcds-admin-attachment-preview[hidden]{display:none!important}
 .dcds-admin-attachment-preview-name{min-width:0;flex:1;overflow-wrap:anywhere;font-weight:850}
+.dcds-admin-attachment-thumb{width:42px;height:42px;flex:0 0 42px;border-radius:8px;object-fit:cover;border:1px solid #e7ddef}
+.dcds-admin-attachment-filemark{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:8px;background:#efe6f7;color:#532079;font-size:10px;font-weight:950}
+
 .dcds-admin-attachment-preview-remove{flex:0 0 auto;border:0;border-radius:99px;padding:6px 9px;background:#f8eaea;color:#913c3c;font:850 9px 'DM Sans',sans-serif}
 .dcds-admin-message-role{padding:3px 6px;border-radius:99px;background:#efe5f7;color:#5a287e;font-size:8px;font-weight:850}
 .dcds-admin-message-state{padding:3px 6px;border-radius:99px;background:#f5f0f8;color:#7c7084;font-size:8px;font-weight:800}
@@ -549,7 +552,7 @@ let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
 let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[],dcdsAdminChatMediaUrls=new Map();
 let dcdsAdminVoicePreviewBlob=null,dcdsAdminVoicePreviewUrl=null,dcdsAdminVoiceDiscardRequested=false;
 let dcdsAdminChatFeedChannel=null,dcdsAdminConversationLoading=false;
-let dcdsAdminComposerSelectedFile=null;
+let dcdsAdminComposerSelectedFile=null,dcdsAdminComposerPreviewUrl=null;
 window.dcdsCommunityCallContext={
  get db(){return db;},
  get currentRoom(){return rooms.find(room=>room.id===$("adminPostRoom")?.value&&room.is_active!==false)||null;},
@@ -1354,7 +1357,7 @@ async function sendAdminChatMedia(file,forcedKind,bodyText){
   });
   if(audit.error)console.warn("Administrator media announcement posted, but its audit note needs review:",audit.error.message);
   $("adminMessageBody").value="";
-  clearAdminComposerFile();
+  if(policy.kind!=="voice")clearAdminComposerFile();
   setMsg("adminMessageStatus","✓ "+policy.kind+" posted to "+room.title+".");
   await loadAdminConversation();await loadMessages();await refreshMetrics();
  }catch(error){
@@ -1392,6 +1395,7 @@ $("adminCameraButton").addEventListener("click",()=>$("adminChatCamera").click()
 function clearAdminComposerFile(){
  dcdsAdminComposerSelectedFile=null;
  $("adminChatMedia").value="";$("adminChatCamera").value="";
+ if(dcdsAdminComposerPreviewUrl){URL.revokeObjectURL(dcdsAdminComposerPreviewUrl);dcdsAdminComposerPreviewUrl=null;}
  const preview=$("adminChatAttachmentPreview");
  preview.replaceChildren();preview.hidden=true;
  $("adminChatFileHint").textContent="Attach media with the paperclip or camera. Record voice notes with the microphone.";
@@ -1400,8 +1404,15 @@ function stageAdminComposerFile(inputId){
  const file=$(inputId).files?.[0]||null;
  if(!file)return;
  dcdsAdminComposerSelectedFile=file;
+ if(dcdsAdminComposerPreviewUrl){URL.revokeObjectURL(dcdsAdminComposerPreviewUrl);dcdsAdminComposerPreviewUrl=null;}
  const preview=$("adminChatAttachmentPreview");preview.replaceChildren();preview.hidden=false;
  const type=file.type.startsWith("image/")?"Image":file.type.startsWith("video/")?"Video":"PDF";
+ if(file.type.startsWith("image/")){
+  dcdsAdminComposerPreviewUrl=URL.createObjectURL(file);
+  const thumbnail=document.createElement("img");thumbnail.className="dcds-admin-attachment-thumb";thumbnail.src=dcdsAdminComposerPreviewUrl;thumbnail.alt="Selected image preview";preview.append(thumbnail);
+ }else{
+  const mark=make("span",type==="Video"?"▣":"PDF","dcds-admin-attachment-filemark");preview.append(mark);
+ }
  preview.append(make("span",type+" · "+file.name+" · "+(file.size/1048576).toFixed(1)+" MB","dcds-admin-attachment-preview-name"));
  const remove=make("button","Remove","dcds-admin-attachment-preview-remove");
  remove.type="button";remove.addEventListener("click",clearAdminComposerFile);
