@@ -308,7 +308,7 @@
       var speakerArea=Math.max(1,(speakerRect.right-speakerRect.left)*(speakerRect.bottom-speakerRect.top));
       var minimumControlArea=Math.max(36,speakerArea*0.06);
       var minimumMediaArea=Math.max(64,speakerArea*0.08);
-      var minimumTextArea=Math.max(42,speakerArea*0.05);
+      var minimumTextArea=Math.max(180,speakerArea*0.26);
 
       function isVisuallyPresent(element) {
         if(!element||!element.isConnected||element.closest('[hidden],[aria-hidden="true"]'))return false;
@@ -383,21 +383,50 @@
           for(var line=0;line<lineRects.length;line++){
             var lineRect=lineRects[line];
             if(!lineRect||lineRect.width<1||lineRect.height<1)continue;
-            if(hasMeaningfulOverlap(mappedRect(lineRect,page,scaleX,scaleY),5,7,minimumTextArea))return true;
+            if(hasMeaningfulOverlap(mappedRect(lineRect,page,scaleX,scaleY),12,10,minimumTextArea))return true;
           }
         }catch(_){}
       }
       return false;
     }
 
+    var pendingHidden=null;
+    var pendingVisibilityTimer=null;
+
     function applyVisibility(hidden) {
-      // Do not hide a keyboard-focused control out from under its user.
+      // Keep the control visible until the collision is confirmed over time.
+      // This filters transient overlaps while text/cards are entering or moving.
       if(hidden && document.activeElement===button)hidden=false;
-      if(lastHidden===hidden)return;
-      lastHidden=hidden;
-      button.classList.toggle('dcds-collision-hidden',hidden);
-      button.setAttribute('aria-hidden',hidden?'true':'false');
-      button.tabIndex=hidden?-1:0;
+
+      if(lastHidden===null){
+        lastHidden=false;
+        button.classList.remove('dcds-collision-hidden');
+        button.setAttribute('aria-hidden','false');
+        button.tabIndex=0;
+      }
+
+      if(lastHidden===hidden){
+        if(pendingVisibilityTimer!==null)window.clearTimeout(pendingVisibilityTimer);
+        pendingVisibilityTimer=null;
+        pendingHidden=null;
+        return;
+      }
+
+      if(pendingHidden===hidden)return;
+      if(pendingVisibilityTimer!==null)window.clearTimeout(pendingVisibilityTimer);
+      pendingHidden=hidden;
+      pendingVisibilityTimer=window.setTimeout(function(){
+        pendingVisibilityTimer=null;
+        if(pendingHidden!==hidden)return;
+        pendingHidden=null;
+        // Do not hide a keyboard-focused control out from under its user.
+        if(hidden && document.activeElement===button)return;
+        if(lastHidden===hidden)return;
+        lastHidden=hidden;
+        button.classList.toggle('dcds-collision-hidden',hidden);
+        button.setAttribute('aria-hidden',hidden?'true':'false');
+        button.tabIndex=hidden?-1:0;
+      },560);
     }
 
     function scan() {

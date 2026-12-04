@@ -539,8 +539,8 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 <link rel="stylesheet" href="./assets/dcds-community-pulse.css?v=20261202-3">
 <script src="./assets/dcds-community-pulse.js?v=20261202-3" defer></script>
 
-<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261202-4">
-<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261204-1">
+<script src="./assets/dcds-signature-sound.js?v=20261204-1" defer></script>
 
 
 
@@ -618,6 +618,33 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
     padding:9px 12px;
     font-size:11px;
   }
+}
+</style>
+<style id="dcds-mobile-header-spacing-fix">
+/* Keep the signed-in bell and menu clear of the DCDS wordmark on narrow screens. */
+@media(max-width:760px){
+  .topbar .nav{
+    grid-template-columns:minmax(0,1fr) 42px 42px!important;
+    grid-template-areas:"brand bell menu" "account account account"!important;
+    column-gap:12px!important;
+  }
+  .topbar .nav #notificationWrap{grid-area:bell;justify-self:end;margin:0}
+  .topbar .nav #mobileMenuBtn{grid-area:menu;justify-self:end}
+  .topbar .nav #accountBtn{grid-area:account;justify-self:end;margin-top:2px}
+}
+@media(max-width:380px){
+  .topbar .nav{
+    grid-template-columns:minmax(0,1fr) 40px 40px!important;
+    column-gap:10px!important;
+  }
+  .topbar .nav #notificationBtn,
+  .topbar .nav #mobileMenuBtn{
+    width:40px;height:40px;min-width:40px;flex-basis:40px;
+  }
+  .topbar .nav .dcds-header-brand{gap:8px}
+  .topbar .nav .dcds-header-mark{width:38px;height:38px;flex-basis:38px}
+  .topbar .nav .dcds-header-wordmark{font-size:10.5px;letter-spacing:.02em}
+  .topbar .nav .dcds-header-wordmark small{font-size:7.8px;letter-spacing:.12em}
 }
 </style>
 </head>
