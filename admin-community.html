@@ -1239,7 +1239,11 @@ async function loadAdminConversation(){
   console.error("DCDS admin conversation failed:",error);
   showNotice(root,"The group conversation could not be loaded: "+(error.message||"Unknown error"));
   status.textContent="Conversation temporarily unavailable.";
- }finally{dcdsAdminConversationLoading=false;}
+ }finally{
+  dcdsAdminConversationLoading=false;
+  const latestRoomId=$("adminPostRoom")?.value;
+  if(latestRoomId&&latestRoomId!==room.id)void loadAdminConversation();
+ }
 }
 function subscribeAdminConversation(){
  const room=rooms.find(x=>x.id===$("adminPostRoom")?.value);
@@ -1603,6 +1607,14 @@ async function init(){
 }
 window.dcdsCommunityCallRefresh = window.dcdsCommunityCallRefresh || null;
 init().catch(e=>{console.error("DCDS Community Admin",e);$("status").hidden=false;$("status").textContent="Community administration could not load: "+e.message;});
+window.addEventListener("pagehide",()=>{
+ if(dcdsAdminChatFeedChannel)void db.removeChannel(dcdsAdminChatFeedChannel);
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive")try{dcdsAdminVoiceRecorder.stop();}catch(_){}
+ if(dcdsAdminVoiceStream)dcdsAdminVoiceStream.getTracks().forEach(track=>track.stop());
+ dcdsAdminChatMediaUrls.forEach(url=>URL.revokeObjectURL(url));
+ dcdsAdminChatMediaUrls.clear();
+ if(dcdsAdminVoicePreviewUrl)URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);
+});
 </script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 </body></html>
