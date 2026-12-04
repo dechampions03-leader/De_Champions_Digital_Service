@@ -1027,12 +1027,12 @@ function setChatComposerState(){
  $("messageForm").hidden=locked;
  $("chatMediaTools").hidden=locked;
  $("chatClosedNotice").hidden=!currentRoom||currentRoom.posting_mode!=="admin_only";
- const fileLabel=$("chatFile")?.closest(".chat-attach-label");
- if(fileLabel)fileLabel.hidden=!isCommunityAdmin;
- $("sendAttachment").hidden=!isCommunityAdmin;
+ $("chatAttachButton").hidden=!isCommunityAdmin;
+ $("chatCameraButton").hidden=!isCommunityAdmin;
+ $("sendAttachment").hidden=true;
  $("chatFileHint").textContent=isCommunityAdmin
-  ?"Administrators can attach images up to 20 MB, videos up to 100 MB and PDFs up to 100 MB. Media is stored privately in Cloudflare R2."
-  :"Members can send text and voice notes. Images, videos and PDFs are administrator-only; voice notes are stored privately in Cloudflare R2.";
+  ?"Attach a photo, video or PDF from the paperclip or camera buttons. Voice notes are recorded with the microphone."
+  :"Voice notes are available with the microphone. File and camera attachments are reserved for authorised DCDS administrators.";
  if(currentRoom&&currentRoom.posting_mode==="admin_only"){
   $("chatClosedNotice").textContent=isCommunityAdmin
    ?"🔒 Admin-only mode is active. Members can read the group only; DCDS administrators can continue posting and reacting."
@@ -1325,7 +1325,7 @@ async function sendChatMedia(file,forcedKind){
    p_media_kind:policy.kind,p_file_name:cleanName,p_content_type:policy.mime,p_file_size_bytes:file.size
   });
   if(savedMessage.error)throw savedMessage.error;
-  $("messageBody").value="";$("chatFile").value="";
+  $("messageBody").value="";$("chatFile").value="";$("chatCameraFile").value="";
   setMsg("chatStatus",access.cohort==="teen_13_17"?"✓ Media uploaded to Cloudflare R2 and submitted for DCDS moderator review.":"✓ Media uploaded to Cloudflare R2 and sent to your group.");
   await loadMessages();
  }catch(error){
@@ -1349,13 +1349,30 @@ $("messageForm").addEventListener("submit",async e=>{
  $("messageBody").value="";clearChatReply();
  setMsg("chatStatus",access.cohort==="teen_13_17"?"✓ Submitted for DCDS moderator review.":"✓ Message sent to your group.");await loadMessages();
 });
+$("chatAttachButton").addEventListener("click",()=>{
+ if(isCommunityAdmin)$("chatFile").click();
+});
+$("chatCameraButton").addEventListener("click",()=>{
+ if(isCommunityAdmin)$("chatCameraFile").click();
+});
 $("sendAttachment").addEventListener("click",async()=>{
- const file=$("chatFile").files?.[0];if(!file){setMsg("chatStatus","Choose a file to attach first.");return;}
+ const file=$("chatFile").files?.[0];if(!file){$("chatFile").click();return;}
  try{await sendChatMedia(file);}catch(error){setMsg("chatStatus","Attachment upload failed: "+error.message);}
 });
-$("chatFile").addEventListener("change",()=>{
+$("chatFile").addEventListener("change",async()=>{
  const file=$("chatFile").files?.[0];
- $("chatFileHint").textContent=file?file.name+" · "+(file.size/1048576).toFixed(1)+" MB — file bytes are uploaded to Cloudflare R2.": "Images up to 10 MB · videos up to 100 MB · PDF up to 20 MB · voice notes up to 15 MB. Media is stored privately in Cloudflare R2.";
+ if(!file)return;
+ $("chatFileHint").textContent=file.name+" · "+(file.size/1048576).toFixed(1)+" MB · Uploading privately…";
+ try{await sendChatMedia(file);}
+ catch(error){setMsg("chatStatus","Attachment upload failed: "+error.message);}
+});
+$("chatCameraFile").addEventListener("change",async()=>{
+ const file=$("chatCameraFile").files?.[0];
+ if(!file)return;
+ $("chatFileHint").textContent=file.name+" · Preparing image…";
+ try{await sendChatMedia(file);}
+ catch(error){setMsg("chatStatus","Photo upload failed: "+error.message);}
+ finally{$("chatCameraFile").value="";}
 });
 function clearVoicePreview(){
  if(dcdsVoicePreviewUrl){URL.revokeObjectURL(dcdsVoicePreviewUrl);dcdsVoicePreviewUrl=null;}
