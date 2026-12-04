@@ -1,15 +1,65 @@
 let defineCustomElements = null;
 let uiKitLoadError = null;
-try {
+let RealtimeKitClient = null;
+
+function loadScriptOnce(id, src, timeoutMs) {
+  const existing = document.getElementById(id);
+  if (existing && existing.dataset.loaded === "1") return Promise.resolve();
+  if (existing && existing.dataset.loading === "1") {
+    return new Promise((resolve, reject) => {
+      const started = Date.now();
+      const poll = () => {
+        if (existing.dataset.loaded === "1") return resolve();
+        if (existing.dataset.failed === "1") return reject(new Error("The RealtimeKit client script failed to load."));
+        if (Date.now() - started >= timeoutMs) return reject(new Error("The RealtimeKit client script timed out."));
+        setTimeout(poll, 150);
+      };
+      poll();
+    });
+  }
+  const script = existing || document.createElement("script");
+  script.id = id;
+  script.src = src;
+  script.async = true;
+  script.dataset.loading = "1";
+  const loaded = new Promise((resolve, reject) => {
+    script.addEventListener("load", () => {
+      script.dataset.loaded = "1";
+      script.dataset.loading = "0";
+      resolve();
+    }, { once: true });
+    script.addEventListener("error", () => {
+      script.dataset.failed = "1";
+      script.dataset.loading = "0";
+      reject(new Error("The RealtimeKit client script could not be downloaded."));
+    }, { once: true });
+  });
+  if (!existing) document.head.appendChild(script);
+  return Promise.race([
+    loaded,
+    new Promise((_, reject) => setTimeout(() => reject(new Error("The RealtimeKit client script timed out.")), timeoutMs))
+  ]);
+}
+
+async function loadRealtimeKitSdk() {
+  await loadScriptOnce(
+    "dcds-realtimekit-client-sdk",
+    "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit@2.2.0/dist/browser.js",
+    12000
+  );
+  RealtimeKitClient = window.RealtimeKitClient || null;
+  if (!RealtimeKitClient || typeof RealtimeKitClient.init !== "function") {
+    throw new Error("RealtimeKit client SDK loaded, but its browser API was not found.");
+  }
   const uiKitModule = await Promise.race([
     import("https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-ui@2.2.0/loader/index.es2017.js"),
     new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit UI Kit download timed out.")), 12000))
   ]);
   defineCustomElements = uiKitModule.defineCustomElements || null;
-} catch (error) {
-  uiKitLoadError = error;
+  if (typeof defineCustomElements !== "function") {
+    throw new Error("RealtimeKit UI Kit did not expose defineCustomElements.");
+  }
 }
-const RealtimeKitClient = window.RealtimeKitClient;
 
 const COMMUNITY_CALLS_API = "https://dcds-dev-community-calls.dechampions03.workers.dev";
 const $call = (id) => document.getElementById(id);
@@ -522,8 +572,11 @@ async function init() {
     console.warn("DCDS Community Calls health check failed:", error);
   }
 
+  // Render room and service status before contacting the third-party SDK CDN.
+  await refreshCallPanel();
+
   try {
-    if (!defineCustomElements) throw uiKitLoadError || new Error("RealtimeKit UI Kit could not be downloaded.");
+    await loadRealtimeKitSdk();
     await Promise.race([
       defineCustomElements(),
       new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting UI initialisation timed out.")), 12000))
