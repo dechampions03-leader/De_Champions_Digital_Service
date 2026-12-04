@@ -1344,6 +1344,12 @@ async function sendChatMedia(file,forcedKind){
   throw error;
  }finally{if(btn)btn.disabled=false;}
 }
+function dcdsFitMessageComposer(){
+ const field=$("messageBody");if(!field)return;
+ const fit=()=>{field.style.height="auto";field.style.height=Math.min(field.scrollHeight,120)+"px";};
+ field.addEventListener("input",fit);fit();
+}
+dcdsFitMessageComposer();
 $("messageForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!currentRoom)return;
  if(currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin){setMsg("chatStatus","This group is in admin-only posting mode.");return;}
