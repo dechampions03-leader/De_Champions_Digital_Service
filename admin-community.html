@@ -120,6 +120,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-message-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#532a70;font-size:10px;font-weight:850}
 .dcds-admin-message-avatar{display:grid;place-items:center;width:23px;height:23px;flex:0 0 23px;border:1px solid #e7d9f1;border-radius:50%;background:linear-gradient(145deg,#f5eafb,#eadcf5);color:#56267b;font:850 9px 'DM Sans',sans-serif}
 
+.dcds-admin-message-avatar-img{display:block;width:27px;height:27px;flex:0 0 27px;border:1px solid #eadff5;border-radius:50%;object-fit:cover;background:#f1e8f8}
 .dcds-admin-identity-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid #dfc98a;border-radius:999px;background:linear-gradient(115deg,#f7edca,#fff9e8);color:#684b08;font-size:8px;font-weight:950;letter-spacing:.025em;white-space:nowrap}
 .dcds-admin-identity-badge svg{width:11px;height:11px;flex:0 0 11px}
 .dcds-admin-identity-badge.admin{border-color:#dfc3ef;background:linear-gradient(115deg,#4a1778,#7a35aa);color:#fff}
@@ -1153,6 +1154,14 @@ async function adminMessageAction(messageId,action,duration){
  await loadMessages();
  await refreshMetrics();
 }
+async function getAdminProfileAvatarUrl(path){
+ const key="avatar:"+path;
+ const cached=dcdsAdminChatMediaUrls.get(key);
+ if(cached)return cached;
+ const url=await dcdsAdminPrivateMediaUrl(path,"dcds-community-avatars");
+ dcdsAdminChatMediaUrls.set(key,url);
+ return url;
+}
 async function getAdminBadgeRoles(ids){
  const values=[...new Set((ids||[]).filter(Boolean))];
  if(!values.length)return new Map();
@@ -1199,7 +1208,8 @@ async function loadAdminConversation(){
   if(pinsResult.error)throw pinsResult.error;
   const allMessages=[...messages,...(parentResult.data||[])];
   const authors=[...new Set(allMessages.map(x=>x.author_id))];
-  const profiles=authors.length?await db.from("dcds_community_profiles").select("user_id,display_name").in("user_id",authors):{data:[],error:null};
+  const profiles=authors.length?await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",authors):{data:[],error:null};
+  const profileMap=new Map((!profiles.error&&profiles.data||[]).map(x=>[x.user_id,x]));
   const names=new Map((!profiles.error&&profiles.data||[]).map(x=>[x.user_id,x.display_name]));
   const badgeRoles=await getAdminBadgeRoles(authors);
   const attachments=new Map(),pins=new Set((pinsResult.data||[]).map(x=>x.message_id));
@@ -1223,6 +1233,14 @@ async function loadAdminConversation(){
    const avatar=make("span",name.trim().charAt(0).toUpperCase()||"D","dcds-admin-message-avatar");
    avatar.setAttribute("aria-hidden","true");
    head.append(avatar,make("span",name));
+   const authorProfile=profileMap.get(message.author_id);
+   if(authorProfile?.avatar_path){
+    void getAdminProfileAvatarUrl(authorProfile.avatar_path).then(url=>{
+     if(!avatar.isConnected)return;
+     const image=document.createElement("img");image.className="dcds-admin-message-avatar-img";image.alt="";image.src=url;image.loading="lazy";
+     avatar.replaceWith(image);
+    }).catch(error=>console.warn("DCDS chat avatar unavailable:",error));
+   }
    if(badgeRoles.has(message.author_id))appendAdminIdentityBadge(head,badgeRoles.get(message.author_id));
    if(message.status!=="visible")head.append(make("span",message.status==="pending"?"Awaiting review":message.status==="hidden"?"Hidden":"Removed","dcds-admin-message-state "+(message.status==="pending"?"pending":message.status==="removed"||message.status==="hidden"?"removed":"")));
    if(pins.has(message.id))head.append(make("span","Pinned","dcds-admin-message-role"));
