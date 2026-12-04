@@ -1,0 +1,404 @@
+import RealtimeKitClient from "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit@2.2.0/dist/index.es.js";
+import { defineCustomElements } from "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-ui@2.2.0/loader/index.es2017.js";
+
+const COMMUNITY_CALLS_API = "https://dcds-dev-community-calls.dechampions03.workers.dev";
+const $call = (id) => document.getElementById(id);
+const ctx = () => window.dcdsCommunityCallContext || null;
+
+let activeCall = null;
+let activeRoomId = null;
+let meeting = null;
+let meetingElement = null;
+let callChannel = null;
+let participantChannel = null;
+let participantCallId = null;
+let callApiReady = false;
+let refreshing = false;
+let speakerRefreshTimer = null;
+
+function callMessage(message, error) {
+  const node = $call("dcdsCallStatus");
+  if (!node) return;
+  node.textContent = message || "";
+  node.dataset.state = error ? "error" : "info";
+}
+function setHidden(id, hidden) {
+  const node = $call(id);
+  if (node) node.hidden = !!hidden;
+}
+function setDisabled(id, disabled) {
+  const node = $call(id);
+  if (node) node.disabled = !!disabled;
+}
+async function callApi(path, payload) {
+  const context = ctx();
+  if (!context || context.isProduction) throw new Error("Calls are available only in the DCDS development preview at this stage.");
+  const session = await context.db.auth.getSession();
+  if (session.error) throw session.error;
+  const token = session.data && session.data.session && session.data.session.access_token;
+  if (!token) throw new Error("Your DCDS sign-in session has expired. Sign in again.");
+  const response = await fetch(COMMUNITY_CALLS_API + path, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify(payload || {}),
+    cache: "no-store"
+  });
+  let result = {};
+  try { result = await response.json(); } catch (_) {}
+  if (!response.ok) throw new Error(result.error || "The call service could not complete that action.");
+  return result;
+}
+function currentRoom() {
+  const context = ctx();
+  return context && context.currentRoom ? context.currentRoom : null;
+}
+function isAdmin() {
+  const context = ctx();
+  return !!(context && context.isAdmin);
+}
+async function loadActiveCall(room) {
+  const context = ctx();
+  const result = await context.db.from("dcds_community_calls")
+    .select("id,room_id,cohort,call_type,status,speaking_mode,started_at,created_by")
+    .eq("room_id", room.id)
+    .eq("status", "active")
+    .order("started_at", { ascending: false })
+    .limit(1);
+  if (result.error) throw result.error;
+  return result.data && result.data.length ? result.data[0] : null;
+}
+async function updatePanel() {
+  const context = ctx();
+  if (!context) return;
+  if (context.isProduction || !context.currentRoom) {
+    setHidden("dcdsCommunityCallPanel", true);
+    setHidden("dcdsCallStage", true);
+    return;
+  }
+  const room = context.currentRoom;
+  setHidden("dcdsCommunityCallPanel", false);
+  if (activeRoomId !== room.id) {
+    activeRoomId = room.id;
+    if (callChannel) {
+      try { await context.db.removeChannel(callChannel); } catch (_) {}
+      callChannel = null;
+    }
+    callChannel = context.db.channel("dcds-community-calls-" + room.id)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "dcds_community_calls", filter: "room_id=eq." + room.id
+      }, () => { void refreshCallPanel(); })
+      .subscribe();
+  }
+  setHidden("dcdsCallStartControls", !isAdmin());
+  if (!callApiReady) {
+    setHidden("dcdsCallActiveControls", true);
+    callMessage("Group calling is prepared in Development, but its private call-service credential has not been connected yet.");
+    ["dcdsStartAudioCall","dcdsStartVideoCall","dcdsJoinCall","dcdsRequestSpeak","dcdsApproveAll","dcdsRequireApproval","dcdsMuteAll","dcdsEndCall","dcdsLeaveCall","dcdsApproveSelected","dcdsRevokeSelected"].forEach(id=>setDisabled(id,true));
+    return;
+  }
+  const latest = await loadActiveCall(room);
+  activeCall = latest;
+  if (latest && latest.id !== participantCallId) {
+    if (participantChannel) {
+      try { await context.db.removeChannel(participantChannel); } catch (_) {}
+      participantChannel = null;
+    }
+    participantCallId = latest.id;
+    participantChannel = context.db.channel("dcds-community-call-participants-" + latest.id)
+      .on("postgres_changes", {
+        event: "*", schema: "public", table: "dcds_community_call_participants", filter: "call_id=eq." + latest.id
+      }, () => { void refreshCallPanel(); })
+      .subscribe();
+  } else if (!latest && participantChannel) {
+    try { await context.db.removeChannel(participantChannel); } catch (_) {}
+    participantChannel = null;
+    participantCallId = null;
+  }
+  if (latest && meeting && !isAdmin() && context.userId) {
+    const own = await context.db.from("dcds_community_call_participants")
+      .select("speaker_approved,speaker_requested_at")
+      .eq("call_id", latest.id).eq("user_id", context.userId).maybeSingle();
+    if (!own.error && own.data) localCallAccess = {
+      speaker_approved: !!own.data.speaker_approved,
+      speaker_requested_at: own.data.speaker_requested_at
+    };
+  }
+  setHidden("dcdsCallStartControls", !isAdmin() || !!latest);
+  setHidden("dcdsCallActiveControls", !latest);
+  if (!latest) {
+    callMessage(isAdmin() ? "No live call in this group. Start an audio or video call when your group is ready." : "There is no live call in this group right now.");
+    return;
+  }
+  const callName = latest.call_type === "audio" ? "Audio call" : "Video call";
+  const started = latest.started_at ? new Date(latest.started_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
+  const joined = !!meeting;
+  callMessage(callName + " active" + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · all members approved to speak" : " · admin approval required") + (joined ? " · you are connected" : ""));
+  setHidden("dcdsJoinCall", joined);
+  setHidden("dcdsLeaveCall", !joined);
+  setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved));
+  setHidden("dcdsAdminCallControls", !joined || !isAdmin());
+  setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
+  if (joined) renderSpeakerChoices();
+}
+async function refreshCallPanel() {
+  if (refreshing) return;
+  refreshing = true;
+  try { await updatePanel(); }
+  catch (error) { callMessage(error.message || "Call status could not be loaded.", true); }
+  finally { refreshing = false; }
+}
+function remoteParticipants() {
+  if (!meeting || !meeting.participants || typeof meeting.participants.toArray !== "function") return [];
+  const selfId = meeting.self && meeting.self.userId;
+  return meeting.participants.toArray().filter(person => person && person.userId && person.userId !== selfId);
+}
+async function renderSpeakerChoices() {
+  const root = $call("dcdsCallSpeakerChoices");
+  const context = ctx();
+  if (!root || !meeting || !isAdmin() || !activeCall || !context) return;
+  root.replaceChildren();
+  const people = remoteParticipants();
+  const statusResult = await context.db.from("dcds_community_call_participants")
+    .select("user_id,speaker_approved,speaker_requested_at").eq("call_id", activeCall.id);
+  const statusByUser = new Map((!statusResult.error && statusResult.data || []).map(item => [item.user_id, item]));
+  if (!people.length) {
+    const empty = document.createElement("p");
+    empty.className = "small";
+    empty.textContent = "Other group members will appear here when they join.";
+    root.append(empty);
+    return;
+  }
+  for (const person of people) {
+    const label = document.createElement("label");
+    label.className = "dcds-call-speaker-choice";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.value = person.userId;
+    box.dataset.speakerId = person.userId;
+    const name = document.createElement("span");
+    const status = statusByUser.get(person.userId);
+    const statusText = status?.speaker_approved ? "Approved to speak" : status?.speaker_requested_at ? "Requested to speak" : person.stageStatus === "REQUESTED_TO_JOIN_STAGE" ? "Requested to speak" : "Waiting for approval";
+    name.textContent = String(person.name || person.displayName || "Group member") + " · " + statusText;
+    label.append(box, name);
+    root.append(label);
+  }
+}
+function selectedSpeakerIds() {
+  const root = $call("dcdsCallSpeakerChoices");
+  if (!root) return [];
+  return Array.from(root.querySelectorAll("input[type=checkbox]:checked")).map(input => input.value);
+}
+async function initMeeting(authToken, callInfo) {
+  if (!window.customElements || !customElements.get("rtk-meeting")) {
+    await customElements.whenDefined("rtk-meeting");
+  }
+  if (meeting) {
+    try { await meeting.leave(); } catch (_) {}
+    meeting = null;
+  }
+  meetingElement = $call("dcdsRealtimeKitMeeting");
+  if (!meetingElement) throw new Error("The call screen is not available on this page.");
+  meeting = await RealtimeKitClient.init({
+    authToken,
+    defaults: { audio: false, video: false }
+  });
+  meetingElement.meeting = meeting;
+  setHidden("dcdsCallStage", false);
+  setHidden("dcdsLeaveCall", false);
+  setHidden("dcdsJoinCall", true);
+  setHidden("dcdsRequestSpeak", !callInfo.is_admin);
+  setHidden("dcdsAdminCallControls", !callInfo.is_admin);
+  setHidden("dcdsManualSpeakerBox", !callInfo.is_admin);
+  callMessage("Connected. Your microphone and camera are off. Turn them on yourself only when you are ready and permitted.");
+  if (meeting.stage && typeof meeting.stage.on === "function") {
+    meeting.stage.on("newStageRequest", () => {
+      renderSpeakerChoices();
+      callMessage("A member has requested permission to speak.");
+    });
+    meeting.stage.on("stageAccessRequestUpdate", renderSpeakerChoices);
+    meeting.stage.on("stageStatusUpdate", status => {
+      if (status === "ON_STAGE" || status === "ACCEPTED_TO_JOIN_STAGE") {
+        callMessage("Speaking permission is available. Your microphone is still off until you tap the microphone control.");
+      }
+    });
+  }
+  if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
+  speakerRefreshTimer = setInterval(renderSpeakerChoices, 2500);
+  await refreshCallPanel();
+}
+async function startCall(type) {
+  const room = currentRoom();
+  if (!room) return;
+  setDisabled(type === "audio" ? "dcdsStartAudioCall" : "dcdsStartVideoCall", true);
+  callMessage("Starting the " + type + " call…");
+  try {
+    const result = await callApi("/calls/start", { room_id: room.id, call_type: type });
+    await initMeeting(result.auth_token, { is_admin: true, call_type: type });
+    await refreshCallPanel();
+  } catch (error) {
+    callMessage(error.message, true);
+  } finally {
+    setDisabled(type === "audio" ? "dcdsStartAudioCall" : "dcdsStartVideoCall", false);
+  }
+}
+async function joinCall() {
+  const room = currentRoom();
+  if (!room || !activeCall) return;
+  setDisabled("dcdsJoinCall", true);
+  callMessage("Joining the group call…");
+  try {
+    const result = await callApi("/calls/join", { room_id: room.id, call_id: activeCall.id });
+    await initMeeting(result.auth_token, result);
+    await refreshCallPanel();
+  } catch (error) {
+    callMessage(error.message, true);
+  } finally {
+    setDisabled("dcdsJoinCall", false);
+  }
+}
+async function requestToSpeak() {
+  if (!meeting || !activeCall) return;
+  setDisabled("dcdsRequestSpeak", true);
+  try {
+    await callApi("/calls/request-speaking", { call_id: activeCall.id });
+    if (meeting.stage && typeof meeting.stage.requestAccess === "function") {
+      try { await meeting.stage.requestAccess(); } catch (_) {}
+    }
+    callMessage("Your request has been sent to the administrator. Your microphone stays OFF until approval and you manually unmute.");
+  } catch (error) {
+    callMessage(error.message || "Your speaking request could not be sent.", true);
+  } finally { setDisabled("dcdsRequestSpeak", false); }
+}
+async function approveAll() {
+  if (!activeCall) return;
+  const ids = remoteParticipants().map(person => person.userId);
+  setDisabled("dcdsApproveAll", true);
+  try {
+    await callApi("/calls/speaking-mode", { call_id: activeCall.id, mode: "all" });
+    if (meeting.stage && typeof meeting.stage.grantAccess === "function" && ids.length) {
+      try { await meeting.stage.grantAccess(ids); } catch (_) {}
+    }
+    callMessage("Everyone is approved to speak. Every microphone stays OFF until its owner manually unmutes.");
+    await refreshCallPanel();
+  } catch (error) {
+    callMessage(error.message || "Speaking permissions could not be updated.", true);
+  } finally { setDisabled("dcdsApproveAll", false); }
+}
+async function requireApproval() {
+  if (!activeCall) return;
+  const ids = remoteParticipants().map(person => person.userId);
+  setDisabled("dcdsRequireApproval", true);
+  try {
+    await callApi("/calls/speaking-mode", { call_id: activeCall.id, mode: "approval" });
+    if (meeting.stage && typeof meeting.stage.denyAccess === "function" && ids.length) {
+      try { await meeting.stage.denyAccess(ids); } catch (_) {}
+    }
+    callMessage("All members are back under admin approval. Their microphones must be muted and they must request permission again.");
+    await refreshCallPanel();
+  } catch (error) {
+    callMessage(error.message || "Speaking permissions could not be changed.", true);
+  } finally { setDisabled("dcdsRequireApproval", false); }
+}
+async function updateSelectedSpeakers(approved) {
+  if (!meeting || !activeCall) return;
+  const ids = selectedSpeakerIds();
+  if (!ids.length) { callMessage("Select at least one participant first.", true); return; }
+  const buttonId = approved ? "dcdsApproveSelected" : "dcdsRevokeSelected";
+  setDisabled(buttonId, true);
+  try {
+    await callApi("/calls/approvals", { call_id: activeCall.id, user_ids: ids, approved });
+    if (meeting.stage && typeof meeting.stage.grantAccess === "function" && typeof meeting.stage.denyAccess === "function") {
+      try {
+        if (approved) await meeting.stage.grantAccess(ids);
+        else await meeting.stage.denyAccess(ids);
+      } catch (_) {}
+    }
+    callMessage(approved ? "Selected members are approved to speak. Their microphones remain OFF until they unmute." : "Speaking permission has been revoked for the selected members, and they have been muted.");
+    await renderSpeakerChoices();
+  } catch (error) {
+    callMessage(error.message || "Selected speaker permissions could not be updated.", true);
+  } finally { setDisabled(buttonId, false); }
+}
+async function muteEveryone() {
+  if (!meeting || !activeCall) return;
+  setDisabled("dcdsMuteAll", true);
+  try {
+    await callApi("/calls/speaking-mode", { call_id: activeCall.id, mode: "approval" });
+    const ids = remoteParticipants().map(person => person.userId);
+    if (meeting.stage && typeof meeting.stage.denyAccess === "function" && ids.length) {
+      try { await meeting.stage.denyAccess(ids); } catch (_) {}
+    }
+    await callApi("/calls/mute-all", { call_id: activeCall.id });
+    callMessage("Everyone has been muted and speaking permission returned to admin approval.");
+    await refreshCallPanel();
+  } catch (error) {
+    callMessage(error.message || "The group could not be muted.", true);
+  } finally { setDisabled("dcdsMuteAll", false); }
+}
+async function leaveCall() {
+  if (!meeting) return;
+  setDisabled("dcdsLeaveCall", true);
+  try { await meeting.leave(); } catch (_) {}
+  meeting = null;
+  localCallAccess = null;
+  if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
+  speakerRefreshTimer = null;
+  if (meetingElement) meetingElement.meeting = null;
+  setHidden("dcdsCallStage", true);
+  setHidden("dcdsJoinCall", false);
+  setHidden("dcdsLeaveCall", true);
+  setHidden("dcdsRequestSpeak", true);
+  setHidden("dcdsAdminCallControls", true);
+  setHidden("dcdsManualSpeakerBox", true);
+  callMessage("You left the call. The group call may still be active.");
+  await refreshCallPanel();
+}
+async function endCall() {
+  if (!activeCall) return;
+  setDisabled("dcdsEndCall", true);
+  try {
+    await callApi("/calls/end", { call_id: activeCall.id });
+    await leaveCall();
+    activeCall = null;
+    callMessage("The administrator ended the group call.");
+    await refreshCallPanel();
+  } catch (error) {
+    callMessage(error.message || "The group call could not be ended.", true);
+  } finally { setDisabled("dcdsEndCall", false); }
+}
+function bind(id, handler) {
+  const button = $call(id);
+  if (button) button.addEventListener("click", () => { void handler(); });
+}
+async function init() {
+  try {
+    await defineCustomElements();
+    const context = ctx();
+    if (!context || context.isProduction) return;
+    const panel = $call("dcdsCommunityCallPanel");
+    if (!panel) return;
+    const health = await fetch(COMMUNITY_CALLS_API + "/health", { cache: "no-store" });
+    const healthData = await health.json();
+    callApiReady = health.ok && healthData.ready === true;
+    bind("dcdsStartAudioCall", () => startCall("audio"));
+    bind("dcdsStartVideoCall", () => startCall("video"));
+    bind("dcdsJoinCall", joinCall);
+    bind("dcdsRequestSpeak", requestToSpeak);
+    bind("dcdsApproveAll", approveAll);
+    bind("dcdsRequireApproval", requireApproval);
+    bind("dcdsApproveSelected", () => updateSelectedSpeakers(true));
+    bind("dcdsRevokeSelected", () => updateSelectedSpeakers(false));
+    bind("dcdsMuteAll", muteEveryone);
+    bind("dcdsLeaveCall", leaveCall);
+    bind("dcdsEndCall", endCall);
+    window.dcdsCommunityCallRefresh = refreshCallPanel;
+    await refreshCallPanel();
+  } catch (error) {
+    callMessage(error.message || "The group-call interface could not initialise.", true);
+  }
+}
+void init();
+window.addEventListener("pagehide", () => {
+  if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
+  if (meeting) void meeting.leave();
+});

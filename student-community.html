@@ -145,6 +145,18 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
 <script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+<style>
+.dcds-call-panel{margin:14px 0;padding:14px;border:1px solid rgba(124,58,237,.24);border-radius:16px;background:linear-gradient(135deg,rgba(124,58,237,.08),rgba(255,255,255,.96));}
+.dcds-call-heading{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}.dcds-call-heading>span{font-size:24px}
+.dcds-call-heading p{margin:4px 0 0}.dcds-call-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.dcds-call-speakers{margin-top:12px;padding:12px;border-radius:12px;background:rgba(124,58,237,.06)}
+.dcds-call-speaker-list{display:grid;gap:7px;margin:9px 0}
+.dcds-call-speaker-choice{display:flex;gap:9px;align-items:center;padding:8px 10px;border-radius:9px;background:#fff}
+.dcds-call-speaker-choice input{width:18px;height:18px;accent-color:#7c3aed}
+.dcds-call-stage{margin:14px 0;min-height:420px;height:min(76vh,760px);border-radius:16px;overflow:hidden;background:#171322}
+#dcdsRealtimeKitMeeting{display:block;width:100%;height:100%;min-height:420px}
+#dcdsCallStatus[data-state="error"]{color:#b42318}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -279,6 +291,37 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <div id="roomList" class="rooms" aria-label="Your community rooms"></div>
 <div id="roomTitle" class="meta"></div>
 <div id="chatClosedNotice" class="notice warn" hidden></div>
+<section id="dcdsCommunityCallPanel" class="dcds-call-panel" hidden aria-label="DCDS group calls">
+  <div class="dcds-call-heading"><span aria-hidden="true">📞</span><div><strong>Group audio &amp; video calls</strong><p class="small">Microphone and camera start OFF. Admin approval gives permission only; every member chooses when to turn on their own microphone.</p></div></div>
+  <div id="dcdsCallStartControls" class="dcds-call-actions" hidden>
+    <button id="dcdsStartAudioCall" class="btn" type="button">Start audio call</button>
+    <button id="dcdsStartVideoCall" class="btn" type="button">Start video call</button>
+  </div>
+  <div id="dcdsCallActiveControls" class="dcds-call-actions" hidden>
+    <button id="dcdsJoinCall" class="btn" type="button">Join live call</button>
+    <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
+    <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
+  </div>
+  <div id="dcdsAdminCallControls" class="dcds-call-actions" hidden>
+    <button id="dcdsApproveAll" class="btn" type="button">Approve everyone to speak</button>
+    <button id="dcdsRequireApproval" class="btn secondary" type="button">Require admin approval</button>
+    <button id="dcdsMuteAll" class="btn secondary" type="button">Mute everyone &amp; require approval</button>
+    <button id="dcdsEndCall" class="btn danger" type="button">End group call</button>
+  </div>
+  <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
+    <strong>Approve selected members</strong>
+    <p class="small">Choose participants below, then approve or revoke their speaking permission. This never turns on their microphones.</p>
+    <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
+    <div class="dcds-call-actions">
+      <button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button>
+      <button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button>
+    </div>
+  </div>
+  <div id="dcdsCallStatus" class="small" role="status" aria-live="polite"></div>
+</section>
+<section id="dcdsCallStage" class="dcds-call-stage" hidden aria-label="Live group call">
+  <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
+</section>
 <div id="chatComposer">
 <div id="chatMessages" class="chatbox" role="log" aria-live="polite"><div class="notice">Choose a group room to begin.</div></div>
 <form id="messageForm" class="form">
@@ -768,6 +811,7 @@ async function selectRoom(id){
  refreshRoomButtons();setChatComposerState();
  $("roomTitle").textContent=currentRoom.title+" · "+(access.cohort==="teen_13_17"?"Teen-only group":"Adult group")+(currentRoom.posting_mode==="admin_only"?" · Admin-only posting":"");
  await loadMessages();
+ if(window.dcdsCommunityCallRefresh)await window.dcdsCommunityCallRefresh();
  chatChannel=db.channel("dcds-community-room-"+id)
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_messages",filter:"room_id=eq."+id},()=>loadMessages())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+id},()=>loadMessages())
@@ -1731,7 +1775,15 @@ async function init(){
  await loadGuardianInbox();
  await loadAgeState();
 }
+window.dcdsCommunityCallContext={
+ get db(){return db;},
+ get currentRoom(){return currentRoom;},
+ get isAdmin(){return isCommunityAdmin;},
+ get userId(){return user?.id||null;},
+ get isProduction(){return IS_DCDS_PRODUCTION;}
+};
 init().catch(err=>{console.error("DCDS Student Community",err);$("status").hidden=false;$("status").textContent="The community page could not load safely. No community record was changed. Please return to the Student Dashboard or contact DCDS support.";});
 window.addEventListener("pagehide",clearRealtime);
 </script>
+<script type="module" src="assets/dcds-community-calls.js"></script>
 </body></html>
