@@ -807,7 +807,10 @@ async function subscribeCommunityFeed(){
      refreshRoomButtons();
      const room=rooms.find(item=>item.id===message.room_id);
      if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
-      try{new Notification("New DCDS group message",{body:(room?.title||"Your group")+" has a new message."});}catch(_){}
+      try{
+       const notice=new Notification("New DCDS group message",{body:(room?.title||"Your group")+" has a new message."});
+       notice.onclick=()=>{window.focus();if(window.dcdsCommunitySelectRoom)void window.dcdsCommunitySelectRoom(message.room_id);};
+      }catch(_){}
      }
    })
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_calls"},payload=>{
@@ -816,7 +819,10 @@ async function subscribeCommunityFeed(){
     const room=rooms.find(item=>item.id===call.room_id);
     if(!room)return;
     if("Notification" in window&&Notification.permission==="granted"){
-     try{new Notification("DCDS group call",{body:(call.call_type==="video"?"A video call":"An audio call")+" is live in "+room.title+"."});}catch(_){}
+     try{
+      const notice=new Notification("DCDS group call",{body:(call.call_type==="video"?"A video call":"An audio call")+" is live in "+room.title+"."});
+      notice.onclick=()=>{window.focus();if(window.dcdsCommunitySelectRoom)void window.dcdsCommunitySelectRoom(call.room_id);};
+     }catch(_){}
     }
   })
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_member_milestone_events"},()=>{
@@ -936,6 +942,7 @@ async function selectRoom(id){
   })
   .subscribe();
 }
+window.dcdsCommunitySelectRoom = id => selectRoom(id);
 function timeText(v){const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
 function clearChatReply(){
  dcdsReplyTarget=null;
