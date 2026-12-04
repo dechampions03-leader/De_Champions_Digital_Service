@@ -24,9 +24,19 @@ html.dcds-launch-active #dcds-signature-sound-control{
 }
 </style>
 
+
+
+<style id="dcds-shell-global-pull-refresh-style">
+.dcds-shell-refresh-indicator{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;z-index:10001;display:flex;align-items:center;gap:10px;padding:10px 16px;border:1px solid #eadff5;border-radius:999px;background:#fff;color:#451078;box-shadow:0 8px 24px #32105f20;font:700 13px 'DM Sans',sans-serif;white-space:nowrap;opacity:0;transform:translate(-50%,-150%);transition:opacity .16s ease,transform .16s ease;pointer-events:none}
+.dcds-shell-refresh-indicator.is-visible{opacity:1;transform:translate(-50%,0)}
+.dcds-shell-refresh-icon{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#f1e5ff;color:#7628d8;font-size:17px;line-height:1;transition:transform .12s ease}
+.dcds-shell-refresh-indicator.is-refreshing .dcds-shell-refresh-icon{animation:dcds-shell-refresh-spin .7s linear infinite}
+@keyframes dcds-shell-refresh-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.dcds-shell-refresh-indicator,.dcds-shell-refresh-icon{transition:none}.dcds-shell-refresh-indicator.is-refreshing .dcds-shell-refresh-icon{animation:none}}
+</style>
 </head>
 <body>
-<iframe id="dcdsAppFrame" name="dcdsAppFrame" title="De Champions Digital Services" allow="autoplay; fullscreen; picture-in-picture; camera; microphone" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+
 <script>
 (function(){
   "use strict";
@@ -78,12 +88,148 @@ html.dcds-launch-active #dcds-signature-sound-control{
       document.documentElement.classList.remove("dcds-shell-loading","dcds-launch-active");
     }
   }
+
+  const pullRefresh={
+    tracking:false,pulling:false,refreshing:false,
+    activeDocument:null,startX:0,startY:0,distance:0,
+    reloadTimer:null,failsafeTimer:null
+  };
+  const pullIndicator=document.getElementById("dcdsShellRefreshIndicator");
+  const pullLabel=document.getElementById("dcdsShellRefreshLabel");
+  const pullIcon=document.getElementById("dcdsShellRefreshIcon");
+
+  function resetPullRefresh(){
+    pullRefresh.tracking=false;
+    pullRefresh.pulling=false;
+    pullRefresh.refreshing=false;
+    pullRefresh.activeDocument=null;
+    pullRefresh.distance=0;
+    if(pullRefresh.reloadTimer){window.clearTimeout(pullRefresh.reloadTimer);pullRefresh.reloadTimer=null;}
+    if(pullRefresh.failsafeTimer){window.clearTimeout(pullRefresh.failsafeTimer);pullRefresh.failsafeTimer=null;}
+    if(pullIndicator)pullIndicator.classList.remove("is-visible","is-refreshing");
+    if(pullIndicator)pullIndicator.style.removeProperty("--pull-progress");
+    if(pullIcon){pullIcon.style.transform="";pullIcon.textContent="↓";}
+    if(pullLabel)pullLabel.textContent="Pull down to refresh";
+  }
+
+  function hasScrolledPage(target,doc,win){
+    if(Math.max(win.scrollY||0,doc.documentElement?.scrollTop||0,doc.body?.scrollTop||0)>1)return true;
+    for(let node=target;node&&node!==doc.documentElement;node=node.parentElement){
+      if(node===doc.body)continue;
+      try{
+        const style=win.getComputedStyle(node);
+        const scrollable=/(auto|scroll|overlay)/.test(style.overflowY||"");
+        if(scrollable&&node.scrollHeight>node.clientHeight+2&&node.scrollTop>1)return true;
+      }catch(_){}
+    }
+    return false;
+  }
+
+  function hasHorizontalScrollArea(target,doc,win){
+    for(let node=target;node&&node!==doc.documentElement;node=node.parentElement){
+      try{
+        const style=win.getComputedStyle(node);
+        const scrollable=/(auto|scroll|overlay)/.test(style.overflowX||"");
+        if(scrollable&&node.scrollWidth>node.clientWidth+2)return true;
+      }catch(_){}
+    }
+    return false;
+  }
+
+  function installPullRefreshOnPage(win,doc){
+    if(!win||!doc||doc.documentElement.dataset.dcdsShellPullRefreshBound==="1")return;
+    doc.documentElement.dataset.dcdsShellPullRefreshBound="1";
+
+    doc.addEventListener("touchstart",event=>{
+      if(pullRefresh.refreshing||event.touches.length!==1){
+        pullRefresh.tracking=false;
+        return;
+      }
+      const target=event.target;
+      if(target&&target.closest&&target.closest(
+        "input,textarea,select,button,a,[contenteditable='true'],video[controls],audio[controls],#notificationPanel,#mobileNavPanel,.modal-backdrop,.modal,[role='dialog'],#dcds-launch-screen,.dcds-showcase-lane,[data-dcds-no-pull-refresh]"
+      )){
+        pullRefresh.tracking=false;
+        return;
+      }
+      if(hasHorizontalScrollArea(target,doc,win)||hasScrolledPage(target,doc,win)){
+        pullRefresh.tracking=false;
+        return;
+      }
+      const touch=event.touches[0];
+      pullRefresh.activeDocument=doc;
+      pullRefresh.startX=touch.clientX;
+      pullRefresh.startY=touch.clientY;
+      pullRefresh.distance=0;
+      pullRefresh.tracking=true;
+      pullRefresh.pulling=false;
+    },{passive:true});
+
+    doc.addEventListener("touchmove",event=>{
+      if(!pullRefresh.tracking||pullRefresh.refreshing||pullRefresh.activeDocument!==doc||event.touches.length!==1)return;
+      const touch=event.touches[0];
+      const dx=touch.clientX-pullRefresh.startX;
+      const dy=touch.clientY-pullRefresh.startY;
+      if(Math.abs(dx)>Math.max(22,Math.abs(dy)*0.75)){
+        resetPullRefresh();
+        return;
+      }
+      if(dy<=0)return;
+      if(hasScrolledPage(event.target,doc,win)){
+        resetPullRefresh();
+        return;
+      }
+
+      pullRefresh.pulling=true;
+      pullRefresh.distance=dy;
+      event.preventDefault();
+
+      const progress=Math.min(1,dy/112);
+      if(pullIndicator){
+        pullIndicator.style.setProperty("--pull-progress",String(progress));
+        pullIndicator.classList.add("is-visible");
+      }
+      if(pullIcon)pullIcon.style.transform=progress>=1?"rotate(180deg)":"rotate(0deg)";
+      if(pullLabel)pullLabel.textContent=progress>=1?"Release to refresh":"Pull down to refresh";
+    },{passive:false});
+
+    doc.addEventListener("touchend",()=>{
+      if(pullRefresh.activeDocument!==doc||(!pullRefresh.tracking&&!pullRefresh.pulling))return;
+      pullRefresh.tracking=false;
+      if(pullRefresh.pulling&&pullRefresh.distance>=112){
+        pullRefresh.refreshing=true;
+        if(pullIndicator)pullIndicator.classList.add("is-visible","is-refreshing");
+        if(pullLabel)pullLabel.textContent="Refreshing DCDS…";
+        if(pullIcon)pullIcon.textContent="↻";
+
+        const currentUrl=win.location.href;
+        pullRefresh.reloadTimer=window.setTimeout(()=>{
+          pullRefresh.reloadTimer=null;
+          if(!pullRefresh.refreshing)return;
+          try{win.location.reload();}
+          catch(_){try{frame.src=currentUrl;}catch(__){resetPullRefresh();}}
+        },280);
+
+        // If a navigation or network error prevents the iframe load event,
+        // release the lock so another deliberate pull can still be attempted.
+        pullRefresh.failsafeTimer=window.setTimeout(resetPullRefresh,12000);
+        return;
+      }
+      resetPullRefresh();
+    },{passive:true});
+
+    doc.addEventListener("touchcancel",()=>{
+      if(pullRefresh.activeDocument===doc&&!pullRefresh.refreshing)resetPullRefresh();
+    },{passive:true});
+  }
+
   function prepareFrameDocument(){
     try{
       const win=frame.contentWindow,doc=frame.contentDocument;
       if(!win||!doc||win.location.origin!==base.origin)return;
       if(doc.documentElement.dataset.dcdsShellBound==="1")return;
       doc.documentElement.dataset.dcdsShellBound="1";
+      installPullRefreshOnPage(win,doc);
       doc.addEventListener("click",function(event){
         const anchor=event.target&&event.target.closest?event.target.closest("a[href]"):null;
         if(!anchor||anchor.hasAttribute("download"))return;
@@ -117,7 +263,8 @@ html.dcds-launch-active #dcds-signature-sound-control{
     }catch(_){}
   }
   frame=document.getElementById(frameId);
-  frame.addEventListener("load",function(){prepareFrameDocument();syncAddress();syncLaunchSoundVisibility();});
+  frame.addEventListener("load",function(){resetPullRefresh();prepareFrameDocument();syncAddress();syncLaunchSoundVisibility();});
+  frame.addEventListener("error",resetPullRefresh);
   window.addEventListener("hashchange",function(){
     const target=decodeRoute();
     let current="";
@@ -135,5 +282,12 @@ html.dcds-launch-active #dcds-signature-sound-control{
 })();
 </script>
 <script src="./assets/dcds-signature-sound.js?v=20261202-11"></script>
+
+<div class="dcds-shell-refresh-indicator" id="dcdsShellRefreshIndicator" role="status" aria-live="polite" aria-atomic="true">
+  <span class="dcds-shell-refresh-icon" id="dcdsShellRefreshIcon" aria-hidden="true">↓</span>
+  <span id="dcdsShellRefreshLabel">Pull down to refresh</span>
+</div>
+
+<iframe id="dcdsAppFrame" name="dcdsAppFrame" title="De Champions Digital Services" allow="autoplay; fullscreen; picture-in-picture; camera; microphone" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 </body>
 </html>
