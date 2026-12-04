@@ -1335,6 +1335,12 @@ function clearAdminVoicePreview(){
  $("recordAdminVoice").disabled=false;$("recordAdminVoice").setAttribute("aria-label","Record voice note");
  $("recordAdminVoice").title="Record voice note";$("recordAdminVoice").classList.remove("is-recording");
 }
+function dcdsFitAdminMessageComposer(){
+ const field=$("adminMessageBody");if(!field)return;
+ const fit=()=>{field.style.height="auto";field.style.height=Math.min(field.scrollHeight,120)+"px";};
+ field.addEventListener("input",fit);fit();
+}
+dcdsFitAdminMessageComposer();
 $("adminAttachButton").addEventListener("click",()=>$("adminChatMedia").click());
 $("adminCameraButton").addEventListener("click",()=>$("adminChatCamera").click());
 async function uploadAdminComposerFile(inputId){
