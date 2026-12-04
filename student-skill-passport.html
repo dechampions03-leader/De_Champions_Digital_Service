@@ -277,8 +277,12 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
 #downloadPassportPdf{min-width:225px}
 .passport-pdf-render{position:absolute;left:0;top:0;width:794px;z-index:1;pointer-events:none;opacity:0;background:#fff}
 .passport-pdf-render .passport-pdf-page{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:794px!important;height:1122px!important;min-height:1122px!important;max-height:1122px!important;overflow:visible!important;margin:0!important;padding:54px 58px!important;border-radius:0!important;box-shadow:none!important}
+.passport-pdf-render .passport-page{background:linear-gradient(155deg,#fff 0%,#fdfaff 52%,#f5eefb 100%)!important;border-color:#e3d7ed!important}
+.passport-pdf-render .passport-page:before{background-image:url("./assets/dcds-brand-icon-v3.svg");background-repeat:no-repeat;background-position:right 28px bottom 55px;background-size:220px 220px;opacity:.075}
+.passport-pdf-render .passport-pdf-watermark{position:absolute;right:-55px;bottom:65px;z-index:0;width:250px;opacity:.065;pointer-events:none}
+.passport-pdf-render .passport-pdf-watermark img{display:block;width:100%;height:auto}
 .passport-pdf-render .passport-page:after{content:"DE CHAMPIONS DIGITAL SERVICES  ·  CREATE  ·  LEARN  ·  INNOVATE  ·  EARN";display:block;margin-top:auto;padding-top:14px;border-top:1px solid #e2d7eb;color:#8a7a96;font:800 8px 'DM Sans',sans-serif;letter-spacing:.12em;text-align:center}
-.passport-pdf-render .passport-cover{display:flex!important;flex-direction:column;width:794px!important;height:1122px!important;min-height:1122px!important;margin:0!important;padding:72px 65px!important;border-radius:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important}
+.passport-pdf-render .passport-cover{display:flex!important;flex-direction:column;width:794px!important;height:1122px!important;min-height:1122px!important;margin:0!important;padding:72px 65px!important;border-radius:0!important;box-shadow:none!important}
 .passport-pdf-render .cover-logo{width:92px!important;height:92px!important;flex-basis:92px!important;border-radius:22px!important}
 .passport-pdf-render .cover-top{gap:18px!important}
 .passport-pdf-render .cover-brand-copy strong{font-size:23px!important}
@@ -866,7 +870,17 @@ function makePassportPdfPage(source,breakAfter=true){
  const page=source.cloneNode(true);
  page.classList.add("passport-pdf-page");
  if(breakAfter)page.classList.add("passport-pdf-break");
+ page.removeAttribute("id");
  page.querySelectorAll("[id]").forEach(node=>node.removeAttribute("id"));
+ if(page.classList.contains("passport-page")){
+  const watermark=document.createElement("div");
+  watermark.className="passport-pdf-watermark";
+  const watermarkImage=document.createElement("img");
+  watermarkImage.src="./assets/dcds-brand-icon-v3.svg";
+  watermarkImage.alt="";
+  watermark.append(watermarkImage);
+  page.prepend(watermark);
+ }
  page.querySelectorAll("button,input").forEach(node=>node.remove());
  page.querySelectorAll(".passport-photo-note,.share-actions,.item-link").forEach(node=>node.remove());
  const qrCanvas=page.querySelector("canvas");
