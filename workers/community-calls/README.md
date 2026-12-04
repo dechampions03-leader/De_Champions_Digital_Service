@@ -1,6 +1,6 @@
 # DCDS Community Calls (Development)
 
-This Worker connects audio-only and video group calls to the existing DCDS Community Lounge. It authenticates the Supabase user and verifies DCDS admin status, active room access, current community-rules acceptance, and the room's adult/youth cohort before issuing a short-lived RealtimeKit participant token.
+This Worker connects audio-only and video group calls to the existing DCDS Community Lounge. It authenticates the Supabase user and verifies DCDS admin status, active room access, active membership in the exact room, current community-rules acceptance, and the room's adult/youth cohort before issuing a short-lived RealtimeKit participant token.
 
 ## Development-only deployment
 
