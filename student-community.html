@@ -78,6 +78,17 @@ a.toplink{padding:9px 11px;border:1px solid var(--line);border-radius:10px;backg
 .chat-message .actions{margin-top:7px}
 .chat-media-tools{margin-top:10px;padding:11px;border:1px solid var(--line);border-radius:13px;background:#fcfaff}
 .chat-media-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chat-reply-context{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #d9c6ed;border-left:4px solid var(--purple);border-radius:11px;background:#fbf7ff;color:var(--dark)}
+.chat-reply-context[hidden],.voice-preview[hidden]{display:none!important}
+.chat-reply-context-copy{display:grid;gap:3px;min-width:0}
+.chat-reply-context-copy strong{font-size:11px}
+.chat-reply-context-copy span{font-size:11px;overflow-wrap:anywhere;color:var(--muted)}
+.chat-reply-context button{flex:0 0 auto}
+.chat-reply-quote{margin:7px 0 3px;padding:7px 9px;border-left:3px solid #9c72c4;border-radius:7px;background:#f8f1ff;color:#64457d;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.chat-edit-form{display:grid;gap:7px;margin-top:9px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fcfaff}
+.chat-edit-form textarea{width:100%;min-height:68px;border:1px solid #ded0ec;border-radius:9px;padding:9px;font:500 12px 'DM Sans',sans-serif;resize:vertical}
+.voice-preview{display:grid;gap:8px;margin-top:10px;padding:10px;border:1px solid #e6d9f3;border-radius:11px;background:#fff}
+.voice-preview audio{width:100%;max-width:100%}
 .chat-attach-label{display:inline-flex!important;align-items:center;gap:7px!important;border:1px solid #e2d2f3;border-radius:10px;padding:9px 12px;background:#f1e5ff;color:var(--dark)!important;font-size:11px!important;font-weight:800!important;cursor:pointer}
 .chat-attach-label input{display:none}
 .chat-reaction-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:9px}
@@ -354,14 +365,26 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <div id="chatMessages" class="chatbox" role="log" aria-live="polite"><div class="notice">Choose a group room to begin.</div></div>
 <form id="messageForm" class="form">
 <label>Write to this group<textarea id="messageBody" maxlength="2000" placeholder="Be kind, useful and respectful. External links are blocked."></textarea></label>
+<div id="replyContext" class="chat-reply-context" hidden aria-live="polite">
+<div class="chat-reply-context-copy"><strong id="replyContextTitle">Replying to a group message</strong><span id="replyContextBody"></span></div>
+<button class="btn secondary" id="cancelReply" type="button">Cancel reply</button>
+</div>
 <button class="btn" id="sendMessage" type="submit">Send group message</button>
 <div class="small">Your group has a server-side message limit. Teen messages remain pending until a moderator approves them.</div>
 </form>
 <div id="chatMediaTools" class="chat-media-tools">
 <div class="chat-media-actions">
 <button class="btn secondary" id="recordVoice" type="button">🎙 Record voice note</button>
+<button class="btn secondary" id="pauseVoice" type="button" hidden>Pause</button>
+<button class="btn secondary" id="stopVoice" type="button" hidden>Stop & preview</button>
+<button class="btn danger" id="cancelVoice" type="button" hidden>Cancel</button>
+<button class="btn" id="sendVoice" type="button" hidden>Send voice note</button>
 <label class="chat-attach-label">📎 Attach image, video or PDF<input id="chatFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf"></label>
 <button class="btn secondary" id="sendAttachment" type="button">Upload & send</button>
+</div>
+<div id="voicePreviewWrap" class="voice-preview" hidden>
+<strong>Preview your voice note before sending</strong>
+<audio id="voicePreviewAudio" controls preload="metadata"></audio>
 </div>
 <div id="chatFileHint" class="small">Members can send voice notes; administrators can attach images up to 20 MB, videos up to 100 MB and PDFs up to 100 MB. Media is stored privately in Cloudflare R2.</div>
 </div>
@@ -522,6 +545,8 @@ const showNotice=(node,v)=>{node.replaceChildren();const el=document.createEleme
 const addText=(node,tag,text,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=text;node.appendChild(el);return el;};
 let user=null,access=null,ageRequest=null,profile=null,rooms=[],currentRoom=null,chatChannel=null,feedChannel=null,guardianRequests=[],registrations=new Set(),directoryProfiles=[],directoryAvatarCache=new Map(),communityHighlightMembers=[],communityHighlightAchievements=[];
 let isCommunityAdmin=false,dcdsVoiceRecorder=null,dcdsVoiceStream=null,dcdsVoiceChunks=[],dcdsChatMediaUrls=new Map();
+let dcdsVoiceDiscardRequested=false,dcdsVoicePreviewBlob=null,dcdsVoicePreviewUrl=null,dcdsReplyTarget=null;
+const unreadCommunityMessages=new Map();
 const DCDS_POST_EMOJI_BANK=[
  {emoji:"💕",label:"Love"},{emoji:"✅",label:"Agree"},{emoji:"🙏",label:"Thank you"},
  {emoji:"😨",label:"Surprised"},{emoji:"😃",label:"Happy"},{emoji:"🥺",label:"Touched"},
@@ -761,6 +786,17 @@ async function subscribeCommunityFeed(){
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_replies"},()=>loadPosts())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_reactions"},()=>loadPosts())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_metrics"},payload=>updateDcdsLivePostViewCount(payload.new))
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages"},payload=>{
+     const message=payload.new;
+     if(!message||message.author_id===user?.id||!rooms.some(room=>room.id===message.room_id))return;
+     if(currentRoom?.id===message.room_id&&document.visibilityState==="visible"&&document.hasFocus())return;
+     unreadCommunityMessages.set(message.room_id,(unreadCommunityMessages.get(message.room_id)||0)+1);
+     refreshRoomButtons();
+     const room=rooms.find(item=>item.id===message.room_id);
+     if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
+      try{new Notification("New DCDS group message",{body:(room?.title||"Your group")+" has a new message."});}catch(_){}
+     }
+   })
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_member_milestone_events"},()=>{
     loadCommunityHighlights().catch(error=>console.warn("DCDS milestone celebration refresh",error));
   })
@@ -800,7 +836,8 @@ function renderRooms(){
  const root=$("roomList");root.replaceChildren();
  rooms.forEach(r=>{
   const b=document.createElement("button");b.className="room-btn";b.type="button";
-  b.textContent=r.title+(r.posting_mode==="admin_only"?" · ADMIN ONLY":"");b.dataset.id=r.id;
+  const unread=unreadCommunityMessages.get(r.id)||0;
+  b.textContent=r.title+(r.posting_mode==="admin_only"?" · ADMIN ONLY":"")+(unread?" · "+unread+" new":"");b.dataset.id=r.id;
   b.setAttribute("aria-pressed",String(currentRoom?.id===r.id));
   b.addEventListener("click",()=>selectRoom(r.id));root.appendChild(b);
  });
@@ -808,7 +845,8 @@ function renderRooms(){
 function refreshRoomButtons(){
  document.querySelectorAll(".room-btn").forEach(b=>{
   const room=rooms.find(x=>x.id===b.dataset.id);
-  b.textContent=(room?.title||"Group")+(room?.posting_mode==="admin_only"?" · ADMIN ONLY":"");
+  const unread=room?(unreadCommunityMessages.get(room.id)||0):0;
+  b.textContent=(room?.title||"Group")+(room?.posting_mode==="admin_only"?" · ADMIN ONLY":"")+(unread?" · "+unread+" new":"");
   b.setAttribute("aria-pressed",String(b.dataset.id===currentRoom?.id));
  });
 }
@@ -835,8 +873,8 @@ function clearChatMediaUrls(){
  dcdsChatMediaUrls.forEach(url=>URL.revokeObjectURL(url));dcdsChatMediaUrls.clear();
 }
 async function selectRoom(id){
- clearChatRealtime();clearChatMediaUrls();currentRoom=rooms.find(r=>r.id===id);if(!currentRoom)return;
- refreshRoomButtons();setChatComposerState();
+ clearChatRealtime();clearChatMediaUrls();cancelVoiceCapture(true);clearChatReply();currentRoom=rooms.find(r=>r.id===id);if(!currentRoom)return;
+ unreadCommunityMessages.delete(id);refreshRoomButtons();setChatComposerState();
  $("roomTitle").textContent=currentRoom.title+" · "+(access.cohort==="teen_13_17"?"Teen-only group":"Adult group")+(currentRoom.posting_mode==="admin_only"?" · Admin-only posting":"");
  await loadMessages();
  if(window.dcdsCommunityCallRefresh)await window.dcdsCommunityCallRefresh();
@@ -857,13 +895,32 @@ async function selectRoom(id){
   .subscribe();
 }
 function timeText(v){const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
+function clearChatReply(){
+ dcdsReplyTarget=null;
+ const panel=$("replyContext");if(panel)panel.hidden=true;
+ const title=$("replyContextTitle");if(title)title.textContent="Replying to a group message";
+ const body=$("replyContextBody");if(body)body.textContent="";
+}
+function beginChatReply(message,displayName){
+ if(!message||message.status!=="visible")return;
+ dcdsReplyTarget={id:message.id,roomId:message.room_id,authorId:message.author_id};
+ $("replyContextTitle").textContent="Replying to "+(displayName||"DCDS learner");
+ $("replyContextBody").textContent=String(message.body||"").slice(0,180);
+ $("replyContext").hidden=false;$("messageBody").focus();
+}
+$("cancelReply").addEventListener("click",clearChatReply);
 const DCDS_CHAT_REACTIONS=["👍","❤️","😂","👏","🙏","🎉","💡","🔥"];
 async function loadMessages(){
  if(!currentRoom)return;
  const root=$("chatMessages");
- const r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").eq("room_id",currentRoom.id).order("created_at",{ascending:true}).limit(100);
+ const r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at,reply_to_message_id,edited_at").eq("room_id",currentRoom.id).order("created_at",{ascending:true}).limit(100);
  if(r.error){showNotice(root,"Group messages could not be loaded: "+r.error.message);return;}
- const msgs=r.data||[],ids=msgs.map(x=>x.id),authors=[...new Set(msgs.map(x=>x.author_id))];
+ const msgs=r.data||[],ids=msgs.map(x=>x.id);
+ const parentIds=[...new Set(msgs.map(x=>x.reply_to_message_id).filter(Boolean))];
+ const parentResult=parentIds.length?await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").in("id",parentIds):{data:[],error:null};
+ const parentMessages=parentResult.error?[]:(parentResult.data||[]);
+ const messageById=new Map([...msgs,...parentMessages].map(x=>[x.id,x]));
+ const authors=[...new Set([...msgs,...parentMessages].map(x=>x.author_id))];
  const [attachmentResult,reactionResult,pinResult]=ids.length?await Promise.all([
   db.from("dcds_community_message_attachments").select("id,message_id,room_id,uploader_id,object_key,media_kind,file_name,content_type,file_size_bytes").eq("room_id",currentRoom.id).in("message_id",ids),
   db.from("dcds_community_message_reactions").select("message_id,user_id,emoji").eq("room_id",currentRoom.id).in("message_id",ids),
@@ -890,9 +947,18 @@ async function loadMessages(){
   if(pins.has(m.id)){const pin=document.createElement("span");pin.className="chat-pin-label";pin.textContent="📌 Pinned";who.appendChild(pin);}
   const messageAttachments=attachments.get(m.id)||[];
   const isVoicePlaceholder=messageAttachments.some(a=>a.media_kind==="voice")&&m.body.startsWith("[Voice note · ")&&m.body.endsWith("]");
-  const body=document.createElement("div");body.className="body";body.textContent=isVoicePlaceholder?"Voice note":m.body;
-  const when=document.createElement("div");when.className="when";when.textContent=timeText(m.created_at);
-  box.append(who,body);
+  const body=document.createElement("div");body.className="body";
+  body.textContent=m.status==="removed"?(m.author_id===user.id?"You deleted this message":"Message removed by DCDS"):(isVoicePlaceholder?"Voice note":m.body);
+  const when=document.createElement("div");when.className="when";when.textContent=timeText(m.created_at)+(m.edited_at?" · edited":"");
+  box.append(who);
+  if(m.reply_to_message_id){
+   const parent=messageById.get(m.reply_to_message_id);
+   const quote=document.createElement("div");quote.className="chat-reply-quote";
+   const parentName=parent?(parent.author_id===user.id?"You":(names.get(parent.author_id)||"DCDS learner")):"Earlier group message";
+   const parentText=parent&&parent.status==="visible"?String(parent.body||"").slice(0,140):"Original message is no longer available";
+   quote.textContent="↪ "+parentName+": "+parentText;box.appendChild(quote);
+  }
+  box.append(body);
   messageAttachments.forEach(a=>renderChatAttachment(box,a));
   const reactionArea=document.createElement("div");reactionArea.className="chat-reaction-row";
   const grouped=new Map();(reactions.get(m.id)||[]).forEach(x=>{
@@ -917,6 +983,20 @@ async function loadMessages(){
    chip.setAttribute("aria-label","React with "+emoji);chip.addEventListener("click",()=>toggleChatReaction(m.id,emoji));reactionArea.appendChild(chip);
   });
   box.append(reactionArea,when);
+  if(m.status==="visible"){
+   const actions=document.createElement("div");actions.className="actions";
+   const reply=document.createElement("button");reply.className="btn secondary";reply.type="button";reply.textContent="Reply";
+   reply.addEventListener("click",()=>beginChatReply(m,m.author_id===user.id?"your message":(names.get(m.author_id)||"DCDS learner")));
+   actions.appendChild(reply);
+   if(m.author_id===user.id&&messageAttachments.length===0&&Date.now()-new Date(m.created_at).getTime()<=15*60*1000){
+    const edit=document.createElement("button");edit.className="btn secondary";edit.type="button";edit.textContent="Edit";
+    edit.addEventListener("click",()=>openChatMessageEditor(box,m));
+    const remove=document.createElement("button");remove.className="btn danger";remove.type="button";remove.textContent="Delete";
+    remove.addEventListener("click",()=>deleteChatMessage(m));
+    actions.append(edit,remove);
+   }
+   box.appendChild(actions);
+  }
   if(m.author_id!==user.id&&m.status==="visible"){
    const actions=document.createElement("div");actions.className="actions";
    const report=document.createElement("button");report.className="btn secondary";report.type="button";report.textContent="Report";
@@ -953,6 +1033,32 @@ async function loadMessages(){
   root.appendChild(box);
  });
  root.scrollTop=root.scrollHeight;
+}
+function openChatMessageEditor(card,message){
+ if(card.querySelector(".chat-edit-form"))return;
+ const form=document.createElement("form");form.className="chat-edit-form";
+ const input=document.createElement("textarea");input.required=true;input.maxLength=2000;input.value=message.body;
+ const actions=document.createElement("div");actions.className="actions";
+ const save=document.createElement("button");save.type="submit";save.className="btn";save.textContent="Save edit";
+ const cancel=document.createElement("button");cancel.type="button";cancel.className="btn secondary";cancel.textContent="Cancel";
+ cancel.addEventListener("click",()=>form.remove());
+ form.append(input,actions);actions.append(save,cancel);
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();const body=input.value.trim();
+  if(!body){setMsg("chatStatus","A message cannot be empty.");return;}
+  if(/https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com/i.test(body)){setMsg("chatStatus","External links are not permitted in community chat.");return;}
+  save.disabled=true;
+  const result=await db.rpc("dcds_community_edit_message",{p_message_id:message.id,p_body:body});
+  if(result.error){setMsg("chatStatus","Message edit failed: "+result.error.message);save.disabled=false;return;}
+  setMsg("chatStatus","✓ Message updated.");await loadMessages();
+ });
+ card.appendChild(form);input.focus();
+}
+async function deleteChatMessage(message){
+ if(!confirm("Delete this text message? This cannot be undone for other group members."))return;
+ const result=await db.rpc("dcds_community_delete_message",{p_message_id:message.id});
+ if(result.error){setMsg("chatStatus","Message could not be deleted: "+result.error.message);return;}
+ setMsg("chatStatus","✓ Message deleted.");await loadMessages();
 }
 function renderChatAttachment(card,item){
  const block=document.createElement("div");block.className="chat-attachment";
@@ -1016,7 +1122,7 @@ async function sendChatMedia(file,forcedKind){
  if(!currentRoom)throw new Error("Choose a group room first.");
  if(currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin)throw new Error("This group is currently in admin-only posting mode.");
  const policy=chatFilePolicy(file,forcedKind);
- const btn=$("sendAttachment");if(btn)btn.disabled=true;
+ const btn=$(policy.kind==="voice"?"sendVoice":"sendAttachment");if(btn)btn.disabled=true;
  setMsg("chatStatus","Uploading "+(policy.kind==="voice"?"voice note":policy.kind)+" to private Cloudflare R2…");
  let key="";
  try{
@@ -1058,10 +1164,14 @@ $("messageForm").addEventListener("submit",async e=>{
  if(currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin){setMsg("chatStatus","This group is in admin-only posting mode.");return;}
  const body=$("messageBody").value.trim();if(!body)return;
  if(/https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com/i.test(body)){setMsg("chatStatus","Links are not permitted in community chat. Share learning resources through approved course channels.");return;}
+ if(dcdsReplyTarget&&dcdsReplyTarget.roomId!==currentRoom.id)clearChatReply();
  const btn=$("sendMessage");btn.disabled=true;setMsg("chatStatus","Sending to "+currentRoom.title+"…");
- const r=await db.from("dcds_community_messages").insert({room_id:currentRoom.id,author_id:user.id,body});
+ const payload={room_id:currentRoom.id,author_id:user.id,body};
+ if(dcdsReplyTarget)payload.reply_to_message_id=dcdsReplyTarget.id;
+ const r=await db.from("dcds_community_messages").insert(payload);
  btn.disabled=false;if(r.error){setMsg("chatStatus","Message was not sent: "+r.error.message);return;}
- $("messageBody").value="";setMsg("chatStatus",access.cohort==="teen_13_17"?"✓ Submitted for DCDS moderator review.":"✓ Message sent to your group.");await loadMessages();
+ $("messageBody").value="";clearChatReply();
+ setMsg("chatStatus",access.cohort==="teen_13_17"?"✓ Submitted for DCDS moderator review.":"✓ Message sent to your group.");await loadMessages();
 });
 $("sendAttachment").addEventListener("click",async()=>{
  const file=$("chatFile").files?.[0];if(!file){setMsg("chatStatus","Choose a file to attach first.");return;}
@@ -1071,30 +1181,95 @@ $("chatFile").addEventListener("change",()=>{
  const file=$("chatFile").files?.[0];
  $("chatFileHint").textContent=file?file.name+" · "+(file.size/1048576).toFixed(1)+" MB — file bytes are uploaded to Cloudflare R2.": "Images up to 10 MB · videos up to 100 MB · PDF up to 20 MB · voice notes up to 15 MB. Media is stored privately in Cloudflare R2.";
 });
+function clearVoicePreview(){
+ if(dcdsVoicePreviewUrl){URL.revokeObjectURL(dcdsVoicePreviewUrl);dcdsVoicePreviewUrl=null;}
+ dcdsVoicePreviewBlob=null;
+ const audio=$("voicePreviewAudio");if(audio){audio.pause();audio.removeAttribute("src");audio.load();}
+ $("voicePreviewWrap").hidden=true;
+ $("sendVoice").hidden=true;$("sendVoice").disabled=false;
+ $("cancelVoice").hidden=true;$("cancelVoice").disabled=false;
+ $("recordVoice").hidden=false;$("recordVoice").disabled=false;
+ $("recordVoice").textContent="🎙 Record voice note";
+ $("pauseVoice").hidden=true;$("pauseVoice").textContent="Pause";
+ $("stopVoice").hidden=true;$("stopVoice").disabled=false;
+}
+function cancelVoiceCapture(discard){
+ if(discard)dcdsVoiceDiscardRequested=true;
+ if(dcdsVoiceRecorder&&dcdsVoiceRecorder.state!=="inactive"){
+  try{dcdsVoiceRecorder.stop();}catch(_){}
+  return;
+ }
+ if(dcdsVoiceStream){dcdsVoiceStream.getTracks().forEach(track=>track.stop());dcdsVoiceStream=null;}
+ dcdsVoiceChunks=[];dcdsVoiceRecorder=null;clearVoicePreview();dcdsVoiceDiscardRequested=false;
+}
 $("recordVoice").addEventListener("click",async()=>{
  const button=$("recordVoice");
- if(dcdsVoiceRecorder&&dcdsVoiceRecorder.state==="recording"){button.disabled=true;button.textContent="Saving voice note…";dcdsVoiceRecorder.stop();return;}
+ if(dcdsVoiceRecorder||dcdsVoicePreviewBlob)return;
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setMsg("chatStatus","Voice recording is not supported by this browser. Attach an audio file instead.");return;}
  try{
   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
   const types=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/ogg"];
   const chosen=types.find(x=>MediaRecorder.isTypeSupported(x))||"";
-  dcdsVoiceStream=stream;dcdsVoiceChunks=[];
+  dcdsVoiceStream=stream;dcdsVoiceChunks=[];dcdsVoiceDiscardRequested=false;
   dcdsVoiceRecorder=chosen?new MediaRecorder(stream,{mimeType:chosen}):new MediaRecorder(stream);
-  dcdsVoiceRecorder.ondataavailable=event=>{if(event.data&&event.data.size)dcdsVoiceChunks.push(event.data);};
-  dcdsVoiceRecorder.onerror=()=>{setMsg("chatStatus","The voice recorder encountered an error. Please try again.");};
-  dcdsVoiceRecorder.onstop=async()=>{
-   stream.getTracks().forEach(track=>track.stop());dcdsVoiceStream=null;
-   const blob=new Blob(dcdsVoiceChunks,{type:(dcdsVoiceRecorder.mimeType||"audio/webm").split(";")[0]});
-   dcdsVoiceRecorder=null;dcdsVoiceChunks=[];
-   const type=blob.type||"audio/webm",ext=type==="audio/mp4"?"m4a":type==="audio/ogg"?"ogg":"webm";
-   const file=new File([blob],"DCDS-voice-note-"+Date.now()+"."+ext,{type:type});
-   button.disabled=false;button.textContent="🎙 Record voice note";
-   try{await sendChatMedia(file,"voice");}catch(error){setMsg("chatStatus","Voice note upload failed: "+error.message);}
+  dcdsVoiceRecorder.ondataavailable=event=>{
+   if(event.data&&event.data.size)dcdsVoiceChunks.push(event.data);
+   const size=dcdsVoiceChunks.reduce((total,chunk)=>total+chunk.size,0);
+   if(size>15*1024*1024){
+    dcdsVoiceDiscardRequested=true;setMsg("chatStatus","This recording exceeded 15 MB and was cancelled. Please record a shorter voice note.");
+    if(dcdsVoiceRecorder&&dcdsVoiceRecorder.state!=="inactive")dcdsVoiceRecorder.stop();
+   }
   };
-  dcdsVoiceRecorder.start(500);button.textContent="■ Stop & send voice note";button.classList.add("danger");
-  setMsg("chatStatus","Recording… Tap Stop & send voice note when you are done.");
- }catch(error){setMsg("chatStatus","Microphone access was not granted: "+error.message);button.disabled=false;button.textContent="🎙 Record voice note";}
+  dcdsVoiceRecorder.onerror=()=>{
+   setMsg("chatStatus","The voice recorder encountered an error. Please try again.");cancelVoiceCapture(true);
+  };
+  dcdsVoiceRecorder.onstop=()=>{
+   stream.getTracks().forEach(track=>track.stop());dcdsVoiceStream=null;
+   const recorderType=(dcdsVoiceRecorder?.mimeType||"audio/webm").split(";")[0];
+   const blob=new Blob(dcdsVoiceChunks,{type:recorderType});
+   dcdsVoiceRecorder=null;dcdsVoiceChunks=[];
+   if(dcdsVoiceDiscardRequested||!blob.size){
+    dcdsVoiceDiscardRequested=false;clearVoicePreview();
+    if(!blob.size)setMsg("chatStatus","No audio was recorded. Please try again.");return;
+   }
+   dcdsVoicePreviewBlob=blob;dcdsVoicePreviewUrl=URL.createObjectURL(blob);
+   $("voicePreviewAudio").src=dcdsVoicePreviewUrl;$("voicePreviewWrap").hidden=false;
+   $("recordVoice").hidden=true;$("pauseVoice").hidden=true;$("stopVoice").hidden=true;
+   $("sendVoice").hidden=false;$("cancelVoice").hidden=false;
+   $("sendVoice").disabled=false;$("cancelVoice").disabled=false;
+   setMsg("chatStatus","Listen to your recording. Send it when ready, or cancel to discard it.");
+  };
+  dcdsVoiceRecorder.start(500);button.hidden=true;
+  $("pauseVoice").hidden=false;$("pauseVoice").disabled=false;$("pauseVoice").textContent="Pause";
+  $("stopVoice").hidden=false;$("stopVoice").disabled=false;
+  $("cancelVoice").hidden=false;$("cancelVoice").disabled=false;
+  setMsg("chatStatus","Recording… Pause, stop to preview, or cancel before sending.");
+ }catch(error){
+  if(dcdsVoiceStream){dcdsVoiceStream.getTracks().forEach(track=>track.stop());dcdsVoiceStream=null;}
+  dcdsVoiceRecorder=null;dcdsVoiceChunks=[];dcdsVoiceDiscardRequested=false;
+  clearVoicePreview();setMsg("chatStatus","Microphone access was not granted: "+error.message);
+ }
+});
+$("pauseVoice").addEventListener("click",()=>{
+ if(!dcdsVoiceRecorder)return;
+ if(dcdsVoiceRecorder.state==="recording"){dcdsVoiceRecorder.pause();$("pauseVoice").textContent="Resume";setMsg("chatStatus","Recording paused. Resume, stop to preview, or cancel.");}
+ else if(dcdsVoiceRecorder.state==="paused"){dcdsVoiceRecorder.resume();$("pauseVoice").textContent="Pause";setMsg("chatStatus","Recording resumed.");}
+});
+$("stopVoice").addEventListener("click",()=>{
+ if(dcdsVoiceRecorder&&dcdsVoiceRecorder.state!=="inactive"){$("stopVoice").disabled=true;dcdsVoiceRecorder.stop();$("pauseVoice").hidden=true;$("stopVoice").hidden=true;}
+});
+$("cancelVoice").addEventListener("click",()=>{
+ if(dcdsVoiceRecorder&&dcdsVoiceRecorder.state!=="inactive"){dcdsVoiceDiscardRequested=true;$("cancelVoice").disabled=true;dcdsVoiceRecorder.stop();}
+ else{cancelVoiceCapture(true);setMsg("chatStatus","Voice note discarded.");}
+});
+$("sendVoice").addEventListener("click",async()=>{
+ if(!dcdsVoicePreviewBlob||!currentRoom)return;
+ const blob=dcdsVoicePreviewBlob,type=blob.type||"audio/webm";
+ const ext=type==="audio/mp4"?"m4a":type==="audio/ogg"?"ogg":type==="audio/mpeg"?"mp3":"webm";
+ const file=new File([blob],"DCDS-voice-note-"+Date.now()+"."+ext,{type});
+ $("sendVoice").disabled=true;$("cancelVoice").disabled=true;
+ try{await sendChatMedia(file,"voice");clearVoicePreview();}
+ catch(error){$("sendVoice").disabled=false;$("cancelVoice").disabled=false;setMsg("chatStatus","Voice note upload failed: "+error.message+" You can retry or cancel.");}
 });
 async function reportContent(x){
  const reason=prompt("Choose a report reason: spam, scam_or_money_request, harassment, impersonation, unsafe_content, other");
