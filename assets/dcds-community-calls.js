@@ -16,6 +16,8 @@ let participantCallId = null;
 let callApiReady = false;
 let refreshing = false;
 let speakerRefreshTimer = null;
+let selfMediaHandlers = null;
+let lastAnnouncedCallId = null;
 
 function callMessage(message, error) {
   const node = $call("dcdsCallStatus");
@@ -30,6 +32,40 @@ function setHidden(id, hidden) {
 function setDisabled(id, disabled) {
   const node = $call(id);
   if (node) node.disabled = !!disabled;
+}
+function updateLocalMediaIndicators() {
+  const self = meeting && meeting.self ? meeting.self : null;
+  const micEnabled = !!(self && self.audioEnabled === true);
+  const cameraEnabled = !!(self && self.videoEnabled === true);
+  const micNode = $call("dcdsCallMicState");
+  const cameraNode = $call("dcdsCallCameraState");
+  if (micNode) {
+    micNode.dataset.state = micEnabled ? "on" : "off";
+    micNode.textContent = micEnabled ? "🎙 MICROPHONE ON" : "🎙 MICROPHONE OFF";
+  }
+  if (cameraNode) {
+    cameraNode.dataset.state = cameraEnabled ? "on" : "off";
+    cameraNode.textContent = cameraEnabled ? "▣ CAMERA ON" : "▣ CAMERA OFF";
+  }
+}
+function clearLocalMediaListeners() {
+  if (selfMediaHandlers && selfMediaHandlers.self && typeof selfMediaHandlers.self.off === "function") {
+    selfMediaHandlers.self.off("audioUpdate", selfMediaHandlers.onAudio);
+    selfMediaHandlers.self.off("videoUpdate", selfMediaHandlers.onVideo);
+  }
+  selfMediaHandlers = null;
+}
+function attachLocalMediaListeners() {
+  const self = meeting && meeting.self ? meeting.self : null;
+  clearLocalMediaListeners();
+  if (self && typeof self.on === "function") {
+    const onAudio = () => updateLocalMediaIndicators();
+    const onVideo = () => updateLocalMediaIndicators();
+    self.on("audioUpdate", onAudio);
+    self.on("videoUpdate", onVideo);
+    selfMediaHandlers = { self, onAudio, onVideo };
+  }
+  updateLocalMediaIndicators();
 }
 async function callApi(path, payload) {
   const context = ctx();
@@ -128,14 +164,20 @@ async function updatePanel() {
   setHidden("dcdsCallStartControls", !isAdmin() || !!latest);
   setHidden("dcdsCallActiveControls", !latest);
   if (!latest) {
+    lastAnnouncedCallId = null;
     callMessage(isAdmin() ? "No live call in this group. Start an audio or video call when your group is ready." : "There is no live call in this group right now.");
     return;
   }
   const callName = latest.call_type === "audio" ? "Audio call" : "Video call";
   const started = latest.started_at ? new Date(latest.started_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
   const joined = !!meeting;
+  const newlyObserved = latest.id !== lastAnnouncedCallId;
+  if (newlyObserved) lastAnnouncedCallId = latest.id;
+  if (newlyObserved && !joined && document.hidden && "Notification" in window && Notification.permission === "granted") {
+    try { new Notification("DCDS group call", { body: "A " + callName.toLowerCase() + " is live in " + room.title + "." }); } catch (_) {}
+  }
   const requestPending = !!(localCallAccess && localCallAccess.speaker_requested_at && !localCallAccess.speaker_approved);
-  callMessage(callName + " active" + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · all members approved to speak" : " · admin approval required") + (joined ? " · you are connected" : "") + (requestPending && !isAdmin() ? " · your speaking request is awaiting admin approval" : ""));
+  callMessage(callName + " active" + (newlyObserved && !joined ? " · new call — join when ready" : "") + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · all members approved to speak" : " · admin approval required") + (joined ? " · you are connected" : "") + (requestPending && !isAdmin() ? " · your speaking request is awaiting admin approval" : ""));
   setHidden("dcdsJoinCall", joined);
   setHidden("dcdsLeaveCall", !joined);
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
@@ -196,6 +238,7 @@ async function initMeeting(authToken, callInfo) {
     await customElements.whenDefined("rtk-meeting");
   }
   if (meeting) {
+    clearLocalMediaListeners();
     try { await meeting.leave(); } catch (_) {}
     meeting = null;
   }
@@ -206,6 +249,7 @@ async function initMeeting(authToken, callInfo) {
     defaults: { audio: false, video: false }
   });
   meetingElement.meeting = meeting;
+  attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
   setHidden("dcdsLeaveCall", false);
   setHidden("dcdsJoinCall", true);
@@ -310,6 +354,7 @@ async function muteEveryone() {
 async function leaveCall() {
   if (!meeting) return;
   setDisabled("dcdsLeaveCall", true);
+  clearLocalMediaListeners();
   try { await meeting.leave(); } catch (_) {}
   meeting = null;
   localCallAccess = null;
@@ -377,5 +422,5 @@ window.dcdsCommunityCallRefresh = refreshCallPanel;
 void init();
 window.addEventListener("pagehide", () => {
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
-  if (meeting) void meeting.leave();
+  if (meeting) { clearLocalMediaListeners(); void meeting.leave(); }
 });
