@@ -123,8 +123,8 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-message-avatar-img{display:block;width:27px;height:27px;flex:0 0 27px;border:1px solid #eadff5;border-radius:50%;object-fit:cover;background:#f1e8f8}
 .dcds-admin-identity-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid #dfc98a;border-radius:999px;background:linear-gradient(115deg,#f7edca,#fff9e8);color:#684b08;font-size:8px;font-weight:950;letter-spacing:.025em;white-space:nowrap}
 .dcds-admin-identity-badge svg{width:11px;height:11px;flex:0 0 11px}
-.dcds-admin-identity-badge.admin{border-color:#dfc3ef;background:linear-gradient(115deg,#4a1778,#7a35aa);color:#fff}
-.dcds-admin-identity-badge.super-admin{border-color:#efc45e;background:linear-gradient(120deg,#7e1119,#bd262c 58%,#94151c);color:#ffe8ab;box-shadow:0 2px 5px #8b111c25}
+.dcds-admin-identity-badge.admin{border-color:#e5c66b;background:linear-gradient(115deg,#542078,#7434a0);color:#fff8df;box-shadow:0 2px 5px #4b1c7022}
+.dcds-admin-identity-badge.super-admin{border-color:#e6c46a;background:linear-gradient(115deg,#32104f,#57217f 58%,#3c165e);color:#ffe5a0;box-shadow:0 2px 6px #3a155025}
 .dcds-admin-attachment-preview{display:flex;align-items:center;gap:9px;min-width:0;padding:8px 10px;border:1px solid #e6d8f0;border-radius:11px;background:linear-gradient(110deg,#faf6ff,#fff);color:#512572;font-size:10px}
 .dcds-admin-attachment-preview[hidden]{display:none!important}
 .dcds-admin-attachment-preview-name{min-width:0;flex:1;overflow-wrap:anywhere;font-weight:850}
@@ -1178,7 +1178,7 @@ function appendAdminIdentityBadge(parent,role){
  badge.title=superAdmin?"Protected DCDS Superintendent Admin identity":"Protected DCDS administrator identity";
  badge.setAttribute("aria-label",superAdmin?"Verified DCDS Superintendent Admin":"Verified DCDS administrator");
  badge.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.5v5.8c0 5.2-3.3 8.6-8 10.2-4.7-1.6-8-5-8-10.2V5.5z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8 12.2 2.5 2.5 5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
- badge.append(make("span",superAdmin?"SUPER ADMIN":"DCDS ADMIN"));
+ badge.append(make("span",superAdmin?"SUPERINTENDENT ADMIN":"DCDS ADMIN"));
  parent.appendChild(badge);
 }
 async function loadAdminConversation(){
