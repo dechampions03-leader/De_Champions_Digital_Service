@@ -45,7 +45,7 @@
 
 ## Required before a release can be considered
 
-1. Configure the private Worker secret `REALTIMEKIT_API_TOKEN` on `dcds-dev-community-calls`. Never commit it to GitHub, Wrangler vars, Supabase or browser code. Use the Cloudflare Worker secret interface or run `npx wrangler secret put REALTIMEKIT_API_TOKEN --config wrangler.jsonc` from `workers/community-calls`.
+1. Configure the private Worker secret `REALTIMEKIT_API_TOKEN_SECRET` on `dcds-dev-community-calls`. Never commit it to GitHub, Wrangler vars, Supabase or browser code. Use the Cloudflare Worker secret interface or run `npx wrangler secret put REALTIMEKIT_API_TOKEN_SECRET --config wrangler.jsonc` from `workers/community-calls`.
 2. Confirm the Worker health endpoint reports `ready: true` after the secret is configured.
 3. Create/approve a non-admin development test account and active membership in the same age cohort as the test administrator. There are currently no development call records or participant records, and no active community member memberships to run a genuine two-account call test.
 4. Verify recent call history reflects only the signed-in member's own participation and labels calls they did not join as missed. Run the two-account call tests in `workers/community-calls/README.md`: audio/video join, initial mute/camera-off state, speaking request, approve/revoke, late join, temporary mute, require-approval, leave/end, reconnection and age-cohort boundary checks.
