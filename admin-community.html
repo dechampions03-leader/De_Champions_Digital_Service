@@ -334,7 +334,7 @@ const showNotice=(node,t)=>{node.replaceChildren();const n=document.createElemen
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const validMeetingUrl=v=>{try{const u=new URL(v);const h=u.hostname.toLowerCase();return u.protocol==="https:"&&(h==="meet.google.com"||h==="zoom.us"||h.endsWith(".zoom.us")||h==="teams.microsoft.com"||h==="webex.com"||h.endsWith(".webex.com")||h==="meet.jit.si");}catch(_){return false}};
 let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
-let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[];
+let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[],dcdsAdminChatMediaUrls=new Map();
 function setTab(tab){
  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
  document.querySelectorAll("[id^=tab-]").forEach(s=>s.hidden=s.id!=="tab-"+tab);
@@ -575,7 +575,7 @@ async function loadMessages(){
  const roomMap=new Map(rooms.map(x=>[x.id,x]));
  const ids=r.data.map(x=>x.id);
  const [attachmentResult,pinResult]=ids.length?await Promise.all([
-  db.from("dcds_community_message_attachments").select("message_id,media_kind,file_name,content_type,file_size_bytes").in("message_id",ids),
+  db.from("dcds_community_message_attachments").select("message_id,object_key,media_kind,file_name,content_type,file_size_bytes").in("message_id",ids),
   db.from("dcds_community_message_pins").select("message_id,duration,expires_at").in("message_id",ids).is("removed_at",null)
  ]):[{data:[],error:null},{data:[],error:null}];
  if(attachmentResult.error)throw attachmentResult.error;
@@ -587,7 +587,31 @@ async function loadMessages(){
   if(pinMap.has(m.id))meta.append(make("span","📌 Pinned","pill warn"));
   card.append(meta,make("h3","Student "+m.author_id.slice(0,8)),make("p",m.body),make("div","Created "+safeDate(m.created_at),"small"));
   const files=attachmentMap.get(m.id)||[];
-  files.forEach(file=>card.append(make("p","Attachment: "+file.media_kind+" · "+file.file_name+" · "+(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB — private Cloudflare R2","small")));
+  files.forEach(file=>{
+   const fileCard=make("div",undefined,"card");
+   fileCard.append(make("p","Attachment: "+file.media_kind+" · "+file.file_name+" · "+(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB — private Cloudflare R2","small"));
+   const preview=actionButton("Preview attachment","secondary",async()=>{
+    const session=await db.auth.getSession();if(session.error)throw session.error;
+    const token=session.data?.session?.access_token;if(!token)throw new Error("Your administrator session has expired.");
+    let url=dcdsAdminChatMediaUrls.get(file.object_key);
+    if(!url){
+     const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(file.object_key),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+     if(!response.ok){let payload={};try{payload=await response.json();}catch(_){}throw new Error(payload.error||"Attachment could not be loaded from Cloudflare R2.");}
+     url=URL.createObjectURL(await response.blob());dcdsAdminChatMediaUrls.set(file.object_key,url);
+    }
+    if(file.media_kind==="voice"){
+     const audio=make("audio");audio.controls=true;audio.preload="none";audio.src=url;fileCard.append(audio);
+    }else if(file.media_kind==="image"){
+     const img=make("img");img.alt=file.file_name;img.loading="lazy";img.src=url;img.style.maxWidth="100%";img.style.borderRadius="10px";fileCard.append(img);
+    }else if(file.media_kind==="video"){
+     const video=make("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=url;video.style.width="100%";fileCard.append(video);
+    }else{
+     const link=make("a","Open PDF in a new tab","btn secondary");link.href=url;link.target="_blank";link.rel="noopener noreferrer";fileCard.append(link);
+    }
+    preview.textContent="Attachment loaded";
+   });
+   fileCard.append(preview);card.append(fileCard);
+  });
   if(["pending","visible"].includes(m.status)){
    addActions(card,[
     actionButton(m.status==="visible"?"Hide message":"Publish message",m.status==="visible"?"secondary":"good",async()=>{const u=await db.from("dcds_community_messages").update({status:m.status==="visible"?"hidden":"visible"}).eq("id",m.id);if(u.error)throw u.error;await loadMessages();await refreshMetrics();}),
