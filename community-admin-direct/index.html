@@ -1,0 +1,1193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<base href="../">
+<script id="dcds-persistent-shell-guard">
+(function(){
+  "use strict";
+  const host=window.location.hostname.toLowerCase();
+  const directDevelopmentPreview=host.endsWith(".pages.dev")&&(
+    new URLSearchParams(window.location.search).get("dcdsDirect")==="1" ||
+    window.location.pathname.startsWith("/community-admin-direct/")
+  );
+  if(directDevelopmentPreview||window.top!==window.self)return;
+  const current=new URL(window.location.href);
+  const base=new URL("./",current);
+  const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
+  const shell=new URL("app-shell.html",base);
+  shell.hash=encodeURIComponent(route||"index.html");
+  window.location.replace(shell.href);
+})();
+</script>
+<meta name="theme-color" content="#21083f"><meta name="description" content="DCDS Community administration and moderation">
+<title>DCDS Community Administration</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--purple:#7628d8;--dark:#451078;--deep:#21083f;--gold:#d4af37;--ink:#28183a;--muted:#756783;--line:#eadff5;--good:#17683a;--bad:#9c2f2f}
+*{box-sizing:border-box}html,body{margin:0;width:100%;max-width:100%;min-height:100%;overflow-x:clip;font-family:'DM Sans',sans-serif;color:var(--ink)}
+body{min-height:100vh;min-height:100dvh;background:linear-gradient(145deg,#fbf9ff,#f1e8fb)}
+.wrap{width:min(1220px,calc(100% - 22px));margin:auto;padding:14px 0 44px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.brand{font-size:11px;font-weight:900;letter-spacing:.13em;color:var(--dark)}
+header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;text-decoration:none;color:var(--dark);font-size:11px;font-weight:850}
+.hero{padding:25px;border-radius:22px;color:#fff;background:radial-gradient(circle at 90% 0,#9654ce,transparent 36%),linear-gradient(125deg,#21083f,#451078 62%,#7025b7);box-shadow:0 15px 40px #35105f20}
+.kicker{font-size:10px;letter-spacing:.2em;color:#f3d98e;font-weight:900}.hero h1{font:800 clamp(27px,5vw,38px)/1.08 'Playfair Display',serif;margin:10px 0}.hero p{font-size:13px;line-height:1.7;color:#eadcf8;margin:0;max-width:820px}
+#status{margin:14px 0;padding:13px;border:1px dashed #d9c8e8;border-radius:12px;background:#fff;color:var(--muted);font-size:12px;line-height:1.6}#app[hidden],#status[hidden],.panel[hidden]{display:none!important}
+.metrics{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:15px 0}
+.metric{min-width:0;border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px}.metric strong{display:block;font:800 23px 'Playfair Display',serif;color:var(--deep)}.metric span{font-size:10px;color:var(--muted);font-weight:800}
+.tabs{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:15px 0;position:sticky;top:4px;z-index:4;padding:5px;border:1px solid var(--line);border-radius:14px;background:#f7f1fc}
+.tabs button{min-width:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--dark);padding:10px 5px;font:800 10px 'DM Sans',sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{background:linear-gradient(135deg,#f2dc9c,#d6b258);border-color:#ead49a;color:#2d1742}
+.panel{min-width:0;background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 8px 24px #32105f0a}
+.panel h2{font:700 22px 'Playfair Display',serif;color:var(--deep);margin:0 0 7px}
+.sub{font-size:12px;line-height:1.65;color:var(--muted);margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.card{min-width:0;border:1px solid var(--line);border-radius:14px;padding:14px;background:linear-gradient(145deg,#fff,#fcf9ff)}
+.card h3{font:700 16px 'Playfair Display',serif;color:var(--deep);margin:0 0 7px}.card p{font-size:12px;line-height:1.65;color:#5e526b;margin:7px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+.meta{display:flex;gap:7px;flex-wrap:wrap;align-items:center;font-size:10px;color:var(--muted);margin:0 0 8px}
+.pill{display:inline-flex;padding:5px 8px;border-radius:99px;background:#f1e5ff;color:#552080;font-size:10px;font-weight:850}.pill.good{background:#e8f7ed;color:var(--good)}.pill.warn{background:#fff1cc;color:#76551a}.pill.bad{background:#fff0f0;color:var(--bad)}
+.form{display:grid;gap:10px;margin:14px 0}.form label{display:grid;gap:6px;font-size:11px;font-weight:850;color:var(--dark)}
+.form input,.form textarea,.form select,.inline{width:100%;min-width:0;border:1px solid #ded0ec;border-radius:10px;padding:10px 11px;background:#fff;color:var(--ink);font:500 12px 'DM Sans',sans-serif}
+.form textarea{min-height:70px;resize:vertical;line-height:1.55}.form .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.btn{border:0;border-radius:10px;padding:10px 13px;background:linear-gradient(110deg,#8d3bdb,#54168e);color:#fff;font:800 11px 'DM Sans',sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.btn.secondary{background:#f1e5ff;color:var(--dark);border:1px solid #e2d2f3}.btn.good{background:#e8f7ed;color:var(--good);border:1px solid #cbe9d5}.btn.danger{background:#fff0f0;color:var(--bad);border:1px solid #f0d1d1}
+.btn:disabled{opacity:.55;cursor:wait}.actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.stack{display:grid;gap:10px}
+.notice{padding:13px;border:1px dashed #d9c8e8;border-radius:12px;background:#fdfaff;color:var(--muted);font-size:12px;line-height:1.65}
+.status-line{font-size:11px;color:var(--muted);min-height:16px;margin-top:7px;line-height:1.6}.small{font-size:10px;color:var(--muted);line-height:1.55}
+@media(max-width:1000px){.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.wrap{width:calc(100% - 14px);padding-top:9px}.hero{padding:20px}.tabs{grid-template-columns:repeat(2,minmax(0,1fr));top:3px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:14px}.grid,.form .row{grid-template-columns:1fr}header{align-items:flex-start}}
+
+.dcds-admin-preview-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.dcds-admin-preview-confetti i{position:absolute;top:-12px;width:7px;height:12px;border-radius:2px;animation:dcdsAdminConfetti 2.6s ease-in forwards}
+@keyframes dcdsAdminConfetti{to{transform:translateY(420px) rotate(720deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.dcds-admin-preview-confetti i{display:none!important;animation:none!important}}
+
+.dcds-admin-milestone-preview h3{position:relative;z-index:1;color:#fff!important;font-size:19px}
+.dcds-admin-milestone-preview p,.dcds-admin-milestone-preview .small{position:relative;z-index:1;color:#f0e6f8!important}
+.dcds-admin-milestone-preview .meta{position:relative;z-index:1}
+ 
+.dcds-call-panel{margin:13px 0 15px;padding:15px;border:1px solid #e3d5f3;border-radius:18px;background:linear-gradient(145deg,#fff 0%,#faf6ff 58%,#f2e9ff 100%);box-shadow:0 10px 26px rgba(54,20,92,.08)}
+.dcds-call-heading{display:flex;align-items:center;gap:11px;margin-bottom:11px}
+.dcds-call-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#8e46d6,#4c137e);color:#fff;font-size:22px;box-shadow:0 6px 14px #54168e30}
+.dcds-call-heading-copy{min-width:0;flex:1}.dcds-call-title-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.dcds-call-title-row strong{font:800 15px 'DM Sans',sans-serif;color:#32124f}
+.dcds-call-tag{padding:4px 7px;border-radius:99px;background:#eee3fb;color:#5d268c;font:850 8px 'DM Sans',sans-serif;letter-spacing:.09em}
+.dcds-call-heading p{margin:4px 0 0;line-height:1.5}.dcds-call-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.dcds-call-start-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dcds-call-choice{min-width:0;min-height:56px;gap:10px;justify-content:flex-start;padding:9px 12px;border-radius:13px;text-align:left;box-shadow:0 5px 13px #54168e18}
+.dcds-call-choice-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:#ffffff25;font-size:17px}
+.dcds-call-choice-copy{display:grid;gap:2px}.dcds-call-choice-copy strong{font-size:11px}.dcds-call-choice-copy small{font-size:9px;font-weight:650;opacity:.88}
+.dcds-call-join{min-height:42px;min-width:138px}.dcds-call-speakers{margin-top:12px;padding:12px;border:1px solid #e9def5;border-radius:13px;background:#fff}
+.dcds-call-speaker-list{display:grid;gap:7px;margin:9px 0}
+.dcds-call-speaker-choice{display:flex;gap:9px;align-items:center;padding:9px 10px;border-radius:10px;background:#faf7fd;border:1px solid #eee5f6}
+.dcds-call-speaker-choice input{width:18px;height:18px;accent-color:#7c3aed}
+.dcds-call-stage{display:flex;flex-direction:column;gap:8px;margin:14px 0;padding:10px;min-height:480px;height:min(78vh,800px);border:1px solid #2e1c41;border-radius:18px;overflow:hidden;background:#171322;box-shadow:0 12px 30px #21083f25}
+.dcds-call-media-state{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:2px 2px 4px}
+.dcds-media-indicator{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:6px 9px;border-radius:999px;font:850 9px 'DM Sans',sans-serif;letter-spacing:.04em}
+.dcds-media-indicator[data-state="off"]{background:#33283f;color:#f3eaf9;border:1px solid #574965}
+.dcds-media-indicator[data-state="on"]{background:#ffe9e8;color:#982f2d;border:1px solid #ffb8b3}
+#dcdsRealtimeKitMeeting{display:block;width:100%;height:100%;min-height:410px;flex:1}
+@media(max-width:390px){.dcds-call-panel{padding:12px}.dcds-call-start-actions{gap:6px}.dcds-call-choice{padding:8px;gap:7px}.dcds-call-choice-icon{flex-basis:30px;height:30px}}
+</style>
+<link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
+<script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
+
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
+<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+</head>
+<body>
+<main class="wrap">
+<header><div class="brand">DCDS ADMINISTRATION · COMMUNITY SAFETY</div><a href="student-management.html">← Admin Centre</a></header>
+<section class="hero"><div class="kicker">PROTECTED MODERATION WORKSPACE</div><h1>Community & Safety Centre</h1><p>Review age assurance and guardian consent, approve community membership, moderate group messages and projects, investigate reports, review private credentials, suspend access and schedule safe live sessions.</p></section>
+<div id="status" role="status" aria-live="polite">Verifying administrator access…</div>
+<section id="app" hidden>
+<div class="metrics">
+<div class="metric"><strong id="mAge">—</strong><span>Age reviews pending</span></div>
+<div class="metric"><strong id="mGuardian">—</strong><span>Guardian consents pending</span></div>
+<div class="metric"><strong id="mAccess">—</strong><span>Access requests pending</span></div>
+<div class="metric"><strong id="mMessages">—</strong><span>Messages to review</span></div>
+<div class="metric"><strong id="mPosts">—</strong><span>Lounge posts to review</span></div>
+<div class="metric"><strong id="mReplies">—</strong><span>Comments to review</span></div>
+<div class="metric"><strong id="mReports">—</strong><span>Open reports</span></div>
+</div>
+<nav class="tabs" aria-label="Community administration">
+<button type="button" data-tab="age" aria-selected="true">🛡 Age review</button>
+<button type="button" data-tab="access" aria-selected="false">✅ Access</button>
+<button type="button" data-tab="profiles" aria-selected="false">👤 Profiles</button>
+<button type="button" data-tab="milestones" aria-selected="false">🏆 Member milestones</button>
+<button type="button" data-tab="messages" aria-selected="false">💬 Chat</button>
+<button type="button" data-tab="posts" aria-selected="false">🎨 Lounge posts</button>
+<button type="button" data-tab="replies" aria-selected="false">🗨 Comments</button>
+<button type="button" data-tab="reports" aria-selected="false">🚩 Reports</button>
+<button type="button" data-tab="credentials" aria-selected="false">📄 Credentials</button>
+<button type="button" data-tab="members" aria-selected="false">👥 Members</button>
+<button type="button" data-tab="events" aria-selected="false">🎥 Live events</button>
+<button type="button" data-tab="audit" aria-selected="false">🧾 Audit</button>
+</nav>
+
+<section class="panel" id="tab-milestones" hidden>
+ <h2>DCDS Member Milestone Control</h2>
+ <p class="sub">Manage the verified-member milestone roadmap, recognition wording and future targets. Member totals are calculated from confirmed DCDS accounts automatically. Administrators cannot edit or simulate the real member count.</p>
+ <div class="metrics" style="margin:12px 0">
+  <div class="metric"><strong id="milestoneAdminCount">—</strong><span>Verified members</span></div>
+  <div class="metric"><strong id="milestoneAdminReached">—</strong><span>Milestones reached</span></div>
+  <div class="metric"><strong id="milestoneAdminNext">—</strong><span>Next target</span></div>
+ </div>
+ <div class="card">
+  <h3>Add a future milestone</h3>
+  <p class="small">Use the full integer target, for example 2000000000. The database supports targets up to the PostgreSQL BIGINT maximum. Existing milestones and their celebration history are preserved.</p>
+  <form id="milestoneCreateForm" class="form">
+   <label>Member target<input id="milestoneNewTarget" type="text" inputmode="numeric" pattern="[0-9]{1,19}" maxlength="19" placeholder="e.g. 2000000000" required></label>
+   <div class="row">
+    <label>Milestone label<input id="milestoneNewLabel" maxlength="60" placeholder="2 billion members" required></label>
+    <label>Celebration emoji<input id="milestoneNewEmoji" maxlength="8" value="🎉💐" required></label>
+   </div>
+   <label>Celebration headline<input id="milestoneNewTitle" maxlength="100" placeholder="Two Billion Strong" required></label>
+   <label>Celebration message<textarea id="milestoneNewMessage" maxlength="500" placeholder="Write the message the DCDS community will see when this target is reached." required></textarea></label>
+   <button class="btn" id="milestoneCreateButton" type="submit">Add milestone to roadmap</button>
+   <div id="milestoneCreateMessage" class="status-line" role="status" aria-live="polite"></div>
+  </form>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <div class="row" style="align-items:center;justify-content:space-between"><h3>Roadmap and controls</h3><button class="btn secondary" type="button" id="refreshMilestones">Refresh roadmap</button></div>
+  <p class="small">Edit the wording or deactivate a future target. Milestone achievement records are permanent and cannot be deleted from this screen.</p>
+  <div id="milestoneAdminCatalog" class="stack"><div class="notice">Loading milestone roadmap…</div></div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <div class="row" style="align-items:center;justify-content:space-between"><h3>Celebration preview</h3><button class="btn secondary" type="button" id="previewNextMilestone">Preview next celebration</button></div>
+  <div class="notice">The preview is visual only. It does not change the verified-member count or create a real milestone event.</div>
+  <div id="milestoneAdminPreview" style="margin-top:10px"></div>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <h3>Recorded milestone history</h3>
+  <p class="small">Actual milestone events are created automatically when the verified DCDS account total crosses a target.</p>
+  <div id="milestoneAdminHistory" class="stack"><div class="notice">Loading recorded celebrations…</div></div>
+ </div>
+</section>
+
+<section class="panel" id="tab-age">
+<h2>Community Age Review & Guardian Consent</h2>
+<p class="sub">This is independent from DCDS AI eligibility. Store only an age band and a private review reference. Never upload an identity document or record a full date of birth on this screen. Under-13 users cannot be approved for social community access.</p>
+<div id="ageList" class="stack"><div class="notice">Loading community age requests…</div></div>
+</section>
+
+<section class="panel" id="tab-access" hidden>
+<h2>Community Membership Approval</h2>
+<p class="sub">Approve access only after the independent community age review is verified. Teen requests additionally require a verified guardian-consent record. Approval provisions only the matching age-cohort rooms.</p>
+<div id="accessList" class="stack"><div class="notice">Loading access requests…</div></div>
+</section>
+
+<section class="panel" id="tab-profiles" hidden>
+<h2>Community Profile Approval</h2>
+<p class="sub">A student may request cohort visibility, but cannot approve their own profile. Review the display name, biography, skills and picture for contact details, personal data, harassment, impersonation or unsafe information. Approved profiles are visible only to students in the same age cohort.</p>
+<div class="card" id="ownAvatarMigrationCard">
+ <h3>Your administrator profile picture</h3>
+ <p class="sub">Move your existing profile picture to private Cloudflare R2. Your Supabase profile record stays in place. The original file is removed only after Cloudflare verifies the exact file size.</p>
+ <div class="actions">
+  <button class="btn" id="migrateOwnAvatarBtn" type="button">Verify &amp; move my profile picture to Cloudflare</button>
+  <button class="btn secondary" id="refreshProfilesBtn" type="button">Refresh profiles</button>
+ </div>
+ <div class="notice" id="ownAvatarMigrationStatus" role="status" aria-live="polite">Not checked yet.</div>
+</div>
+<div id="profileList" class="stack"><div class="notice">Loading profile reviews…</div></div>
+</section>
+
+<section class="panel" id="tab-messages" hidden>
+<h2>Group Chat Management</h2>
+<p class="sub">Control who can post in each age-separated room. Closing a room switches it to admin-only posting: members can still read and react, while authorised DCDS administrators can continue making announcements. The restriction is enforced in the database, not just in the interface.</p>
+<div class="card">
+<h3>Post an official group announcement</h3>
+<p class="small">Administrators can post to any active room, including rooms switched to admin-only mode. Teen-room administrator posts are published as official DCDS messages.</p>
+<form id="adminMessageForm" class="form">
+<label>Choose group<select id="adminPostRoom" required></select></label>
+<label>Announcement / file caption<textarea id="adminMessageBody" maxlength="2000" placeholder="Write an official DCDS group announcement or an optional caption for the attachment…"></textarea></label>
+<label>Attach image, video, PDF or document (private Cloudflare R2)<input id="adminChatMedia" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf"></label>
+<div class="small">Images up to 20 MB · videos up to 100 MB · PDFs up to 100 MB. The file is stored privately in Cloudflare R2; Supabase stores only the message and file details.</div>
+<div class="actions"><button class="btn" id="adminSendMessage" type="submit">Post announcement / upload media</button><button class="btn secondary" id="recordAdminVoice" type="button">🎙 Record voice announcement</button></div>
+<div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
+</form>
+</div>
+<section id="dcdsCommunityCallPanel" class="dcds-call-panel" hidden aria-label="DCDS group call console">
+  <div class="dcds-call-heading">
+    <span class="dcds-call-icon" aria-hidden="true">☎</span>
+    <div class="dcds-call-heading-copy">
+      <div class="dcds-call-title-row"><strong>Community calls</strong><span class="dcds-call-tag">ADMIN CONSOLE</span></div>
+      <p class="small">Start or manage a call in the group selected above. Microphones and cameras always start OFF.</p>
+    </div>
+  </div>
+  <div id="dcdsCallStartControls" class="dcds-call-actions dcds-call-start-actions" hidden>
+    <button id="dcdsStartAudioCall" class="btn dcds-call-choice" type="button"><span class="dcds-call-choice-icon" aria-hidden="true">☎</span><span class="dcds-call-choice-copy"><strong>Audio call</strong><small>Voice only</small></span></button>
+    <button id="dcdsStartVideoCall" class="btn dcds-call-choice" type="button"><span class="dcds-call-choice-icon" aria-hidden="true">▣</span><span class="dcds-call-choice-copy"><strong>Video call</strong><small>Camera optional</small></span></button>
+  </div>
+  <div id="dcdsCallActiveControls" class="dcds-call-actions" hidden>
+    <button id="dcdsJoinCall" class="btn dcds-call-join" type="button">Join live call</button>
+    <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
+    <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
+  </div>
+  <div id="dcdsAdminCallControls" class="dcds-call-actions" hidden>
+    <button id="dcdsApproveAll" class="btn" type="button">Approve everyone to speak</button>
+    <button id="dcdsRequireApproval" class="btn secondary" type="button">Require admin approval</button>
+    <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all members</button>
+    <button id="dcdsEndCall" class="btn danger" type="button">End group call</button>
+  </div>
+  <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
+    <strong>Speaker selection</strong>
+    <p class="small">Choose individual participants to approve or revoke. Approval never unmutes a microphone.</p>
+    <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
+    <div class="dcds-call-actions"><button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button><button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button></div>
+  </div>
+  <div id="dcdsCallStatus" class="small" role="status" aria-live="polite"></div>
+</section>
+<section id="dcdsCallStage" class="dcds-call-stage" hidden aria-label="Live group call">
+  <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
+    <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">🎙 MICROPHONE OFF</span>
+    <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">▣ CAMERA OFF</span>
+  </div>
+  <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
+</section>
+<div class="card">
+<h3>Room posting controls</h3>
+<p class="small">Use “Close member posting” after a group activity or when you need to pause member messages. Reopen the room whenever members should post again.</p>
+<div id="roomControlList" class="stack"><div class="notice">Loading group controls…</div></div>
+<div id="roomControlStatus" class="status-line" role="status" aria-live="polite"></div>
+</div>
+<hr>
+<h3>Group Chat Moderation</h3>
+<p class="sub">Teen messages remain pending until published. Adult messages are visible after server-side checks. Remove links, payment solicitation, OTP/password requests, scams, harassment and impersonation. Review attachments as well as message text.</p>
+<div id="messageList" class="stack"><div class="notice">Loading messages…</div></div>
+</section>
+
+<section class="panel" id="tab-posts" hidden>
+<h2>Project Showcase Moderation</h2>
+<p class="sub">Review title, text and optional image before publication to that student's age-separated room. Do not approve confidential client work shared without permission.</p>
+<div id="postList" class="stack"><div class="notice">Loading project posts…</div></div>
+</section>
+
+<section class="panel" id="tab-replies" hidden>
+<h2>Community Lounge Comment Moderation</h2>
+<p class="sub">Teen comments are held for review. Remove links, personal contact details, harassment, scams or requests for payment credentials before publishing.</p>
+<div id="replyList" class="stack"><div class="notice">Loading pending comments…</div></div>
+</section>
+
+<section class="panel" id="tab-reports" hidden>
+<h2>Safety Reports</h2>
+<p class="sub">Reports are private to the reporting student and authorised DCDS administrators. Record a concise resolution, and suspend access when necessary. Serious child-safety reports require the designated safeguarding escalation procedure.</p>
+<div id="reportList" class="stack"><div class="notice">Loading reports…</div></div>
+</section>
+
+<section class="panel" id="tab-credentials" hidden>
+<h2>Private Credential Review</h2>
+<p class="sub">Only review relevant course certificates, qualifications or awards. Files are in a private bucket. Never use this area to collect identity cards, passports, bank records or payment credentials.</p>
+<div id="credentialList" class="stack"><div class="notice">Loading private credentials…</div></div>
+</section>
+
+<section class="panel" id="tab-members" hidden>
+<h2>Community Membership Controls</h2>
+<p class="sub">Suspend a user's access when necessary. This suspends their active community room memberships. Reinstate only after the safety issue has been reviewed and resolved.</p>
+<div class="card" id="communityLeaderAdminCard">
+  <h3>Appoint Community Leaders</h3>
+  <p class="sub">Recognise active members who have a DCDS-approved cohort-visible profile. These titles are for community recognition only; they do not grant administrator, moderation, safeguarding-review or access-approval permissions.</p>
+  <form id="communityLeaderForm" class="form">
+    <label>Approved community member<select id="communityLeaderMember" required><option value="">Loading eligible members…</option></select></label>
+    <label>Recognition title<select id="communityLeaderRole" required>
+      <option value="Community Leader">Community Leader</option>
+      <option value="Community Ambassador">Community Ambassador</option>
+      <option value="Study Group Leader">Study Group Leader</option>
+      <option value="Project Mentor">Project Mentor</option>
+    </select></label>
+    <button class="btn" type="submit" id="appointCommunityLeader">Appoint community leader</button>
+    <div id="communityLeaderMessage" class="status-line" role="status" aria-live="polite"></div>
+  </form>
+  <h3>Current appointments</h3>
+  <div id="communityLeaderList" class="stack"><div class="notice">Loading community appointments…</div></div>
+</div>
+<div class="card" id="communityRecognitionAdminCard">
+  <h3>Publish Community Recognition Awards</h3>
+  <p class="sub">Celebrate a member of the month, top creator, rising creator, community helper or outstanding achievement. Awards are visible only to approved members of the selected age cohort. This is recognition, not an admin permission.</p>
+  <form id="communityAwardForm" class="form">
+    <label>Approved member<select id="communityAwardMember" required><option value="">Loading eligible members…</option></select></label>
+    <label>Award category<select id="communityAwardType" required>
+      <option>Member of the Month</option>
+      <option>Top Creator</option>
+      <option>Rising Creator</option>
+      <option>Community Helper</option>
+      <option>Outstanding Achievement</option>
+    </select></label>
+    <label>Recognition period<input id="communityAwardPeriod" required minlength="3" maxlength="60" placeholder="e.g. November 2026"></label>
+    <label>Reason / citation<textarea id="communityAwardDescription" maxlength="500" placeholder="Briefly explain what this member is being recognised for."></textarea></label>
+    <button class="btn" type="submit" id="publishCommunityAward">Publish recognition</button>
+    <div id="communityAwardMessage" class="status-line" role="status" aria-live="polite"></div>
+  </form>
+  <h3>Recognition archive</h3>
+  <div id="communityRecognitionAwardList" class="stack"><div class="notice">Loading published awards…</div></div>
+</div>
+<div id="memberList" class="stack"><div class="notice">Loading members…</div></div>
+</section>
+
+<section class="panel" id="tab-events" hidden>
+<h2>Schedule Administrator-Hosted Group Events</h2>
+<p class="sub">Create a scheduled session for one age cohort. Teen events require two distinct authorised DCDS administrators. Recording is disabled in the database. Use a trusted meeting provider with a waiting room, host controls and appropriate participant permissions before sharing the URL.</p>
+<form id="eventForm" class="form">
+<label>Age-cohort room<select id="eventRoom" required></select></label>
+<label>Session title<input id="eventTitle" minlength="3" maxlength="160" required></label>
+<label>Description<textarea id="eventDescription" maxlength="2000"></textarea></label>
+<div class="row"><label>Start time<input id="eventStart" type="datetime-local" required></label><label>End time<input id="eventEnd" type="datetime-local" required></label></div>
+<div class="row"><label>Timezone<input id="eventTimezone" maxlength="80" value="Africa/Lagos" required></label><label>Second authorised admin (required for teen sessions)<select id="eventCohost"><option value="">No co-host</option></select></label></div>
+<label>Approved meeting provider URL<input id="eventUrl" type="url" placeholder="https://meet.google.com/… or approved Zoom / Teams / Webex / Jitsi link" required></label>
+<label style="display:flex;align-items:flex-start;gap:8px;font-size:11px;font-weight:700;color:#451078"><input id="eventSafetyConfirmed" type="checkbox" style="width:auto;margin-top:2px"> I checked the official provider domain, enabled its waiting room and host controls, and confirmed the invitation is restricted to this DCDS age cohort.</label>
+<button class="btn" type="submit" id="createEvent">Schedule group event</button><div id="eventMessage" class="status-line"></div>
+</form>
+<div id="eventList" class="stack"><div class="notice">Loading scheduled sessions…</div></div>
+</section>
+
+<section class="panel" id="tab-audit" hidden>
+<h2>Moderation Audit Trail</h2>
+<p class="sub">Review who changed community content, access, credentials, reports or live-session state. These records are for authorised DCDS administrators only.</p>
+<div id="auditList" class="stack"><div class="notice">Loading moderation actions…</div></div>
+</section>
+</section>
+</main>
+<script>
+"use strict";
+const DCDS_PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
+const IS_DCDS_PRODUCTION=DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
+const SUPABASE_URL=IS_DCDS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
+const SUPABASE_KEY=IS_DCDS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+
+const DCDS_PRIVATE_MEDIA_API=window.location.hostname.toLowerCase().endsWith(".pages.dev")
+ ?"https://dcds-dev-private-media.dechampions03.workers.dev"
+ :"https://dcds-public-media.dechampions03.workers.dev";
+async function dcdsAdminPrivateMediaUrl(path,legacyBucket){
+ const {data,error}=await db.auth.getSession();
+ if(error)throw error;
+ const token=data?.session?.access_token;
+ if(!token)throw new Error("Your administrator session has expired. Please sign in again.");
+ const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(path),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+ if(response.ok)return URL.createObjectURL(await response.blob());
+ if(response.status!==404){let payload={};try{payload=await response.json();}catch(_){}throw new Error(payload.error||"You are not authorised to open this private file.");}
+ const legacy=await db.storage.from(legacyBucket).createSignedUrl(path,180);
+ if(legacy.error)throw legacy.error;
+ const legacyResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
+ if(!legacyResponse.ok)throw new Error("The older private file could not be downloaded from Supabase.");
+ const blob=await legacyResponse.blob();
+ const {data:userData,error:userError}=await db.auth.getUser();
+ if(userError)throw userError;
+ // Migrate this legacy avatar automatically only when the signed-in administrator
+ // owns the path. Other students' assets remain read-only under their RLS rules.
+ if(userData?.user?.id&&path.startsWith(userData.user.id+"/avatar-")){
+  const upload=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/upload",{
+   method:"POST",
+   headers:{"Authorization":"Bearer "+token,"Content-Type":blob.type||"image/png","X-Object-Key":path,"X-File-Size":String(blob.size)},
+   body:blob
+  });
+  let saved={};try{saved=await upload.json();}catch(_){}
+  if(!upload.ok||saved.success!==true||Number(saved.size)!==blob.size){
+   throw new Error(saved.error||"Cloudflare could not verify the new avatar copy. The Supabase original was retained.");
+  }
+  const {error:removeError}=await db.storage.from(legacyBucket).remove([path]);
+  if(removeError)console.warn("The Cloudflare avatar copy is verified, but Supabase cleanup still needs review:",removeError);
+ }
+ return URL.createObjectURL(blob);
+}
+
+const $=id=>document.getElementById(id);
+const setMsg=(id,t)=>$(id).textContent=t;
+const safeDate=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?"Time unavailable":d.toLocaleString();};
+const showNotice=(node,t)=>{node.replaceChildren();const n=document.createElement("div");n.className="notice";n.textContent=t;node.append(n);};
+const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+const validMeetingUrl=v=>{try{const u=new URL(v);const h=u.hostname.toLowerCase();return u.protocol==="https:"&&(h==="meet.google.com"||h==="zoom.us"||h.endsWith(".zoom.us")||h==="teams.microsoft.com"||h==="webex.com"||h.endsWith(".webex.com")||h==="meet.jit.si");}catch(_){return false}};
+let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
+let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[],dcdsAdminChatMediaUrls=new Map();
+window.dcdsCommunityCallContext={
+ get db(){return db;},
+ get currentRoom(){return rooms.find(room=>room.id===$("adminPostRoom")?.value&&room.is_active!==false)||null;},
+ get isAdmin(){return !!admin;},
+ get userId(){return admin?.id||null;},
+ get isProduction(){return IS_DCDS_PRODUCTION;}
+};
+function setTab(tab){
+ document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
+ document.querySelectorAll("[id^=tab-]").forEach(s=>s.hidden=s.id!=="tab-"+tab);
+}
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{setTab(b.dataset.tab);loadTab(b.dataset.tab).catch(e=>console.error("Community admin section",e));}));
+async function requireAdmin(){
+ const {data:{user},error}=await db.auth.getUser();if(error)throw error;
+ if(!user){$("status").textContent="Sign in with an authorised DCDS administrator account.";return false;}
+ const chk=await db.from("dcds_admins").select("user_id").eq("user_id",user.id).maybeSingle();
+ if(chk.error)throw chk.error;if(!chk.data){$("status").textContent="Access denied. This workspace is for authorised DCDS administrators only.";return false;}
+ admin=user;return true;
+}
+async function refreshMetrics(){
+ const qs=await Promise.all([
+  db.from("dcds_community_age_requests").select("id",{count:"exact",head:true}).eq("status","pending"),
+  db.from("dcds_community_guardian_consents").select("id",{count:"exact",head:true}).eq("status","pending"),
+  db.from("dcds_community_access_requests").select("id",{count:"exact",head:true}).eq("status","pending"),
+  db.from("dcds_community_messages").select("id",{count:"exact",head:true}).eq("status","pending"),
+  db.from("dcds_community_posts").select("id",{count:"exact",head:true}).eq("status","pending"),
+  db.from("dcds_community_post_replies").select("id",{count:"exact",head:true}).eq("status","pending"),
+  db.from("dcds_community_reports").select("id",{count:"exact",head:true}).in("status",["open","in_review"])
+ ]);
+ ["mAge","mGuardian","mAccess","mMessages","mPosts","mReplies","mReports"].forEach((id,i)=>$(id).textContent=qs[i].error?"—":String(qs[i].count??0));
+}
+function cardStatus(status){
+ const cl=["approved","verified","visible","active","resolved"].includes(status)?"good":["rejected","removed","suspended","dismissed"].includes(status)?"bad":"warn";
+ return make("span",String(status||"unknown").replaceAll("_"," "),"pill "+cl);
+}
+function addActions(card,buttons){const row=make("div",undefined,"actions");buttons.forEach(b=>row.append(b));card.append(row);}
+function actionButton(label,cls,handler){
+ const b=make("button",label,"btn "+(cls||"secondary"));b.type="button";b.addEventListener("click",async()=>{b.disabled=true;try{await handler();}catch(e){alert(label+" failed: "+e.message);}finally{b.disabled=false;}});return b;
+}
+async function loadAge(){
+ const root=$("ageList");const [ages,guardians]=await Promise.all([
+  db.from("dcds_community_age_requests").select("id,user_id,age_band,guardian_user_id,guardian_consent_status,status,created_at").order("created_at",{ascending:false}).limit(150),
+  db.from("dcds_community_guardian_consents").select("id,age_request_id,student_user_id,guardian_user_id,status,guardian_note,created_at,confirmed_at").order("created_at",{ascending:false}).limit(150)
+ ]);
+ if(ages.error)throw ages.error;if(guardians.error)throw guardians.error;
+ const guardianByAge=new Map((guardians.data||[]).map(x=>[x.age_request_id,x]));
+ root.replaceChildren();if(!ages.data?.length){showNotice(root,"No community age requests have been submitted.");return;}
+ ages.data.forEach(x=>{
+  const card=make("article",undefined,"card");
+  card.append(make("div",undefined,"meta"),make("h3",x.age_band.replaceAll("_"," ")+" · "+x.user_id.slice(0,8)));
+  card.firstChild.append(cardStatus(x.status),make("span","Submitted "+safeDate(x.created_at)));
+  if(x.age_band==="13_17"){
+   card.append(make("p","Guardian account reference: "+(x.guardian_user_id||"Missing")));
+   const consent=guardianByAge.get(x.id);
+   card.append(cardStatus(x.guardian_consent_status));
+   if(consent)card.append(make("p","Guardian consent: "+consent.status+(consent.confirmed_at?" · "+safeDate(consent.confirmed_at):"")));
+  }else card.append(make("p","Adult age-band declaration; no guardian consent is required."));
+  const form=make("form",undefined,"form");
+  const evidenceLabel=make("label","Private age-assurance evidence reference (never upload ID documents)");const evidence=make("input");evidence.required=true;evidence.minLength=6;evidence.maxLength=120;evidence.placeholder="Internal review reference";evidenceLabel.append(evidence);
+  const noteLabel=make("label","Internal review note");const note=make("textarea");note.maxLength=1000;noteLabel.append(note);
+  const status=make("div","","status-line");
+  const row=make("div",undefined,"actions");
+  const approve=make("button","Verify age review","btn good");approve.type="submit";
+  const reject=actionButton("Reject request","danger",async()=>{
+   const u=await db.from("dcds_community_age_requests").update({status:"rejected",updated_at:new Date().toISOString()}).eq("id",x.id);
+   if(u.error)throw u.error;await loadAge();await refreshMetrics();
+  });
+  approve.addEventListener("click",async ev=>{
+   ev.preventDefault();if(x.status!=="pending"){status.textContent="Only pending age requests can be verified.";return;}
+   if(x.age_band==="13_17"&&x.guardian_consent_status!=="verified"){status.textContent="Teen guardian consent must be verified first.";return;}
+   if(evidence.value.trim().length<6){status.textContent="Enter the private age-assurance evidence reference.";return;}
+   approve.disabled=true;status.textContent="Saving private review evidence…";
+   const payload={age_request_id:x.id,reviewer_user_id:admin.id,evidence_reference:evidence.value.trim(),review_note:note.value.trim()};
+   const ins=await db.from("dcds_community_age_verification_reviews").upsert(payload,{onConflict:"age_request_id"});
+   if(ins.error){approve.disabled=false;status.textContent="Evidence record could not be saved: "+ins.error.message;return;}
+   const upd=await db.from("dcds_community_age_requests").update({status:"verified",updated_at:new Date().toISOString()}).eq("id",x.id);
+   approve.disabled=false;if(upd.error){status.textContent="Review evidence saved, but age request was not verified: "+upd.error.message;return;}
+   status.textContent="✓ Age review verified. The student can now request community membership.";await loadAge();await refreshMetrics();
+  });
+  row.append(approve,reject);form.append(evidenceLabel,noteLabel,row,status);card.append(form);root.append(card);
+ });
+}
+async function loadAccess(){
+ const root=$("accessList"),r=await db.from("dcds_community_access_requests").select("id,user_id,requested_cohort,status,created_at,review_note").order("created_at",{ascending:false}).limit(150);
+ if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No community access requests yet.");return;}
+ for(const x of r.data){
+  const card=make("article",undefined,"card");const top=make("div",undefined,"meta");top.append(cardStatus(x.status),make("span",x.requested_cohort.replaceAll("_"," ")+" · "+safeDate(x.created_at)));card.append(top,make("h3","Student "+x.user_id.slice(0,8)));
+  if(x.status!=="pending"){root.append(card);continue;}
+  const age=await db.from("dcds_community_age_requests").select("age_band,status,guardian_consent_status").eq("user_id",x.user_id).maybeSingle();
+  if(age.error)throw age.error;
+  card.append(make("p","Age review: "+(age.data?.status||"missing")+" · "+(age.data?.age_band||"unknown")+" · Guardian: "+(age.data?.guardian_consent_status||"not applicable")));
+  const approve=actionButton("Approve and provision cohort rooms","good",async()=>{
+   if(!age.data||age.data.status!=="verified")throw new Error("Community age review is not verified.");
+   if(x.requested_cohort==="teen_13_17"&&(age.data.age_band!=="13_17"||age.data.guardian_consent_status!=="verified"))throw new Error("Teen guardian consent and age review must both be verified.");
+   if(x.requested_cohort==="adult_18_plus"&&(age.data.age_band!=="18_plus"||age.data.guardian_consent_status!=="not_required"))throw new Error("Adult access must match a verified 18+ record.");
+   const u=await db.from("dcds_community_access_requests").update({status:"approved",reviewed_by:admin.id,reviewed_at:new Date().toISOString(),review_note:"Approved after separate community age review."}).eq("id",x.id);
+   if(u.error)throw u.error;await loadAccess();await refreshMetrics();
+  });
+  const reject=actionButton("Reject request","danger",async()=>{
+   const u=await db.from("dcds_community_access_requests").update({status:"rejected",reviewed_by:admin.id,reviewed_at:new Date().toISOString(),review_note:"Community access request rejected."}).eq("id",x.id);
+   if(u.error)throw u.error;await loadAccess();await refreshMetrics();
+  });
+  addActions(card,[approve,reject]);root.append(card);
+ }
+}
+async function loadProfiles(){
+ const root=$("profileList");
+ root.replaceChildren();
+ showNotice(root,"Loading community profiles…");
+ try{
+  const r=await db.from("dcds_community_profiles")
+   .select("user_id,display_name,headline,bio,skill_tags,interest_tags,avatar_path,visibility,updated_at")
+   .in("visibility",["pending_review","public","cohort"])
+   .order("updated_at",{ascending:false}).limit(150);
+  if(r.error)throw r.error;
+  root.replaceChildren();
+  if(!r.data?.length){
+   showNotice(root,"No public profiles are awaiting review or currently published.");
+   return;
+  }
+  for(const p of r.data){
+   const card=make("article",undefined,"card");
+   const meta=make("div",undefined,"meta");
+   meta.append(cardStatus(p.visibility),make("span","Student "+p.user_id.slice(0,8)),make("span",safeDate(p.updated_at)));
+   card.append(meta);
+   if(p.avatar_path){
+    try{
+     const imageUrl=await dcdsAdminPrivateMediaUrl(p.avatar_path,"dcds-community-avatars");
+     const img=document.createElement("img");img.src=imageUrl;img.alt="Student profile image";img.loading="lazy";
+     img.style.cssText="width:76px;height:76px;border-radius:50%;object-fit:cover;border:1px solid #eadff5";
+     card.appendChild(img);
+    }catch(error){console.warn("Student profile image could not be opened:",error);}
+   }
+   card.append(make("h3",p.display_name),make("p",p.headline||"No professional headline"),make("p",p.bio||"No biography"),make("p","Skills: "+(p.skill_tags||[]).join(", "),"small"),make("p","Interests: "+(p.interest_tags||[]).join(", "),"small"));
+   if(p.visibility==="pending_review"){
+    const age=await db.from("dcds_community_age_requests").select("age_band,status,guardian_consent_status").eq("user_id",p.user_id).maybeSingle();
+    if(age.error)throw age.error;
+    const ageReady=!!age.data&&age.data.status==="verified"&&(
+     (age.data.age_band==="18_plus"&&age.data.guardian_consent_status==="not_required")||
+     (age.data.age_band==="13_17"&&age.data.guardian_consent_status==="verified")
+    );
+    card.append(make("p",age.data
+     ?"Age review: "+age.data.age_band.replaceAll("_"," ")+" · "+age.data.status.replaceAll("_"," ")+" · Guardian: "+age.data.guardian_consent_status.replaceAll("_"," ")
+     :"Age review: no request on file","small"));
+    const actions=[];
+    if(ageReady)actions.push(actionButton("Approve public (age-restricted) profile","good",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"public",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();}));
+    actions.push(actionButton("Keep private","danger",async()=>{const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();}));
+    if(!ageReady)card.append(make("p","Public approval is locked until DCDS verifies the age request and, for teen accounts, guardian consent.","small"));
+    addActions(card,actions);
+   }else if(p.visibility==="cohort"||p.visibility==="public"){
+    addActions(card,[
+     actionButton("Revoke public visibility","danger",async()=>{if(!confirm("Make this profile private for all other DCDS members?"))return;const u=await db.from("dcds_community_profiles").update({visibility:"private",updated_at:new Date().toISOString()}).eq("user_id",p.user_id);if(u.error)throw u.error;await loadProfiles();})
+    ]);
+   }
+   root.append(card);
+  }
+ }catch(error){
+  console.error("DCDS community profiles could not load:",error);
+  showNotice(root,"Profiles could not be loaded: "+(error?.message||"Unknown error")+". Tap Refresh profiles to try again.");
+ }
+}
+async function migrateOwnAdminAvatarToR2(){
+ const button=$("migrateOwnAvatarBtn"),status=$("ownAvatarMigrationStatus");
+ const original=button.textContent;
+ button.disabled=true;
+ button.textContent="Verifying your profile picture…";
+ status.textContent="Checking your administrator profile and Cloudflare copy…";
+ try{
+  const {data:{user},error:userError}=await db.auth.getUser();
+  if(userError)throw userError;
+  if(!user)throw new Error("Your administrator session has expired. Please sign in again.");
+  const {data:profile,error:profileError}=await db.from("dcds_community_profiles")
+   .select("user_id,display_name,avatar_path,visibility")
+   .eq("user_id",user.id).maybeSingle();
+  if(profileError)throw profileError;
+  if(!profile)throw new Error("No community profile is linked to this administrator account.");
+  if(!profile.avatar_path){
+   status.textContent="Your profile has no picture to migrate. No files were changed.";
+   return;
+  }
+  const mediaUrl=await dcdsAdminPrivateMediaUrl(profile.avatar_path,"dcds-community-avatars");
+  const {data:sessionData,error:sessionError}=await db.auth.getSession();
+  if(sessionError)throw sessionError;
+  const token=sessionData?.session?.access_token;
+  if(!token)throw new Error("Your administrator session has expired. Please sign in again.");
+  const checkUrl=DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(profile.avatar_path);
+  const r2Check=await fetch(checkUrl,{method:"HEAD",headers:{Authorization:"Bearer "+token},cache:"no-store"});
+  if(!r2Check.ok)throw new Error("The Cloudflare private copy could not be independently verified (HTTP "+r2Check.status+"). The Supabase original has been retained.");
+  const r2Size=Number(r2Check.headers.get("Content-Length"));
+  if(!Number.isSafeInteger(r2Size)||r2Size<=0)throw new Error("Cloudflare returned no valid file size. The Supabase original has been retained.");
+  const slash=profile.avatar_path.lastIndexOf("/");
+  const folder=profile.avatar_path.slice(0,slash),fileName=profile.avatar_path.slice(slash+1);
+  const {data:legacyFiles,error:listError}=await db.storage.from("dcds-community-avatars").list(folder,{limit:100,search:fileName});
+  if(listError)throw listError;
+  const legacyStillPresent=(legacyFiles||[]).some(item=>item.name===fileName);
+  if(legacyStillPresent){
+   status.textContent="Cloudflare copy verified ("+r2Size+" bytes), but Supabase still lists the original file. The R2 copy is safe; the old copy needs a separate permission check.";
+  }else{
+   status.textContent="Complete! Your profile picture is verified in private Cloudflare R2 ("+r2Size+" bytes), and the Supabase original is no longer listed. Your profile record remains in Supabase.";
+  }
+  if(mediaUrl.startsWith("blob:"))URL.revokeObjectURL(mediaUrl);
+ }catch(error){
+  console.error("DCDS administrator avatar migration:",error);
+  status.textContent="Migration not confirmed: "+(error?.message||"Unknown error")+". Your existing profile record was not changed.";
+ }finally{
+  button.disabled=false;
+  button.textContent=original;
+ }
+}
+function renderRoomControls(){
+ const root=$("roomControlList");if(!root)return;root.replaceChildren();
+ if(!rooms.length){showNotice(root,"No active community rooms are configured.");return;}
+ rooms.forEach(room=>{
+  const closed=room.posting_mode==="admin_only";
+  const card=make("article",undefined,"card");
+  const meta=make("div",undefined,"meta");
+  meta.append(cardStatus(closed?"admin_only":"members"),make("span",room.cohort.replaceAll("_"," ")),make("span",room.room_type.replaceAll("_"," ")));
+  card.append(meta,make("h3",room.title));
+  card.append(make("p",closed
+   ?"Member posting and reactions are paused. Members can read the group only; only authorised DCDS administrators can post and react."
+   :"Member posting is open. Active members can send messages, voice notes and reactions in this room."));
+  const toggle=actionButton(closed?"Reopen member posting":"Close member posting",closed?"good":"danger",async()=>{
+   if(!closed&&!confirm("Close member posting in "+room.title+"? Members will only be able to read. Posting and reactions will be paused; DCDS administrators can still post and react."))return;
+   const nextMode=closed?"members":"admin_only";
+   const update=await db.from("dcds_community_rooms").update({posting_mode:nextMode}).eq("id",room.id).select("id").single();
+   if(update.error)throw update.error;
+   const audit=await db.from("dcds_community_moderation_actions").insert({
+    moderator_user_id:admin.id,target_user_id:null,object_type:"room",object_id:room.id,
+    action:closed?"reopen_room_posting":"close_room_posting",
+    note:(closed?"Reopened member posting in ":"Closed member posting in ")+room.title
+   });
+   if(audit.error)console.warn("Room mode changed, but its audit record could not be saved:",audit.error.message);
+   setMsg("roomControlStatus",closed?"✓ Member posting reopened for "+room.title+".":"✓ "+room.title+" is now admin-only. Members can now read only; posting and reactions are paused.");
+   await loadRoomsAndAdmins();
+   await loadMessages();
+  });
+  const actions=make("div",undefined,"actions");actions.append(toggle);card.append(actions);root.append(card);
+ });
+}
+async function loadMessages(){
+ if(!rooms.length)await loadRoomsAndAdmins();
+ renderRoomControls();
+ const root=$("messageList"),r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").order("created_at",{ascending:false}).limit(150);
+ if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No community chat messages yet.");return;}
+ const roomMap=new Map(rooms.map(x=>[x.id,x]));
+ const ids=r.data.map(x=>x.id);
+ const [attachmentResult,pinResult]=ids.length?await Promise.all([
+  db.from("dcds_community_message_attachments").select("message_id,object_key,media_kind,file_name,content_type,file_size_bytes").in("message_id",ids),
+  db.from("dcds_community_message_pins").select("message_id,duration,expires_at").in("message_id",ids).is("removed_at",null).or("expires_at.is.null,expires_at.gt."+new Date().toISOString())
+ ]):[{data:[],error:null},{data:[],error:null}];
+ if(attachmentResult.error)throw attachmentResult.error;
+ const attachmentMap=new Map();(attachmentResult.data||[]).forEach(x=>{if(!attachmentMap.has(x.message_id))attachmentMap.set(x.message_id,[]);attachmentMap.get(x.message_id).push(x);});
+ const pinMap=new Map((pinResult.data||[]).map(x=>[x.message_id,x]));
+ for(const m of r.data){
+  const card=make("article",undefined,"card");const room=roomMap.get(m.room_id);
+  const meta=make("div",undefined,"meta");meta.append(cardStatus(m.status),make("span",room?.title||"Community room"),make("span",room?.cohort||""));
+  if(pinMap.has(m.id))meta.append(make("span","📌 Pinned","pill warn"));
+  if(m.status==="visible"){
+   const pinControls=make("div",undefined,"actions");
+   const duration=make("select");duration.setAttribute("aria-label","Pin duration");
+   [["24h","Pin for 24 hours"],["48h","Pin for 48 hours"],["7d","Pin for 7 days"],["forever","Pin until manually removed"]].forEach(([value,label])=>{
+    const option=make("option",label);option.value=value;duration.append(option);
+   });
+   if(pinMap.has(m.id))duration.value=pinMap.get(m.id).duration;
+   const pinButton=actionButton(pinMap.has(m.id)?"Unpin message":"Pin message",pinMap.has(m.id)?"secondary":"good",async()=>{
+    if(pinMap.has(m.id)){
+     const result=await db.from("dcds_community_message_pins").update({removed_at:new Date().toISOString()}).eq("message_id",m.id);
+     if(result.error)throw result.error;
+    }else{
+     const existing=await db.from("dcds_community_message_pins").select("id").eq("message_id",m.id).maybeSingle();
+     if(existing.error)throw existing.error;
+     const payload={pinned_by:admin.id,duration:duration.value,removed_at:null,created_at:new Date().toISOString()};
+     const result=existing.data
+      ?await db.from("dcds_community_message_pins").update(payload).eq("id",existing.data.id)
+      :await db.from("dcds_community_message_pins").insert({message_id:m.id,room_id:m.room_id,...payload});
+     if(result.error)throw result.error;
+    }
+    await loadMessages();
+   });
+   pinControls.append(duration,pinButton);card.append(pinControls);
+  }
+  const files=attachmentMap.get(m.id)||[];
+  const isVoicePlaceholder=files.some(file=>file.media_kind==="voice")&&m.body.startsWith("[Voice note · ")&&m.body.endsWith("]");
+  card.append(meta,make("h3","Student "+m.author_id.slice(0,8)),make("p",isVoicePlaceholder?"Voice note":m.body),make("div","Created "+safeDate(m.created_at),"small"));
+  files.forEach(file=>{
+   const fileCard=make("div",undefined,"card");
+   fileCard.append(make("p","Attachment: "+file.media_kind+" · "+file.file_name+" · "+(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB — private Cloudflare R2","small"));
+   const preview=actionButton("Preview attachment","secondary",async()=>{
+    const session=await db.auth.getSession();if(session.error)throw session.error;
+    const token=session.data?.session?.access_token;if(!token)throw new Error("Your administrator session has expired.");
+    let url=dcdsAdminChatMediaUrls.get(file.object_key);
+    if(!url){
+     const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(file.object_key),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+     if(!response.ok){let payload={};try{payload=await response.json();}catch(_){}throw new Error(payload.error||"Attachment could not be loaded from Cloudflare R2.");}
+     url=URL.createObjectURL(await response.blob());dcdsAdminChatMediaUrls.set(file.object_key,url);
+    }
+    if(file.media_kind==="voice"){
+     const audio=make("audio");audio.controls=true;audio.preload="none";audio.src=url;fileCard.append(audio);
+    }else if(file.media_kind==="image"){
+     const img=make("img");img.alt=file.file_name;img.loading="lazy";img.src=url;img.style.maxWidth="100%";img.style.borderRadius="10px";fileCard.append(img);
+    }else if(file.media_kind==="video"){
+     const video=make("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=url;video.style.width="100%";fileCard.append(video);
+    }else{
+     const link=make("a","Open PDF in a new tab","btn secondary");link.href=url;link.target="_blank";link.rel="noopener noreferrer";fileCard.append(link);
+    }
+    preview.textContent="Attachment loaded";
+   });
+   fileCard.append(preview);card.append(fileCard);
+  });
+  if(["pending","visible"].includes(m.status)){
+   addActions(card,[
+    actionButton(m.status==="visible"?"Hide message":"Publish message",m.status==="visible"?"secondary":"good",async()=>{const u=await db.from("dcds_community_messages").update({status:m.status==="visible"?"hidden":"visible"}).eq("id",m.id);if(u.error)throw u.error;await loadMessages();await refreshMetrics();}),
+    actionButton("Remove message","danger",async()=>{const u=await db.from("dcds_community_messages").update({status:"removed"}).eq("id",m.id);if(u.error)throw u.error;await loadMessages();await refreshMetrics();})
+   ]);
+  }
+  root.append(card);
+ }
+}
+async function loadPosts(){
+ const root=$("postList"),r=await db.from("dcds_community_posts").select("id,room_id,author_id,post_type,title,body,attachment_path,status,created_at").order("created_at",{ascending:false}).limit(150);
+ if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No project posts have been submitted.");return;}
+ for(const p of r.data){
+  const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(cardStatus(p.status),make("span","Submitted "+safeDate(p.created_at)));card.append(meta,make("h3",(p.post_type||"project").replaceAll("_"," ")+" · "+p.title),make("p",p.body),make("div","Student "+p.author_id.slice(0,8),"small"));
+  if(p.attachment_path){
+   const view=actionButton("Open private image preview","secondary",async()=>{const url=await dcdsAdminPrivateMediaUrl(p.attachment_path,"dcds-community-posts");const tab=window.open(url,"_blank","noopener,noreferrer");if(!tab&&url.startsWith("blob:"))URL.revokeObjectURL(url);});card.append(view);
+  }
+  if(p.status==="pending"){
+   addActions(card,[
+    actionButton("Approve post","good",async()=>{const u=await db.from("dcds_community_posts").update({status:"approved",reviewed_by:admin.id,reviewed_at:new Date().toISOString(),moderator_note:"Approved for the student's age-cohort room."}).eq("id",p.id);if(u.error)throw u.error;await loadPosts();await refreshMetrics();}),
+    actionButton("Reject post","danger",async()=>{const u=await db.from("dcds_community_posts").update({status:"rejected",reviewed_by:admin.id,reviewed_at:new Date().toISOString(),moderator_note:"Not approved for community publication."}).eq("id",p.id);if(u.error)throw u.error;await loadPosts();await refreshMetrics();})
+   ]);
+  }
+  root.append(card);
+ }
+}
+async function loadReplies(){
+ const root=$("replyList"),r=await db.from("dcds_community_post_replies").select("id,post_id,author_id,body,status,created_at").eq("status","pending").order("created_at",{ascending:true}).limit(200);
+ if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No comments are waiting for moderation.");return;}
+ const ids=[...new Set(r.data.map(x=>x.post_id))];const posts=await db.from("dcds_community_posts").select("id,title,room_id,post_type").in("id",ids);if(posts.error)throw posts.error;
+ const pmap=new Map((posts.data||[]).map(x=>[x.id,x]));
+ for(const x of r.data){
+  const card=make("article",undefined,"card"),p=pmap.get(x.post_id);
+  const meta=make("div",undefined,"meta");meta.append(cardStatus(x.status),make("span","Student "+x.author_id.slice(0,8)),make("span",safeDate(x.created_at)));card.append(meta);
+  card.append(make("h3",p?.title||"Community post"),make("p",x.body));
+  if(x.status==="pending"){
+   addActions(card,[
+    actionButton("Publish comment","good",async()=>{const u=await db.from("dcds_community_post_replies").update({status:"visible",updated_at:new Date().toISOString()}).eq("id",x.id);if(u.error)throw u.error;await loadReplies();await refreshMetrics();}),
+    actionButton("Remove comment","danger",async()=>{const u=await db.from("dcds_community_post_replies").update({status:"removed",updated_at:new Date().toISOString()}).eq("id",x.id);if(u.error)throw u.error;await loadReplies();await refreshMetrics();})
+   ]);
+  }
+  root.append(card);
+ }
+}
+async function loadReports(){
+ const root=$("reportList"),r=await db.from("dcds_community_reports").select("id,reporter_user_id,reported_user_id,room_id,object_type,object_id,reason,details,status,created_at,resolution_note").order("created_at",{ascending:false}).limit(150);
+ if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No reports have been submitted.");return;}
+ for(const x of r.data){
+  const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(cardStatus(x.status),make("span",x.reason.replaceAll("_"," ")),make("span",safeDate(x.created_at)));card.append(meta,make("h3","Report "+x.id.slice(0,8)),make("p","Reported account: "+x.reported_user_id.slice(0,8)),make("p",x.details||"No additional details."),"");
+  if(x.status==="open"||x.status==="in_review"){
+   const note=make("textarea");note.className="inline";note.placeholder="Private resolution note";note.maxLength=1000;card.append(note);
+   addActions(card,[
+    actionButton("Mark in review","secondary",async()=>{const u=await db.from("dcds_community_reports").update({status:"in_review",assigned_to:admin.id}).eq("id",x.id);if(u.error)throw u.error;await loadReports();}),
+    actionButton("Resolve report","good",async()=>{const u=await db.from("dcds_community_reports").update({status:"resolved",assigned_to:admin.id,reviewed_at:new Date().toISOString(),resolution_note:note.value.trim()}).eq("id",x.id);if(u.error)throw u.error;await loadReports();await refreshMetrics();}),
+    actionButton("Suspend reported account","danger",async()=>{if(!confirm("Suspend this account's community access?"))return;const s=await db.from("dcds_community_access").update({status:"suspended",updated_at:new Date().toISOString()}).eq("user_id",x.reported_user_id);if(s.error)throw s.error;const u=await db.from("dcds_community_reports").update({status:"in_review",assigned_to:admin.id,resolution_note:"Community access suspended pending safeguarding review: "+note.value.trim()}).eq("id",x.id);if(u.error)throw u.error;await loadReports();await loadMembers();await refreshMetrics();})
+   ]);
+  }else if(x.resolution_note)card.append(make("p","Resolution: "+x.resolution_note));
+  root.append(card);
+ }
+}
+async function loadCredentials(){
+ const root=$("credentialList"),r=await db.from("dcds_community_credentials").select("id,user_id,credential_type,title,issuer,issued_year,storage_path,verification_status,review_note,created_at").order("created_at",{ascending:false}).limit(150);
+ if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No private professional credentials have been submitted.");return;}
+ for(const x of r.data){
+  const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(cardStatus(x.verification_status),make("span",x.credential_type.replaceAll("_"," ")));card.append(meta,make("h3",x.title),make("p",[x.issuer,x.issued_year].filter(Boolean).join(" · ")),make("div","Student "+x.user_id.slice(0,8)+" · "+safeDate(x.created_at),"small"));
+  const view=actionButton("Open private credential file","secondary",async()=>{const url=await dcdsAdminPrivateMediaUrl(x.storage_path,"dcds-community-credentials");window.open(url,"_blank","noopener,noreferrer");});card.append(view);
+  if(x.verification_status==="pending"){
+   const note=make("textarea");note.className="inline";note.placeholder="Private reviewer note (max 500 characters)";note.maxLength=500;card.append(note);
+   addActions(card,[
+    actionButton("Verify credential","good",async()=>{const u=await db.from("dcds_community_credentials").update({verification_status:"verified",reviewed_by:admin.id,reviewed_at:new Date().toISOString(),review_note:note.value.trim()}).eq("id",x.id);if(u.error)throw u.error;await loadCredentials();}),
+    actionButton("Reject credential","danger",async()=>{const u=await db.from("dcds_community_credentials").update({verification_status:"rejected",reviewed_by:admin.id,reviewed_at:new Date().toISOString(),review_note:note.value.trim()}).eq("id",x.id);if(u.error)throw u.error;await loadCredentials();})
+   ]);
+  }else if(x.review_note)card.append(make("p","Review note: "+x.review_note));
+  root.append(card);
+ }
+}
+async function loadMembers(){
+ const root=$("memberList");
+ const [accessResult,leaderResult,awardResult]=await Promise.all([
+  db.from("dcds_community_access").select("user_id,cohort,status,approved_by,approved_at,updated_at").order("approved_at",{ascending:false}).limit(200),
+  db.from("dcds_community_leader_appointments").select("id,user_id,cohort,role_label,status,appointed_at").eq("status","active").order("appointed_at",{ascending:false}).limit(100),
+  db.from("dcds_community_recognition_awards").select("id,user_id,cohort,award_type,period_label,description,status,awarded_at").order("awarded_at",{ascending:false}).limit(100)
+ ]);
+ if(accessResult.error)throw accessResult.error;
+ if(leaderResult.error)throw leaderResult.error;
+ if(awardResult.error)throw awardResult.error;
+ const memberRows=accessResult.data||[];
+ const userIds=[...new Set(memberRows.map(x=>x.user_id))];
+ const profileResult=userIds.length
+  ?await db.from("dcds_community_profiles").select("user_id,username,display_name,headline,visibility").in("user_id",userIds).eq("visibility","cohort")
+  :{data:[],error:null};
+ if(profileResult.error)throw profileResult.error;
+ const profiles=new Map((profileResult.data||[]).map(p=>[p.user_id,p]));
+ communityLeaderCandidates=memberRows
+  .filter(x=>x.status==="active"&&profiles.has(x.user_id))
+  .map(x=>({user_id:x.user_id,cohort:x.cohort,display_name:profiles.get(x.user_id).display_name,username:profiles.get(x.user_id).username||null}))
+  .sort((a,b)=>a.display_name.localeCompare(b.display_name));
+
+ const select=$("communityLeaderMember");select.replaceChildren();
+ const placeholder=document.createElement("option");placeholder.value="";placeholder.textContent=communityLeaderCandidates.length?"Choose an approved profile":"No eligible members with approved cohort profiles";select.append(placeholder);
+ communityLeaderCandidates.forEach(member=>{
+  const option=document.createElement("option");option.value=member.user_id;
+  option.textContent=member.display_name+" · "+member.cohort.replaceAll("_"," ");
+  select.append(option);
+ });
+ $("appointCommunityLeader").disabled=communityLeaderCandidates.length===0;
+ const awardSelect=$("communityAwardMember");awardSelect.replaceChildren();
+ const awardPlaceholder=document.createElement("option");awardPlaceholder.value="";awardPlaceholder.textContent=communityLeaderCandidates.length?"Choose an approved profile":"No eligible approved profiles";awardSelect.append(awardPlaceholder);
+ communityLeaderCandidates.forEach(member=>{const option=document.createElement("option");option.value=member.user_id;option.textContent=member.display_name+" · "+member.cohort.replaceAll("_"," ");awardSelect.append(option);});
+ $("publishCommunityAward").disabled=communityLeaderCandidates.length===0;
+
+ const recognitionRoot=$("communityRecognitionAwardList");recognitionRoot.replaceChildren();
+ const recognitionRows=awardResult.data||[];
+ if(!recognitionRows.length)showNotice(recognitionRoot,"No monthly or special recognition awards have been published yet.");
+ recognitionRows.forEach(award=>{
+  const profile=profiles.get(award.user_id);
+  const card=make("article",undefined,"card");
+  const meta=make("div",undefined,"meta");meta.append(cardStatus(award.status),make("span",award.cohort.replaceAll("_"," ")));
+  card.append(meta,make("h3",award.award_type),make("p",(profile?.display_name||"DCDS member")+" · "+award.period_label));
+  if(award.description)card.append(make("p",award.description));
+  card.append(make("div","Awarded "+safeDate(award.awarded_at),"small"));
+  card.append(actionButton(award.status==="published"?"Archive entry":"Republish entry",award.status==="published"?"danger":"good",async()=>{
+   const u=await db.from("dcds_community_recognition_awards").update({status:award.status==="published"?"archived":"published"}).eq("id",award.id);
+   if(u.error)throw u.error;await loadMembers();
+  }));
+  recognitionRoot.append(card);
+ });
+
+ const leaderRoot=$("communityLeaderList");leaderRoot.replaceChildren();
+ const activeLeaders=leaderResult.data||[];
+ if(!activeLeaders.length)showNotice(leaderRoot,"No active community leader appointments yet.");
+ activeLeaders.forEach(appointment=>{
+  const profile=profiles.get(appointment.user_id);
+  const card=make("article",undefined,"card");
+  const meta=make("div",undefined,"meta");meta.append(cardStatus("active"),make("span",appointment.cohort.replaceAll("_"," ")));
+  card.append(meta,make("h3",profile?.display_name||"Member "+appointment.user_id.slice(0,8)),make("p",appointment.role_label),make("div","Appointed "+safeDate(appointment.appointed_at),"small"));
+  card.append(actionButton("End appointment","danger",async()=>{
+   if(!confirm("End this community recognition appointment? This will remove the title from the cohort highlights."))return;
+   const u=await db.from("dcds_community_leader_appointments").update({status:"ended",ended_at:new Date().toISOString()}).eq("id",appointment.id);
+   if(u.error)throw u.error;
+   await loadMembers();
+  }));
+  leaderRoot.append(card);
+ });
+
+ root.replaceChildren();
+ if(!memberRows.length){showNotice(root,"No approved community members yet.");return;}
+ memberRows.forEach(x=>{
+  const profile=profiles.get(x.user_id);
+  const card=make("article",undefined,"card");
+  const meta=make("div",undefined,"meta");meta.append(cardStatus(x.status),make("span",x.cohort.replaceAll("_"," ")));
+  const title=profile?.display_name||"Member "+x.user_id.slice(0,8);
+  card.append(meta,make("h3",title));
+  if(profile?.headline)card.append(make("p",profile.headline));
+  card.append(make("p","Approved "+safeDate(x.approved_at)));
+  if(x.status==="active")card.append(actionButton("Suspend community access","danger",async()=>{
+   if(!confirm("Suspend all community room memberships for this account?"))return;
+   const u=await db.from("dcds_community_access").update({status:"suspended",updated_at:new Date().toISOString()}).eq("user_id",x.user_id);
+   if(u.error)throw u.error;await loadMembers();
+  }));
+  else card.append(actionButton("Restore community access","good",async()=>{
+   if(!confirm("Restore this member's age-cohort rooms? Ensure the original age and guardian approval remains valid."))return;
+   const u=await db.from("dcds_community_access").update({status:"active",updated_at:new Date().toISOString()}).eq("user_id",x.user_id);
+   if(u.error)throw u.error;await loadMembers();
+  }));
+  root.append(card);
+ });
+}
+$("communityLeaderForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const member=communityLeaderCandidates.find(x=>x.user_id===$("communityLeaderMember").value);
+ if(!member){setMsg("communityLeaderMessage","Choose an active member with an approved cohort-visible profile.");return;}
+ const button=$("appointCommunityLeader");button.disabled=true;
+ setMsg("communityLeaderMessage","Saving the DCDS leadership appointment…");
+ const result=await db.from("dcds_community_leader_appointments").insert({
+  user_id:member.user_id,
+  cohort:member.cohort,
+  role_label:$("communityLeaderRole").value,
+  status:"active",
+  appointed_by:admin.id
+ });
+ button.disabled=false;
+ if(result.error){
+  setMsg("communityLeaderMessage",result.error.code==="23505"
+   ?"This member already holds this recognition title in the selected cohort."
+   :"The appointment was not saved. Confirm that the member still has active access and an approved public profile.");
+  return;
+ }
+ setMsg("communityLeaderMessage","✓ Appointment saved. The title is now visible to approved members of that cohort.");
+ $("communityLeaderMember").value="";
+ await loadMembers();
+});
+$("communityAwardForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const member=communityLeaderCandidates.find(x=>x.user_id===$("communityAwardMember").value);
+ if(!member){setMsg("communityAwardMessage","Choose an active member with an approved cohort-visible profile.");return;}
+ const button=$("publishCommunityAward");button.disabled=true;setMsg("communityAwardMessage","Publishing the recognition award…");
+ const result=await db.from("dcds_community_recognition_awards").insert({
+  user_id:member.user_id,cohort:member.cohort,award_type:$("communityAwardType").value,
+  period_label:$("communityAwardPeriod").value.trim(),description:$("communityAwardDescription").value.trim(),status:"published",awarded_by:admin.id
+ });
+ button.disabled=false;
+ if(result.error){setMsg("communityAwardMessage",result.error.code==="23505"?"This member already has this award for that period.":"The award could not be published. Confirm that the member still has an approved profile in the selected cohort.");return;}
+ $("communityAwardForm").reset();setMsg("communityAwardMessage","✓ Recognition published to the member's age-cohort Hall of Recognition.");
+ await loadMembers();
+});
+async function loadRoomsAndAdmins(){
+ const [r,a]=await Promise.all([
+  db.from("dcds_community_rooms").select("id,slug,title,cohort,room_type,is_active,posting_mode").eq("is_active",true).order("sort_order"),
+  db.from("dcds_admins").select("user_id")
+ ]);
+ if(r.error)throw r.error;if(a.error)throw a.error;rooms=r.data||[];admins=a.data||[];
+ renderRoomControls();
+ $("eventRoom").replaceChildren();rooms.forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title+" · "+room.cohort.replaceAll("_"," ");$("eventRoom").append(o);});
+ if($("adminPostRoom")){$("adminPostRoom").replaceChildren();rooms.forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title+" · "+room.cohort.replaceAll("_"," ")+(room.posting_mode==="admin_only"?" · ADMIN ONLY":"");$("adminPostRoom").append(o);});}
+ $("eventCohost").replaceChildren();const none=document.createElement("option");none.value="";none.textContent="No co-host";$("eventCohost").append(none);
+ admins.filter(a=>a.user_id!==admin.id).forEach(a=>{const o=document.createElement("option");o.value=a.user_id;o.textContent="Admin "+a.user_id.slice(0,8);$("eventCohost").append(o);});
+}
+function dcdsAdminMediaPolicy(file,forcedKind){
+ const mime=String(file.type||"").split(";")[0].toLowerCase();
+ let kind=forcedKind||"";
+ if(!kind){if(mime.startsWith("image/"))kind="image";else if(mime.startsWith("video/"))kind="video";else if(mime==="application/pdf")kind="document";}
+ const rules={
+  voice:{max:15*1024*1024,types:{"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3"}},
+  image:{max:20*1024*1024,types:{"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}},
+  video:{max:100_000_000,types:{"video/mp4":"mp4","video/webm":"webm"}},
+  document:{max:100_000_000,types:{"application/pdf":"pdf"}}
+ };
+ const rule=rules[kind];if(!rule||!rule.types[mime])throw new Error("Choose a supported JPEG, PNG, WebP, MP4, WebM or PDF file.");
+ if(!file.size||file.size>rule.max)throw new Error("This "+kind+" file exceeds the "+Math.round(rule.max/1048576)+" MB limit.");
+ return {kind,mime,extension:rule.types[mime]};
+}
+async function sendAdminChatMedia(file,forcedKind){
+ const room=rooms.find(x=>x.id===$("adminPostRoom").value);
+ if(!room)throw new Error("Choose an active group first.");
+ const policy=dcdsAdminMediaPolicy(file,forcedKind);
+ const session=await db.auth.getSession();
+ if(session.error)throw session.error;
+ const token=session.data?.session?.access_token;
+ if(!token)throw new Error("Your administrator session has expired. Sign in again.");
+ const key=admin.id+"/chat-"+crypto.randomUUID()+"."+policy.extension;
+ const button=$("adminSendMessage");button.disabled=true;
+ setMsg("adminMessageStatus","Uploading "+policy.kind+" to Cloudflare R2…");
+ try{
+  const upload=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/upload",{
+   method:"POST",
+   headers:{
+    Authorization:"Bearer "+token,"Content-Type":policy.mime,"X-Object-Key":key,
+    "X-File-Size":String(file.size),"X-Community-Room":room.id,"X-Media-Kind":policy.kind
+   },
+   body:file
+  });
+  let saved={};try{saved=await upload.json();}catch(_){}
+  if(!upload.ok||saved.success!==true||Number(saved.size)!==file.size)throw new Error(saved.error||"Cloudflare did not confirm the complete file upload.");
+  setMsg("adminMessageStatus","File stored in Cloudflare R2. Saving group message…");
+  const result=await db.rpc("dcds_community_send_media_message",{
+   p_room_id:room.id,p_body:$("adminMessageBody").value.trim(),p_object_key:key,
+   p_media_kind:policy.kind,p_file_name:String(file.name||"DCDS-"+policy.kind+"."+policy.extension).replace(/[\\r\\n\\\\/:*?"<>|]/g,"_").slice(0,180),
+   p_content_type:policy.mime,p_file_size_bytes:file.size
+  });
+  if(result.error)throw result.error;
+  const audit=await db.from("dcds_community_moderation_actions").insert({
+   moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data,
+   action:"admin_post",note:"Official administrator "+policy.kind+" upload to "+room.title
+  });
+  if(audit.error)console.warn("Administrator media announcement posted, but its audit note needs review:",audit.error.message);
+  $("adminMessageBody").value="";$("adminChatMedia").value="";
+  setMsg("adminMessageStatus","✓ "+policy.kind+" uploaded to private Cloudflare R2 and posted to "+room.title+".");
+  await loadMessages();await refreshMetrics();
+ }catch(error){
+  try{await fetch(DCDS_PRIVATE_MEDIA_API+"/private/object",{method:"DELETE",headers:{Authorization:"Bearer "+token,"X-Object-Key":key}});}catch(_){}
+  throw error;
+ }finally{button.disabled=false;}
+}
+$("adminMessageForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const room=rooms.find(x=>x.id===$("adminPostRoom").value);
+ const body=$("adminMessageBody").value.trim();
+ const file=$("adminChatMedia").files?.[0];
+ if(!room){setMsg("adminMessageStatus","Choose a group room first.");return;}
+ if(!body&&!file){setMsg("adminMessageStatus","Write an announcement or choose a file to upload.");return;}
+ if(["http://","https://","www.","t.me/","wa.me/","bit.ly/","tinyurl.com"].some(token=>body.toLowerCase().includes(token))){
+  setMsg("adminMessageStatus","External links are not allowed in group chat announcements.");return;
+ }
+ const button=$("adminSendMessage");button.disabled=true;
+ if(file){
+  try{await sendAdminChatMedia(file);}catch(error){setMsg("adminMessageStatus","Media could not be posted: "+error.message);}finally{button.disabled=false;}
+  return;
+ }
+ setMsg("adminMessageStatus","Publishing to "+room.title+"…");
+ const result=await db.from("dcds_community_messages").insert({room_id:room.id,author_id:admin.id,body}).select("id").single();
+ if(result.error){button.disabled=false;setMsg("adminMessageStatus","Announcement was not posted: "+result.error.message);return;}
+ const audit=await db.from("dcds_community_moderation_actions").insert({
+  moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data.id,
+  action:"admin_post",note:"Official administrator announcement to "+room.title
+ });
+ if(audit.error)console.warn("Official announcement sent; its additional audit note was not saved:",audit.error.message);
+ $("adminMessageBody").value="";button.disabled=false;
+ setMsg("adminMessageStatus","✓ Official DCDS announcement posted to "+room.title+".");
+ await loadMessages();await refreshMetrics();
+});
+$("recordAdminVoice").addEventListener("click",async()=>{
+ const button=$("recordAdminVoice");
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state==="recording"){
+  button.disabled=true;button.textContent="Saving voice announcement…";dcdsAdminVoiceRecorder.stop();return;
+ }
+ if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setMsg("adminMessageStatus","Voice recording is not supported by this browser.");return;}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const types=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/ogg"];
+  const chosen=types.find(x=>MediaRecorder.isTypeSupported(x))||"";
+  dcdsAdminVoiceStream=stream;dcdsAdminVoiceChunks=[];
+  dcdsAdminVoiceRecorder=chosen?new MediaRecorder(stream,{mimeType:chosen}):new MediaRecorder(stream);
+  dcdsAdminVoiceRecorder.ondataavailable=event=>{if(event.data?.size)dcdsAdminVoiceChunks.push(event.data);};
+  dcdsAdminVoiceRecorder.onerror=()=>setMsg("adminMessageStatus","Voice recorder error. Please try again.");
+  dcdsAdminVoiceRecorder.onstop=async()=>{
+   stream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;
+   const mime=(dcdsAdminVoiceRecorder?.mimeType||"audio/webm").split(";")[0];
+   const blob=new Blob(dcdsAdminVoiceChunks,{type:mime});
+   dcdsAdminVoiceRecorder=null;dcdsAdminVoiceChunks=[];
+   const ext=mime==="audio/mp4"?"m4a":mime==="audio/ogg"?"ogg":"webm";
+   const voiceFile=new File([blob],"DCDS-voice-announcement-"+Date.now()+"."+ext,{type:mime});
+   button.disabled=false;button.textContent="🎙 Record voice announcement";
+   try{await sendAdminChatMedia(voiceFile,"voice");await loadMessages();await refreshMetrics();}
+   catch(error){setMsg("adminMessageStatus","Voice announcement failed: "+error.message);}
+  };
+  dcdsAdminVoiceRecorder.start(500);
+  button.textContent="■ Stop & post voice note";
+  setMsg("adminMessageStatus","Recording voice announcement… tap Stop & post voice note when finished.");
+ }catch(error){button.disabled=false;button.textContent="🎙 Record voice announcement";setMsg("adminMessageStatus","Microphone access was not granted: "+error.message);}
+});
+$("eventRoom").addEventListener("change",()=>{const room=rooms.find(x=>x.id===$("eventRoom").value);$("eventCohost").required=room?.cohort==="teen_13_17";});
+async function loadEvents(){
+ const root=$("eventList"),r=await db.from("dcds_community_live_sessions").select("id,room_id,title,description,starts_at,ends_at,timezone,host_user_id,cohost_user_id,status").order("starts_at",{ascending:false}).limit(100);
+ if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No group events are scheduled.");return;}
+ const map=new Map(rooms.map(x=>[x.id,x]));
+ for(const x of r.data){
+  const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(cardStatus(x.status),make("span",map.get(x.room_id)?.title||"Community room"));card.append(meta,make("h3",x.title),make("p",x.description),make("p",safeDate(x.starts_at)+" — "+safeDate(x.ends_at)+" · "+x.timezone));
+  if(x.cohost_user_id)card.append(make("p","Co-host: "+x.cohost_user_id.slice(0,8),"small"));
+  if(x.status==="scheduled")card.append(actionButton("Cancel session","danger",async()=>{if(!confirm("Cancel this live session?"))return;const u=await db.from("dcds_community_live_sessions").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",x.id);if(u.error)throw u.error;await loadEvents();}));
+  root.append(card);
+ }
+}
+$("eventForm").addEventListener("submit",async e=>{
+ e.preventDefault();const room=rooms.find(x=>x.id===$("eventRoom").value);if(!room){setMsg("eventMessage","Choose an active room.");return;}
+ const start=new Date($("eventStart").value),end=new Date($("eventEnd").value),url=$("eventUrl").value.trim();
+ if(Number.isNaN(start.getTime())||Number.isNaN(end.getTime())||end<=start||!validMeetingUrl(url)){setMsg("eventMessage","Check the date range and use an approved HTTPS meeting provider: Google Meet, Zoom, Microsoft Teams, Webex or Jitsi.");return;}
+ if(!$("eventSafetyConfirmed").checked){setMsg("eventMessage","Confirm the provider domain and waiting-room settings before scheduling.");return;}
+ if(room.cohort==="teen_13_17"&&!$("eventCohost").value){setMsg("eventMessage","Teen sessions require a second authorised DCDS administrator as co-host.");return;}
+ const btn=$("createEvent");btn.disabled=true;setMsg("eventMessage","Scheduling the group event…");
+ const payload={room_id:room.id,title:$("eventTitle").value.trim(),description:$("eventDescription").value.trim(),starts_at:start.toISOString(),ends_at:end.toISOString(),timezone:$("eventTimezone").value.trim(),host_user_id:admin.id,cohost_user_id:$("eventCohost").value||null,status:"scheduled",recording_enabled:false};
+ const r=await db.from("dcds_community_live_sessions").insert(payload).select("id").single();btn.disabled=false;
+ if(r.error){setMsg("eventMessage","Session could not be scheduled: "+r.error.message);return;}
+ const link=await db.from("dcds_community_live_session_links").insert({session_id:r.data.id,meeting_url:url,created_by:admin.id});
+ if(link.error){setMsg("eventMessage","Session saved but meeting link failed. Open the event and correct the link before publishing: "+link.error.message);await loadEvents();return;}
+ $("eventForm").reset();$("eventTimezone").value="Africa/Lagos";setMsg("eventMessage","✓ Scheduled. Registered members in this cohort can see the meeting link.");await loadEvents();
+});
+async function loadAudit(){
+ const root=$("auditList"),r=await db.from("dcds_community_moderation_actions").select("id,moderator_user_id,target_user_id,object_type,object_id,action,note,created_at").order("created_at",{ascending:false}).limit(200);
+ if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No moderation actions recorded yet.");return;}
+ r.data.forEach(x=>{const card=make("article",undefined,"card");const meta=make("div",undefined,"meta");meta.append(make("span",x.action.replaceAll("_"," "),"pill"),make("span",x.object_type));card.append(meta,make("p","Moderator: "+(x.moderator_user_id||"Deleted account")),make("p","Target: "+(x.target_user_id||"Deleted account")),make("div",safeDate(x.created_at),"small"));if(x.note)card.append(make("p",x.note));root.append(card);});
+}
+function milestoneFormat(value){try{return new Intl.NumberFormat("en-US",{maximumFractionDigits:0}).format(BigInt(String(value??"0")));}catch(_){return "0";}}
+function previewMilestoneCelebration(item){
+ const root=$("milestoneAdminPreview");root.replaceChildren();
+ const card=make("article",undefined,"card dcds-admin-milestone-preview");card.style.cssText="position:relative;overflow:hidden;color:#fff;background:linear-gradient(130deg,#260844,#4c1678 70%,#6e2ca2);border-color:#6c36a0";
+ const heading=make("div",undefined,"meta");
+ heading.append(make("span",item.celebration_emoji||"🎉","pill"),make("span","PREVIEW ONLY","pill warn"));
+ card.append(heading,make("h3",item.celebration_title||item.milestone_label),make("p",item.celebration_message||"The DCDS community has reached a milestone."));
+ card.append(make("p",item.milestone_label+" · "+milestoneFormat(item.target_value)+" verified members","small"));
+ card.append(make("p","This is a visual preview only. No member count or real milestone history was changed.","small"));
+ const confetti=make("div",undefined,"dcds-admin-preview-confetti");confetti.setAttribute("aria-hidden","true");
+ const colours=["#7628d8","#d4b6ef","#f3d98e","#ffffff","#9b6bc0"];
+ for(let i=0;i<28;i++){const bit=make("i");bit.style.left=(Math.random()*100)+"%";bit.style.background=colours[i%colours.length];bit.style.animationDelay=(Math.random()*.4)+"s";confetti.append(bit);}
+ card.append(confetti);root.append(card);
+}
+async function loadMilestones(){
+ const root=$("milestoneAdminCatalog"),history=$("milestoneAdminHistory");
+ const [metric,catalog,events]=await Promise.all([
+  db.from("dcds_community_pulse_metrics").select("metric_value").eq("metric_key","verified_members").maybeSingle(),
+  db.from("dcds_member_milestone_catalog").select("target_value,sort_order,milestone_label,celebration_title,celebration_message,celebration_emoji,is_active").order("sort_order",{ascending:true}),
+  db.from("dcds_member_milestone_events").select("id,target_value,milestone_label,celebration_title,celebration_message,celebration_emoji,verified_members_at_reach,reached_at").order("reached_at",{ascending:false}).limit(100)
+ ]);
+ if(metric.error)throw metric.error;if(catalog.error)throw catalog.error;if(events.error)throw events.error;
+ const total=BigInt(String(metric.data?.metric_value||"0")),items=catalog.data||[];
+ const reached=items.filter(x=>total>=BigInt(String(x.target_value)));
+ const next=items.find(x=>total<BigInt(String(x.target_value)));
+ $("milestoneAdminCount").textContent=milestoneFormat(total);
+ $("milestoneAdminReached").textContent=reached.length.toLocaleString();
+ $("milestoneAdminNext").textContent=next?next.milestone_label:"Add a new target";
+ root.replaceChildren();
+ if(!items.length)root.append(make("div","No milestone levels have been configured yet.","notice"));
+ items.forEach(item=>{
+  const card=make("article",undefined,"card"),top=make("div",undefined,"meta");
+  top.append(make("span",item.milestone_label,"pill"),make("span",total>=BigInt(String(item.target_value))?"Reached":"Target "+milestoneFormat(item.target_value),"pill "+(total>=BigInt(String(item.target_value))?"good":"warn")));
+  card.append(top);
+  const label=make("label","Milestone label"),labelInput=make("input");labelInput.className="inline";labelInput.maxLength=60;labelInput.value=item.milestone_label;label.append(labelInput);
+  const title=make("label","Celebration headline"),titleInput=make("input");titleInput.className="inline";titleInput.maxLength=100;titleInput.value=item.celebration_title;title.append(titleInput);
+  const message=make("label","Celebration message"),messageInput=make("textarea");messageInput.className="inline";messageInput.maxLength=500;messageInput.value=item.celebration_message;message.append(messageInput);
+  const emoji=make("label","Celebration emoji"),emojiInput=make("input");emojiInput.className="inline";emojiInput.maxLength=8;emojiInput.value=item.celebration_emoji||"🎉";emoji.append(emojiInput);
+  card.append(label,title,message,emoji);
+  const state=make("div",item.is_active?"Active on roadmap":"Inactive","pill "+(item.is_active?"good":"warn"));
+  const save=actionButton("Save wording","good",async()=>{
+   const values={milestone_label:labelInput.value.trim(),celebration_title:titleInput.value.trim(),celebration_message:messageInput.value.trim(),celebration_emoji:emojiInput.value.trim()};
+   if(!values.milestone_label||!values.celebration_title||!values.celebration_message||!values.celebration_emoji)throw new Error("Complete all celebration text fields.");
+   const result=await db.from("dcds_member_milestone_catalog").update(values).eq("target_value",String(item.target_value));
+   if(result.error)throw result.error;await loadMilestones();setMsg("milestoneCreateMessage","Milestone wording updated.");
+  });
+  const toggle=actionButton(item.is_active?"Deactivate future target":"Activate target",item.is_active?"danger":"secondary",async()=>{
+   if(total>=BigInt(String(item.target_value))&&item.is_active)throw new Error("A reached milestone cannot be deactivated from the roadmap.");
+   const result=await db.from("dcds_member_milestone_catalog").update({is_active:!item.is_active}).eq("target_value",String(item.target_value));
+   if(result.error)throw result.error;await loadMilestones();
+  });
+  const preview=actionButton("Preview celebration","secondary",async()=>previewMilestoneCelebration(item));
+  addActions(card,[save,toggle,preview]);card.append(state);root.append(card);
+ });
+ history.replaceChildren();
+ if(!events.data?.length)history.append(make("div","No actual milestone celebrations have been reached yet.","notice"));
+ else events.data.forEach(event=>{
+  const card=make("article",undefined,"card");
+  card.append(make("div",event.celebration_emoji+" "+event.celebration_title,"meta"),make("h3",event.milestone_label),make("p",event.celebration_message),make("div",milestoneFormat(event.verified_members_at_reach)+" verified members · "+safeDate(event.reached_at),"small"));
+  rootHistoryAppend(history,card);
+ });
+}
+function rootHistoryAppend(root,node){root.append(node);}
+$("milestoneCreateForm").addEventListener("submit",async event=>{
+ event.preventDefault();const button=$("milestoneCreateButton"),message=$("milestoneCreateMessage");
+ const raw=$("milestoneNewTarget").value.trim();
+ if(!/^\d{1,19}$/.test(raw)){message.textContent="Enter a whole-number target using digits only.";return;}
+ let target;try{target=BigInt(raw);}catch(_){message.textContent="That target is not a valid integer.";return;}
+ if(target<=0n||target>9223372036854775807n){message.textContent="The target must be between 1 and the maximum supported BIGINT value.";return;}
+ const payload={target_value:raw,milestone_label:$("milestoneNewLabel").value.trim(),celebration_title:$("milestoneNewTitle").value.trim(),celebration_message:$("milestoneNewMessage").value.trim(),celebration_emoji:$("milestoneNewEmoji").value.trim(),sort_order:1000};
+ if(!payload.milestone_label||!payload.celebration_title||!payload.celebration_message||!payload.celebration_emoji){message.textContent="Complete every milestone field.";return;}
+ button.disabled=true;message.textContent="Adding milestone…";
+ const order=await db.from("dcds_member_milestone_catalog").select("sort_order").order("sort_order",{ascending:false}).limit(1).maybeSingle();
+ if(order.error){button.disabled=false;message.textContent=order.error.message;return;}
+ payload.sort_order=(order.data?.sort_order||0)+1;
+ const result=await db.from("dcds_member_milestone_catalog").insert(payload);
+ button.disabled=false;
+ if(result.error){message.textContent="Milestone could not be added: "+result.error.message;return;}
+ $("milestoneCreateForm").reset();$("milestoneNewEmoji").value="🎉💐";message.textContent="✓ New milestone added. It will trigger only when the real verified-member count reaches it.";await loadMilestones();
+});
+$("refreshMilestones").addEventListener("click",()=>loadMilestones().catch(error=>setMsg("milestoneCreateMessage",error.message)));
+$("previewNextMilestone").addEventListener("click",async()=>{
+ try{const result=await db.from("dcds_member_milestone_catalog").select("target_value,sort_order,milestone_label,celebration_title,celebration_message,celebration_emoji,is_active").eq("is_active",true).order("sort_order",{ascending:true});if(result.error)throw result.error;const current=await db.from("dcds_community_pulse_metrics").select("metric_value").eq("metric_key","verified_members").maybeSingle();if(current.error)throw current.error;const n=BigInt(String(current.data?.metric_value||"0"));const item=(result.data||[]).find(x=>n<BigInt(String(x.target_value)))||(result.data||[])[0];if(!item)throw new Error("No milestone is configured.");previewMilestoneCelebration(item);}catch(error){alert("Celebration preview failed: "+error.message);}
+});
+
+async function loadTab(tab){
+ if(tab==="age")await loadAge();
+ if(tab==="access")await loadAccess();
+ if(tab==="profiles")await loadProfiles();
+  if(tab==="milestones")await loadMilestones();
+ if(tab==="messages")await loadMessages();
+ if(tab==="posts")await loadPosts();
+ if(tab==="replies")await loadReplies();
+ if(tab==="reports")await loadReports();
+ if(tab==="credentials")await loadCredentials();
+ if(tab==="members")await loadMembers();
+ if(tab==="events"){await loadRoomsAndAdmins();await loadEvents();}
+ if(tab==="audit")await loadAudit();
+ await refreshMetrics();
+}
+async function init(){
+ const {data:{user},error}=await db.auth.getUser();if(error||!user){$("status").textContent="Please sign in using an authorised DCDS administrator account.";return;}
+ const check=await db.from("dcds_admins").select("user_id").eq("user_id",user.id).maybeSingle();if(check.error)throw check.error;if(!check.data){$("status").textContent="Access denied. This workspace is restricted to authorised DCDS administrators.";return;}
+ admin=user;$("status").hidden=true;$("app").hidden=false;
+ $("migrateOwnAvatarBtn")?.addEventListener("click",migrateOwnAdminAvatarToR2);
+ $("refreshProfilesBtn")?.addEventListener("click",()=>loadProfiles());
+ await Promise.all([loadRoomsAndAdmins(),refreshMetrics(),loadAge()]);
+ $("adminPostRoom")?.addEventListener("change",()=>{if(window.dcdsCommunityCallRefresh)void window.dcdsCommunityCallRefresh();});
+ if(window.dcdsCommunityCallRefresh)await window.dcdsCommunityCallRefresh();
+ const requestedTab=new URLSearchParams(window.location.search).get("tab");
+ const allowedTabs=new Set(["age","access","profiles","milestones","messages","posts","replies","reports","credentials","members","events","audit"]);
+ if(requestedTab&&allowedTabs.has(requestedTab)){setTab(requestedTab);await loadTab(requestedTab);}
+}
+window.dcdsCommunityCallRefresh = window.dcdsCommunityCallRefresh || null;
+init().catch(e=>{console.error("DCDS Community Admin",e);$("status").hidden=false;$("status").textContent="Community administration could not load: "+e.message;});
+</script>
+<script type="module" src="assets/dcds-community-calls.js"></script>
+</body></html>
