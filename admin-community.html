@@ -111,6 +111,10 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-call-icon-button{width:43px;height:43px;flex-basis:43px;border:2px solid #e9d18b;background:linear-gradient(145deg,#8439ca,#4a1478);color:#fff;box-shadow:0 4px 11px rgba(73,20,119,.2)}
 .dcds-call-icon-button svg{width:21px;height:21px;fill:currentColor;stroke:none}
 .dcds-call-history-details summary{padding:7px 9px;font-size:9px}
+.dcds-admin-chat-search-row{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border-bottom:1px solid #eee6f3;background:#fff}
+.dcds-admin-chat-search-row input{display:block;flex:1;min-width:0;height:35px;border:1px solid #e5ddeb;border-radius:10px;padding:8px 10px;background:#faf8fc;color:#29193b;font:500 11px 'DM Sans',sans-serif;outline:none}
+.dcds-admin-chat-search-row input:focus{border-color:#9b6bc2;box-shadow:0 0 0 3px #8a46bb18}
+.dcds-admin-chat-search-row span{flex:0 0 auto;color:#81748c;font-size:9px;font-weight:750}
 .dcds-admin-chat-status{padding:7px 12px 5px;color:#776a82;font-size:9px;line-height:1.4}
 .dcds-admin-chat-feed-wrap{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;padding:0 10px;background:#f7f4fa}
 .dcds-admin-chat-feed{display:flex;flex:1;flex-direction:column;gap:8px;height:auto;min-height:0;overflow:auto;padding:11px 4px 13px;overscroll-behavior:contain;scroll-behavior:smooth}
@@ -334,6 +338,11 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
         <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
       </details>
     </section>
+  </div>
+  <div class="dcds-admin-chat-search-row">
+    <label class="sr-only" for="adminMessageSearch">Search recent messages in this group</label>
+    <input id="adminMessageSearch" type="search" maxlength="100" autocomplete="off" placeholder="Search recent messages…" aria-label="Search recent messages in this group">
+    <span id="adminMessageSearchCount" role="status" aria-live="polite">Recent messages</span>
   </div>
   <section id="dcdsCallStage" class="dcds-call-stage dcds-admin-call-stage" hidden aria-label="Live group call">
     <div class="dcds-call-stage-top">
@@ -1213,11 +1222,29 @@ async function toggleAdminChatReaction(messageId,emoji){
  if(result.error)throw result.error;
  await loadAdminConversation();
 }
+function applyAdminMessageSearch(){
+ const root=$("adminConversationMessages"),field=$("adminMessageSearch");
+ if(!root||!field)return;
+ const query=field.value.trim().toLocaleLowerCase();
+ const bubbles=[...root.querySelectorAll(".dcds-admin-message")];
+ let shown=0;
+ bubbles.forEach(bubble=>{
+  const visible=!query||String(bubble.dataset.searchText||"").toLocaleLowerCase().includes(query);
+  bubble.hidden=!visible;
+  if(visible)shown++;
+ });
+ $("adminMessageSearchCount").textContent=query
+  ?(shown?shown+" match"+(shown===1?"":"es"):"No matches in the latest "+bubbles.length+" messages")
+  :"Latest "+bubbles.length+" messages";
+}
+$("adminMessageSearch").addEventListener("input",applyAdminMessageSearch);
 async function loadAdminConversation(){
  if(dcdsAdminConversationLoading){dcdsAdminConversationReloadRequested=true;return;}
  const room=rooms.find(x=>x.id===$("adminPostRoom")?.value&&x.is_active!==false);
  const root=$("adminConversationMessages"),status=$("adminConversationStatus");
  if(!root||!status)return;
+ const keepAtBottom=root.scrollHeight-root.scrollTop-root.clientHeight<90;
+ const previousScrollTop=root.scrollTop;
  if(!room){root.replaceChildren();showNotice(root,"No active group is available.");status.textContent="Choose an active group.";return;}
  dcdsAdminConversationLoading=true;
  status.textContent="Loading "+room.title+"…";
@@ -1329,6 +1356,9 @@ async function loadAdminConversation(){
     }
     bubble.append(reactionBar);
    }
+   bubble.dataset.searchText=[
+    name,message.body,...files.map(file=>file.file_name||file.media_kind||"")
+   ].join(" ");
    const foot=make("div",undefined,"dcds-admin-message-foot");
    foot.append(make("span",adminChatTime(message.created_at)),make("span",message.edited_at?"Edited":""));
    bubble.append(foot);
@@ -1353,7 +1383,9 @@ async function loadAdminConversation(){
    root.append(bubble);
   }
   status.textContent=room.title+" · "+(room.cohort||"").replaceAll("_"," ")+" · "+messages.length+" recent messages";
-  root.scrollTop=root.scrollHeight;
+  applyAdminMessageSearch();
+  if(keepAtBottom)root.scrollTop=root.scrollHeight;
+  else root.scrollTop=previousScrollTop;
  }catch(error){
   console.error("DCDS admin conversation failed:",error);
   showNotice(root,"The group conversation could not be loaded: "+(error.message||"Unknown error"));
@@ -1757,8 +1789,10 @@ async function init(){
  $("refreshProfilesBtn")?.addEventListener("click",()=>loadProfiles());
  await Promise.all([loadRoomsAndAdmins(),refreshMetrics(),loadAge()]);
  $("adminPostRoom")?.addEventListener("change",()=>{
+  $("adminMessageSearch").value="";
   clearAdminVoicePreview();
   clearAdminComposerFile();
+  applyAdminMessageSearch();
   if(window.dcdsCommunityCallRefresh)void window.dcdsCommunityCallRefresh();
   void loadAdminConversation().then(subscribeAdminConversation);
  });
