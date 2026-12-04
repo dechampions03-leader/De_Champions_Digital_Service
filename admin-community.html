@@ -5,7 +5,10 @@
 <script id="dcds-persistent-shell-guard">
 (function(){
   "use strict";
-  if(window.top!==window.self)return;
+  const host=window.location.hostname.toLowerCase();
+  const directDevelopmentPreview=host.endsWith(".pages.dev")&&
+    new URLSearchParams(window.location.search).get("dcdsDirect")==="1";
+  if(directDevelopmentPreview||window.top!==window.self)return;
   const current=new URL(window.location.href);
   const base=new URL("./",current);
   const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
