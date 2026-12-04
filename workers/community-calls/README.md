@@ -59,7 +59,7 @@ The room chat follows familiar mobile-messenger interaction patterns without rem
 - Admin attachment selection (JPEG/PNG/WebP, MP4/WebM, PDF) is staged in the composer with a removable preview. Selecting a file does not upload it; tapping Send uploads it to private Cloudflare R2 and writes the media message. A typed caption is included with that same message.
 - Voice notes stay distinct from calls and attachments: record, pause/resume, stop for preview, cancel/discard, then explicitly send. The existing server-side 15 MiB cap remains.
 - Member message and profile badges use the protected administrator lookup RPC. It returns only the verified role label (admin or super_admin) for accounts in the protected dcds_admins table. It does not grant access or moderation permissions; the function is executable by authenticated users, not anon or PUBLIC.
-- The superintendent identity uses a red-and-gold shield badge; regular DCDS administrators use a purple-and-gold badge. Member-created profile text cannot set these protected roles.
+- Both administrator identity badges use the DCDS purple-and-gold palette. The regular DCDS ADMIN badge is purple with gold trim; the SUPERINTENDENT ADMIN badge uses a deeper purple shield with a brighter gold edge and text. Member-created profile text cannot set these protected roles.
 ## In-room calling layout (Development)
 
 - Audio and video call actions are embedded in the selected group-room header, beside the room name, rather than presented as a standalone calling card.
