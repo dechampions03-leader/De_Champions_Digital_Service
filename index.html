@@ -541,6 +541,16 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261202-4">
 <script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+
+<style id="dcds-main-pull-to-refresh-style">
+.dcds-refresh-indicator{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;z-index:10000;display:flex;align-items:center;gap:10px;padding:10px 16px;border:1px solid #eadff5;border-radius:999px;background:#fff;color:#451078;box-shadow:0 8px 24px #32105f20;font:700 13px 'DM Sans',sans-serif;white-space:nowrap;opacity:0;transform:translate(-50%,-150%);transition:opacity .16s ease,transform .16s ease;pointer-events:none}
+.dcds-refresh-indicator.is-visible{opacity:1;transform:translate(-50%,0)}
+.dcds-refresh-icon{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#f1e5ff;color:#7628d8;font-size:17px;line-height:1;transition:transform .12s ease}
+.dcds-refresh-indicator.is-refreshing .dcds-refresh-icon{animation:dcds-refresh-spin .7s linear infinite}
+@keyframes dcds-refresh-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.dcds-refresh-indicator,.dcds-refresh-icon{transition:none}.dcds-refresh-indicator.is-refreshing .dcds-refresh-icon{animation:none}}
+</style>
+
 </head>
 <body>
 <section id="dcds-launch-screen" aria-label="De Champions Digital Services"><div class="dcds-launch-main"><img class="dcds-launch-logo dcds-reveal dcds-reveal-logo" src="./assets/dcds-splash-icon-v4-512.png" alt="DCDS logo" width="512" height="512" fetchpriority="high"><p class="dcds-launch-wordmark"><span class="dcds-reveal dcds-reveal-name-one">DE CHAMPIONS</span><span class="dcds-reveal dcds-reveal-name-two">DIGITAL SERVICES</span></p><p class="dcds-launch-tagline" aria-label="Create, Learn, Innovate, Earn"><span class="dcds-reveal dcds-reveal-create">CREATE</span><span class="dot dcds-reveal dcds-reveal-create" aria-hidden="true">•</span><span class="dcds-reveal dcds-reveal-learn">LEARN</span><span class="dot dcds-reveal dcds-reveal-learn" aria-hidden="true">•</span><span class="dcds-reveal dcds-reveal-innovate">INNOVATE</span><span class="dot dcds-reveal dcds-reveal-innovate" aria-hidden="true">•</span><span class="dcds-reveal dcds-reveal-earn">EARN</span></p></div><div class="dcds-launch-footer dcds-reveal dcds-reveal-footer">De Champions Digital Services</div></section>
@@ -552,7 +562,11 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 
   
 
-  <header class="topbar"><div class="container nav">
+  <div class="dcds-refresh-indicator" id="dcdsRefreshIndicator" role="status" aria-live="polite" aria-atomic="true">
+  <span class="dcds-refresh-icon" id="dcdsRefreshIcon" aria-hidden="true">↓</span>
+  <span id="dcdsRefreshLabel">Pull down to refresh</span>
+</div>
+<header class="topbar"><div class="container nav">
   <a class="brand dcds-header-brand" href="#home" aria-label="De Champions Digital Services home"><img class="dcds-header-mark" src="./assets/dcds-splash-icon-v4-192.png" alt="DCDS logo" width="192" height="192"><span class="dcds-header-wordmark"><strong>DE CHAMPIONS</strong><small>DIGITAL SERVICES</small></span></a>
   <nav class="nav-links" aria-label="Main navigation"><a href="#courses">Courses</a><a href="student-community.html">Community</a><a href="#services">Our Services</a><a href="#why">Why DCDS</a><a href="#founder">Founder</a><a href="#how">How it works</a><a href="ai-learning-assistant.html?source=main-dashboard">AI Assistant</a></nav>
  <div class="nav-actions">
@@ -3668,4 +3682,104 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 })();
 </script>
 <script src="./dcds-celebration-calendar.js?v=20261124-orange-ribbon-final" defer></script>
+<script id="dcds-main-pull-to-refresh">
+(()=> {
+  if(window.__DCDSPullToRefreshInstalled) return;
+  window.__DCDSPullToRefreshInstalled=true;
+
+  const indicator=document.getElementById("dcdsRefreshIndicator");
+  const label=document.getElementById("dcdsRefreshLabel");
+  const icon=document.getElementById("dcdsRefreshIcon");
+  if(!indicator||!label||!icon) return;
+
+  const threshold=112;
+  let tracking=false;
+  let pulling=false;
+  let refreshing=false;
+  let startX=0;
+  let startY=0;
+  let pullDistance=0;
+
+  const scrollTop=()=>Math.max(
+    window.scrollY||0,
+    document.documentElement?.scrollTop||0,
+    document.body?.scrollTop||0
+  );
+
+  const reset=()=>{
+    tracking=false;
+    pulling=false;
+    pullDistance=0;
+    indicator.classList.remove("is-visible","is-refreshing");
+    indicator.style.removeProperty("--pull-progress");
+    icon.style.transform="";
+    icon.textContent="↓";
+    label.textContent="Pull down to refresh";
+  };
+
+  document.addEventListener("touchstart",event=>{
+    if(refreshing||event.touches.length!==1||scrollTop()>1||document.getElementById("dcds-launch-screen")){
+      tracking=false;
+      return;
+    }
+    const target=event.target;
+    if(target&&target.closest&&target.closest(
+      "input,textarea,select,button,a,[contenteditable='true'],#notificationPanel,#mobileNavPanel,.modal-backdrop,.modal,.dcds-showcase-lane,[data-dcds-no-pull-refresh]"
+    )){
+      tracking=false;
+      return;
+    }
+    const touch=event.touches[0];
+    startX=touch.clientX;
+    startY=touch.clientY;
+    pullDistance=0;
+    tracking=true;
+    pulling=false;
+  },{passive:true});
+
+  document.addEventListener("touchmove",event=>{
+    if(!tracking||refreshing||event.touches.length!==1) return;
+    const touch=event.touches[0];
+    const dx=touch.clientX-startX;
+    const dy=touch.clientY-startY;
+    if(Math.abs(dx)>Math.max(22,Math.abs(dy)*0.75)){
+      reset();
+      return;
+    }
+    if(dy<=0) return;
+    if(scrollTop()>1){
+      reset();
+      return;
+    }
+
+    pulling=true;
+    pullDistance=dy;
+    event.preventDefault();
+
+    const progress=Math.min(1,dy/threshold);
+    indicator.style.setProperty("--pull-progress",String(progress));
+    indicator.classList.add("is-visible");
+    icon.style.transform=progress>=1?"rotate(180deg)":"rotate(0deg)";
+    label.textContent=progress>=1?"Release to refresh":"Pull down to refresh";
+  },{passive:false});
+
+  document.addEventListener("touchend",()=>{
+    if(!tracking&&!pulling) return;
+    tracking=false;
+    if(pulling&&pullDistance>=threshold){
+      refreshing=true;
+      indicator.classList.add("is-visible","is-refreshing");
+      label.textContent="Refreshing DCDS…";
+      icon.textContent="↻";
+      window.setTimeout(()=>window.location.reload(),280);
+      return;
+    }
+    reset();
+  },{passive:true});
+
+  document.addEventListener("touchcancel",()=>{
+    if(!refreshing) reset();
+  },{passive:true});
+})();
+</script>
 </body></html>
