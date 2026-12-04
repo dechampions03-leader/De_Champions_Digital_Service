@@ -1454,15 +1454,23 @@ function clearAdminVoicePreview(){
  $("adminCancelVoice").hidden=true;$("adminCancelVoice").disabled=false;
  $("recordAdminVoice").disabled=false;$("recordAdminVoice").setAttribute("aria-label","Record voice note");
  $("recordAdminVoice").title="Record voice note";$("recordAdminVoice").classList.remove("is-recording");
+ updateAdminComposerActions();
 }
 function dcdsFitAdminMessageComposer(){
  const field=$("adminMessageBody");if(!field)return;
  const fit=()=>{field.style.height="auto";field.style.height=Math.min(field.scrollHeight,120)+"px";};
- field.addEventListener("input",fit);fit();
+ field.addEventListener("input",()=>{fit();updateAdminComposerActions();});
+ fit();updateAdminComposerActions();
 }
 dcdsFitAdminMessageComposer();
 $("adminAttachButton").addEventListener("click",()=>$("adminChatMedia").click());
 $("adminCameraButton").addEventListener("click",()=>$("adminChatCamera").click());
+function updateAdminComposerActions(){
+ const hasDraft=!!String($("adminMessageBody")?.value||"").trim()||!!dcdsAdminComposerSelectedFile;
+ const voiceBusy=!!dcdsAdminVoiceRecorder||!!dcdsAdminVoicePreviewBlob;
+ $("adminSendMessage").hidden=!hasDraft;
+ $("recordAdminVoice").hidden=hasDraft||voiceBusy;
+}
 function clearAdminComposerFile(){
  dcdsAdminComposerSelectedFile=null;
  $("adminChatMedia").value="";$("adminChatCamera").value="";
@@ -1470,6 +1478,7 @@ function clearAdminComposerFile(){
  const preview=$("adminChatAttachmentPreview");
  preview.replaceChildren();preview.hidden=true;
  $("adminChatFileHint").textContent="Attach media with the paperclip or camera. Record voice notes with the microphone.";
+ updateAdminComposerActions();
 }
 function stageAdminComposerFile(inputId){
  const file=$(inputId).files?.[0]||null;
@@ -1489,6 +1498,7 @@ function stageAdminComposerFile(inputId){
  remove.type="button";remove.addEventListener("click",clearAdminComposerFile);
  preview.appendChild(remove);
  $("adminChatFileHint").textContent="Ready to send with your message. Nothing is uploaded until you press Send.";
+ updateAdminComposerActions();
 }
 $("adminChatMedia").addEventListener("change",()=>stageAdminComposerFile("adminChatMedia"));
 $("adminChatCamera").addEventListener("change",()=>stageAdminComposerFile("adminChatCamera"));
@@ -1513,7 +1523,7 @@ $("adminMessageForm").addEventListener("submit",async event=>{
    action:"admin_post",note:"Administrator group message to "+room.title
   });
   if(audit.error)console.warn("Message sent; additional audit note was not saved:",audit.error.message);
-  $("adminMessageBody").value="";
+  $("adminMessageBody").value="";updateAdminComposerActions();
   setMsg("adminMessageStatus","✓ Message sent to "+room.title+".");
   await loadAdminConversation();await loadMessages();await refreshMetrics();
  }catch(error){
@@ -1568,12 +1578,12 @@ $("recordAdminVoice").addEventListener("click",async()=>{
    $("adminVoicePreviewWrap").hidden=false;$("adminSendVoice").hidden=false;$("adminDiscardVoice").hidden=false;
    $("adminPauseVoice").hidden=true;$("adminStopVoice").hidden=true;$("adminCancelVoice").hidden=true;
    $("adminStopVoice").disabled=false;$("adminCancelVoice").disabled=false;
-   button.disabled=false;button.classList.remove("is-recording");button.setAttribute("aria-label","Record voice note");
+   button.disabled=false;button.classList.remove("is-recording");updateAdminComposerActions();button.setAttribute("aria-label","Record voice note");
    button.title="Record voice note";
    setMsg("adminMessageStatus","Preview your voice note. Send it when ready or discard it.");
   };
   dcdsAdminVoiceRecorder.start(500);
-  button.classList.add("is-recording");button.setAttribute("aria-label","Stop recording");button.title="Stop recording";
+  button.classList.add("is-recording");button.setAttribute("aria-label","Stop recording");button.title="Stop recording";updateAdminComposerActions();
   $("adminPauseVoice").hidden=false;$("adminStopVoice").hidden=false;$("adminCancelVoice").hidden=false;
   setMsg("adminMessageStatus","Recording voice note… pause, stop to preview, or cancel.");
  }catch(error){
