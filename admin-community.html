@@ -547,10 +547,10 @@ function renderRoomControls(){
   meta.append(cardStatus(closed?"admin_only":"members"),make("span",room.cohort.replaceAll("_"," ")),make("span",room.room_type.replaceAll("_"," ")));
   card.append(meta,make("h3",room.title));
   card.append(make("p",closed
-   ?"Member posting is closed. Members can still read the group and use emoji reactions. Only authorised DCDS administrators can post."
-   :"Member posting is open. Active members can send messages and permitted media in this room."));
+   ?"Member posting and reactions are paused. Members can read the group only; only authorised DCDS administrators can post and react."
+   :"Member posting is open. Active members can send messages, voice notes and reactions in this room."));
   const toggle=actionButton(closed?"Reopen member posting":"Close member posting",closed?"good":"danger",async()=>{
-   if(!closed&&!confirm("Close member posting in "+room.title+"? Members will only be able to read and react. DCDS administrators can still post."))return;
+   if(!closed&&!confirm("Close member posting in "+room.title+"? Members will only be able to read. Posting and reactions will be paused; DCDS administrators can still post and react."))return;
    const nextMode=closed?"members":"admin_only";
    const update=await db.from("dcds_community_rooms").update({posting_mode:nextMode}).eq("id",room.id).select("id").single();
    if(update.error)throw update.error;
@@ -560,7 +560,7 @@ function renderRoomControls(){
     note:(closed?"Reopened member posting in ":"Closed member posting in ")+room.title
    });
    if(audit.error)console.warn("Room mode changed, but its audit record could not be saved:",audit.error.message);
-   setMsg("roomControlStatus",closed?"✓ Member posting reopened for "+room.title+".":"✓ "+room.title+" is now admin-only. Members can still read and react.");
+   setMsg("roomControlStatus",closed?"✓ Member posting reopened for "+room.title+".":"✓ "+room.title+" is now admin-only. Members can now read only; posting and reactions are paused.");
    await loadRoomsAndAdmins();
    await loadMessages();
   });
