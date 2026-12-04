@@ -94,6 +94,87 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 [hidden]{
   display:none !important;
 }
+/* Mobile navigation: never let the administrator toolbar cover the conversation */
+[hidden]{display:none!important}
+@media(max-width:600px){
+ .tabs{position:static;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:5px;margin:10px 0 12px}
+ .tabs::-webkit-scrollbar{display:none}
+ .tabs button{flex:0 0 auto;min-width:max-content;padding:9px 12px}
+}
+.dcds-admin-conversation{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #e7ddef;border-radius:18px;background:#fff;box-shadow:0 9px 26px rgba(42,14,65,.06)}
+.dcds-admin-chat-top{display:grid;grid-template-columns:minmax(190px,1fr) auto;gap:10px;align-items:center;padding:12px;border-bottom:1px solid #eee6f3;background:linear-gradient(145deg,#fff,#faf7fd)}
+.dcds-admin-room-select{display:grid;gap:5px;min-width:0;color:#4d286b;font-size:10px;font-weight:850}
+.dcds-admin-room-select select{width:100%;min-width:0;min-height:42px;border:1px solid #e1d5ea;border-radius:11px;padding:9px 12px;background:#fff;color:#2c1b3a;font:700 12px 'DM Sans',sans-serif}
+.dcds-admin-call-inline{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.dcds-admin-call-context{display:none}
+.dcds-admin-call-start-actions,.dcds-admin-call-active-actions{display:flex;align-items:center;gap:7px;margin:0}
+.dcds-call-icon-button{width:43px;height:43px;flex-basis:43px;border:2px solid #e9d18b;background:linear-gradient(145deg,#8439ca,#4a1478);color:#fff;box-shadow:0 4px 11px rgba(73,20,119,.2)}
+.dcds-call-icon-button svg{width:21px;height:21px;fill:currentColor;stroke:none}
+.dcds-call-history-details summary{padding:7px 9px;font-size:9px}
+.dcds-admin-chat-status{padding:7px 12px 5px;color:#776a82;font-size:9px;line-height:1.4}
+.dcds-admin-chat-feed-wrap{padding:0 10px;background:#f7f4fa}
+.dcds-admin-chat-feed{display:flex;flex-direction:column;gap:8px;height:min(54dvh,600px);min-height:340px;overflow:auto;padding:11px 4px 13px;overscroll-behavior:contain;scroll-behavior:smooth}
+.dcds-admin-day-divider{align-self:center;margin:6px 0;padding:5px 10px;border:1px solid #e8dfef;border-radius:99px;background:#fff;color:#85778f;font-size:9px;font-weight:800}
+.dcds-admin-message{position:relative;display:flex;flex-direction:column;gap:4px;align-self:flex-start;width:fit-content;max-width:min(84%,680px);padding:9px 11px;border:1px solid #e8e1ed;border-radius:15px 15px 15px 5px;background:#fff;box-shadow:0 2px 5px rgba(37,15,53,.04)}
+.dcds-admin-message.mine{align-self:flex-end;border-color:#dfd0ed;border-radius:15px 15px 5px 15px;background:#f0e7f8}
+.dcds-admin-message-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#532a70;font-size:10px;font-weight:850}
+.dcds-admin-message-role{padding:3px 6px;border-radius:99px;background:#efe5f7;color:#5a287e;font-size:8px;font-weight:850}
+.dcds-admin-message-state{padding:3px 6px;border-radius:99px;background:#f5f0f8;color:#7c7084;font-size:8px;font-weight:800}
+.dcds-admin-message-state.pending{background:#fff1ce;color:#79571a}
+.dcds-admin-message-state.removed,.dcds-admin-message-state.hidden{background:#f7e9e9;color:#973d3d}
+.dcds-admin-message-body{color:#2c2033;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.dcds-admin-message-foot{display:flex;justify-content:flex-end;align-items:center;gap:7px;color:#8a7e92;font-size:8px}
+.dcds-admin-message-manage{align-self:flex-start;border:0;padding:3px 0;background:transparent;color:#674282;font:800 9px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-admin-message-manage[aria-expanded="true"]{color:#3f145f}
+.dcds-admin-message-tools{display:flex;flex-wrap:wrap;gap:5px;padding-top:6px;border-top:1px solid #ece4f1}
+.dcds-admin-message-tools select{max-width:145px;border:1px solid #e2d7eb;border-radius:8px;padding:5px;font:600 9px 'DM Sans',sans-serif}
+.dcds-admin-message-tools .btn{padding:6px 8px;font-size:8px}
+.dcds-admin-message-file{display:grid;gap:6px;margin-top:6px;padding:8px;border:1px solid #e9e1ef;border-radius:10px;background:#faf8fc}
+.dcds-admin-message-file img,.dcds-admin-message-file video{max-width:100%;height:auto;border-radius:8px}
+.dcds-admin-message-file audio{width:min(100%,320px)}
+.dcds-admin-file-open{justify-self:start;border:1px solid #e3d8ec;border-radius:8px;padding:6px 8px;background:#f2eaf8;color:#4c1f6e;font:800 9px 'DM Sans',sans-serif}
+.dcds-admin-chat-composer{position:sticky;bottom:0;z-index:6;display:grid;gap:6px;margin:0;padding:9px 10px calc(9px + env(safe-area-inset-bottom));border-top:1px solid #e8deef;background:rgba(255,255,255,.98);box-shadow:0 -7px 21px rgba(37,13,55,.07);backdrop-filter:blur(14px)}
+.dcds-admin-message-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px;align-items:end}
+.dcds-admin-composer-tools,.dcds-admin-composer-actions{display:flex;align-items:center;gap:5px;padding-bottom:1px}
+.dcds-admin-tool{display:grid;place-items:center;width:36px;height:38px;border:0;border-radius:50%;background:#f1e9f7;color:#57257d;cursor:pointer}
+.dcds-admin-tool svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.dcds-admin-message-row textarea{display:block;min-width:0;width:100%;min-height:43px;max-height:120px;resize:none;border:1px solid #e5ddeb;border-radius:14px;padding:11px 12px;background:#faf8fc;color:#29193b;font:500 13px 'DM Sans',sans-serif;line-height:1.4;outline:none}
+.dcds-admin-message-row textarea:focus{border-color:#9b6bc2;box-shadow:0 0 0 3px #8a46bb18}
+.dcds-admin-mic-button,.dcds-admin-send-button{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:2px solid #e8d28c;border-radius:50%;background:linear-gradient(145deg,#8439ca,#4a1478);color:#fff;box-shadow:0 4px 11px rgba(73,20,119,.2);cursor:pointer}
+.dcds-admin-mic-button svg,.dcds-admin-send-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dcds-admin-send-button svg{fill:currentColor;stroke:none}
+.dcds-admin-recording-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dcds-admin-recording-actions .btn{padding:6px 9px;font-size:9px}
+.dcds-admin-recording-actions .small{font-size:9px}
+.dcds-admin-voice-preview{width:100%;padding:7px;border:1px solid #e8deef;border-radius:10px;background:#faf8fc}
+.dcds-admin-voice-preview audio{width:100%}
+.dcds-admin-chat-composer .status-line{margin:0;min-height:0}
+.dcds-admin-tools{margin-top:12px;border:1px solid #e6dced;border-radius:14px;background:#fff;overflow:hidden}
+.dcds-admin-tools>summary{padding:13px 14px;color:#552278;font-size:11px;font-weight:850;cursor:pointer;list-style:none}
+.dcds-admin-tools>summary::-webkit-details-marker{display:none}
+.dcds-admin-tools>summary:after{content:"＋";float:right;font-size:15px}
+.dcds-admin-tools[open]>summary:after{content:"−"}
+.dcds-admin-tools-body{display:grid;gap:10px;padding:0 10px 10px}
+.dcds-admin-tools-body .card{margin:0;box-shadow:none}
+.dcds-call-stage.dcds-admin-call-stage{margin:8px 10px 10px;min-height:390px;height:min(56dvh,650px)}
+@media(max-width:600px){
+ .dcds-admin-chat-top{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
+ .dcds-admin-call-inline{display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap}
+ .dcds-call-status{display:none}
+ .dcds-call-icon-button{width:40px;height:40px;flex-basis:40px}
+ .dcds-admin-chat-feed{height:min(53dvh,560px);min-height:290px;padding:8px 2px 10px}
+ .dcds-admin-message{max-width:91%;padding:8px 9px}
+ .dcds-admin-message-body{font-size:12px}
+ .dcds-admin-chat-composer{padding:7px 7px calc(8px + env(safe-area-inset-bottom));gap:5px}
+ .dcds-admin-message-row{gap:4px}
+ .dcds-admin-composer-tools{gap:2px}
+ .dcds-admin-tool{width:31px;height:36px}
+ .dcds-admin-tool svg{width:17px;height:17px}
+ .dcds-admin-message-row textarea{min-height:40px;padding:9px 10px;font-size:12px}
+ .dcds-admin-composer-actions{gap:4px}
+ .dcds-admin-mic-button,.dcds-admin-send-button{width:37px;height:37px;flex-basis:37px}
+ .dcds-call-stage.dcds-admin-call-stage{margin:7px;min-height:360px;height:54dvh}
+}
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
