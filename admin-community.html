@@ -118,6 +118,8 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-message{position:relative;display:flex;flex-direction:column;gap:4px;align-self:flex-start;width:fit-content;max-width:min(84%,680px);padding:9px 11px;border:1px solid #e8e1ed;border-radius:15px 15px 15px 5px;background:#fff;box-shadow:0 2px 5px rgba(37,15,53,.04)}
 .dcds-admin-message.mine{align-self:flex-end;border-color:#dfd0ed;border-radius:15px 15px 5px 15px;background:#f0e7f8}
 .dcds-admin-message-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#532a70;font-size:10px;font-weight:850}
+.dcds-admin-message-avatar{display:grid;place-items:center;width:23px;height:23px;flex:0 0 23px;border:1px solid #e7d9f1;border-radius:50%;background:linear-gradient(145deg,#f5eafb,#eadcf5);color:#56267b;font:850 9px 'DM Sans',sans-serif}
+
 .dcds-admin-message-role{padding:3px 6px;border-radius:99px;background:#efe5f7;color:#5a287e;font-size:8px;font-weight:850}
 .dcds-admin-message-state{padding:3px 6px;border-radius:99px;background:#f5f0f8;color:#7c7084;font-size:8px;font-weight:800}
 .dcds-admin-message-state.pending{background:#fff1ce;color:#79571a}
@@ -1192,7 +1194,9 @@ async function loadAdminConversation(){
    const bubble=make("article",undefined,"dcds-admin-message"+(mine?" mine":""));
    const name=mine?"You":(names.get(message.author_id)||"DCDS member");
    const head=make("div",undefined,"dcds-admin-message-head");
-   head.append(make("span",name));
+   const avatar=make("span",name.trim().charAt(0).toUpperCase()||"D","dcds-admin-message-avatar");
+   avatar.setAttribute("aria-hidden","true");
+   head.append(avatar,make("span",name));
    if(staffIds.has(message.author_id))head.append(make("span","DCDS ADMIN","dcds-admin-message-role"));
    if(message.status!=="visible")head.append(make("span",message.status==="pending"?"Awaiting review":message.status==="hidden"?"Hidden":"Removed","dcds-admin-message-state "+(message.status==="pending"?"pending":message.status==="removed"||message.status==="hidden"?"removed":"")));
    if(pins.has(message.id))head.append(make("span","Pinned","dcds-admin-message-role"));
