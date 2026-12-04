@@ -773,6 +773,15 @@ async function selectRoom(id){
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+id},()=>loadMessages())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_attachments",filter:"room_id=eq."+id},()=>loadMessages())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_pins",filter:"room_id=eq."+id},()=>loadMessages())
+  .on("postgres_changes",{event:"UPDATE",schema:"public",table:"dcds_community_rooms",filter:"id=eq."+id},payload=>{
+   const nextMode=payload.new?.posting_mode;
+   if(!["members","admin_only"].includes(nextMode)||!currentRoom||currentRoom.id!==id)return;
+   currentRoom.posting_mode=nextMode;
+   const room=rooms.find(x=>x.id===id);if(room)room.posting_mode=nextMode;
+   refreshRoomButtons();setChatComposerState();
+   $("roomTitle").textContent=currentRoom.title+" · "+(access.cohort==="teen_13_17"?"Teen-only group":"Adult group")+(nextMode==="admin_only"?" · Admin-only posting":"");
+   setMsg("chatStatus",nextMode==="admin_only"&&!isCommunityAdmin?"The administrator has closed member posting. You can still read and react.":nextMode==="members"?"Member posting has reopened.":"Admin-only posting is active.");
+  })
   .subscribe();
 }
 function timeText(v){const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
