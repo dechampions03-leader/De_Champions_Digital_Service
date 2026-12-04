@@ -545,7 +545,8 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 
 
 <style id="dcds-mobile-student-header-layout">
-/* DCDS logo on row one; Admin Portal, Menu and Bell grouped at the far right on row two. */
+/* DCDS logo on row one; learning shortcuts, Bell, Menu and account action on row two. */
+.dcds-student-quick-access[hidden]{display:none!important}
 @media(max-width:760px){
   .topbar .nav{
     display:grid;
@@ -566,6 +567,18 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
     overflow:hidden;
   }
   .topbar .nav .dcds-header-wordmark{min-width:0;max-width:100%;overflow:hidden}
+  .topbar .nav .dcds-student-quick-access:not([hidden]){
+    order:1;
+    display:flex;
+    flex:0 0 auto;
+    align-items:center;
+    gap:8px;
+  }
+  .topbar .nav .dcds-quick-access-link{
+    text-decoration:none;
+    font-size:20px;
+    line-height:1;
+  }
   .topbar .nav .nav-actions{
     grid-area:actions;
     display:flex!important;
@@ -578,7 +591,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
     margin:0;
   }
   .topbar .nav #accountBtn{
-    order:3;
+    order:4;
     display:inline-flex;
     flex:0 0 auto;
     width:auto!important;
@@ -592,13 +605,13 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
     white-space:nowrap;
   }
   .topbar .nav #mobileMenuBtn{
-    order:2;
+    order:3;
     display:grid;
     flex:0 0 42px;
     width:42px;height:42px;min-width:42px;margin:0;
   }
   .topbar .nav #notificationWrap{
-    order:1;
+    order:2;
     display:block;
     flex:0 0 42px;
     width:42px;min-width:42px;margin:0;
@@ -610,6 +623,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 }
 @media(max-width:380px){
   .topbar .nav .nav-actions{gap:8px!important}
+  .topbar .nav .dcds-student-quick-access:not([hidden]){gap:6px}
   .topbar .nav #accountBtn{min-width:126px;padding:9px 12px;font-size:11px}
   .topbar .nav #mobileMenuBtn,
   .topbar .nav #notificationWrap,
@@ -646,6 +660,10 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
     <article class="notification-item"><span class="notification-icon">📱</span><div><strong>DCDS Mobile App · In Development</strong><p>We are continuing development of the dedicated DCDS mobile experience. The website and student portal remain available in the meantime.</p><small>IN DEVELOPMENT</small></div></article>
     <div class="notification-foot">CREATE <b>•</b> LEARN <b>•</b> INNOVATE <b>•</b> EARN</div>
    </section>
+  </div>
+  <div class="dcds-student-quick-access" id="dcdsStudentQuickAccess" hidden aria-label="Learning shortcuts">
+    <a class="icon-action dcds-quick-access-link" href="student-learning-hub.html" aria-label="Open Student Learning Hub" title="Student Learning Hub"><span aria-hidden="true">📚</span></a>
+    <a class="icon-action dcds-quick-access-link" href="student-skill-passport.html" aria-label="Open Skill Passport" title="Skill Passport"><span aria-hidden="true">🎓</span></a>
   </div>
   <button class="icon-action mobile-menu-trigger" id="mobileMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileNavPanel"><span class="hamburger-lines" aria-hidden="true"><i></i><i></i><i></i></span></button>
   <a class="button dashboard-nav-btn" href="student-dashboard.html" aria-label="Open my student dashboard"><span class="dash-icon" aria-hidden="true">▦</span> MY DASHBOARD</a>
@@ -2569,10 +2587,18 @@ async function submitAuth(e){
 function hasDcdsVerifiedContact(user){
  return Boolean(user?.email_confirmed_at||user?.phone_confirmed_at);
 }
+function setDcdsStudentQuickAccess(role){
+ const shortcuts=$('dcdsStudentQuickAccess');
+ if(!shortcuts)return;
+ // Both destinations are private, account-scoped learning pages.
+ // Show them only when a verified student/admin role has been resolved.
+ shortcuts.hidden=role!=='student'&&role!=='admin';
+}
 async function refreshDcdsAccountButton(user){
  const requestSequence=++dcdsRoleLookupSequence;
  if(!user||!hasDcdsVerifiedContact(user)){
   dcdsAccountRole='visitor';
+  setDcdsStudentQuickAccess('visitor');
   if($('accountBtn'))$('accountBtn').textContent='Login';
   return dcdsAccountRole;
  }
@@ -2587,6 +2613,7 @@ async function refreshDcdsAccountButton(user){
  }
  if(requestSequence!==dcdsRoleLookupSequence)return dcdsAccountRole;
  dcdsAccountRole=resolvedRole;
+ setDcdsStudentQuickAccess(resolvedRole);
  if($('accountBtn'))$('accountBtn').textContent=resolvedRole==='admin'?'Admin Portal':resolvedRole==='student'?'Student Account':'Account';
  return dcdsAccountRole;
 }
