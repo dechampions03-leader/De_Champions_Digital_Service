@@ -19,6 +19,9 @@
 - Pause/resume, stop-to-preview, cancel-before-upload and explicit send.
 - 15 MiB voice-note limit and playback speed options (0.75×, 1×, 1.25×, 1.5×, 2×).
 - Administrator-only image, video and PDF chat attachments; ordinary members may send voice notes.
+- Administrator media selection is staged in the composer with a removable preview; selecting a file does not upload it. The message caption and attachment are saved together after the administrator presses Send.
+- The member and administrator chat composers follow the same message-first pattern: attachment controls precede the text field, while voice-note and send controls remain at the far edge. Admin room settings and moderation queues are separate secondary panels.
+- Admin voice notes have explicit pause/resume, stop-to-preview, cancel, send and discard controls; stopping a recording does not auto-publish it.
 
 ### Group calling
 - Admin-started group audio and video calls, member join/leave, speaking requests and approvals.
@@ -36,6 +39,7 @@
 - Public RPCs are SECURITY INVOKER wrappers. Privileged implementations live in the private schema.
 - Group-call history reads, participant registration, token issuance and speaking requests require active membership in the exact room, not age-cohort access alone.
 - Anonymous execution is denied for message edit/delete and call participant/speaking-request RPCs.
+- Community chat identity badges are resolved through public.dcds_community_admin_badge_roles(uuid[]), which returns only the protected role label for dcds_admins identities. Development tested the function as the authenticated role: the current superintendent account resolves to super_admin. Privilege checks confirm execution for authenticated and deny it to anon and PUBLIC; the function does not grant moderation or admin privileges.
 
 ## Checks completed
 
@@ -53,6 +57,11 @@
 - Development preflight found six active cohort rooms, one authorised admin, zero active community-access records, zero active room memberships, and zero call records before interactive testing. One age-review request is pending; it must be processed using the normal independent review workflow.
 - No production project, production Worker, branch merge or live rollout was changed.
 
+## Latest messenger UX changes
+
+The Development branch now puts the actual room conversation first in the administrator chat workspace. Messages are rendered as left/right bubbles with date dividers, reply context, attachment cards and per-message moderation actions. The administrator composer now stages an attachment for preview and uploads only after Send; a caption can be sent with the file. The member and administrator interfaces show protected DCDS ADMIN / SUPER ADMIN badges. The superintendent chip follows the supplied red/gold badge direction; the regular administrator chip uses DCDS purple with a gold edge.
+
+The latest Pages deployment for this branch completed successfully. The newest browser-rendering test request was rate-limited by Cloudflare, so this turn did not produce a fresh authenticated mobile screenshot or a live send/receive test. These still require a final in-browser check using the user's Development administrator session and a separate approved non-admin member.
 ## Required before a release can be considered
 
 1. Configure the private Worker secret `REALTIMEKIT_API_TOKEN_SECRET` on `dcds-dev-community-calls`. Never commit it to GitHub, Wrangler vars, Supabase or browser code. Use the Cloudflare Worker secret interface or run `npx wrangler secret put REALTIMEKIT_API_TOKEN_SECRET --config wrangler.jsonc` from `workers/community-calls`.
