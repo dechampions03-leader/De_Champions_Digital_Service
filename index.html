@@ -539,24 +539,25 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 <link rel="stylesheet" href="./assets/dcds-community-pulse.css?v=20261202-3">
 <script src="./assets/dcds-community-pulse.js?v=20261202-3" defer></script>
 
-<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261204-2">
-<script src="./assets/dcds-signature-sound.js?v=20261204-2" defer></script>
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261204-3">
+<script src="./assets/dcds-signature-sound.js?v=20261204-3" defer></script>
 
 
 
 <style id="dcds-mobile-student-header-layout">
-/* Signed-in mobile header: keep the brand clear and put the account action on its own row. */
+/* DCDS logo on row one; Admin Portal, Menu and Bell grouped at the far right on row two. */
 @media(max-width:760px){
   .topbar .nav{
     display:grid;
-    grid-template-columns:minmax(0,1fr) auto 42px 42px;
-    grid-template-areas:"brand brand brand brand" "spacer account menu bell";
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"brand" "actions";
     align-items:center;
-    column-gap:10px;
-    row-gap:8px;
+    justify-content:stretch;
+    column-gap:0;
+    row-gap:10px;
     min-height:0;
     padding-top:10px;
-    padding-bottom:10px;
+    padding-bottom:11px;
   }
   .topbar .nav>.dcds-header-brand{
     grid-area:brand;
@@ -564,81 +565,55 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
     max-width:100%;
     overflow:hidden;
   }
-  .topbar .nav .dcds-header-wordmark{
+  .topbar .nav .dcds-header-wordmark{min-width:0;max-width:100%;overflow:hidden}
+  .topbar .nav .nav-actions{
+    grid-area:actions;
+    display:flex!important;
+    flex:0 1 auto;
+    width:100%;
     min-width:0;
-    max-width:100%;
-    overflow:hidden;
-  }
-  .topbar .nav .nav-actions{display:contents}
-  .topbar .nav #notificationWrap{
-    grid-area:bell;
-    justify-self:center;
-    min-width:0;
-  }
-  .topbar .nav #notificationBtn,
-  .topbar .nav #mobileMenuBtn{
-    width:42px;
-    height:42px;
-    min-width:42px;
-    flex:0 0 42px;
-  }
-  .topbar .nav #mobileMenuBtn{
-    grid-area:menu;
-    justify-self:end;
+    align-items:center;
+    justify-content:flex-end;
+    gap:10px!important;
+    margin:0;
   }
   .topbar .nav #accountBtn{
-    grid-area:account;
-    justify-self:end;
-    width:auto;
+    order:1;
+    display:inline-flex;
+    flex:0 0 auto;
+    width:auto!important;
     min-width:138px;
-    max-width:100%;
-    min-height:40px;
-    padding:10px 15px;
+    max-width:calc(100vw - 190px);
+    min-height:42px;
+    padding:10px 16px;
+    margin:0;
     font-size:12px;
     line-height:1.2;
     white-space:nowrap;
   }
+  .topbar .nav #mobileMenuBtn{
+    order:2;
+    display:grid;
+    flex:0 0 42px;
+    width:42px;height:42px;min-width:42px;margin:0;
+  }
+  .topbar .nav #notificationWrap{
+    order:3;
+    display:block;
+    flex:0 0 42px;
+    width:42px;min-width:42px;margin:0;
+  }
+  .topbar .nav #notificationBtn{
+    width:42px;height:42px;min-width:42px;flex:0 0 42px;
+  }
   .topbar .nav .dashboard-nav-btn{display:none!important}
 }
 @media(max-width:380px){
-  .topbar .nav{
-    grid-template-columns:minmax(0,1fr) auto 38px 38px;
-    column-gap:7px;
-  }
-  .topbar .nav #notificationBtn,
-  .topbar .nav #mobileMenuBtn{
-    width:38px;
-    height:38px;
-    min-width:38px;
-    flex-basis:38px;
-  }
-  .topbar .nav #accountBtn{
-    min-width:128px;
-    min-height:38px;
-    padding:9px 12px;
-    font-size:11px;
-  }
-}
-</style>
-<style id="dcds-mobile-header-spacing-fix">
-/* Keep the signed-in bell and menu clear of the DCDS wordmark on narrow screens. */
-@media(max-width:760px){
-  .topbar .nav{
-    grid-template-columns:minmax(0,1fr) auto 42px 42px!important;
-    grid-template-areas:"brand brand brand brand" "spacer account menu bell"!important;
-    column-gap:12px!important;
-  }
-  .topbar .nav #notificationWrap{grid-area:bell;justify-self:end;margin:0}
-  .topbar .nav #mobileMenuBtn{grid-area:menu;justify-self:end}
-  .topbar .nav #accountBtn{grid-area:account;justify-self:end;margin-top:2px}
-}
-@media(max-width:380px){
-  .topbar .nav{
-    grid-template-columns:minmax(0,1fr) auto 40px 40px!important;
-    column-gap:10px!important;
-  }
-  .topbar .nav #notificationBtn,
-  .topbar .nav #mobileMenuBtn{
+  .topbar .nav .nav-actions{gap:8px!important}
+  .topbar .nav #accountBtn{min-width:126px;padding:9px 12px;font-size:11px}
+  .topbar .nav #mobileMenuBtn,
+  .topbar .nav #notificationWrap,
+  .topbar .nav #notificationBtn{
     width:40px;height:40px;min-width:40px;flex-basis:40px;
   }
   .topbar .nav .dcds-header-brand{gap:8px}
