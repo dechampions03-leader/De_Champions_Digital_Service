@@ -106,6 +106,16 @@ async function getRoom(env, jwt, roomId) {
   if (!Array.isArray(rows) || !rows.length) throw fail(403, "This group is unavailable or you are not approved to access it.");
   return rows[0];
 }
+async function requireActiveRoomMembership(env, jwt, userId, roomId) {
+  const rows = await sbRequest(env, jwt,
+    "dcds_community_memberships?room_id=eq." + encodeURIComponent(roomId) +
+    "&user_id=eq." + encodeURIComponent(userId) +
+    "&status=eq.active&select=room_id",
+    "GET");
+  if (!Array.isArray(rows) || !rows.length) {
+    throw fail(403, "You must be an active member of this exact group to join its call.");
+  }
+}
 async function getActiveCall(env, jwt, roomId) {
   const rows = await sbRequest(env, jwt,
     "dcds_community_calls?room_id=eq." + encodeURIComponent(roomId) +
@@ -213,6 +223,7 @@ async function startCall(request, env, auth, body) {
 async function joinCall(request, env, auth, body) {
   const roomId = requireUuid(body.room_id, "group");
   const room = await getRoom(env, auth.jwt, roomId);
+  if (!auth.isAdmin) await requireActiveRoomMembership(env, auth.jwt, auth.user.id, room.id);
   let call = null;
   if (body.call_id) {
     const callId = requireUuid(body.call_id, "call");
