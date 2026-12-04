@@ -76,7 +76,7 @@ async function authenticate(request, env) {
   return { jwt, user, isAdmin: isAdmin === true };
 }
 function assertProviderConfigured(env) {
-  if (!env.REALTIMEKIT_API_TOKEN) throw fail(503, "The DCDS development call service needs its private RealtimeKit API token configured.");
+  if (!env.REALTIMEKIT_API_TOKEN_SECRET) throw fail(503, "The DCDS development call service needs its private RealtimeKit API token secret configured.");
 }
 async function rtkRequest(env, path, method, body) {
   assertProviderConfigured(env);
@@ -84,7 +84,7 @@ async function rtkRequest(env, path, method, body) {
     env.CLOUDFLARE_ACCOUNT_ID + "/realtime/kit/" + env.REALTIMEKIT_APP_ID + path, {
     method: method || "GET",
     headers: {
-      Authorization: "Bearer " + env.REALTIMEKIT_API_TOKEN,
+      Authorization: "Bearer " + env.REALTIMEKIT_API_TOKEN_SECRET,
       "Content-Type": "application/json"
     },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -382,7 +382,7 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });
     if (url.pathname === "/health" && request.method === "GET") {
-      return reply(request, { service: "DCDS Community Calls", ready: !!env.REALTIMEKIT_API_TOKEN, environment: "development" });
+      return reply(request, { service: "DCDS Community Calls", ready: !!env.REALTIMEKIT_API_TOKEN_SECRET, environment: "development" });
     }
     if (url.pathname === "/" && request.method === "GET") return reply(request, { service: "DCDS Community Calls", status: "online" });
     try {
