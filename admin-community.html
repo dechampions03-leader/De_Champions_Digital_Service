@@ -594,10 +594,15 @@ async function loadMessages(){
    if(pinMap.has(m.id))duration.value=pinMap.get(m.id).duration;
    const pinButton=actionButton(pinMap.has(m.id)?"Unpin message":"Pin message",pinMap.has(m.id)?"secondary":"good",async()=>{
     if(pinMap.has(m.id)){
-     const result=await db.from("dcds_community_message_pins").delete().eq("message_id",m.id);
+     const result=await db.from("dcds_community_message_pins").update({removed_at:new Date().toISOString()}).eq("message_id",m.id);
      if(result.error)throw result.error;
     }else{
-     const result=await db.from("dcds_community_message_pins").insert({message_id:m.id,room_id:m.room_id,pinned_by:admin.id,duration:duration.value});
+     const existing=await db.from("dcds_community_message_pins").select("id").eq("message_id",m.id).maybeSingle();
+     if(existing.error)throw existing.error;
+     const payload={pinned_by:admin.id,duration:duration.value,removed_at:null,created_at:new Date().toISOString()};
+     const result=existing.data
+      ?await db.from("dcds_community_message_pins").update(payload).eq("id",existing.data.id)
+      :await db.from("dcds_community_message_pins").insert({message_id:m.id,room_id:m.room_id,...payload});
      if(result.error)throw result.error;
     }
     await loadMessages();
