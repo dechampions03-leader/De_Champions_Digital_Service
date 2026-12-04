@@ -539,8 +539,8 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 <link rel="stylesheet" href="./assets/dcds-community-pulse.css?v=20261202-3">
 <script src="./assets/dcds-community-pulse.js?v=20261202-3" defer></script>
 
-<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261204-1">
-<script src="./assets/dcds-signature-sound.js?v=20261204-1" defer></script>
+<link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261204-2">
+<script src="./assets/dcds-signature-sound.js?v=20261204-2" defer></script>
 
 
 
@@ -549,10 +549,10 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 @media(max-width:760px){
   .topbar .nav{
     display:grid;
-    grid-template-columns:minmax(0,1fr) auto auto;
-    grid-template-areas:"brand bell menu" "account account account";
+    grid-template-columns:minmax(0,1fr) auto 42px 42px;
+    grid-template-areas:"brand brand brand brand" "spacer account menu bell";
     align-items:center;
-    column-gap:9px;
+    column-gap:10px;
     row-gap:8px;
     min-height:0;
     padding-top:10px;
@@ -602,7 +602,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 }
 @media(max-width:380px){
   .topbar .nav{
-    grid-template-columns:minmax(0,1fr) 38px 38px;
+    grid-template-columns:minmax(0,1fr) auto 38px 38px;
     column-gap:7px;
   }
   .topbar .nav #notificationBtn,
@@ -624,8 +624,8 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 /* Keep the signed-in bell and menu clear of the DCDS wordmark on narrow screens. */
 @media(max-width:760px){
   .topbar .nav{
-    grid-template-columns:minmax(0,1fr) 42px 42px!important;
-    grid-template-areas:"brand bell menu" "account account account"!important;
+    grid-template-columns:minmax(0,1fr) auto 42px 42px!important;
+    grid-template-areas:"brand brand brand brand" "spacer account menu bell"!important;
     column-gap:12px!important;
   }
   .topbar .nav #notificationWrap{grid-area:bell;justify-self:end;margin:0}
@@ -634,7 +634,7 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 }
 @media(max-width:380px){
   .topbar .nav{
-    grid-template-columns:minmax(0,1fr) 40px 40px!important;
+    grid-template-columns:minmax(0,1fr) auto 40px 40px!important;
     column-gap:10px!important;
   }
   .topbar .nav #notificationBtn,
