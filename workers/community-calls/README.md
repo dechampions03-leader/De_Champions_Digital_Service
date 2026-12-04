@@ -16,7 +16,9 @@ npx wrangler secret put REALTIMEKIT_API_TOKEN_SECRET --config wrangler.jsonc
 
 Provide a Cloudflare API token scoped to the DCDS account with the **Realtime** permission when prompted. Do not paste the token into GitHub or chat.
 
-The public `/health` endpoint performs a read-only RealtimeKit meetings-list request (`page_no=0`, `per_page=1`) using the configured secret. It reports `ready: true` and `realtimekit_api: authenticated` only when Cloudflare accepts the token and the configured RealtimeKit app is accessible. It does not create a meeting or expose meeting data. Call actions remain unavailable when the secret or app configuration is missing.
+The public `/health` endpoint performs a read-only RealtimeKit meetings-list request (`page_no=1`, `per_page=1`) using the configured secret. It reports `ready: true` and `realtimekit_api: authenticated` only when Cloudflare accepts the token and the configured RealtimeKit app is accessible. It does not create a meeting or expose meeting data. Call actions remain unavailable when the secret or app configuration is missing.
+
+The Worker CORS allowlist accepts the production GitHub Pages origin and the DCDS Development Pages project hostname, including its single-label unique-deployment hostnames. The development Pages origin was browser-tested after deployment: the `/health` fetch returned HTTP 200 from the page origin.
 
 ## Speaking and camera rules
 
