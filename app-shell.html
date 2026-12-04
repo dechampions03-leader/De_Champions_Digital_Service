@@ -49,6 +49,28 @@ html.dcds-launch-active #dcds-signature-sound-control{
     const relative=url.pathname.slice(base.pathname.length)+url.search+url.hash;
     return "#"+encodeURIComponent(relative||"index.html");
   }
+
+  // Explicit same-origin route bridge for links inside the persistent iframe.
+  // Keep the shell URL/history and iframe route in sync.
+  window.DCDSNavigateToRoute=function(raw){
+    let target;
+    try{target=new URL(raw,base);}catch(_){return false;}
+    if(target.origin!==base.origin||
+       !target.pathname.startsWith(base.pathname)||
+       !/\\.html$/i.test(target.pathname)||
+       target.pathname.endsWith("/app-shell.html"))return false;
+    const next=routeHash(target);
+    if(window.location.hash!==next){
+      window.location.hash=next;
+    }else if(frame){
+      try{
+        const current=new URL(frame.contentWindow.location.href);
+        if(current.href!==target.href)frame.contentWindow.location.assign(target.href);
+      }catch(_){frame.src=target.href;}
+    }
+    return true;
+  };
+
   function syncAddress(){
     try{
       const current=new URL(frame.contentWindow.location.href);
