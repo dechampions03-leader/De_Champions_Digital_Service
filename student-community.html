@@ -149,6 +149,58 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 @media(max-width:760px){.tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.wrap{width:calc(100% - 14px);padding-top:8px}.hero{padding:20px}.tabs{grid-template-columns:repeat(2,minmax(0,1fr));top:3px}.panel{padding:14px}.grid,.form .row{grid-template-columns:1fr}header{align-items:flex-start}.chat-message{max-width:96%}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+/* DCDS group chat — compact room header and integrated calling */
+[hidden]{display:none!important}
+.dcds-room-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;margin:10px 0;padding:11px 12px;border:1px solid #e5d8f1;border-radius:16px;background:linear-gradient(145deg,#fff 0%,#faf6ff 100%);box-shadow:0 7px 18px rgba(54,20,92,.06)}
+.dcds-room-identity{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.dcds-room-mark{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#8437d0,#45106f);border:1px solid #e8cf8c;color:#fff;font:800 20px 'Playfair Display',serif;box-shadow:0 4px 10px #54168e20}
+.dcds-room-title{min-width:0;color:#34134f;font:800 13px 'DM Sans',sans-serif;line-height:1.45;overflow-wrap:anywhere}
+.dcds-call-inline{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 0 auto;min-width:0}
+.dcds-call-start-actions,.dcds-call-active-actions{display:flex;align-items:center;gap:8px;margin:0}
+.dcds-call-icon-button{display:grid;place-items:center;width:46px;height:46px;flex:0 0 46px;border-radius:50%;border:2px solid #ead69a;background:linear-gradient(145deg,#8537d0,#4b147b);color:#fff;box-shadow:0 5px 13px #54168e26;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease}
+.dcds-call-icon-button svg,.dcds-mic-button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dcds-call-icon-button:hover,.dcds-mic-button:hover{transform:translateY(-1px);box-shadow:0 8px 16px #54168e30}
+.dcds-call-icon-button:disabled,.dcds-mic-button:disabled{opacity:.45;cursor:wait;transform:none}
+.dcds-call-join{min-height:40px;border:1px solid #e8d18c;border-radius:999px;padding:9px 14px;background:linear-gradient(110deg,#f1dda2,#d5b052);color:#32124f;font:850 11px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.dcds-call-status{max-width:210px;color:#695579;font:700 9px 'DM Sans',sans-serif;line-height:1.45}
+.dcds-call-status[data-state="live"]{padding:7px 9px;border-radius:10px;background:#f8f0d6;color:#5b4214}
+.dcds-call-status[data-state="error"]{color:#b42318}
+.dcds-call-history-details{position:relative;flex:0 0 auto}
+.dcds-call-history-details summary{list-style:none;cursor:pointer;border:1px solid #e7daf2;border-radius:999px;padding:8px 9px;background:#fff;color:#522078;font:800 9px 'DM Sans',sans-serif}
+.dcds-call-history-details summary::-webkit-details-marker{display:none}
+.dcds-call-history-details[open] #dcdsCallHistoryList{position:absolute;right:0;top:calc(100% + 8px);z-index:12;width:min(280px,82vw);max-height:260px;overflow:auto;padding:10px;border:1px solid #e6d9f2;border-radius:13px;background:#fff;box-shadow:0 12px 28px #2b0d481f}
+.dcds-chat-alert-actions{display:flex;justify-content:flex-end;margin:0 0 8px}
+.dcds-chat-alert-actions .btn{padding:7px 10px;font-size:9px}
+.dcds-call-stage{position:relative;display:flex;flex-direction:column;gap:9px;margin:8px 0 12px;padding:10px;min-height:460px;height:min(76vh,760px);border:1px solid #4a2a68;border-radius:18px;overflow:hidden;background:linear-gradient(150deg,#28123e,#171022);box-shadow:0 12px 28px #21083f20}
+.dcds-call-stage-top{display:grid;gap:8px}
+.dcds-call-admin-actions{display:flex;gap:7px;flex-wrap:wrap}
+.dcds-call-admin-actions .btn{padding:8px 10px;font-size:9px}
+.dcds-call-speakers{margin-top:8px;padding:11px;border:1px solid #e9def5;border-radius:13px;background:#fff;color:#3f205a}
+.dcds-call-media-state{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:2px}
+#dcdsRealtimeKitMeeting{display:block;width:100%;height:100%;min-height:390px;flex:1}
+.dcds-message-composer-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:end}
+.dcds-message-input{min-width:0}
+.dcds-message-input textarea{min-height:48px;max-height:130px;resize:vertical}
+.dcds-message-actions{display:flex;align-items:center;gap:7px}
+.dcds-mic-button{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border:2px solid #ead69a;border-radius:50%;background:linear-gradient(145deg,#8537d0,#4b147b);color:#fff;box-shadow:0 5px 13px #54168e22;cursor:pointer}
+.dcds-send-message{min-height:42px;padding:10px 14px}
+.chat-media-tools{padding:9px 10px}
+.chat-attach-label{min-height:36px}
+@media(max-width:560px){
+ .dcds-room-header{gap:8px;padding:9px 9px}
+ .dcds-room-mark{flex-basis:36px;width:36px;height:36px;border-radius:11px}
+ .dcds-room-title{font-size:11px}
+ .dcds-call-icon-button{width:41px;height:41px;flex-basis:41px}
+ .dcds-call-icon-button svg{width:20px;height:20px}
+ .dcds-call-inline{gap:5px}
+ .dcds-call-status{display:none}
+ .dcds-call-history-details summary{padding:7px 8px}
+ .dcds-message-composer-row{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .dcds-message-actions{gap:5px}
+ .dcds-mic-button{width:40px;height:40px;flex-basis:40px}
+ .dcds-send-message{min-height:40px;padding:9px 11px}
+ .dcds-call-stage{min-height:420px;height:70vh;padding:8px}
+}
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <link rel="stylesheet" href="./assets/dcds-community-highlights.css?v=20261202-2">
@@ -326,68 +378,80 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <section class="panel" id="tab-chat" hidden>
 <h2>Community Group Chat</h2><p class="sub">Group rooms only — no private student-to-student messages. External links, money requests, password/OTP requests and payment solicitation are not allowed. Teen messages are reviewed before classmates can see them.</p>
 <div id="roomList" class="rooms" aria-label="Your community rooms"></div>
-<div id="roomTitle" class="meta"></div>
-<div class="actions" style="margin:0 0 10px"><button class="btn secondary" type="button" id="enableCommunityAlerts">Enable group alerts</button></div>
+<div class="dcds-room-header">
+  <div class="dcds-room-identity">
+    <span class="dcds-room-mark" aria-hidden="true">D</span>
+    <div id="roomTitle" class="dcds-room-title" aria-live="polite">Choose a group</div>
+  </div>
+  <section id="dcdsCommunityCallPanel" class="dcds-call-inline" hidden aria-label="Calls for this group">
+    <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
+      <button id="dcdsStartAudioCall" class="dcds-call-icon-button" type="button" aria-label="Start group audio call" title="Start audio call">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.32.56 3.57.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z"/></svg>
+      </button>
+      <button id="dcdsStartVideoCall" class="dcds-call-icon-button" type="button" aria-label="Start group video call" title="Start video call">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12.5" height="12" rx="2.5"/><path d="m15.5 10 5-3v10l-5-3z"/></svg>
+      </button>
+    </div>
+    <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
+      <button id="dcdsJoinCall" class="dcds-call-join" type="button">Join live call</button>
+      <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
+      <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
+    </div>
+    <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
+    <details class="dcds-call-history-details">
+      <summary aria-label="Recent calls in this group">History</summary>
+      <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent calls will appear here.</div></div>
+    </details>
+  </section>
+</div>
+<div id="chatAlertActions" class="dcds-chat-alert-actions">
+  <button class="btn secondary" type="button" id="enableCommunityAlerts">Enable group alerts</button>
+</div>
 <div id="chatClosedNotice" class="notice warn" hidden></div>
-<section id="dcdsCommunityCallPanel" class="dcds-call-panel" hidden aria-label="DCDS group calls">
-  <div class="dcds-call-heading">
-    <span class="dcds-call-icon" aria-hidden="true">☎</span>
-    <div class="dcds-call-heading-copy">
-      <div class="dcds-call-title-row"><strong>Community calls</strong><span class="dcds-call-tag">VOICE · VIDEO</span></div>
-      <p class="small">Private group calls, built into this room. Your microphone and camera always start OFF.</p>
+<section id="dcdsCallStage" class="dcds-call-stage" hidden aria-label="Live group call">
+  <div class="dcds-call-stage-top">
+    <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
+      <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
+      <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
+    </div>
+    <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
+      <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
+      <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
+      <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button>
+      <button id="dcdsEndCall" class="btn danger" type="button">End call</button>
     </div>
   </div>
-  <div id="dcdsCallStartControls" class="dcds-call-actions dcds-call-start-actions" hidden>
-    <button id="dcdsStartAudioCall" class="btn dcds-call-choice" type="button"><span class="dcds-call-choice-icon" aria-hidden="true">☎</span><span class="dcds-call-choice-copy"><strong>Audio call</strong><small>Voice only</small></span></button>
-    <button id="dcdsStartVideoCall" class="btn dcds-call-choice" type="button"><span class="dcds-call-choice-icon" aria-hidden="true">▣</span><span class="dcds-call-choice-copy"><strong>Video call</strong><small>Camera optional</small></span></button>
-  </div>
-  <div id="dcdsCallActiveControls" class="dcds-call-actions" hidden>
-    <button id="dcdsJoinCall" class="btn dcds-call-join" type="button">Join live call</button>
-    <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
-    <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
-  </div>
-  <div id="dcdsAdminCallControls" class="dcds-call-actions" hidden>
-    <button id="dcdsApproveAll" class="btn" type="button">Approve everyone to speak</button>
-    <button id="dcdsRequireApproval" class="btn secondary" type="button">Require admin approval</button>
-    <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all members</button>
-    <button id="dcdsEndCall" class="btn danger" type="button">End group call</button>
-  </div>
+  <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
   <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
-    <strong>Speaker selection</strong>
-    <p class="small">Select members to approve or revoke. Approval never turns on a member’s microphone.</p>
+    <strong>Manage speakers</strong>
+    <p class="small">Approval never unmutes a member. Each member controls their own microphone.</p>
     <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
     <div class="dcds-call-actions">
       <button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button>
       <button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button>
     </div>
   </div>
-  <div id="dcdsCallStatus" class="small" role="status" aria-live="polite"></div>
-  <section class="dcds-call-history" aria-label="Recent group call history">
-    <strong>Recent group calls</strong>
-    <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
-  </section>
-</section>
-<section id="dcdsCallStage" class="dcds-call-stage" hidden aria-label="Live group call">
-  <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
-    <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">🎙 MICROPHONE OFF</span>
-    <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">▣ CAMERA OFF</span>
-  </div>
-  <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
 </section>
 <div id="chatComposer">
 <div id="chatMessages" class="chatbox" role="log" aria-live="polite"><div class="notice">Choose a group room to begin.</div></div>
 <form id="messageForm" class="form">
-<label>Write to this group<textarea id="messageBody" maxlength="2000" placeholder="Be kind, useful and respectful. External links are blocked."></textarea></label>
+<div class="dcds-message-composer-row">
+  <label class="dcds-message-input">Write to this group<textarea id="messageBody" maxlength="2000" placeholder="Be kind, useful and respectful. External links are blocked."></textarea></label>
+  <div class="dcds-message-actions">
+    <button class="dcds-mic-button" id="recordVoice" type="button" aria-label="Record voice note" title="Record voice note">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
+    </button>
+    <button class="btn dcds-send-message" id="sendMessage" type="submit">Send</button>
+  </div>
+</div>
 <div id="replyContext" class="chat-reply-context" hidden aria-live="polite">
 <div class="chat-reply-context-copy"><strong id="replyContextTitle">Replying to a group message</strong><span id="replyContextBody"></span></div>
 <button class="btn secondary" id="cancelReply" type="button">Cancel reply</button>
 </div>
-<button class="btn" id="sendMessage" type="submit">Send group message</button>
 <div class="small">Your group has a server-side message limit. Teen messages remain pending until a moderator approves them.</div>
 </form>
 <div id="chatMediaTools" class="chat-media-tools">
 <div class="chat-media-actions">
-<button class="btn secondary" id="recordVoice" type="button">🎙 Record voice note</button>
 <button class="btn secondary" id="pauseVoice" type="button" hidden>Pause</button>
 <button class="btn secondary" id="stopVoice" type="button" hidden>Stop & preview</button>
 <button class="btn danger" id="cancelVoice" type="button" hidden>Cancel</button>
@@ -2042,6 +2106,5 @@ window.dcdsCommunityCallContext={
 init().catch(err=>{console.error("DCDS Student Community",err);$("status").hidden=false;$("status").textContent="The community page could not load safely. No community record was changed. Please return to the Student Dashboard or contact DCDS support.";});
 window.addEventListener("pagehide",clearRealtime);
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit@2.2.0/dist/browser.js"></script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 </body></html>
