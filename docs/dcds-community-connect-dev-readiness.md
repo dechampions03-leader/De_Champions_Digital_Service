@@ -1,0 +1,65 @@
+# DCDS Community Connect — Development Readiness
+
+**Snapshot:** 4 December 2026  
+**Working branch:** `feature/dcds-community-connect-20261204`  
+**Environment:** DCDS Development Supabase and Cloudflare development Worker only  
+**Release status:** Not approved for production
+
+## Implemented in the development branch
+
+### Group messaging
+- Age-separated group rooms; no student-to-student direct messages or private member-created rooms.
+- Text messages, live message refresh, reactions, reports, blocks, message pins and admin-only/read-only room mode.
+- Same-room replies to published messages, with a parent-message preview.
+- Author-only text editing and soft deletion, limited to 15 minutes; attachments are excluded from those actions.
+- Per-room unread message counts and opt-in browser notifications.
+
+### Voice and media
+- Browser voice recording and private Cloudflare R2 storage/playback.
+- Pause/resume, stop-to-preview, cancel-before-upload and explicit send.
+- 15 MiB voice-note limit and playback speed options (0.75×, 1×, 1.25×, 1.5×, 2×).
+- Administrator-only image, video and PDF chat attachments; ordinary members may send voice notes.
+
+### Group calling
+- Admin-started group audio and video calls, member join/leave, speaking requests and approvals.
+- Admin approve-all, approve-selected, revoke-selected, mute-all and end-call controls.
+- Members remain microphone-muted until approved and must manually unmute. Audio/video start disabled.
+- Local microphone/camera status indicators and browser notifications for a call in another room.
+- Call worker and UI are deliberately development-only; production call UI remains disabled.
+
+### Database security
+- Reply parent must be visible, belong to the same room, and not be blocked.
+- Edit/delete procedures enforce ownership, message age and current access; attached media cannot be edited/deleted by those actions.
+- Public RPCs are SECURITY INVOKER wrappers. Privileged implementations live in the private schema.
+- Anonymous execution is denied for message edit/delete and call participant/speaking-request RPCs.
+
+## Checks completed
+
+- JavaScript syntax checks passed for the inline community page code, the community calling module and the Cloudflare call Worker.
+- Authenticated-role SQL transaction test passed for reply creation, text editing and soft deletion.
+- That test ran inside a transaction and was rolled back; a follow-up query confirmed zero test messages remain.
+- Privilege query confirmed all four public community RPC wrappers are not executable by `anon`, are executable by `authenticated`, and are not SECURITY DEFINER.
+- Supabase security lint no longer reports anonymous execution of the two community call SECURITY DEFINER functions.
+- No production project, production Worker, branch merge or live rollout was changed.
+
+## Required before a release can be considered
+
+1. Configure the private Worker secret `REALTIMEKIT_API_TOKEN` on `dcds-dev-community-calls`. Never commit it to GitHub, Wrangler vars, Supabase or browser code. Use the Cloudflare Worker secret interface or run `npx wrangler secret put REALTIMEKIT_API_TOKEN --config wrangler.jsonc` from `workers/community-calls`.
+2. Confirm the Worker health endpoint reports `ready: true` after the secret is configured.
+3. Create/approve a non-admin development test account and active membership in the same age cohort as the test administrator. There are currently no development call records or participant records, and no active community member memberships to run a genuine two-account call test.
+4. Run the two-account call tests in `workers/community-calls/README.md`: audio/video join, initial mute/camera-off state, speaking request, approve/revoke, late join, temporary mute, require-approval, leave/end, reconnection and age-cohort boundary checks.
+5. Test voice recording and media playback on current Android browsers and an additional desktop browser, including microphone permission denial, pause/resume, cancel, preview, upload failure, playback speed and app/page navigation.
+6. Test browser alert opt-in and message/call alerts. These are browser notifications while the page/PWA is running; they are not push notifications and are not guaranteed after the browser/app is fully closed.
+7. Complete the launch gates in `docs/dcds-student-community-safety-and-moderation.md`: age/guardian review, teen moderation, cross-cohort denial, storage privacy, reports/blocks, admin live-session rules, deletion/retention, moderation staffing, incident response and legal/privacy review.
+8. Review existing same-named/duplicate development migration files and confirm the exact ordered migration set before any production database plan.
+9. Run final real-device tests and review Supabase security/performance/health findings. Existing project-wide warnings outside this feature set still need owner review.
+
+## Deliberately not included
+
+- Student-to-student direct messages or one-to-one calls.
+- Call recording, livestreaming or screen sharing.
+- Online presence, typing indicators or read receipts.
+
+These exclusions preserve the current DCDS community safeguarding and privacy model, especially for teen rooms.
+
+**Do not merge this branch or enable production calling while any required gate above is open.**
