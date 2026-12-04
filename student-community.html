@@ -816,10 +816,12 @@ async function loadMessages(){
   const badge=document.createElement("span");badge.className="pill "+(m.status==="pending"?"warn":"good");
   badge.textContent=m.status==="pending"?"Awaiting review":m.status==="hidden"?"Hidden":m.status==="removed"?"Removed":"Published";who.appendChild(badge);
   if(pins.has(m.id)){const pin=document.createElement("span");pin.className="chat-pin-label";pin.textContent="📌 Pinned";who.appendChild(pin);}
-  const body=document.createElement("div");body.className="body";body.textContent=m.body;
+  const messageAttachments=attachments.get(m.id)||[];
+  const isVoicePlaceholder=messageAttachments.some(a=>a.media_kind==="voice")&&m.body.startsWith("[Voice note · ")&&m.body.endsWith("]");
+  const body=document.createElement("div");body.className="body";body.textContent=isVoicePlaceholder?"Voice note":m.body;
   const when=document.createElement("div");when.className="when";when.textContent=timeText(m.created_at);
   box.append(who,body);
-  (attachments.get(m.id)||[]).forEach(a=>renderChatAttachment(box,a));
+  messageAttachments.forEach(a=>renderChatAttachment(box,a));
   const reactionArea=document.createElement("div");reactionArea.className="chat-reaction-row";
   const grouped=new Map();(reactions.get(m.id)||[]).forEach(x=>{
    if(!grouped.has(x.emoji))grouped.set(x.emoji,{count:0,mine:false});
