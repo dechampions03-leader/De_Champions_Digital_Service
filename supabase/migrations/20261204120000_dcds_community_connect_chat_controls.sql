@@ -40,7 +40,7 @@ using (
     join public.dcds_community_rooms r on r.id = m.room_id
     join public.dcds_community_access a on a.user_id = (select auth.uid()) and a.cohort = r.cohort and a.status = 'active'
     join public.dcds_community_memberships cm on cm.room_id = r.id and cm.user_id = (select auth.uid()) and cm.status = 'active'
-    where m.id = message_id and m.room_id = room_id and m.status = 'visible'
+    where m.id = message_id and m.room_id = public.dcds_community_message_reactions.room_id and m.status = 'visible'
       and (select private.dcds_community_has_current_rules())
       and not exists (
         select 1 from public.dcds_community_blocks b
@@ -61,7 +61,7 @@ with check (
     join public.dcds_community_rooms r on r.id = m.room_id
     join public.dcds_community_access a on a.user_id = (select auth.uid()) and a.cohort = r.cohort and a.status = 'active'
     join public.dcds_community_memberships cm on cm.room_id = r.id and cm.user_id = (select auth.uid()) and cm.status = 'active'
-    where m.id = message_id and m.room_id = room_id and m.status = 'visible' and r.is_active
+    where m.id = message_id and m.room_id = public.dcds_community_message_reactions.room_id and m.status = 'visible' and r.is_active
       and (select private.dcds_community_has_current_rules())
       and not exists (
         select 1 from public.dcds_community_blocks b
@@ -147,7 +147,7 @@ with check (
   (select public.is_dcds_admin())
   and exists (
     select 1 from public.dcds_community_messages m
-    where m.id = message_id and m.room_id = room_id and m.status = 'visible'
+    where m.id = message_id and m.room_id = public.dcds_community_message_reactions.room_id and m.status = 'visible'
   )
 );
 
@@ -186,7 +186,7 @@ using (
     join public.dcds_community_rooms r on r.id = m.room_id
     join public.dcds_community_access a on a.user_id = (select auth.uid()) and a.cohort = r.cohort and a.status = 'active'
     join public.dcds_community_memberships cm on cm.room_id = r.id and cm.user_id = (select auth.uid()) and cm.status = 'active'
-    where m.id = message_id and m.room_id = room_id and m.status = 'visible'
+    where m.id = message_id and m.room_id = public.dcds_community_message_reactions.room_id and m.status = 'visible'
       and (select private.dcds_community_has_current_rules())
       and not exists (
         select 1 from public.dcds_community_blocks b
@@ -205,7 +205,7 @@ with check (
     select 1
     from public.dcds_community_messages m
     join public.dcds_community_rooms r on r.id = m.room_id
-    where m.id = message_id and m.room_id = room_id and m.author_id = (select auth.uid())
+    where m.id = message_id and m.room_id = public.dcds_community_message_attachments.room_id and m.author_id = (select auth.uid())
       and r.is_active
       and (
         (select public.is_dcds_admin())
