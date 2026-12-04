@@ -1,4 +1,14 @@
-import { defineCustomElements } from "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-ui@2.2.0/loader/index.es2017.js";
+let defineCustomElements = null;
+let uiKitLoadError = null;
+try {
+  const uiKitModule = await Promise.race([
+    import("https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-ui@2.2.0/loader/index.es2017.js"),
+    new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit UI Kit download timed out.")), 12000))
+  ]);
+  defineCustomElements = uiKitModule.defineCustomElements || null;
+} catch (error) {
+  uiKitLoadError = error;
+}
 const RealtimeKitClient = window.RealtimeKitClient;
 
 const COMMUNITY_CALLS_API = "https://dcds-dev-community-calls.dechampions03.workers.dev";
@@ -14,6 +24,7 @@ let callChannel = null;
 let participantChannel = null;
 let participantCallId = null;
 let callApiReady = false;
+let callUiReady = false;
 let refreshing = false;
 let speakerRefreshTimer = null;
 let selfMediaHandlers = null;
@@ -204,7 +215,7 @@ async function updatePanel() {
   setHidden("dcdsCallStartControls", !isAdmin());
   if (!callApiReady) {
     setHidden("dcdsCallActiveControls", true);
-    callMessage("Group calling is prepared in Development, but its private call-service credential has not been connected yet.");
+    callMessage("The call service could not verify its RealtimeKit connection. Refresh this page or contact DCDS support.", true);
     ["dcdsStartAudioCall","dcdsStartVideoCall","dcdsJoinCall","dcdsRequestSpeak","dcdsApproveAll","dcdsRequireApproval","dcdsMuteAll","dcdsEndCall","dcdsLeaveCall","dcdsApproveSelected","dcdsRevokeSelected"].forEach(id=>setDisabled(id,true));
     return;
   }
@@ -240,7 +251,13 @@ async function updatePanel() {
   setHidden("dcdsCallActiveControls", !latest);
   if (!latest) {
     lastAnnouncedCallId = null;
-    callMessage(isAdmin() ? "No live call in this group. Start an audio or video call when your group is ready." : "There is no live call in this group right now.");
+    setDisabled("dcdsStartAudioCall", !callUiReady);
+    setDisabled("dcdsStartVideoCall", !callUiReady);
+    callMessage(!callUiReady
+      ? "Group room connected. The meeting interface is still loading; call buttons will unlock when it is ready."
+      : isAdmin()
+        ? "No live call in this group. Start an audio or video call when your group is ready."
+        : "There is no live call in this group right now.");
     return;
   }
   const callName = latest.call_type === "audio" ? "Audio call" : "Video call";
@@ -257,6 +274,7 @@ async function updatePanel() {
   const requestPending = !!(localCallAccess && localCallAccess.speaker_requested_at && !localCallAccess.speaker_approved);
   callMessage(callName + " active" + (newlyObserved && !joined ? " · new call — join when ready" : "") + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · all members approved to speak" : " · admin approval required") + (joined ? " · you are connected" : "") + (requestPending && !isAdmin() ? " · your speaking request is awaiting admin approval" : ""));
   setHidden("dcdsJoinCall", joined);
+  setDisabled("dcdsJoinCall", !callUiReady);
   setHidden("dcdsLeaveCall", !joined);
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
   setHidden("dcdsAdminCallControls", !joined || !isAdmin());
@@ -342,6 +360,10 @@ async function initMeeting(authToken, callInfo) {
 async function startCall(type) {
   const room = currentRoom();
   if (!room) return;
+  if (!callApiReady || !callUiReady) {
+    callMessage("The call service or meeting interface is not ready yet. Please wait for the ready message before starting a call.", true);
+    return;
+  }
   setDisabled(type === "audio" ? "dcdsStartAudioCall" : "dcdsStartVideoCall", true);
   callMessage("Starting the " + type + " call…");
   try {
@@ -357,6 +379,10 @@ async function startCall(type) {
 async function joinCall() {
   const room = currentRoom();
   if (!room || !activeCall) return;
+  if (!callApiReady || !callUiReady) {
+    callMessage("The call service or meeting interface is not ready yet. Please wait for the ready message before joining.", true);
+    return;
+  }
   setDisabled("dcdsJoinCall", true);
   callMessage("Joining the group call…");
   try {
@@ -466,34 +492,60 @@ function bind(id, handler) {
   if (button) button.addEventListener("click", () => { void handler(); });
 }
 async function init() {
+  const context = ctx();
+  if (!context || context.isProduction) return;
+  const panel = $call("dcdsCommunityCallPanel");
+  if (!panel) return;
+
+  // Publish the refresh hook and bind controls before loading third-party UI.
+  // This lets the admin page render room/call status even if the meeting UI CDN is slow.
+  window.dcdsCommunityCallRefresh = refreshCallPanel;
+  bind("dcdsStartAudioCall", () => startCall("audio"));
+  bind("dcdsStartVideoCall", () => startCall("video"));
+  bind("dcdsJoinCall", joinCall);
+  bind("dcdsRequestSpeak", requestToSpeak);
+  bind("dcdsApproveAll", approveAll);
+  bind("dcdsRequireApproval", requireApproval);
+  bind("dcdsApproveSelected", () => updateSelectedSpeakers(true));
+  bind("dcdsRevokeSelected", () => updateSelectedSpeakers(false));
+  bind("dcdsMuteAll", muteEveryone);
+  bind("dcdsLeaveCall", leaveCall);
+  bind("dcdsEndCall", endCall);
+
   try {
-    await defineCustomElements();
-    const context = ctx();
-    if (!context || context.isProduction) return;
-    if (!RealtimeKitClient || typeof RealtimeKitClient.init !== "function") {
-      callMessage("The secure group-call SDK could not be loaded. Refresh the page and try again.", true);
-      return;
-    }
-    const panel = $call("dcdsCommunityCallPanel");
-    if (!panel) return;
     const health = await fetch(COMMUNITY_CALLS_API + "/health", { cache: "no-store" });
     const healthData = await health.json();
-    callApiReady = health.ok && healthData.ready === true;
-    bind("dcdsStartAudioCall", () => startCall("audio"));
-    bind("dcdsStartVideoCall", () => startCall("video"));
-    bind("dcdsJoinCall", joinCall);
-    bind("dcdsRequestSpeak", requestToSpeak);
-    bind("dcdsApproveAll", approveAll);
-    bind("dcdsRequireApproval", requireApproval);
-    bind("dcdsApproveSelected", () => updateSelectedSpeakers(true));
-    bind("dcdsRevokeSelected", () => updateSelectedSpeakers(false));
-    bind("dcdsMuteAll", muteEveryone);
-    bind("dcdsLeaveCall", leaveCall);
-    bind("dcdsEndCall", endCall);
-    window.dcdsCommunityCallRefresh = refreshCallPanel;
-    await refreshCallPanel();
+    callApiReady = health.ok && healthData.ready === true &&
+      healthData.realtimekit_api === "authenticated";
   } catch (error) {
-    callMessage(error.message || "The group-call interface could not initialise.", true);
+    callApiReady = false;
+    console.warn("DCDS Community Calls health check failed:", error);
+  }
+
+  try {
+    if (!defineCustomElements) throw uiKitLoadError || new Error("RealtimeKit UI Kit could not be downloaded.");
+    await Promise.race([
+      defineCustomElements(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting UI initialisation timed out.")), 12000))
+    ]);
+    if (!window.customElements || !customElements.get("rtk-meeting")) {
+      await Promise.race([
+        customElements.whenDefined("rtk-meeting"),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting component was not registered.")), 8000))
+      ]);
+    }
+    callUiReady = !!(RealtimeKitClient && typeof RealtimeKitClient.init === "function");
+  } catch (error) {
+    callUiReady = false;
+    uiKitLoadError = error;
+    console.warn("DCDS RealtimeKit meeting UI failed to initialise:", error);
+  }
+
+  await refreshCallPanel();
+  if (!callApiReady) {
+    callMessage("The room loaded, but the call service did not confirm RealtimeKit authentication. Refresh or contact DCDS support.", true);
+  } else if (!callUiReady) {
+    callMessage("The call service is connected, but the meeting interface could not finish loading. Refresh this page or try a stable connection.", true);
   }
 }
 window.dcdsCommunityCallRefresh = refreshCallPanel;
