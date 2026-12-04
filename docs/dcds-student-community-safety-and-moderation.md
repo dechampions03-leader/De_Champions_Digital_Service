@@ -101,6 +101,10 @@ DCDS should obtain an appropriate legal/privacy review for the countries in whic
 ## Launch gates
 
 - [ ] Development RLS and storage-policy tests pass.
+- [ ] Same-room replies, blocked-user restrictions, 15-minute edit/delete window and attachment protections are verified.
+- [ ] Voice-note pause/resume, stop-to-preview, cancel-before-upload, explicit send, R2 playback and playback-speed controls pass on supported Android browsers.
+- [ ] Per-room unread badges and opt-in browser notifications for messages/calls are verified, with the browser-open limitation documented.
+- [ ] Local microphone/camera state indicators remain accurate when permissions are changed or media is toggled.
 - [ ] Independent community age-band and guardian-consent flow is tested; it does not depend on AI access eligibility.
 - [ ] Cross-cohort read/write attempts fail.
 - [ ] Under-13 access attempts fail.
