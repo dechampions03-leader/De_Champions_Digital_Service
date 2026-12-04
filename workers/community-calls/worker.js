@@ -387,7 +387,7 @@ export default {
       if (env.REALTIMEKIT_API_TOKEN_SECRET && env.CLOUDFLARE_ACCOUNT_ID && env.REALTIMEKIT_APP_ID) {
         try {
           // Read one page only: this verifies credentials and app access without creating a meeting.
-          await rtkRequest(env, "/meetings?page_no=0&per_page=1", "GET");
+          await rtkRequest(env, "/meetings?page_no=1&per_page=1", "GET");
           realtimeKitApi = "authenticated";
           providerReady = true;
         } catch (error) {
