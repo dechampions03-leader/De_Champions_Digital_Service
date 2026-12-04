@@ -662,8 +662,8 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
    </section>
   </div>
   <div class="dcds-student-quick-access" id="dcdsStudentQuickAccess" hidden aria-label="Learning shortcuts">
-    <a class="icon-action dcds-quick-access-link" href="student-learning-hub.html" aria-label="Open Student Learning Hub" title="Student Learning Hub"><span aria-hidden="true">📚</span></a>
-    <a class="icon-action dcds-quick-access-link" href="student-skill-passport.html" aria-label="Open Skill Passport" title="Skill Passport"><span aria-hidden="true">🎓</span></a>
+    <a class="icon-action dcds-quick-access-link" href="student-learning-hub.html" data-dcds-shell-route="student-learning-hub.html" aria-label="Open Student Learning Hub" title="Student Learning Hub"><span aria-hidden="true">📚</span></a>
+    <a class="icon-action dcds-quick-access-link" href="student-skill-passport.html" data-dcds-shell-route="student-skill-passport.html" aria-label="Open Skill Passport" title="Skill Passport"><span aria-hidden="true">🎓</span></a>
   </div>
   <button class="icon-action mobile-menu-trigger" id="mobileMenuBtn" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobileNavPanel"><span class="hamburger-lines" aria-hidden="true"><i></i><i></i><i></i></span></button>
   <a class="button dashboard-nav-btn" href="student-dashboard.html" aria-label="Open my student dashboard"><span class="dash-icon" aria-hidden="true">▦</span> MY DASHBOARD</a>
@@ -2138,6 +2138,24 @@ function closePublicPanels(except){
 notificationBtn?.addEventListener('click',()=>{const opening=notificationPanel.hidden;closePublicPanels('notifications');notificationPanel.hidden=!opening;notificationBtn.setAttribute('aria-expanded',String(opening));});
 mobileMenuBtn?.addEventListener('click',()=>{const opening=mobileNavPanel.hidden;closePublicPanels('menu');mobileNavPanel.hidden=!opening;mobileMenuBtn.setAttribute('aria-expanded',String(opening));mobileMenuBtn.setAttribute('aria-label',opening?'Close navigation menu':'Open navigation menu');});
 mobileNavPanel?.querySelectorAll('a').forEach(link=>link.addEventListener('click',()=>closePublicPanels()));
+
+// Route the two mobile learning shortcuts through the persistent app shell.
+// The shell owns the iframe route; assigning its hash guarantees a deterministic
+// navigation handoff and keeps its global UI/audio/pull-to-refresh lifecycle intact.
+document.querySelectorAll('[data-dcds-shell-route]').forEach(link=>{
+ link.addEventListener('click',event=>{
+  const route=String(link.getAttribute('data-dcds-shell-route')||'');
+  if(!['student-learning-hub.html','student-skill-passport.html'].includes(route))return;
+  if(window.top===window.self)return;
+  event.preventDefault();
+  try{
+   window.top.location.hash=encodeURIComponent(route);
+  }catch(error){
+   console.warn('DCDS quick-access shell navigation failed; using the local page route.',error);
+   window.location.assign(route);
+  }
+ });
+});
 document.addEventListener('click',event=>{if(!event.target.closest('.notification-wrap')&&!event.target.closest('#mobileMenuBtn')&&!event.target.closest('#mobileNavPanel'))closePublicPanels();});
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closePublicPanels();});
 
@@ -2177,7 +2195,7 @@ function safeInternalNext(raw){
   const target=new URL(raw,base);
   if(target.origin!==window.location.origin || !target.pathname.startsWith(base.pathname))return '';
   const page=target.pathname.split('/').pop();
-  if(!['student-dashboard.html','learn.html','general-course.html','admin-notifications.html','student-management.html','admin-assessments.html','admin-community.html','admin-learning-centre.html','admin-career-centre.html','student-career-centre.html','student-skill-passport.html','creator-studio.html','admin-creator-commerce.html','admin-account-deletions.html','dcds-ai-access-review.html','reality-lab.html','admin-reality-lab.html','deyriva-learning-twin.html','admin-deyriva-learning-twin.html'].includes(page))return '';
+  if(!['student-dashboard.html','learn.html','general-course.html','admin-notifications.html','student-management.html','admin-assessments.html','admin-community.html','admin-learning-centre.html','admin-career-centre.html','student-career-centre.html','student-learning-hub.html','student-skill-passport.html','creator-studio.html','admin-creator-commerce.html','admin-account-deletions.html','dcds-ai-access-review.html','reality-lab.html','admin-reality-lab.html','deyriva-learning-twin.html','admin-deyriva-learning-twin.html'].includes(page))return '';
   return target.pathname+target.search+target.hash;
  }catch(_){return '';}
 }
