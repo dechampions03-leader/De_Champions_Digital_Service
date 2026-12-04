@@ -146,6 +146,8 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-message-file{display:grid;gap:6px;margin-top:6px;padding:8px;border:1px solid #e9e1ef;border-radius:10px;background:#faf8fc}
 .dcds-admin-message-file img,.dcds-admin-message-file video{max-width:100%;height:auto;border-radius:8px}
 .dcds-admin-message-file audio{width:min(100%,320px)}
+.dcds-admin-voice-speed{justify-self:start;width:auto;min-height:28px;padding:4px 8px;border:1px solid #e5d9ed;border-radius:8px;background:#fff;color:#4e2869;font:750 9px 'DM Sans',sans-serif}
+
 .dcds-admin-file-open{justify-self:start;border:1px solid #e3d8ec;border-radius:8px;padding:6px 8px;background:#f2eaf8;color:#4c1f6e;font:800 9px 'DM Sans',sans-serif}
 .dcds-admin-chat-composer{position:relative;bottom:auto;z-index:6;display:grid;flex:0 0 auto;gap:6px;margin:0;padding:9px 10px calc(9px + env(safe-area-inset-bottom));border-top:1px solid #e8deef;background:rgba(255,255,255,.98);box-shadow:0 -7px 21px rgba(37,13,55,.07);backdrop-filter:blur(14px)}
 .dcds-admin-message-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px;align-items:end}
@@ -365,7 +367,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
         </button>
         <input id="adminChatCamera" type="file" accept="image/*" capture="environment" hidden>
       </div>
-      <textarea id="adminMessageBody" rows="1" maxlength="2000" aria-label="Write a group message" placeholder="Message the selected group…"></textarea>
+      <textarea id="adminMessageBody" rows="1" maxlength="2000" aria-label="Write a group message" placeholder="Message your group…"></textarea>
       <div class="dcds-admin-composer-actions">
         <button class="dcds-admin-mic-button" id="recordAdminVoice" type="button" aria-label="Record voice note" title="Record voice note">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
@@ -552,6 +554,7 @@ let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
 let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[],dcdsAdminChatMediaUrls=new Map();
 let dcdsAdminVoicePreviewBlob=null,dcdsAdminVoicePreviewUrl=null,dcdsAdminVoiceDiscardRequested=false;
 let dcdsAdminChatFeedChannel=null,dcdsAdminConversationLoading=false;
+let dcdsAdminConversationReloadRequested=false;
 let dcdsAdminComposerSelectedFile=null,dcdsAdminComposerPreviewUrl=null;
 window.dcdsCommunityCallContext={
  get db(){return db;},
@@ -1114,6 +1117,12 @@ async function renderAdminAttachment(message,file,card){
    if(block.dataset.loaded==="true")return;
    if(file.media_kind==="voice"){
     const audio=make("audio");audio.controls=true;audio.preload="metadata";audio.src=url;block.append(audio);
+    const speed=make("select",undefined,"dcds-admin-voice-speed");speed.setAttribute("aria-label","Voice-note playback speed");
+    [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{
+     const option=make("option",label);option.value=value;if(value==="1")option.selected=true;speed.append(option);
+    });
+    speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value);});
+    block.append(speed);
    }else if(file.media_kind==="image"){
     const image=make("img");image.loading="lazy";image.alt=file.file_name;image.src=url;block.append(image);
    }else if(file.media_kind==="video"){
@@ -1182,7 +1191,7 @@ function appendAdminIdentityBadge(parent,role){
  parent.appendChild(badge);
 }
 async function loadAdminConversation(){
- if(dcdsAdminConversationLoading)return;
+ if(dcdsAdminConversationLoading){dcdsAdminConversationReloadRequested=true;return;}
  const room=rooms.find(x=>x.id===$("adminPostRoom")?.value&&x.is_active!==false);
  const root=$("adminConversationMessages"),status=$("adminConversationStatus");
  if(!root||!status)return;
@@ -1291,9 +1300,11 @@ async function loadAdminConversation(){
   showNotice(root,"The group conversation could not be loaded: "+(error.message||"Unknown error"));
   status.textContent="Conversation temporarily unavailable.";
  }finally{
-  dcdsAdminConversationLoading=false;
   const latestRoomId=$("adminPostRoom")?.value;
-  if(latestRoomId&&latestRoomId!==room.id)void loadAdminConversation();
+  const reloadAgain=dcdsAdminConversationReloadRequested||(latestRoomId&&latestRoomId!==room.id);
+  dcdsAdminConversationReloadRequested=false;
+  dcdsAdminConversationLoading=false;
+  if(reloadAgain)void loadAdminConversation();
  }
 }
 function subscribeAdminConversation(){
@@ -1496,6 +1507,7 @@ $("recordAdminVoice").addEventListener("click",async()=>{
    $("adminVoicePreviewAudio").src=dcdsAdminVoicePreviewUrl;
    $("adminVoicePreviewWrap").hidden=false;$("adminSendVoice").hidden=false;$("adminDiscardVoice").hidden=false;
    $("adminPauseVoice").hidden=true;$("adminStopVoice").hidden=true;$("adminCancelVoice").hidden=true;
+   $("adminStopVoice").disabled=false;$("adminCancelVoice").disabled=false;
    button.disabled=false;button.classList.remove("is-recording");button.setAttribute("aria-label","Record voice note");
    button.title="Record voice note";
    setMsg("adminMessageStatus","Preview your voice note. Send it when ready or discard it.");
