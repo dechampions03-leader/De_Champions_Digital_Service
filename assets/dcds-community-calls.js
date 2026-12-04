@@ -133,10 +133,11 @@ async function updatePanel() {
   const callName = latest.call_type === "audio" ? "Audio call" : "Video call";
   const started = latest.started_at ? new Date(latest.started_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
   const joined = !!meeting;
-  callMessage(callName + " active" + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · all members approved to speak" : " · admin approval required") + (joined ? " · you are connected" : ""));
+  const requestPending = !!(localCallAccess && localCallAccess.speaker_requested_at && !localCallAccess.speaker_approved);
+  callMessage(callName + " active" + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · all members approved to speak" : " · admin approval required") + (joined ? " · you are connected" : "") + (requestPending && !isAdmin() ? " · your speaking request is awaiting admin approval" : ""));
   setHidden("dcdsJoinCall", joined);
   setHidden("dcdsLeaveCall", !joined);
-  setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved));
+  setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
   setHidden("dcdsAdminCallControls", !joined || !isAdmin());
   setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
   if (joined) renderSpeakerChoices();
