@@ -41,6 +41,9 @@
 - That test ran inside a transaction and was rolled back; a follow-up query confirmed zero test messages remain.
 - Privilege query confirmed all four public community RPC wrappers are not executable by `anon`, are executable by `authenticated`, and are not SECURITY DEFINER.
 - Supabase security lint no longer reports anonymous execution of the two community call SECURITY DEFINER functions.
+- Cloudflare development Worker health was verified against the live RealtimeKit API: `ready: true`, `realtimekit_api: authenticated`, `environment: development`. The probe uses a read-only one-item meetings-list request and creates no meeting.
+- Cloudflare confirms the Worker has `REALTIMEKIT_API_TOKEN_SECRET` as a `secret_text` binding; the earlier duplicate plain-text token variable has been removed.
+- Development preflight found six active cohort rooms, one authorised admin, zero active community-access records, zero active room memberships, and zero call records before interactive testing. One age-review request is pending; it must be processed using the normal independent review workflow.
 - No production project, production Worker, branch merge or live rollout was changed.
 
 ## Required before a release can be considered
