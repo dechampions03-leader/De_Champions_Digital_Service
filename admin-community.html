@@ -66,6 +66,8 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-milestone-preview p,.dcds-admin-milestone-preview .small{position:relative;z-index:1;color:#f0e6f8!important}
 .dcds-admin-milestone-preview .meta{position:relative;z-index:1}
 
+.dcds-admin-voice-button{display:inline-flex;align-items:center;gap:8px}
+.dcds-admin-voice-button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dcds-admin-call-inline{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:8px 0 12px;padding:9px 10px;border:1px solid #e7daf2;border-radius:14px;background:linear-gradient(145deg,#fff,#faf6ff)}
 .dcds-admin-call-context{display:inline-flex;align-items:center;gap:7px;color:#43205f;font:850 10px 'DM Sans',sans-serif;margin-right:auto}
 .dcds-admin-call-live-dot{width:9px;height:9px;border-radius:50%;background:#a77b19;box-shadow:0 0 0 4px #f6ebc9}
@@ -207,7 +209,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <label>Announcement / file caption<textarea id="adminMessageBody" maxlength="2000" placeholder="Write an official DCDS group announcement or an optional caption for the attachment…"></textarea></label>
 <label>Attach image, video, PDF or document (private Cloudflare R2)<input id="adminChatMedia" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf"></label>
 <div class="small">Images up to 20 MB · videos up to 100 MB · PDFs up to 100 MB. The file is stored privately in Cloudflare R2; Supabase stores only the message and file details.</div>
-<div class="actions"><button class="btn" id="adminSendMessage" type="submit">Post announcement / upload media</button><button class="btn secondary" id="recordAdminVoice" type="button">🎙 Record voice announcement</button></div>
+<div class="actions"><button class="btn" id="adminSendMessage" type="submit">Post announcement / upload media</button><button class="btn secondary dcds-admin-voice-button" id="recordAdminVoice" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>Record voice announcement</button></div>
 <div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
 </form>
 <div id="dcdsCommunityCallPanel" class="dcds-admin-call-inline" hidden aria-label="Call controls for the selected group">
