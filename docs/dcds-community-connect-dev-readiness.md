@@ -43,6 +43,10 @@
 - Supabase security lint no longer reports anonymous execution of the two community call SECURITY DEFINER functions.
 - Cloudflare development Worker health was verified against the live RealtimeKit API: `ready: true`, `realtimekit_api: authenticated`, `environment: development`. The probe uses a read-only one-item meetings-list request and creates no meeting.
 - Cloudflare confirms the Worker has `REALTIMEKIT_API_TOKEN_SECRET` as a `secret_text` binding; the earlier duplicate plain-text token variable has been removed.
+- The development Pages origin was used in a real browser test of the Worker `/health` endpoint after tightening the CORS allowlist. The fetch returned HTTP 200 with `ready: true`, `realtimekit_api: authenticated`, and `environment: development`.
+- The DCDS Community Admin page had a layout bug: the visible-call-stage CSS rule `display:flex` overrode the HTML `hidden` attribute, so the idle RealtimeKit meeting surface rendered as a dark screen with a spinner before any call started. A page-level `[hidden] { display:none !important; }` rule now covers the canonical and direct Development admin pages. Browser DOM verification confirms the call stage and hidden call-control groups have zero layout size and `display:none` before a call is started.
+- A headless browser smoke test loaded the Development direct admin route with HTTP 200, no JavaScript errors and no failed requests; authentication was not available in that isolated browser session, so the authenticated mobile render still requires the administrator's retest.
+- Development call-worker CORS now allows the DCDS Development Pages project and its unique deployment subdomains, without broadening the rule to unrelated Pages projects.
 - Development preflight found six active cohort rooms, one authorised admin, zero active community-access records, zero active room memberships, and zero call records before interactive testing. One age-review request is pending; it must be processed using the normal independent review workflow.
 - No production project, production Worker, branch merge or live rollout was changed.
 
