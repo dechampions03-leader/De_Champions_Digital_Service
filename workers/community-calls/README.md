@@ -45,3 +45,26 @@ Complete a two-account development test (one DCDS admin and one non-admin member
 9. Adult/youth cohort boundaries, reconnects, leave, and call end all behave correctly.
 
 No production Worker, Production Supabase project, or live user rollout is changed by this development work.
+
+
+## Community Connect interaction additions (Development)
+
+The group-chat interface also supports:
+- Same-room replies to visible messages. Replies cannot target hidden/removed messages or members connected by a block.
+- Author-only editing and soft deletion of text messages for 15 minutes after sending. Voice notes and file attachments are not edited/deleted through these actions so their private R2 objects cannot be orphaned.
+- Voice recording pause/resume, stop-to-preview, cancel, and explicit send. The browser keeps the recording local until Send is chosen. The voice-note file limit is 15 MiB.
+- Voice-note playback controls with 0.75×, 1×, 1.25×, 1.5× and 2× playback speed.
+- Per-room unread message badges and an opt-in browser notification permission for group messages and calls.
+
+Browser notifications require the page/PWA to be running and the user to grant permission. They are not a server push service and are not guaranteed when the browser/app has been fully closed.
+
+## Additional interaction checks
+
+Before release, verify:
+10. Replies display the parent snippet and cannot target another room, hidden/removed message, or a blocked member.
+11. A member can edit and soft-delete only their own text-only message within the 15-minute window; attempts after that window and any attachment edit/delete are rejected server-side.
+12. Voice recording pauses, resumes, previews, cancels without upload, and sends only after explicit confirmation.
+13. The voice-note upload uses private R2 and playback speed can be changed while playing.
+14. Browser alert permission is requested only after an explicit user tap; message and call alerts are delivered only while the browser/PWA can receive them.
+15. The microphone/camera indicators track local RealtimeKit media state after the member toggles them.
+
