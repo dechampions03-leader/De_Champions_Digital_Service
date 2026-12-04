@@ -222,6 +222,8 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .chat-message.mine{align-self:flex-end;border-color:#e0d1ef;border-radius:16px 16px 5px 16px;background:#f0e7f8}
 .chat-message .who{display:flex;align-items:center;gap:7px;color:#4e266e;font-size:10px;font-weight:850}
 .chat-avatar{display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:50%;border:1px solid #e8d9f2;background:linear-gradient(145deg,#f4e8fc,#e9daf4);color:#54247a;font:850 10px 'DM Sans',sans-serif}
+.chat-avatar-img{display:block;width:24px;height:24px;flex:0 0 24px;border:1px solid #e8d9f2;border-radius:50%;object-fit:cover;background:#f1e8f8}
+
 .chat-sender-name{min-width:0;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .chat-message .body{margin-top:5px;color:#281b32;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -1133,8 +1135,11 @@ async function loadMessages(){
  (attachmentResult.data||[]).forEach(x=>{if(!attachments.has(x.message_id))attachments.set(x.message_id,[]);attachments.get(x.message_id).push(x);});
  (reactionResult.data||[]).forEach(x=>{if(!reactions.has(x.message_id))reactions.set(x.message_id,[]);reactions.get(x.message_id).push(x);});
  (pinResult.data||[]).forEach(x=>pins.set(x.message_id,x));
- const otherAuthors=authors.filter(x=>x!==user.id);let names=new Map();
- if(otherAuthors.length){const p=await db.from("dcds_community_profiles").select("user_id,display_name").in("user_id",otherAuthors);if(!p.error)names=new Map((p.data||[]).map(x=>[x.user_id,x.display_name]));}
+ const otherAuthors=authors.filter(x=>x!==user.id);let names=new Map(),messageProfiles=new Map();
+ if(otherAuthors.length){
+  const p=await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",otherAuthors);
+  if(!p.error){messageProfiles=new Map((p.data||[]).map(x=>[x.user_id,x]));names=new Map((p.data||[]).map(x=>[x.user_id,x.display_name]));}
+ }
  const staffIds=await getOfficialStaffIds(authors);
  root.replaceChildren();
  if(!msgs.length){showNotice(root,"No messages in this room yet. Be the first to share a helpful message.");return;}
@@ -1145,6 +1150,19 @@ async function loadMessages(){
   const avatar=document.createElement("span");avatar.className="chat-avatar";avatar.textContent=(displayName.trim().charAt(0)||"D").toUpperCase();avatar.setAttribute("aria-hidden","true");
   const nameLabel=document.createElement("span");nameLabel.className="chat-sender-name";nameLabel.textContent=displayName;
   who.append(avatar,nameLabel);
+  const authorProfile=m.author_id===user.id?profile:messageProfiles.get(m.author_id);
+  if(authorProfile?.avatar_path){
+   let avatarPromise=directoryAvatarCache.get(authorProfile.avatar_path);
+   if(!avatarPromise){
+    avatarPromise=dcdsPrivateMediaUrl(authorProfile.avatar_path,"dcds-community-avatars").catch(error=>{console.warn("Message avatar unavailable:",error);return null;});
+    directoryAvatarCache.set(authorProfile.avatar_path,avatarPromise);
+   }
+   avatarPromise.then(url=>{
+    if(!url||!avatar.isConnected)return;
+    const image=document.createElement("img");image.className="chat-avatar-img";image.alt="";image.src=url;image.loading="lazy";
+    avatar.replaceWith(image);
+   });
+  }
   if(staffIds.has(m.author_id))appendOfficialBadge(who,m.author_id);
   if(m.status!=="visible"){
    const badge=document.createElement("span");badge.className="pill "+(m.status==="pending"?"warn":"bad");
