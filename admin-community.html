@@ -174,8 +174,10 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <p class="small">Administrators can post to any active room, including rooms switched to admin-only mode. Teen-room administrator posts are published as official DCDS messages.</p>
 <form id="adminMessageForm" class="form">
 <label>Choose group<select id="adminPostRoom" required></select></label>
-<label>Announcement<textarea id="adminMessageBody" maxlength="2000" required placeholder="Write an official DCDS group announcement…"></textarea></label>
-<button class="btn" id="adminSendMessage" type="submit">Post as DCDS administrator</button>
+<label>Announcement / file caption<textarea id="adminMessageBody" maxlength="2000" placeholder="Write an official DCDS group announcement or an optional caption for the attachment…"></textarea></label>
+<label>Attach image, video, PDF or document (private Cloudflare R2)<input id="adminChatMedia" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf"></label>
+<div class="small">Images up to 20 MB · videos up to 100 MB · PDFs up to 100 MB. The file is stored privately in Cloudflare R2; Supabase stores only the message and file details.</div>
+<div class="actions"><button class="btn" id="adminSendMessage" type="submit">Post announcement / upload media</button><button class="btn secondary" id="recordAdminVoice" type="button">🎙 Record voice announcement</button></div>
 <div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
 </form>
 </div>
@@ -332,6 +334,7 @@ const showNotice=(node,t)=>{node.replaceChildren();const n=document.createElemen
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const validMeetingUrl=v=>{try{const u=new URL(v);const h=u.hostname.toLowerCase();return u.protocol==="https:"&&(h==="meet.google.com"||h==="zoom.us"||h.endsWith(".zoom.us")||h==="teams.microsoft.com"||h==="webex.com"||h.endsWith(".webex.com")||h==="meet.jit.si");}catch(_){return false}};
 let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
+let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[];
 function setTab(tab){
  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
  document.querySelectorAll("[id^=tab-]").forEach(s=>s.hidden=s.id!=="tab-"+tab);
@@ -803,16 +806,71 @@ async function loadRoomsAndAdmins(){
  $("eventCohost").replaceChildren();const none=document.createElement("option");none.value="";none.textContent="No co-host";$("eventCohost").append(none);
  admins.filter(a=>a.user_id!==admin.id).forEach(a=>{const o=document.createElement("option");o.value=a.user_id;o.textContent="Admin "+a.user_id.slice(0,8);$("eventCohost").append(o);});
 }
+function dcdsAdminMediaPolicy(file,forcedKind){
+ const mime=String(file.type||"").split(";")[0].toLowerCase();
+ let kind=forcedKind||"";
+ if(!kind){if(mime.startsWith("image/"))kind="image";else if(mime.startsWith("video/"))kind="video";else if(mime==="application/pdf")kind="document";}
+ const rules={
+  voice:{max:15*1024*1024,types:{"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3"}},
+  image:{max:20*1024*1024,types:{"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}},
+  video:{max:100*1024*1024,types:{"video/mp4":"mp4","video/webm":"webm"}},
+  document:{max:100*1024*1024,types:{"application/pdf":"pdf"}}
+ };
+ const rule=rules[kind];if(!rule||!rule.types[mime])throw new Error("Choose a supported JPEG, PNG, WebP, MP4, WebM or PDF file.");
+ if(!file.size||file.size>rule.max)throw new Error("This "+kind+" file exceeds the "+Math.round(rule.max/1048576)+" MB limit.");
+ return {kind,mime,extension:rule.types[mime]};
+}
+async function sendAdminChatMedia(file,forcedKind){
+ const room=rooms.find(x=>x.id===$("adminPostRoom").value);
+ if(!room)throw new Error("Choose an active group first.");
+ const policy=dcdsAdminMediaPolicy(file,forcedKind);
+ const session=await db.auth.getSession();
+ if(session.error)throw session.error;
+ const token=session.data?.session?.access_token;
+ if(!token)throw new Error("Your administrator session has expired. Sign in again.");
+ const key=admin.id+"/chat-"+crypto.randomUUID()+"."+policy.extension;
+ const button=$("adminSendMessage");button.disabled=true;
+ setMsg("adminMessageStatus","Uploading "+policy.kind+" to Cloudflare R2…");
+ try{
+  const upload=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/upload",{
+   method:"POST",
+   headers:{
+    Authorization:"Bearer "+token,"Content-Type":policy.mime,"X-Object-Key":key,
+    "X-File-Size":String(file.size),"X-Community-Room":room.id,"X-Media-Kind":policy.kind
+   },
+   body:file
+  });
+  let saved={};try{saved=await upload.json();}catch(_){}
+  if(!upload.ok||saved.success!==true||Number(saved.size)!==file.size)throw new Error(saved.error||"Cloudflare did not confirm the complete file upload.");
+  setMsg("adminMessageStatus","File stored in Cloudflare R2. Saving group message…");
+  const result=await db.rpc("dcds_community_send_media_message",{
+   p_room_id:room.id,p_body:$("adminMessageBody").value.trim(),p_object_key:key,
+   p_media_kind:policy.kind,p_file_name:String(file.name||"DCDS-"+policy.kind+"."+policy.extension).replace(/[\\r\\n\\\\/:*?"<>|]/g,"_").slice(0,180),
+   p_content_type:policy.mime,p_file_size_bytes:file.size
+  });
+  if(result.error)throw result.error;
+  $("adminMessageBody").value="";$("adminChatMedia").value="";
+  setMsg("adminMessageStatus","✓ "+policy.kind+" uploaded to private Cloudflare R2 and posted to "+room.title+".");
+ }catch(error){
+  try{await fetch(DCDS_PRIVATE_MEDIA_API+"/private/object",{method:"DELETE",headers:{Authorization:"Bearer "+token,"X-Object-Key":key}});}catch(_){}
+  throw error;
+ }finally{button.disabled=false;}
+}
 $("adminMessageForm").addEventListener("submit",async event=>{
  event.preventDefault();
  const room=rooms.find(x=>x.id===$("adminPostRoom").value);
  const body=$("adminMessageBody").value.trim();
+ const file=$("adminChatMedia").files?.[0];
  if(!room){setMsg("adminMessageStatus","Choose a group room first.");return;}
- if(!body){setMsg("adminMessageStatus","Write the announcement before posting.");return;}
+ if(!body&&!file){setMsg("adminMessageStatus","Write an announcement or choose a file to upload.");return;}
  if(["http://","https://","www.","t.me/","wa.me/","bit.ly/","tinyurl.com"].some(token=>body.toLowerCase().includes(token))){
   setMsg("adminMessageStatus","External links are not allowed in group chat announcements.");return;
  }
  const button=$("adminSendMessage");button.disabled=true;
+ if(file){
+  try{await sendAdminChatMedia(file);}catch(error){setMsg("adminMessageStatus","Media could not be posted: "+error.message);}finally{button.disabled=false;}
+  return;
+ }
  setMsg("adminMessageStatus","Publishing to "+room.title+"…");
  const result=await db.from("dcds_community_messages").insert({room_id:room.id,author_id:admin.id,body}).select("id").single();
  if(result.error){button.disabled=false;setMsg("adminMessageStatus","Announcement was not posted: "+result.error.message);return;}
@@ -821,10 +879,39 @@ $("adminMessageForm").addEventListener("submit",async event=>{
   action:"admin_post",note:"Official administrator announcement to "+room.title
  });
  if(audit.error)console.warn("Official announcement sent; its additional audit note was not saved:",audit.error.message);
- $("adminMessageBody").value="";
- button.disabled=false;
+ $("adminMessageBody").value="";button.disabled=false;
  setMsg("adminMessageStatus","✓ Official DCDS announcement posted to "+room.title+".");
  await loadMessages();await refreshMetrics();
+});
+$("recordAdminVoice").addEventListener("click",async()=>{
+ const button=$("recordAdminVoice");
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state==="recording"){
+  button.disabled=true;button.textContent="Saving voice announcement…";dcdsAdminVoiceRecorder.stop();return;
+ }
+ if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setMsg("adminMessageStatus","Voice recording is not supported by this browser.");return;}
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const types=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/ogg"];
+  const chosen=types.find(x=>MediaRecorder.isTypeSupported(x))||"";
+  dcdsAdminVoiceStream=stream;dcdsAdminVoiceChunks=[];
+  dcdsAdminVoiceRecorder=chosen?new MediaRecorder(stream,{mimeType:chosen}):new MediaRecorder(stream);
+  dcdsAdminVoiceRecorder.ondataavailable=event=>{if(event.data?.size)dcdsAdminVoiceChunks.push(event.data);};
+  dcdsAdminVoiceRecorder.onerror=()=>setMsg("adminMessageStatus","Voice recorder error. Please try again.");
+  dcdsAdminVoiceRecorder.onstop=async()=>{
+   stream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;
+   const mime=(dcdsAdminVoiceRecorder?.mimeType||"audio/webm").split(";")[0];
+   const blob=new Blob(dcdsAdminVoiceChunks,{type:mime});
+   dcdsAdminVoiceRecorder=null;dcdsAdminVoiceChunks=[];
+   const ext=mime==="audio/mp4"?"m4a":mime==="audio/ogg"?"ogg":"webm";
+   const voiceFile=new File([blob],"DCDS-voice-announcement-"+Date.now()+"."+ext,{type:mime});
+   button.disabled=false;button.textContent="🎙 Record voice announcement";
+   try{await sendAdminChatMedia(voiceFile,"voice");await loadMessages();await refreshMetrics();}
+   catch(error){setMsg("adminMessageStatus","Voice announcement failed: "+error.message);}
+  };
+  dcdsAdminVoiceRecorder.start(500);
+  button.textContent="■ Stop & post voice note";
+  setMsg("adminMessageStatus","Recording voice announcement… tap Stop & post voice note when finished.");
+ }catch(error){button.disabled=false;button.textContent="🎙 Record voice announcement";setMsg("adminMessageStatus","Microphone access was not granted: "+error.message);}
 });
 $("eventRoom").addEventListener("change",()=>{const room=rooms.find(x=>x.id===$("eventRoom").value);$("eventCohost").required=room?.cohort==="teen_13_17";});
 async function loadEvents(){
