@@ -266,7 +266,6 @@ async function setSpeakingMode(request, env, auth, body) {
     "GET");
   const call = Array.isArray(calls) && calls.length ? calls[0] : null;
   if (!call) throw fail(404, "This call has ended.");
-  await sbRequest(env, auth.jwt, "dcds_community_calls?id=eq." + callId, "PATCH", { speaking_mode: mode }, "return=minimal");
   const participantRows = await sbRequest(env, auth.jwt,
     "dcds_community_call_participants?call_id=eq." + callId + "&select=user_id,provider_participant_id",
     "GET");
@@ -275,25 +274,28 @@ async function setSpeakingMode(request, env, auth, body) {
   const notAdminFilter = "not.in.(" + Array.from(adminIds).join(",") + ")";
   const approved = mode === "all";
   const memberPreset = presetFor(env, call.call_type, false, approved);
-  if (adminIds.size) await sbRequest(env, auth.jwt,
-    "dcds_community_call_participants?call_id=eq." + callId + "&user_id=" + encodeURIComponent(notAdminFilter),
-    "PATCH",
-    { speaker_approved: approved, speaker_requested_at: null, preset_name: memberPreset },
-    "return=minimal");
-  for (const row of memberRows) {
-    try {
-      await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/participants/" + row.provider_participant_id, "PATCH", { preset_name: memberPreset });
-    } catch (error) {
-      console.error(JSON.stringify({ event: "participant_preset_update_failed", participant_id: row.provider_participant_id, error: String(error) }));
-    }
-  }
   let mutedParticipants = 0;
+
+  // For approval-only mode, mute current members before removing their mic
+  // permission. For all-speakers mode, permission is granted but never unmuted.
   if (mode === "approval" && memberRows.length) {
     const muteResult = await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/active-session/mute", "POST", {
       participant_ids: memberRows.map(row => row.provider_participant_id)
     });
     mutedParticipants = muteResult.muted_participants_count || memberRows.length;
   }
+  for (const row of memberRows) {
+    await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/participants/" + row.provider_participant_id, "PATCH", { preset_name: memberPreset });
+  }
+
+  // Persist the new policy only after RealtimeKit accepted all live participant changes.
+  await sbRequest(env, auth.jwt, "dcds_community_calls?id=eq." + callId, "PATCH", { speaking_mode: mode }, "return=minimal");
+  if (adminIds.size) await sbRequest(env, auth.jwt,
+    "dcds_community_call_participants?call_id=eq." + callId + "&user_id=" + encodeURIComponent(notAdminFilter),
+    "PATCH",
+    { speaker_approved: approved, speaker_requested_at: null, preset_name: memberPreset },
+    "return=minimal");
+
   return reply(request, { success: true, speaking_mode: mode, participant_count: memberRows.length, muted_participants_count: mutedParticipants });
 }
 async function setSelectedApprovals(request, env, auth, body) {
@@ -315,23 +317,19 @@ async function setSelectedApprovals(request, env, auth, body) {
     "GET");
   if (!Array.isArray(rows) || rows.length !== userIds.length) throw fail(400, "One or more selected participants are not in this call.");
   const preset = presetFor(env, call.call_type, false, body.approved);
-  await sbRequest(env, auth.jwt,
-    "dcds_community_call_participants?call_id=eq." + callId + "&user_id=" + encodeURIComponent(idsFilter),
-    "PATCH",
-    { speaker_approved: body.approved, speaker_requested_at: null, preset_name: preset },
-    "return=minimal");
-  for (const row of rows) {
-    try {
-      await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/participants/" + row.provider_participant_id, "PATCH", { preset_name: preset });
-    } catch (error) {
-      console.error(JSON.stringify({ event: "speaker_preset_update_failed", participant_id: row.provider_participant_id, error: String(error) }));
-    }
-  }
   if (!body.approved) {
     await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/active-session/mute", "POST", {
       participant_ids: rows.map(row => row.provider_participant_id)
     });
   }
+  for (const row of rows) {
+    await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/participants/" + row.provider_participant_id, "PATCH", { preset_name: preset });
+  }
+  await sbRequest(env, auth.jwt,
+    "dcds_community_call_participants?call_id=eq." + callId + "&user_id=" + encodeURIComponent(idsFilter),
+    "PATCH",
+    { speaker_approved: body.approved, speaker_requested_at: null, preset_name: preset },
+    "return=minimal");
   return reply(request, { success: true, approved: body.approved, user_ids: userIds });
 }
 async function muteAll(request, env, auth, body) {
