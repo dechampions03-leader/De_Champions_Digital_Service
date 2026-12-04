@@ -53,8 +53,8 @@ a.toplink{padding:9px 11px;border:1px solid var(--line);border-radius:10px;backg
 .pill.good{background:#e8f7ed;color:var(--good)}.pill.warn{background:#fff1cc;color:#76551a}.pill.bad{background:#fff0f0;color:#9c2f2f}
 .dcds-admin-identity-badge{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:3px 7px;border:1px solid #dfc98a;border-radius:999px;background:linear-gradient(115deg,#f7edca,#fff9e8);color:#684b08;font-size:8px;font-weight:950;letter-spacing:.025em;white-space:nowrap;vertical-align:middle}
 .dcds-admin-identity-badge svg{width:11px;height:11px;flex:0 0 11px}
-.dcds-admin-identity-badge.admin{border-color:#dfc3ef;background:linear-gradient(115deg,#4a1778,#7a35aa);color:#fff}
-.dcds-admin-identity-badge.super-admin{border-color:#efc45e;background:linear-gradient(120deg,#7e1119,#bd262c 58%,#94151c);color:#ffe8ab;box-shadow:0 2px 5px #8b111c25}
+.dcds-admin-identity-badge.admin{border-color:#e5c66b;background:linear-gradient(115deg,#542078,#7434a0);color:#fff8df;box-shadow:0 2px 5px #4b1c7022}
+.dcds-admin-identity-badge.super-admin{border-color:#e6c46a;background:linear-gradient(115deg,#32104f,#57217f 58%,#3c165e);color:#ffe5a0;box-shadow:0 2px 6px #3a155025}
 .form{display:grid;gap:10px;margin:14px 0}
 .form label{display:grid;gap:6px;font-size:11px;font-weight:850;color:var(--dark)}
 .form input,.form textarea,.form select{width:100%;min-width:0;border:1px solid #ded0ec;border-radius:10px;padding:11px 12px;background:#fff;color:var(--ink);font:500 13px 'DM Sans',sans-serif}
@@ -950,7 +950,7 @@ function appendOfficialBadge(parent,userId){
  badge.title=superAdmin?"Protected DCDS Superintendent Admin identity":"Protected DCDS administrator identity";
  badge.setAttribute("aria-label",superAdmin?"Verified DCDS Superintendent Admin":"Verified DCDS administrator");
  badge.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.5v5.8c0 5.2-3.3 8.6-8 10.2-4.7-1.6-8-5-8-10.2V5.5z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8 12.2 2.5 2.5 5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
- const label=document.createElement("span");label.textContent=superAdmin?"SUPER ADMIN":"DCDS ADMIN";badge.appendChild(label);
+ const label=document.createElement("span");label.textContent=superAdmin?"SUPERINTENDENT ADMIN":"DCDS ADMIN";badge.appendChild(label);
  parent.appendChild(badge);
 }
 function clearChatRealtime(){if(chatChannel){db.removeChannel(chatChannel);chatChannel=null;}}
