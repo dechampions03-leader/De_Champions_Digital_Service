@@ -55,6 +55,7 @@ The group-chat interface also supports:
 - Voice recording pause/resume, stop-to-preview, cancel, and explicit send. The browser keeps the recording local until Send is chosen. The voice-note file limit is 15 MiB.
 - Voice-note playback controls with 0.75×, 1×, 1.25×, 1.5× and 2× playback speed.
 - Per-room unread message badges and an opt-in browser notification permission for group messages and calls.
+- Recent group-call history showing the current member's own participation state and missed calls; the database policy does not expose another member's attendance.
 
 Browser notifications require the page/PWA to be running and the user to grant permission. They are not a server push service and are not guaranteed when the browser/app has been fully closed.
 
@@ -67,4 +68,5 @@ Before release, verify:
 13. The voice-note upload uses private R2 and playback speed can be changed while playing.
 14. Browser alert permission is requested only after an explicit user tap; message and call alerts are delivered only while the browser/PWA can receive them.
 15. The microphone/camera indicators track local RealtimeKit media state after the member toggles them.
+16. Recent call history lists calls for the current room, identifies the signed-in member's own joined/missed status, and does not disclose other members' attendance.
 
