@@ -756,8 +756,8 @@ function setChatComposerState(){
   :"Members can send text and voice notes. Images, videos and PDFs are administrator-only; voice notes are stored privately in Cloudflare R2.";
  if(currentRoom&&currentRoom.posting_mode==="admin_only"){
   $("chatClosedNotice").textContent=isCommunityAdmin
-   ?"🔒 Admin-only mode is active. Members can read and react; DCDS administrators can continue posting."
-   :"🔒 This group is temporarily closed to member posts. You can still read messages and react to them.";
+   ?"🔒 Admin-only mode is active. Members can read the group only; DCDS administrators can continue posting and reacting."
+   :"🔒 This group is now read-only for members. You can still read previous messages, but posting and reactions are paused.";
  }
 }
 function clearChatMediaUrls(){
@@ -780,7 +780,7 @@ async function selectRoom(id){
    const room=rooms.find(x=>x.id===id);if(room)room.posting_mode=nextMode;
    refreshRoomButtons();setChatComposerState();
    $("roomTitle").textContent=currentRoom.title+" · "+(access.cohort==="teen_13_17"?"Teen-only group":"Adult group")+(nextMode==="admin_only"?" · Admin-only posting":"");
-   setMsg("chatStatus",nextMode==="admin_only"&&!isCommunityAdmin?"The administrator has closed member posting. You can still read and react.":nextMode==="members"?"Member posting has reopened.":"Admin-only posting is active.");
+   setMsg("chatStatus",nextMode==="admin_only"&&!isCommunityAdmin?"The administrator has put this group into read-only mode.":nextMode==="members"?"Member posting and reactions have reopened.":"Admin-only posting is active.");
   })
   .subscribe();
 }
@@ -827,12 +827,19 @@ async function loadMessages(){
    if(!grouped.has(x.emoji))grouped.set(x.emoji,{count:0,mine:false});
    const item=grouped.get(x.emoji);item.count++;if(x.user_id===user.id)item.mine=true;
   });
+  const canReact=currentRoom.posting_mode!=="admin_only"||isCommunityAdmin;
   grouped.forEach((item,emoji)=>{
-   const chip=document.createElement("button");chip.type="button";chip.className="chat-reaction-chip"+(item.mine?" mine":"");
-   chip.textContent=emoji+" "+item.count;chip.setAttribute("aria-label",emoji+" reaction, "+item.count+" members");
-   chip.addEventListener("click",()=>toggleChatReaction(m.id,emoji));reactionArea.appendChild(chip);
+   const chip=document.createElement(canReact?"button":"span");
+   if(canReact){
+    chip.type="button";chip.className="chat-reaction-chip"+(item.mine?" mine":"");
+    chip.setAttribute("aria-label",emoji+" reaction, "+item.count+" members");
+    chip.addEventListener("click",()=>toggleChatReaction(m.id,emoji));
+   }else{
+    chip.className="chat-reaction-chip";chip.setAttribute("aria-label",emoji+" reaction, "+item.count+" members");
+   }
+   chip.textContent=emoji+" "+item.count;reactionArea.appendChild(chip);
   });
-  DCDS_CHAT_REACTIONS.forEach(emoji=>{
+  if(canReact)DCDS_CHAT_REACTIONS.forEach(emoji=>{
    if(grouped.has(emoji))return;
    const chip=document.createElement("button");chip.type="button";chip.className="chat-reaction-chip";chip.textContent=emoji;
    chip.setAttribute("aria-label","React with "+emoji);chip.addEventListener("click",()=>toggleChatReaction(m.id,emoji));reactionArea.appendChild(chip);
