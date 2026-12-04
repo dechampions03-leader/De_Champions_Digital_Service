@@ -382,7 +382,31 @@ export default {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders(request) });
     if (url.pathname === "/health" && request.method === "GET") {
-      return reply(request, { service: "DCDS Community Calls", ready: !!env.REALTIMEKIT_API_TOKEN_SECRET, environment: "development" });
+      let realtimeKitApi = "missing_secret";
+      let providerReady = false;
+      if (env.REALTIMEKIT_API_TOKEN_SECRET && env.CLOUDFLARE_ACCOUNT_ID && env.REALTIMEKIT_APP_ID) {
+        try {
+          // Read one page only: this verifies credentials and app access without creating a meeting.
+          await rtkRequest(env, "/meetings?page_no=0&per_page=1", "GET");
+          realtimeKitApi = "authenticated";
+          providerReady = true;
+        } catch (error) {
+          const status = error && error.status ? error.status : 502;
+          realtimeKitApi = status === 401 || status === 403
+            ? "authentication_failed"
+            : status === 404
+              ? "app_or_endpoint_not_found"
+              : "provider_unavailable";
+        }
+      } else if (env.REALTIMEKIT_API_TOKEN_SECRET) {
+        realtimeKitApi = "missing_configuration";
+      }
+      return reply(request, {
+        service: "DCDS Community Calls",
+        ready: providerReady,
+        realtimekit_api: realtimeKitApi,
+        environment: "development"
+      }, providerReady ? 200 : 503);
     }
     if (url.pathname === "/" && request.method === "GET") return reply(request, { service: "DCDS Community Calls", status: "online" });
     try {
