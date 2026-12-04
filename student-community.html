@@ -305,7 +305,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
   <div id="dcdsAdminCallControls" class="dcds-call-actions" hidden>
     <button id="dcdsApproveAll" class="btn" type="button">Approve everyone to speak</button>
     <button id="dcdsRequireApproval" class="btn secondary" type="button">Require admin approval</button>
-    <button id="dcdsMuteAll" class="btn secondary" type="button">Mute everyone &amp; require approval</button>
+    <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all members</button>
     <button id="dcdsEndCall" class="btn danger" type="button">End group call</button>
   </div>
   <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
@@ -1785,5 +1785,6 @@ window.dcdsCommunityCallContext={
 init().catch(err=>{console.error("DCDS Student Community",err);$("status").hidden=false;$("status").textContent="The community page could not load safely. No community record was changed. Please return to the Student Dashboard or contact DCDS support.";});
 window.addEventListener("pagehide",clearRealtime);
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit@2.2.0/dist/browser.js"></script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 </body></html>

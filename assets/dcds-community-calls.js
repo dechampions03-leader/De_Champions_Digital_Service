@@ -1,5 +1,5 @@
-import RealtimeKitClient from "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit@2.2.0/dist/index.es.js";
 import { defineCustomElements } from "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-ui@2.2.0/loader/index.es2017.js";
+const RealtimeKitClient = window.RealtimeKitClient;
 
 const COMMUNITY_CALLS_API = "https://dcds-dev-community-calls.dechampions03.workers.dev";
 const $call = (id) => document.getElementById(id);
@@ -7,6 +7,7 @@ const ctx = () => window.dcdsCommunityCallContext || null;
 
 let activeCall = null;
 let activeRoomId = null;
+let localCallAccess = null;
 let meeting = null;
 let meetingElement = null;
 let callChannel = null;
@@ -210,18 +211,6 @@ async function initMeeting(authToken, callInfo) {
   setHidden("dcdsAdminCallControls", !callInfo.is_admin);
   setHidden("dcdsManualSpeakerBox", !callInfo.is_admin);
   callMessage("Connected. Your microphone and camera are off. Turn them on yourself only when you are ready and permitted.");
-  if (meeting.stage && typeof meeting.stage.on === "function") {
-    meeting.stage.on("newStageRequest", () => {
-      renderSpeakerChoices();
-      callMessage("A member has requested permission to speak.");
-    });
-    meeting.stage.on("stageAccessRequestUpdate", renderSpeakerChoices);
-    meeting.stage.on("stageStatusUpdate", status => {
-      if (status === "ON_STAGE" || status === "ACCEPTED_TO_JOIN_STAGE") {
-        callMessage("Speaking permission is available. Your microphone is still off until you tap the microphone control.");
-      }
-    });
-  }
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = setInterval(renderSpeakerChoices, 2500);
   await refreshCallPanel();
@@ -261,9 +250,6 @@ async function requestToSpeak() {
   setDisabled("dcdsRequestSpeak", true);
   try {
     await callApi("/calls/request-speaking", { call_id: activeCall.id });
-    if (meeting.stage && typeof meeting.stage.requestAccess === "function") {
-      try { await meeting.stage.requestAccess(); } catch (_) {}
-    }
     callMessage("Your request has been sent to the administrator. Your microphone stays OFF until approval and you manually unmute.");
   } catch (error) {
     callMessage(error.message || "Your speaking request could not be sent.", true);
@@ -275,9 +261,6 @@ async function approveAll() {
   setDisabled("dcdsApproveAll", true);
   try {
     await callApi("/calls/speaking-mode", { call_id: activeCall.id, mode: "all" });
-    if (meeting.stage && typeof meeting.stage.grantAccess === "function" && ids.length) {
-      try { await meeting.stage.grantAccess(ids); } catch (_) {}
-    }
     callMessage("Everyone is approved to speak. Every microphone stays OFF until its owner manually unmutes.");
     await refreshCallPanel();
   } catch (error) {
@@ -290,9 +273,6 @@ async function requireApproval() {
   setDisabled("dcdsRequireApproval", true);
   try {
     await callApi("/calls/speaking-mode", { call_id: activeCall.id, mode: "approval" });
-    if (meeting.stage && typeof meeting.stage.denyAccess === "function" && ids.length) {
-      try { await meeting.stage.denyAccess(ids); } catch (_) {}
-    }
     callMessage("All members are back under admin approval. Their microphones must be muted and they must request permission again.");
     await refreshCallPanel();
   } catch (error) {
@@ -307,12 +287,6 @@ async function updateSelectedSpeakers(approved) {
   setDisabled(buttonId, true);
   try {
     await callApi("/calls/approvals", { call_id: activeCall.id, user_ids: ids, approved });
-    if (meeting.stage && typeof meeting.stage.grantAccess === "function" && typeof meeting.stage.denyAccess === "function") {
-      try {
-        if (approved) await meeting.stage.grantAccess(ids);
-        else await meeting.stage.denyAccess(ids);
-      } catch (_) {}
-    }
     callMessage(approved ? "Selected members are approved to speak. Their microphones remain OFF until they unmute." : "Speaking permission has been revoked for the selected members, and they have been muted.");
     await renderSpeakerChoices();
   } catch (error) {
@@ -323,13 +297,8 @@ async function muteEveryone() {
   if (!meeting || !activeCall) return;
   setDisabled("dcdsMuteAll", true);
   try {
-    await callApi("/calls/speaking-mode", { call_id: activeCall.id, mode: "approval" });
-    const ids = remoteParticipants().map(person => person.userId);
-    if (meeting.stage && typeof meeting.stage.denyAccess === "function" && ids.length) {
-      try { await meeting.stage.denyAccess(ids); } catch (_) {}
-    }
     await callApi("/calls/mute-all", { call_id: activeCall.id });
-    callMessage("Everyone has been muted and speaking permission returned to admin approval.");
+    callMessage("All connected members have been muted. Members who already have speaking permission may manually unmute again.");
     await refreshCallPanel();
   } catch (error) {
     callMessage(error.message || "The group could not be muted.", true);
@@ -375,6 +344,10 @@ async function init() {
     await defineCustomElements();
     const context = ctx();
     if (!context || context.isProduction) return;
+    if (!RealtimeKitClient || typeof RealtimeKitClient.init !== "function") {
+      callMessage("The secure group-call SDK could not be loaded. Refresh the page and try again.", true);
+      return;
+    }
     const panel = $call("dcdsCommunityCallPanel");
     if (!panel) return;
     const health = await fetch(COMMUNITY_CALLS_API + "/health", { cache: "no-store" });
@@ -397,6 +370,7 @@ async function init() {
     callMessage(error.message || "The group-call interface could not initialise.", true);
   }
 }
+window.dcdsCommunityCallRefresh = refreshCallPanel;
 void init();
 window.addEventListener("pagehide", () => {
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);

@@ -122,6 +122,16 @@ function presetFor(env, callType, isAdmin, approved) {
   if (!preset) throw fail(503, "The DCDS call roles are not fully configured yet.");
   return preset;
 }
+async async function getAdminUserIds(env, jwt, callCreatorId) {
+  const ids = new Set(callCreatorId ? [callCreatorId] : []);
+  try {
+    const rows = await sbRequest(env, jwt, "dcds_admins?select=user_id", "GET");
+    for (const row of rows || []) if (row.user_id) ids.add(row.user_id);
+  } catch (error) {
+    console.error(JSON.stringify({ event: "community_call_admin_list_unavailable", error: String(error) }));
+  }
+  return ids;
+}
 async function registerParticipant(env, auth, callId, providerParticipant, presetName) {
   return await sbRequest(env, auth.jwt, "rpc/dcds_community_register_call_participant", "POST", {
     p_call_id: callId,
@@ -135,8 +145,8 @@ async function issueParticipant(env, meetingId, user, presetName, previousId) {
   if (previousId) {
     await rtkRequest(env, base + "/" + previousId, "PATCH", { preset_name: presetName });
     const refreshed = await rtkRequest(env, base + "/" + previousId + "/token", "POST", { expires_on: expiresOn });
-    if (!refreshed.authToken) throw fail(502, "RealtimeKit did not issue a participant token.");
-    return { id: previousId, token: refreshed.authToken };
+    if (!refreshed.token) throw fail(502, "RealtimeKit did not issue a participant token.");
+    return { id: previousId, token: refreshed.token };
   }
   const displayName = String(
     user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name || user.user_metadata.display_name) ||
@@ -148,8 +158,8 @@ async function issueParticipant(env, meetingId, user, presetName, previousId) {
     preset_name: presetName,
     token: { expires_on: expiresOn }
   });
-  if (!created.id || !created.authToken) throw fail(502, "RealtimeKit did not issue a participant token.");
-  return { id: created.id, token: created.authToken };
+  if (!created.id || !created.token) throw fail(502, "RealtimeKit did not issue a participant token.");
+  return { id: created.id, token: created.token };
 }
 async function startCall(request, env, auth, body) {
   if (!auth.isAdmin) throw fail(403, "Only an authorised DCDS administrator can start a group call.");
@@ -260,13 +270,16 @@ async function setSpeakingMode(request, env, auth, body) {
   const participantRows = await sbRequest(env, auth.jwt,
     "dcds_community_call_participants?call_id=eq." + callId + "&select=user_id,provider_participant_id",
     "GET");
-  const memberRows = (participantRows || []).filter(row => row.user_id !== call.created_by);
+  const adminIds = await getAdminUserIds(env, auth.jwt, call.created_by);
+  const memberRows = (participantRows || []).filter(row => !adminIds.has(row.user_id));
+  const notAdminFilter = "not.in.(" + Array.from(adminIds).join(",") + ")";
   const approved = mode === "all";
   const memberPreset = presetFor(env, call.call_type, false, approved);
-  await sbRequest(env, auth.jwt, "dcds_community_call_participants?call_id=eq." + callId + "&user_id=neq." + call.created_by, "PATCH", {
-    speaker_approved: approved,
-    preset_name: memberPreset
-  }, "return=minimal");
+  if (adminIds.size) await sbRequest(env, auth.jwt,
+    "dcds_community_call_participants?call_id=eq." + callId + "&user_id=" + encodeURIComponent(notAdminFilter),
+    "PATCH",
+    { speaker_approved: approved, speaker_requested_at: null, preset_name: memberPreset },
+    "return=minimal");
   for (const row of memberRows) {
     try {
       await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/participants/" + row.provider_participant_id, "PATCH", { preset_name: memberPreset });
@@ -275,9 +288,11 @@ async function setSpeakingMode(request, env, auth, body) {
     }
   }
   let mutedParticipants = 0;
-  if (mode === "approval") {
-    const muteResult = await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/active-session/mute-all", "POST", {});
-    mutedParticipants = muteResult.muted_participants_count || 0;
+  if (mode === "approval" && memberRows.length) {
+    const muteResult = await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/active-session/mute", "POST", {
+      participant_ids: memberRows.map(row => row.provider_participant_id)
+    });
+    mutedParticipants = muteResult.muted_participants_count || memberRows.length;
   }
   return reply(request, { success: true, speaking_mode: mode, participant_count: memberRows.length, muted_participants_count: mutedParticipants });
 }
@@ -292,7 +307,8 @@ async function setSelectedApprovals(request, env, auth, body) {
     "GET");
   const call = Array.isArray(calls) && calls.length ? calls[0] : null;
   if (!call) throw fail(404, "This call has ended.");
-  if (userIds.includes(call.created_by)) throw fail(400, "The call host already has administrator controls.");
+  const adminIds = await getAdminUserIds(env, auth.jwt, call.created_by);
+  if (userIds.some(id => adminIds.has(id))) throw fail(400, "DCDS administrators already have administrator controls.");
   const idsFilter = "in.(" + userIds.join(",") + ")";
   const rows = await sbRequest(env, auth.jwt,
     "dcds_community_call_participants?call_id=eq." + callId + "&user_id=" + encodeURIComponent(idsFilter) + "&select=user_id,provider_participant_id",
@@ -302,7 +318,7 @@ async function setSelectedApprovals(request, env, auth, body) {
   await sbRequest(env, auth.jwt,
     "dcds_community_call_participants?call_id=eq." + callId + "&user_id=" + encodeURIComponent(idsFilter),
     "PATCH",
-    { speaker_approved: body.approved, preset_name: preset },
+    { speaker_approved: body.approved, speaker_requested_at: null, preset_name: preset },
     "return=minimal");
   for (const row of rows) {
     try {
@@ -322,12 +338,20 @@ async function muteAll(request, env, auth, body) {
   if (!auth.isAdmin) throw fail(403, "Only an authorised DCDS administrator can mute a group call.");
   const callId = requireUuid(body.call_id, "call");
   const calls = await sbRequest(env, auth.jwt,
-    "dcds_community_calls?id=eq." + callId + "&status=eq.active&select=provider_meeting_id",
+    "dcds_community_calls?id=eq." + callId + "&status=eq.active&select=provider_meeting_id,created_by",
     "GET");
   const call = Array.isArray(calls) && calls.length ? calls[0] : null;
   if (!call) throw fail(404, "This call has ended.");
-  const result = await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/active-session/mute-all", "POST", {});
-  return reply(request, { success: true, muted_participants_count: result.muted_participants_count || 0 });
+  const participantRows = await sbRequest(env, auth.jwt,
+    "dcds_community_call_participants?call_id=eq." + callId + "&select=user_id,provider_participant_id",
+    "GET");
+  const adminIds = await getAdminUserIds(env, auth.jwt, call.created_by);
+  const memberRows = (participantRows || []).filter(row => !adminIds.has(row.user_id));
+  if (!memberRows.length) return reply(request, { success: true, muted_participants_count: 0 });
+  const result = await rtkRequest(env, "/meetings/" + call.provider_meeting_id + "/active-session/mute", "POST", {
+    participant_ids: memberRows.map(row => row.provider_participant_id)
+  });
+  return reply(request, { success: true, muted_participants_count: result.muted_participants_count || memberRows.length });
 }
 async function endCall(request, env, auth, body) {
   if (!auth.isAdmin) throw fail(403, "Only an authorised DCDS administrator can end a group call.");
