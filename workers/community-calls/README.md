@@ -49,6 +49,14 @@ Complete a two-account development test (one DCDS admin and one non-admin member
 No production Worker, Production Supabase project, or live user rollout is changed by this development work.
 
 
+## In-room calling layout (Development)
+
+- Audio and video call actions are embedded in the selected group-room header, beside the room name, rather than presented as a standalone calling card.
+- The call stage appears above that room's message history when a member joins. A live-call status and join action remain in the room header for members who have not joined.
+- Members see the audio/video call icons but cannot initiate a call; only an authorised DCDS administrator can start one. Members can join an active call.
+- Voice notes remain a separate microphone action in the message composer. It is not conflated with the phone or video-call actions.
+- DCDS call buttons use the platform purple/white treatment with a restrained gold accent.
+
 ## Community Connect interaction additions (Development)
 
 The group-chat interface also supports:
