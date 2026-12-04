@@ -1074,6 +1074,7 @@ function setChatComposerState(){
  $("chatFileHint").textContent=isCommunityAdmin
   ?"Attach a photo, video or PDF from the paperclip or camera buttons. Voice notes are recorded with the microphone."
   :"Voice notes are available with the microphone. File and camera attachments are reserved for authorised DCDS administrators.";
+ updateChatComposerActions();
  if(currentRoom&&currentRoom.posting_mode==="admin_only"){
   $("chatClosedNotice").textContent=isCommunityAdmin
    ?"🔒 Admin-only mode is active. Members can read the group only; DCDS administrators can continue posting and reacting."
@@ -1400,10 +1401,17 @@ async function sendChatMedia(file,forcedKind,bodyText){
   throw error;
  }finally{if(btn)btn.disabled=false;}
 }
+function updateChatComposerActions(){
+ const hasDraft=!!String($("messageBody")?.value||"").trim()||!!dcdsChatSelectedFile;
+ const voiceBusy=!!dcdsVoiceRecorder||!!dcdsVoicePreviewBlob;
+ $("sendMessage").hidden=!hasDraft;
+ $("recordVoice").hidden=hasDraft||voiceBusy;
+}
 function dcdsFitMessageComposer(){
  const field=$("messageBody");if(!field)return;
  const fit=()=>{field.style.height="auto";field.style.height=Math.min(field.scrollHeight,120)+"px";};
- field.addEventListener("input",fit);fit();
+ field.addEventListener("input",()=>{fit();updateChatComposerActions();});
+ fit();updateChatComposerActions();
 }
 dcdsFitMessageComposer();
 $("messageForm").addEventListener("submit",async e=>{
@@ -1421,7 +1429,7 @@ $("messageForm").addEventListener("submit",async e=>{
   if(dcdsReplyTarget)payload.reply_to_message_id=dcdsReplyTarget.id;
   const r=await db.from("dcds_community_messages").insert(payload);
   if(r.error)throw r.error;
-  $("messageBody").value="";clearChatReply();
+  $("messageBody").value="";updateChatComposerActions();clearChatReply();
   setMsg("chatStatus",access.cohort==="teen_13_17"?"✓ Submitted for DCDS moderator review.":"✓ Message sent to your group.");
   await loadMessages();
  }catch(error){setMsg("chatStatus","Message was not sent: "+error.message);}
@@ -1443,6 +1451,7 @@ function clearChatAttachmentDraft(){
  if(dcdsChatPreviewUrl){URL.revokeObjectURL(dcdsChatPreviewUrl);dcdsChatPreviewUrl=null;}
  const preview=$("chatAttachmentPreview");preview.replaceChildren();preview.hidden=true;
  $("chatFileHint").textContent="Members can send voice notes. Group attachments are available to administrators.";
+ updateChatComposerActions();
 }
 function stageChatAttachment(inputId){
  if(!isCommunityAdmin){setMsg("chatStatus","Group attachments are available to authorised DCDS administrators.");return;}
@@ -1462,6 +1471,7 @@ function stageChatAttachment(inputId){
  const remove=document.createElement("button");remove.type="button";remove.className="dcds-chat-attachment-preview-remove";remove.textContent="Remove";
  remove.addEventListener("click",clearChatAttachmentDraft);preview.append(remove);
  $("chatFileHint").textContent="Ready to send with your message. Nothing is uploaded until you press Send.";
+ updateChatComposerActions();
 }
 $("chatFile").addEventListener("change",()=>stageChatAttachment("chatFile"));
 $("chatCameraFile").addEventListener("change",()=>stageChatAttachment("chatCameraFile"));
@@ -1476,6 +1486,7 @@ function clearVoicePreview(){
  $("recordVoice").setAttribute("aria-label","Record voice note");$("recordVoice").title="Record voice note";
  $("pauseVoice").hidden=true;$("pauseVoice").textContent="Pause";
  $("stopVoice").hidden=true;$("stopVoice").disabled=false;
+ updateChatComposerActions();
 }
 function cancelVoiceCapture(discard){
  if(discard)dcdsVoiceDiscardRequested=true;
@@ -1521,9 +1532,10 @@ $("recordVoice").addEventListener("click",async()=>{
    $("recordVoice").hidden=true;$("pauseVoice").hidden=true;$("stopVoice").hidden=true;
    $("sendVoice").hidden=false;$("cancelVoice").hidden=false;
    $("sendVoice").disabled=false;$("cancelVoice").disabled=false;
+   updateChatComposerActions();
    setMsg("chatStatus","Listen to your recording. Send it when ready, or cancel to discard it.");
   };
-  dcdsVoiceRecorder.start(500);button.hidden=true;
+  dcdsVoiceRecorder.start(500);button.hidden=true;updateChatComposerActions();
   $("pauseVoice").hidden=false;$("pauseVoice").disabled=false;$("pauseVoice").textContent="Pause";
   $("stopVoice").hidden=false;$("stopVoice").disabled=false;
   $("cancelVoice").hidden=false;$("cancelVoice").disabled=false;
