@@ -83,6 +83,11 @@ Reference pages:
 - MUI X Chat Composer: https://mui.com/x/react-chat/material/composer/
 
 These are interaction references, not a plan to copy another platform's branding or permission model. DCDS deliberately keeps age-separated rooms, no member-to-member direct messages, no member-created private rooms, no read receipts or online presence, and no public open-group discovery.
+## Message search and reading position
+
+- Each room has a local search field for the most recent 100 loaded messages. It searches sender name, message text and attachment filename without querying other rooms.
+- A new message or realtime refresh no longer forces the reader to the bottom when they are reviewing older messages. The view auto-scrolls only when the user was already near the latest message.
+- Search is scoped to the selected age-separated room and clears when the user switches rooms. DCDS does not add cross-cohort search or expose hidden messages to ordinary members.
 ## In-room calling layout (Development)
 
 - Audio and video call actions are embedded in the selected group-room header, beside the room name, rather than presented as a standalone calling card.
