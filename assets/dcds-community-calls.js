@@ -99,6 +99,7 @@ async function updatePanel() {
   }
   const latest = await loadActiveCall(room);
   activeCall = latest;
+  if (meeting) updateLocalMediaIndicators();
   if (latest && latest.id !== participantCallId) {
     if (participantChannel) {
       try { await context.db.removeChannel(participantChannel); } catch (_) {}

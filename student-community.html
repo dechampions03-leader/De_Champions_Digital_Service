@@ -146,16 +146,34 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
 <script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
 <style>
-.dcds-call-panel{margin:14px 0;padding:14px;border:1px solid rgba(124,58,237,.24);border-radius:16px;background:linear-gradient(135deg,rgba(124,58,237,.08),rgba(255,255,255,.96));}
-.dcds-call-heading{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}.dcds-call-heading>span{font-size:24px}
-.dcds-call-heading p{margin:4px 0 0}.dcds-call-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
-.dcds-call-speakers{margin-top:12px;padding:12px;border-radius:12px;background:rgba(124,58,237,.06)}
+.dcds-call-panel{margin:13px 0;padding:15px;border:1px solid #e3d5f3;border-radius:18px;background:linear-gradient(145deg,#fff 0%,#faf6ff 58%,#f2e9ff 100%);box-shadow:0 10px 26px rgba(54,20,92,.08)}
+.dcds-call-heading{display:flex;align-items:center;gap:11px;margin-bottom:11px}
+.dcds-call-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#8e46d6,#4c137e);color:#fff;font-size:22px;box-shadow:0 6px 14px #54168e30}
+.dcds-call-heading-copy{min-width:0;flex:1}
+.dcds-call-title-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.dcds-call-title-row strong{font:800 15px 'DM Sans',sans-serif;color:#32124f}
+.dcds-call-tag{padding:4px 7px;border-radius:99px;background:#eee3fb;color:#5d268c;font:850 8px 'DM Sans',sans-serif;letter-spacing:.09em}
+.dcds-call-heading p{margin:4px 0 0;line-height:1.5}
+.dcds-call-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.dcds-call-start-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dcds-call-choice{min-width:0;min-height:56px;gap:10px;justify-content:flex-start;padding:9px 12px;border-radius:13px;text-align:left;box-shadow:0 5px 13px #54168e18}
+.dcds-call-choice-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:#ffffff25;font-size:17px}
+.dcds-call-choice-copy{display:grid;gap:2px}
+.dcds-call-choice-copy strong{font-size:11px}
+.dcds-call-choice-copy small{font-size:9px;font-weight:650;opacity:.88}
+.dcds-call-join{min-height:42px;min-width:138px}
+.dcds-call-speakers{margin-top:12px;padding:12px;border:1px solid #e9def5;border-radius:13px;background:#fff}
 .dcds-call-speaker-list{display:grid;gap:7px;margin:9px 0}
-.dcds-call-speaker-choice{display:flex;gap:9px;align-items:center;padding:8px 10px;border-radius:9px;background:#fff}
+.dcds-call-speaker-choice{display:flex;gap:9px;align-items:center;padding:9px 10px;border-radius:10px;background:#faf7fd;border:1px solid #eee5f6}
 .dcds-call-speaker-choice input{width:18px;height:18px;accent-color:#7c3aed}
-.dcds-call-stage{margin:14px 0;min-height:420px;height:min(76vh,760px);border-radius:16px;overflow:hidden;background:#171322}
-#dcdsRealtimeKitMeeting{display:block;width:100%;height:100%;min-height:420px}
+.dcds-call-stage{display:flex;flex-direction:column;gap:8px;margin:14px 0;padding:10px;min-height:480px;height:min(78vh,800px);border:1px solid #2e1c41;border-radius:18px;overflow:hidden;background:#171322;box-shadow:0 12px 30px #21083f25}
+.dcds-call-media-state{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:2px 2px 4px}
+.dcds-media-indicator{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:6px 9px;border-radius:999px;font:850 9px 'DM Sans',sans-serif;letter-spacing:.04em}
+.dcds-media-indicator[data-state="off"]{background:#33283f;color:#f3eaf9;border:1px solid #574965}
+.dcds-media-indicator[data-state="on"]{background:#ffe9e8;color:#982f2d;border:1px solid #ffb8b3}
+#dcdsRealtimeKitMeeting{display:block;width:100%;height:100%;min-height:410px;flex:1}
 #dcdsCallStatus[data-state="error"]{color:#b42318}
+@media(max-width:390px){.dcds-call-panel{padding:12px}.dcds-call-start-actions{gap:6px}.dcds-call-choice{padding:8px;gap:7px}.dcds-call-choice-icon{flex-basis:30px;height:30px}}
 </style>
 </head>
 <body>
@@ -292,13 +310,19 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <div id="roomTitle" class="meta"></div>
 <div id="chatClosedNotice" class="notice warn" hidden></div>
 <section id="dcdsCommunityCallPanel" class="dcds-call-panel" hidden aria-label="DCDS group calls">
-  <div class="dcds-call-heading"><span aria-hidden="true">📞</span><div><strong>Group audio &amp; video calls</strong><p class="small">Microphone and camera start OFF. Admin approval gives permission only; every member chooses when to turn on their own microphone.</p></div></div>
-  <div id="dcdsCallStartControls" class="dcds-call-actions" hidden>
-    <button id="dcdsStartAudioCall" class="btn" type="button">Start audio call</button>
-    <button id="dcdsStartVideoCall" class="btn" type="button">Start video call</button>
+  <div class="dcds-call-heading">
+    <span class="dcds-call-icon" aria-hidden="true">☎</span>
+    <div class="dcds-call-heading-copy">
+      <div class="dcds-call-title-row"><strong>Community calls</strong><span class="dcds-call-tag">VOICE · VIDEO</span></div>
+      <p class="small">Private group calls, built into this room. Your microphone and camera always start OFF.</p>
+    </div>
+  </div>
+  <div id="dcdsCallStartControls" class="dcds-call-actions dcds-call-start-actions" hidden>
+    <button id="dcdsStartAudioCall" class="btn dcds-call-choice" type="button"><span class="dcds-call-choice-icon" aria-hidden="true">☎</span><span class="dcds-call-choice-copy"><strong>Audio call</strong><small>Voice only</small></span></button>
+    <button id="dcdsStartVideoCall" class="btn dcds-call-choice" type="button"><span class="dcds-call-choice-icon" aria-hidden="true">▣</span><span class="dcds-call-choice-copy"><strong>Video call</strong><small>Camera optional</small></span></button>
   </div>
   <div id="dcdsCallActiveControls" class="dcds-call-actions" hidden>
-    <button id="dcdsJoinCall" class="btn" type="button">Join live call</button>
+    <button id="dcdsJoinCall" class="btn dcds-call-join" type="button">Join live call</button>
     <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
     <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
   </div>
@@ -309,8 +333,8 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
     <button id="dcdsEndCall" class="btn danger" type="button">End group call</button>
   </div>
   <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
-    <strong>Approve selected members</strong>
-    <p class="small">Choose participants below, then approve or revoke their speaking permission. This never turns on their microphones.</p>
+    <strong>Speaker selection</strong>
+    <p class="small">Select members to approve or revoke. Approval never turns on a member’s microphone.</p>
     <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
     <div class="dcds-call-actions">
       <button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button>
@@ -320,6 +344,10 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
   <div id="dcdsCallStatus" class="small" role="status" aria-live="polite"></div>
 </section>
 <section id="dcdsCallStage" class="dcds-call-stage" hidden aria-label="Live group call">
+  <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
+    <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">🎙 MICROPHONE OFF</span>
+    <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">▣ CAMERA OFF</span>
+  </div>
   <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
 </section>
 <div id="chatComposer">
