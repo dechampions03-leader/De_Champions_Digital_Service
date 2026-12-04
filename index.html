@@ -2612,6 +2612,25 @@ function setDcdsStudentQuickAccess(role){
  // Show them only when a verified student/admin role has been resolved.
  shortcuts.hidden=role!=='student'&&role!=='admin';
 }
+function bindDcdsStudentQuickAccessNavigation(){
+ const shortcuts=$('dcdsStudentQuickAccess');
+ if(!shortcuts||shortcuts.dataset.routeBound==='1')return;
+ shortcuts.dataset.routeBound='1';
+ shortcuts.addEventListener('click',event=>{
+  const link=event.target.closest('a[data-dcds-shell-route]');
+  if(!link||!shortcuts.contains(link))return;
+  event.preventDefault();
+  const route=link.getAttribute('data-dcds-shell-route');
+  try{
+   const navigate=window.top&&window.top.DCDSNavigateToRoute;
+   if(typeof navigate==='function'&&navigate(route))return;
+  }catch(error){
+   console.warn('DCDS shell route bridge was unavailable; using the page route.',error);
+  }
+  window.location.assign(new URL(route,window.location.href).href);
+ });
+}
+bindDcdsStudentQuickAccessNavigation();
 async function refreshDcdsAccountButton(user){
  const requestSequence=++dcdsRoleLookupSequence;
  if(!user||!hasDcdsVerifiedContact(user)){
