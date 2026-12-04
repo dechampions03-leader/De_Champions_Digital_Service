@@ -205,6 +205,14 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
  .dcds-send-message{min-height:40px;padding:9px 11px}
  .dcds-call-stage{min-height:420px;height:70vh;padding:8px}
 }
+/* DCDS room window: scroll messages inside the room and keep composer at the bottom */
+#chatComposer{display:flex;flex-direction:column;height:min(76dvh,700px);min-height:470px;overflow:hidden;border:1px solid #e6dced;border-radius:16px;background:#fff}
+#chatComposer .dcds-chat-feed{flex:1;height:auto;min-height:0;overflow:auto;border:0;border-radius:0;padding:12px;background:#f6f3f9}
+#chatComposer .dcds-chat-composer-form{position:relative;bottom:auto;flex:0 0 auto;border:0;border-top:1px solid #e8deef;border-radius:0 0 16px 16px;box-shadow:0 -5px 16px rgba(38,13,56,.055)}
+@media(max-width:560px){
+ #chatComposer{height:min(72dvh,620px);min-height:420px}
+ #chatComposer .dcds-chat-feed{padding:9px 8px}
+}
 /* Message-first group conversation layout */
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 #tab-chat>h2{margin-bottom:4px}
