@@ -319,6 +319,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <h2>Community Group Chat</h2><p class="sub">Group rooms only — no private student-to-student messages. External links, money requests, password/OTP requests and payment solicitation are not allowed. Teen messages are reviewed before classmates can see them.</p>
 <div id="roomList" class="rooms" aria-label="Your community rooms"></div>
 <div id="roomTitle" class="meta"></div>
+<div class="actions" style="margin:0 0 10px"><button class="btn secondary" type="button" id="enableCommunityAlerts">Enable group alerts</button></div>
 <div id="chatClosedNotice" class="notice warn" hidden></div>
 <section id="dcdsCommunityCallPanel" class="dcds-call-panel" hidden aria-label="DCDS group calls">
   <div class="dcds-call-heading">
@@ -797,6 +798,15 @@ async function subscribeCommunityFeed(){
       try{new Notification("New DCDS group message",{body:(room?.title||"Your group")+" has a new message."});}catch(_){}
      }
    })
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_calls"},payload=>{
+    const call=payload.new;
+    if(!call||call.status!=="active"||call.room_id===currentRoom?.id)return;
+    const room=rooms.find(item=>item.id===call.room_id);
+    if(!room)return;
+    if("Notification" in window&&Notification.permission==="granted"){
+     try{new Notification("DCDS group call",{body:(call.call_type==="video"?"A video call":"An audio call")+" is live in "+room.title+"."});}catch(_){}
+    }
+  })
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_member_milestone_events"},()=>{
     loadCommunityHighlights().catch(error=>console.warn("DCDS milestone celebration refresh",error));
   })
@@ -850,7 +860,27 @@ function refreshRoomButtons(){
   b.setAttribute("aria-pressed",String(b.dataset.id===currentRoom?.id));
  });
 }
+function updateCommunityAlertButton(){
+ const button=$("enableCommunityAlerts");
+ if(!button)return;
+ if(!("Notification" in window)){button.hidden=true;return;}
+ button.hidden=false;
+ if(Notification.permission==="granted"){button.textContent="✓ Group alerts enabled";button.disabled=true;}
+ else if(Notification.permission==="denied"){button.textContent="Browser alerts blocked";button.disabled=true;}
+ else{button.textContent="Enable group alerts";button.disabled=false;}
+}
+$("enableCommunityAlerts").addEventListener("click",async()=>{
+ const button=$("enableCommunityAlerts");
+ if(!("Notification" in window)){setMsg("chatStatus","This browser does not support desktop notifications.");updateCommunityAlertButton();return;}
+ button.disabled=true;
+ try{
+  const permission=await Notification.requestPermission();
+  updateCommunityAlertButton();
+  setMsg("chatStatus",permission==="granted"?"✓ Group message and call alerts enabled on this device.":permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission was not granted.");
+ }catch(error){button.disabled=false;setMsg("chatStatus","Notification permission could not be requested: "+error.message);}
+});
 function setChatComposerState(){
+ updateCommunityAlertButton();
  const locked=!!currentRoom&&currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin;
  // Keep the message history visible and interactive while only hiding the composer.
  $("chatComposer").hidden=false;
