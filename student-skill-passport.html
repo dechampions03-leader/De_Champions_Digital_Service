@@ -276,7 +276,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
 .page-number{white-space:nowrap}
 #downloadPassportPdf{min-width:225px}
 .passport-pdf-render{position:absolute;left:0;top:0;width:794px;z-index:1;pointer-events:none;opacity:0;background:#fff}
-.passport-pdf-render .passport-pdf-page{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:794px!important;height:1122px!important;min-height:1122px!important;max-height:1122px!important;overflow:hidden!important;margin:0!important;padding:54px 58px!important;border-radius:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important}
+.passport-pdf-render .passport-pdf-page{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:794px!important;height:1122px!important;min-height:1122px!important;max-height:1122px!important;overflow:visible!important;margin:0!important;padding:54px 58px!important;border-radius:0!important;box-shadow:none!important}
 .passport-pdf-render .passport-page:after{content:"DE CHAMPIONS DIGITAL SERVICES  ·  CREATE  ·  LEARN  ·  INNOVATE  ·  EARN";display:block;margin-top:auto;padding-top:14px;border-top:1px solid #e2d7eb;color:#8a7a96;font:800 8px 'DM Sans',sans-serif;letter-spacing:.12em;text-align:center}
 .passport-pdf-render .passport-cover{display:flex!important;flex-direction:column;width:794px!important;height:1122px!important;min-height:1122px!important;margin:0!important;padding:72px 65px!important;border-radius:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important}
 .passport-pdf-render .cover-logo{width:92px!important;height:92px!important;flex-basis:92px!important;border-radius:22px!important}
@@ -345,6 +345,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
 }
 
 .passport-pdf-render .passport-qr-panel img{width:92px!important;height:92px!important;max-width:92px;flex:0 0 92px;border:5px solid #fff;box-shadow:0 0 0 1px #ded0eb;border-radius:7px}
+ .passport-pdf-render .passport-pdf-break{break-after:page!important;page-break-after:always!important}
+ .passport-pdf-render .passport-back-cover.passport-pdf-page{break-after:auto!important;page-break-after:auto!important}
+ .passport-pdf-render .passport-page{height:auto!important;min-height:1122px!important;max-height:none!important;overflow:visible!important}
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
@@ -637,6 +640,24 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
       </div>
     </section>
 
+    <section class="passport-page" id="passportNextStepsPage" aria-labelledby="passportNextStepsTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · YOUR NEXT STEPS</span><h2 id="passportNextStepsTitle">Keep your record growing</h2></div>
+        <span class="page-number">PAGE 10 / 11</span>
+      </div>
+      <p class="section-sub">Your Passport reflects the records DCDS can currently confirm. Use these existing parts of the platform to keep your learning journey moving and your evidence up to date.</p>
+      <div class="page-step-list">
+        <div class="page-step"><span class="page-step-num">01</span><div><b>Continue learning</b><p>Return to the Learning Hub, work through the required lessons in your enrolled courses and check your recorded progress.</p></div></div>
+        <div class="page-step"><span class="page-step-num">02</span><div><b>Build practical evidence</b><p>Use published Reality Lab briefs and your course practice to create work you can explain and improve.</p></div></div>
+        <div class="page-step"><span class="page-step-num">03</span><div><b>Share projects through the right route</b><p>Submit project posts in DCDS Community and wait for moderator approval before expecting them to appear in your Passport.</p></div></div>
+        <div class="page-step"><span class="page-step-num">04</span><div><b>Request credential review</b><p>Submit genuine external certificates and awards through My Professional Credentials. Keep the original evidence available in case DCDS needs to review it.</p></div></div>
+        <div class="page-step"><span class="page-step-num">05</span><div><b>Refresh your Passport</b><p>Open this page again after new records are issued, approved or verified. Generate a new PDF when you want an updated copy.</p></div></div>
+      </div>
+      <div class="page-guide">
+        <strong>Build a record you can stand behind</strong>
+        <p>Keep your profile information accurate, submit your own work, follow course and challenge instructions, and ask DCDS Support about records you believe are missing or incorrect. Never add an achievement that the platform has not confirmed.</p>
+      </div>
+    </section>
     <section class="passport-page" id="passportFounderPage" aria-labelledby="passportFounderTitle">
       <div class="page-heading">
         <div><span class="page-kicker">DCDS SKILL PASSPORT · A NOTE FROM THE FOUNDER</span><h2 id="passportFounderTitle">Keep moving with purpose</h2></div>
@@ -657,24 +678,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
         <p>The journey is still unfolding. Your next chapter begins with what you choose to learn and build next.</p>
       </div>
     </section>
-    <section class="passport-page" id="passportNextStepsPage" aria-labelledby="passportNextStepsTitle">
-      <div class="page-heading">
-        <div><span class="page-kicker">DCDS SKILL PASSPORT · YOUR NEXT STEPS</span><h2 id="passportNextStepsTitle">Keep your record growing</h2></div>
-        <span class="page-number">PAGE 10 / 11</span>
-      </div>
-      <p class="section-sub">Your Passport reflects the records DCDS can currently confirm. Use these existing parts of the platform to keep your learning journey moving and your evidence up to date.</p>
-      <div class="page-step-list">
-        <div class="page-step"><span class="page-step-num">01</span><div><b>Continue learning</b><p>Return to the Learning Hub, work through the required lessons in your enrolled courses and check your recorded progress.</p></div></div>
-        <div class="page-step"><span class="page-step-num">02</span><div><b>Build practical evidence</b><p>Use published Reality Lab briefs and your course practice to create work you can explain and improve.</p></div></div>
-        <div class="page-step"><span class="page-step-num">03</span><div><b>Share projects through the right route</b><p>Submit project posts in DCDS Community and wait for moderator approval before expecting them to appear in your Passport.</p></div></div>
-        <div class="page-step"><span class="page-step-num">04</span><div><b>Request credential review</b><p>Submit genuine external certificates and awards through My Professional Credentials. Keep the original evidence available in case DCDS needs to review it.</p></div></div>
-        <div class="page-step"><span class="page-step-num">05</span><div><b>Refresh your Passport</b><p>Open this page again after new records are issued, approved or verified. Generate a new PDF when you want an updated copy.</p></div></div>
-      </div>
-      <div class="page-guide">
-        <strong>Build a record you can stand behind</strong>
-        <p>Keep your profile information accurate, submit your own work, follow course and challenge instructions, and ask DCDS Support about records you believe are missing or incorrect. Never add an achievement that the platform has not confirmed.</p>
-      </div>
-    </section>
+    
 
   </div>
   <p class="passport-print-footer">Private DCDS student record · Generated from the signed-in account · Not a government identity document</p>
