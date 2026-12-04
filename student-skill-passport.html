@@ -55,10 +55,10 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
 .cover-main p{max-width:580px;margin:13px 0 0;color:#e9dcf8;font-size:13px;line-height:1.7}
 .cover-bottom{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:17px;border-top:1px solid #ffffff3b}
 .passport-identity{display:flex;align-items:center;gap:13px;min-width:0}
-.passport-avatar-wrap{position:relative;flex:0 0 68px;width:68px;height:68px;padding:4px;border:1px solid #f1d996;border-radius:50%;background:#ffffff18;box-shadow:0 8px 24px #17052c55}
+.passport-avatar-wrap{position:relative;flex:0 0 100px;width:100px;height:100px;padding:5px;border:1px solid #f1d996;border-radius:50%;background:#ffffff18;box-shadow:0 10px 28px #17052c70}
 .passport-avatar-fallback,.passport-avatar{display:grid;place-items:center;width:100%;height:100%;border:2px solid #ffffffa6;border-radius:50%;object-fit:cover;background:linear-gradient(145deg,#f3eafb,#d9c2ee);color:#542080;font:800 28px 'Playfair Display',serif}
 .passport-avatar{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px)}
-.passport-avatar-upload{position:absolute;right:-3px;bottom:-3px;z-index:4;display:grid;place-items:center;width:29px;height:29px;padding:0;border:2px solid #fff;border-radius:50%;background:#fff;color:#542080;font:900 23px/1 'DM Sans',sans-serif;box-shadow:0 4px 12px #16052655;cursor:pointer}
+.passport-avatar-upload{position:absolute;right:-3px;bottom:-3px;z-index:4;display:grid;place-items:center;width:33px;height:33px;padding:0;border:2px solid #fff;border-radius:50%;background:#fff;color:#542080;font:900 23px/1 'DM Sans',sans-serif;box-shadow:0 4px 12px #16052655;cursor:pointer}
 .passport-avatar-upload:disabled{opacity:.55;cursor:not-allowed}
 .passport-avatar-upload:focus-visible{outline:3px solid #e4c8ff;outline-offset:3px}
 .passport-photo-input{display:none}
@@ -143,18 +143,19 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
  .header-link{min-height:36px;padding:8px 9px;font-size:9px}
  .passport-cover{padding:18px;border-radius:20px}
  .passport-cover:before{inset:6px;border-radius:15px}
- .cover-logo{width:52px;height:52px;flex-basis:52px;border-radius:14px}
+ .cover-logo{width:58px;height:58px;flex-basis:58px;border-radius:15px}
  .cover-top{gap:10px}
  .cover-brand-copy strong{font-size:16px}
  .cover-brand-copy span{font-size:8px;letter-spacing:.08em}
  .cover-main{margin:25px 0 17px}
+ .passport-avatar-wrap{flex-basis:84px;width:84px;height:84px}
  .cover-main h1{font-size:clamp(38px,12vw,54px)}
  .cover-main p{font-size:11px;line-height:1.6}
  .cover-watermark{width:86vw;right:-40px;bottom:-80px;opacity:.08}
  .cover-bottom{align-items:flex-start;flex-direction:column;gap:12px}
  .cover-private-mark{max-width:none;width:100%;text-align:left}
  .passport-identity{gap:11px}
- .passport-avatar-wrap{flex-basis:61px;width:61px;height:61px}
+ .passport-avatar-wrap{flex-basis:84px;width:84px;height:84px}
  .passport-identity-copy strong{font-size:17px}
  .passport-identity-copy span{font-size:9px}
  .passport-identity-copy p,.passport-photo-note{font-size:8px}
@@ -185,7 +186,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
  .passport-cover:before{inset:4mm!important;border-radius:0!important}
  .cover-watermark{width:115mm!important;right:-12mm!important;bottom:-18mm!important;opacity:.09!important}
  .cover-top{gap:7mm!important}
- .cover-logo{width:25mm!important;height:25mm!important;flex-basis:25mm!important}
+ .cover-logo{width:28mm!important;height:28mm!important;flex-basis:28mm!important}
+ .passport-avatar-wrap{flex-basis:38mm!important;width:38mm!important;height:38mm!important}
+ .passport-avatar-upload{display:none!important}
  .cover-main{margin:27mm 0 22mm!important}
  .cover-main h1{font-size:46pt!important}
  .cover-main p{font-size:10pt!important}
@@ -197,8 +200,9 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
  .passport-print-meta{margin-top:2mm;color:#756783;font-size:7pt}
  .passport-print-stamp{text-align:right;color:#7628d8;font-size:7pt;font-weight:900;letter-spacing:.12em}
  .passport-page-grid{display:block!important}
- .passport-page{min-height:245mm!important;margin:0 0 6mm!important;padding:8mm!important;border:1px solid #ded0ed!important;border-radius:4mm!important;box-shadow:none!important;break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid}
+ .passport-page{min-height:0!important;height:auto!important;margin:0 0 4mm!important;padding:7mm!important;border:1px solid #ded0ed!important;border-radius:4mm!important;box-shadow:none!important;break-after:page;page-break-after:always;break-inside:avoid;page-break-inside:avoid}
  .passport-page:last-child{break-after:auto!important;page-break-after:auto!important}
+ .passport-back-cover{break-before:page;page-break-before:always;min-height:245mm!important;}
  .page-heading h2{font-size:18pt!important}
  .page-kicker{font-size:7pt!important}
  .passport-fact{padding:3mm!important}
@@ -227,6 +231,118 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
  .footer-note{display:none!important}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+/* Ten-page passport editorial system */
+.page-guide{margin-top:12px;padding:13px 14px;border:1px solid #e3d6ee;border-radius:12px;background:linear-gradient(120deg,#f8f2fd,#fff)}
+.page-guide strong{display:block;color:#43176c;font:800 13px 'Playfair Display',serif}
+.page-guide p{margin:5px 0 0;color:#756783;font-size:10px;line-height:1.65}
+.page-guide .eyebrow{margin-bottom:4px}
+.page-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
+.page-point{padding:12px;border:1px solid #e7dced;border-radius:11px;background:#fff}
+.page-point b{display:block;color:#411567;font-size:10px;line-height:1.4}
+.page-point p{margin:5px 0 0;color:#756783;font-size:9px;line-height:1.6}
+.page-step-list{display:grid;gap:8px;margin-top:11px}
+.page-step{display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:start;padding:10px 11px;border:1px solid #e7dced;border-radius:11px;background:#fff}
+.page-step-num{display:grid;place-items:center;width:29px;height:29px;border:1px solid #d9c4eb;border-radius:9px;background:#f5edfc;color:#6827a5;font-size:10px;font-weight:900}
+.page-step b{display:block;color:#3b145f;font-size:10px}
+.page-step p{margin:4px 0 0;color:#766988;font-size:9px;line-height:1.55}
+.page-status-key{display:grid;gap:7px;margin-top:10px}
+.page-status-row{display:flex;align-items:flex-start;gap:9px;padding:9px 10px;border:1px solid #eadff3;border-radius:10px;background:#fff}
+.page-status-dot{flex:0 0 8px;width:8px;height:8px;margin-top:4px;border-radius:50%;background:#8b4dc1}
+.page-status-row b{display:block;color:#401666;font-size:9px}
+.page-status-row span{display:block;margin-top:3px;color:#7a6c88;font-size:8.5px;line-height:1.55}
+.page-founder-note{position:relative;margin-top:14px;padding:18px;border:1px solid #e1d1ed;border-radius:15px;background:linear-gradient(135deg,#f8f1fd,#fff 60%,#f3eafb)}
+.page-founder-note blockquote{margin:0;color:#381354;font:700 clamp(17px,2.6vw,22px)/1.5 'Playfair Display',serif}
+.page-founder-note p{margin:12px 0 0;color:#6f607e;font-size:10px;line-height:1.75}
+.page-founder-signature{display:flex;align-items:center;gap:10px;margin-top:15px;padding-top:12px;border-top:1px solid #e4d8ed}
+.page-founder-signature img{width:38px;height:38px;border-radius:11px}
+.page-founder-signature b{display:block;color:#451078;font-size:10px}
+.page-founder-signature span{display:block;margin-top:3px;color:#81728f;font-size:8px}
+.passport-back-cover{position:relative;isolation:isolate;overflow:hidden;margin-top:15px;padding:clamp(28px,5vw,52px);border:1px solid #8e5cc0;border-radius:24px;color:#fff;background:radial-gradient(ellipse at 15% 4%,#a950f0 0,transparent 35%),radial-gradient(ellipse at 90% 90%,#802ad1 0,transparent 45%),linear-gradient(130deg,#23063f,#42106e 52%,#5e159d);box-shadow:0 18px 42px #35105f20}
+.passport-back-cover:before{content:"";position:absolute;inset:9px;border:1px solid #e0bd765e;border-radius:16px;pointer-events:none}
+.back-cover-watermark{position:absolute;z-index:-1;right:-55px;bottom:-65px;width:min(55vw,420px);opacity:.09;filter:grayscale(1) brightness(2.5);mix-blend-mode:screen;pointer-events:none}
+.back-cover-watermark img{display:block;width:100%}
+.back-cover-content{position:relative;z-index:1;max-width:620px}
+.back-cover-content h2{margin:18px 0 10px;color:#fff;font:800 clamp(31px,5vw,47px)/1.08 'Playfair Display',serif}
+.back-cover-content p{max-width:520px;color:#eadcf8;font-size:12px;line-height:1.75}
+.back-cover-values{display:flex;flex-wrap:wrap;gap:8px;margin:19px 0}
+.back-cover-values span{padding:7px 10px;border:1px solid #e0bd7660;border-radius:999px;color:#f0dba6;font-size:8px;font-weight:900;letter-spacing:.1em}
+.back-cover-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:34px;padding-top:14px;border-top:1px solid #ffffff40}
+.back-cover-footer img{width:50px;height:50px;border-radius:13px}
+.back-cover-footer strong{display:block;color:#fff;font-size:10px}
+.back-cover-footer small{display:block;margin-top:4px;color:#dfc9f1;font-size:8px;line-height:1.5}
+.passport-page{background:radial-gradient(circle at 96% 3%,#f3e9fa 0,transparent 35%),linear-gradient(150deg,#fff,#fcf9ff)}
+.page-heading{margin-bottom:12px}
+.page-number{white-space:nowrap}
+#downloadPassportPdf{min-width:225px}
+.passport-pdf-render{position:absolute;left:0;top:0;width:794px;z-index:1;pointer-events:none;background:#fff}
+.passport-pdf-render .passport-pdf-page{position:relative;display:flex;flex-direction:column;box-sizing:border-box;width:794px!important;height:1122px!important;min-height:1122px!important;max-height:1122px!important;overflow:hidden!important;margin:0!important;padding:54px 58px!important;border-radius:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important}
+.passport-pdf-render .passport-pdf-page:after{content:"DE CHAMPIONS DIGITAL SERVICES  ·  CREATE  ·  LEARN  ·  INNOVATE  ·  EARN";display:block;margin-top:auto;padding-top:14px;border-top:1px solid #e2d7eb;color:#8a7a96;font:800 8px 'DM Sans',sans-serif;letter-spacing:.12em;text-align:center}
+.passport-pdf-render .passport-cover{display:flex!important;flex-direction:column;width:794px!important;height:1122px!important;min-height:1122px!important;margin:0!important;padding:72px 65px!important;border-radius:0!important;box-shadow:none!important;break-after:page!important;page-break-after:always!important}
+.passport-pdf-render .cover-logo{width:92px!important;height:92px!important;flex-basis:92px!important;border-radius:22px!important}
+.passport-pdf-render .cover-top{gap:18px!important}
+.passport-pdf-render .cover-brand-copy strong{font-size:23px!important}
+.passport-pdf-render .cover-brand-copy span{font-size:10px!important}
+.passport-pdf-render .cover-label{font-size:9px!important}
+.passport-pdf-render .cover-main{margin:115px 0 90px!important}
+.passport-pdf-render .cover-main h1{font-size:76px!important}
+.passport-pdf-render .cover-main p{font-size:15px!important;max-width:590px!important}
+.passport-pdf-render .cover-bottom{margin-top:auto!important;gap:20px!important}
+.passport-pdf-render .passport-avatar-wrap{width:135px!important;height:135px!important;flex-basis:135px!important}
+.passport-pdf-render .passport-identity{gap:18px!important}
+.passport-pdf-render .passport-identity-copy strong{font-size:25px!important}
+.passport-pdf-render .passport-identity-copy span{font-size:12px!important}
+.passport-pdf-render .passport-identity-copy p{font-size:11px!important}
+.passport-pdf-render .passport-photo-note,.passport-pdf-render .passport-avatar-upload,.passport-pdf-render .passport-photo-input{display:none!important}
+.passport-pdf-render .cover-private-mark{max-width:190px!important}
+.passport-pdf-render .passport-page{padding:52px 58px!important}
+.passport-pdf-render .page-heading h2{font-size:28px!important}
+.passport-pdf-render .page-kicker{font-size:11px!important}
+.passport-pdf-render .page-number{font-size:10px!important}
+.passport-pdf-render .passport-fact{padding:13px!important}
+.passport-pdf-render .passport-fact small{font-size:9px!important}
+.passport-pdf-render .passport-fact strong{font-size:12px!important}
+.passport-pdf-render .stats{gap:10px!important}
+.passport-pdf-render .stat{padding:13px!important}
+.passport-pdf-render .stat strong{font-size:27px!important}
+.passport-pdf-render .stat span{font-size:9px!important}
+.passport-pdf-render .section{margin-top:12px!important;padding:14px!important}
+.passport-pdf-render .section-title{font-size:20px!important}
+.passport-pdf-render .section-sub{font-size:10px!important;line-height:1.6!important}
+.passport-pdf-render .item{padding:12px!important}
+.passport-pdf-render .item strong{font-size:11px!important}
+.passport-pdf-render .item p{font-size:10px!important}
+.passport-pdf-render .item small{font-size:9px!important}
+.passport-pdf-render .empty{font-size:10px!important}
+.passport-pdf-render .page-guide{margin-top:14px!important;padding:15px!important}
+.passport-pdf-render .page-guide strong{font-size:15px!important}
+.passport-pdf-render .page-guide p{font-size:11px!important}
+.passport-pdf-render .page-point{padding:14px!important}
+.passport-pdf-render .page-point b{font-size:11px!important}
+.passport-pdf-render .page-point p{font-size:10px!important}
+.passport-pdf-render .page-step{padding:12px!important}
+.passport-pdf-render .page-step b{font-size:11px!important}
+.passport-pdf-render .page-step p{font-size:10px!important}
+.passport-pdf-render .page-status-row b{font-size:10px!important}
+.passport-pdf-render .page-status-row span{font-size:9.5px!important}
+.passport-pdf-render .page-founder-note blockquote{font-size:25px!important}
+.passport-pdf-render .page-founder-note p{font-size:12px!important}
+.passport-pdf-render .passport-back-cover{display:flex!important;flex-direction:column;width:794px!important;height:1122px!important;min-height:1122px!important;margin:0!important;padding:72px 65px!important;border-radius:0!important;box-shadow:none!important}
+.passport-pdf-render .back-cover-content h2{font-size:54px!important}
+.passport-pdf-render .back-cover-content p{font-size:15px!important}
+.passport-pdf-render .back-cover-footer{margin-top:auto!important}
+.passport-pdf-render .back-cover-footer img{width:72px!important;height:72px!important}
+@media print{
+ .passport-page{min-height:0!important;height:auto!important;margin:0 0 3mm!important;padding:6mm!important}
+ .passport-back-cover{break-before:page;page-break-before:always;min-height:245mm!important}
+}
+@media(max-width:560px){
+ .page-columns{grid-template-columns:1fr}
+ .passport-back-cover{padding:22px;border-radius:19px}
+ .back-cover-footer img{width:43px;height:43px}
+ .page-step{grid-template-columns:29px 1fr}
+ #downloadPassportPdf{width:100%}
+}
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
@@ -305,18 +421,24 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
     <div class="passport-print-stamp">DCDS<br><span id="passportPrintDate"></span></div>
   </div>
 
-  <nav class="passport-book-nav" aria-label="Passport pages">
-    <a class="book-tab" href="#passportIdentityPage"><span>01</span> Identity &amp; skills</a>
-    <a class="book-tab" href="#passportCredentialsPage"><span>02</span> Certificates</a>
-    <a class="book-tab" href="#passportExperiencePage"><span>03</span> Practical work</a>
-    <a class="book-tab" href="#passportProgressPage"><span>04</span> Progress &amp; sharing</a>
+  <nav class="passport-book-nav" aria-label="Ten inside pages">
+    <a class="book-tab" href="#passportIdentityPage"><span>01</span> Identity</a>
+    <a class="book-tab" href="#passportCertificatesPage"><span>02</span> Certificates</a>
+    <a class="book-tab" href="#passportCredentialsPage"><span>03</span> Credentials</a>
+    <a class="book-tab" href="#passportProjectsPage"><span>04</span> Projects</a>
+    <a class="book-tab" href="#passportRealityPage"><span>05</span> Reality Lab</a>
+    <a class="book-tab" href="#passportProgressPage"><span>06</span> Progress</a>
+    <a class="book-tab" href="#passportQualificationPage"><span>07</span> Qualification</a>
+    <a class="book-tab" href="#passportJourneyPage"><span>08</span> How DCDS works</a>
+    <a class="book-tab" href="#passportTrustPage"><span>09</span> Trust &amp; privacy</a>
+    <a class="book-tab" href="#passportFounderPage"><span>10</span> Founder note</a>
   </nav>
 
   <div class="passport-page-grid">
     <section class="passport-page" id="passportIdentityPage" aria-labelledby="passportIdentityTitle">
       <div class="page-heading">
         <div><span class="page-kicker">DCDS SKILL PASSPORT · IDENTITY</span><h2 id="passportIdentityTitle">Passport holder</h2></div>
-        <span class="page-number">PAGE 01 / 04</span>
+        <span class="page-number">PAGE 01 / 10</span>
       </div>
       <div class="passport-facts">
         <div class="passport-fact"><small>Full name</small><strong id="passportRecordName">DCDS Student</strong></div>
@@ -328,10 +450,110 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
         <canvas id="passportQr" width="180" height="180" aria-label="QR code linking to your approved DCDS profile"></canvas>
         <div><strong>Approved profile QR</strong><p>Scan to open your approved, age-matched DCDS Community profile. This code does not expose your private Passport pages.</p></div>
       </div>
-      <div class="eyebrow">YOUR DIGITAL CREDENTIAL SUMMARY</div>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">YOUR CAPABILITIES</div><h2 class="section-title">Skills I am developing</h2><p class="section-sub">These tags come from your DCDS and career profiles. They are self-listed skills, not an independent assessment of mastery.</p></div>
+        </div>
+        <div id="skillTags" class="tags"><div class="empty">Loading your skills…</div></div>
+      </section>
+      <div class="page-guide">
+        <strong>Your starting record</strong>
+        <p>This page identifies the signed-in Passport holder and lists the skills they have chosen to share on their own DCDS profile. Course records, approved work and verified credentials are documented separately on the following pages.</p>
+      </div>
+    </section>
+
+    <section class="passport-page" id="passportCertificatesPage" aria-labelledby="passportCertificatesTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · OFFICIAL AWARDS</span><h2 id="passportCertificatesTitle">DCDS course certificates</h2></div>
+        <span class="page-number">PAGE 02 / 10</span>
+      </div>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">ISSUED TO THIS ACCOUNT</div><h2 class="section-title">Certificate register</h2><p class="section-sub">Only active certificates recorded for this signed-in student are listed here. Use the verification link on an award to check its certificate record.</p></div>
+        </div>
+        <div id="certificates" class="list"><div class="empty">Loading certificates…</div></div>
+      </section>
+      <div class="page-guide">
+        <strong>How a DCDS course certificate is earned</strong>
+        <p>The current certificate issue check requires the student to be enrolled and to complete every required lesson recorded for that course. DCDS stores a completion snapshot with the issued certificate. A course enrolment alone is not a certificate, and a certificate is not a government qualification or a guarantee of employment.</p>
+      </div>
+      <div class="page-guide">
+        <strong>Why a certificate may not appear yet</strong>
+        <p>One or more required lessons may still be incomplete, the certificate record may still be processing, or the account may need an authorised support review. Deyriva cannot manually award or override a certificate.</p>
+      </div>
+    </section>
+
+    <section class="passport-page" id="passportCredentialsPage" aria-labelledby="passportCredentialsTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · REVIEWED RECORDS</span><h2 id="passportCredentialsTitle">Verified professional credentials</h2></div>
+        <span class="page-number">PAGE 03 / 10</span>
+      </div>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">DCDS ADMINISTRATOR REVIEW</div><h2 class="section-title">External certificates &amp; awards</h2><p class="section-sub">Only credentials marked verified by DCDS appear as verified here. Private uploaded files and administrator review notes are not shown.</p></div>
+        </div>
+        <div id="credentials" class="list"><div class="empty">Loading reviewed credentials…</div></div>
+        <p id="credentialQueue" class="section-sub" aria-live="polite"></p>
+      </section>
+      <div class="page-step-list">
+        <div class="page-step"><span class="page-step-num">01</span><div><b>Submit your credential</b><p>Open Student Community → My Professional Credentials and provide the credential details and requested evidence.</p></div></div>
+        <div class="page-step"><span class="page-step-num">02</span><div><b>DCDS reviews the submission</b><p>An authorised administrator checks the submitted information and records a review decision.</p></div></div>
+        <div class="page-step"><span class="page-step-num">03</span><div><b>Verified records appear here</b><p>A pending submission is not displayed as a verified qualification. Rejected or incomplete submissions need attention in the Community credentials area.</p></div></div>
+      </div>
+    </section>
+
+    <section class="passport-page" id="passportProjectsPage" aria-labelledby="passportProjectsTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · PORTFOLIO</span><h2 id="passportProjectsTitle">Approved creative projects</h2></div>
+        <span class="page-number">PAGE 04 / 10</span>
+      </div>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">PRACTICAL WORK</div><h2 class="section-title">Your approved showcase</h2><p class="section-sub">This section lists your own creative project posts only after DCDS moderation has approved them for publication.</p></div>
+        </div>
+        <div id="projects" class="list"><div class="empty">Loading approved projects…</div></div>
+      </section>
+      <div class="page-guide">
+        <strong>What makes a project eligible for this page?</strong>
+        <p>Submit your project through the DCDS Community using the project post type. A DCDS moderator reviews the post and its suitability for the relevant community. Only posts with an approved status are included in this Passport section.</p>
+      </div>
+      <div class="page-guide">
+        <strong>What this page does not claim</strong>
+        <p>An approved post confirms that DCDS approved the project for Community display. It does not, by itself, certify every skill used, confirm commercial success, or guarantee a client, job or income.</p>
+      </div>
+    </section>
+
+    <section class="passport-page" id="passportRealityPage" aria-labelledby="passportRealityTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · PRACTICAL REVIEW</span><h2 id="passportRealityTitle">Reality Lab accomplishments</h2></div>
+        <span class="page-number">PAGE 05 / 10</span>
+      </div>
+      <section class="section">
+        <div class="section-head">
+          <div><div class="eyebrow">CHALLENGES REVIEWED BY DCDS</div><h2 class="section-title">Completed practical challenges</h2><p class="section-sub">Only Reality Lab submissions with a DCDS review status of completed appear here. The displayed score is optional and appears only when recorded by a reviewer.</p></div>
+        </div>
+        <div id="realityEvidence" class="list"><div class="empty">Loading completed Reality Lab challenges…</div></div>
+      </section>
+      <div class="page-step-list">
+        <div class="page-step"><span class="page-step-num">01</span><div><b>Choose a published brief</b><p>Read the challenge, skill area, deliverables, evaluation criteria and deadline before you begin.</p></div></div>
+        <div class="page-step"><span class="page-step-num">02</span><div><b>Submit your work</b><p>Provide the submission title and explanation, with an optional reviewer-accessible work link where the brief allows it.</p></div></div>
+        <div class="page-step"><span class="page-step-num">03</span><div><b>Receive a DCDS review</b><p>A reviewer may complete the challenge, request a revision or record another review outcome. Only a completed review enters this Passport page.</p></div></div>
+      </div>
+      <div class="page-guide">
+        <strong>Your privacy is respected</strong>
+        <p>This Passport shows the approved challenge title, skill area, completion date and optional score. It does not expose your private submission text, work link or reviewer feedback.</p>
+      </div>
+    </section>
+
+    <section class="passport-page" id="passportProgressPage" aria-labelledby="passportProgressTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · LEARNING ACTIVITY</span><h2 id="passportProgressTitle">Your learning record</h2></div>
+        <span class="page-number">PAGE 06 / 10</span>
+      </div>
+      <p class="section-sub">These figures are drawn from activity recorded in your DCDS account. They help you understand your journey; they are not a score of your ability or proof of professional mastery.</p>
       <div class="stats" aria-label="Skill Passport evidence summary">
         <article class="stat"><strong id="certificateCount">0</strong><span>DCDS certificates</span></article>
-        <article class="stat"><strong id="credentialCount">0</strong><span>Admin-verified credentials</span></article>
+        <article class="stat"><strong id="credentialCount">0</strong><span>Verified credentials</span></article>
         <article class="stat"><strong id="projectCount">0</strong><span>Approved projects</span></article>
         <article class="stat"><strong id="quizCount">0</strong><span>Passed quiz attempts</span></article>
         <article class="stat"><strong id="realityCount">0</strong><span>Reality Lab completions</span></article>
@@ -339,72 +561,13 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
         <article class="stat"><strong id="assignmentCount">0</strong><span>Assignments submitted</span></article>
         <article class="stat"><strong id="enrollmentCount">0</strong><span>Course enrolments</span></article>
       </div>
-      <section class="section">
-        <div class="section-head">
-          <div><div class="eyebrow">YOUR CAPABILITIES</div><h2 class="section-title">Skills I am developing</h2><p class="section-sub">These tags come from your DCDS profile and career profile. They describe skills you have listed, not an independent assessment of mastery.</p></div>
-        </div>
-        <div id="skillTags" class="tags"><div class="empty">Loading your skills…</div></div>
-      </section>
-    </section>
-
-    <section class="passport-page" id="passportCredentialsPage" aria-labelledby="passportCredentialsTitle">
-      <div class="page-heading">
-        <div><span class="page-kicker">DCDS SKILL PASSPORT · RECOGNITION</span><h2 id="passportCredentialsTitle">Certificates &amp; credentials</h2></div>
-        <span class="page-number">PAGE 02 / 04</span>
+      <div class="page-guide">
+        <strong>Read your progress accurately</strong>
+        <p>Enrolment records show the courses connected to your account. Lesson counts show lesson-completion activity. Quiz and assignment counts show recorded activity. None of these totals should be read as a grade, a skill score or an independent assessment.</p>
       </div>
       <section class="section">
         <div class="section-head">
-          <div><div class="eyebrow">OFFICIAL DCDS RECORDS</div><h2 class="section-title">DCDS Certificates</h2><p class="section-sub">Certificates are read from your own DCDS account. Each verification link opens the separate public certificate registry record.</p></div>
-        </div>
-        <div id="certificates" class="list"><div class="empty">Loading certificates…</div></div>
-      </section>
-      <section class="section">
-        <div class="section-head">
-          <div><div class="eyebrow">REVIEWED BY DCDS</div><h2 class="section-title">Verified professional credentials</h2><p class="section-sub">Only credential titles and review status appear here. Uploaded files, file paths and private administrator notes are never displayed or shared through this page.</p></div>
-        </div>
-        <div id="credentials" class="list"><div class="empty">Loading reviewed credentials…</div></div>
-        <p id="credentialQueue" class="section-sub" aria-live="polite"></p>
-      </section>
-      <p class="section-sub">A course enrolment, self-listed skill or quiz attempt is not automatically a certificate or professional qualification.</p>
-    </section>
-
-    <section class="passport-page" id="passportExperiencePage" aria-labelledby="passportExperienceTitle">
-      <div class="page-heading">
-        <div><span class="page-kicker">DCDS SKILL PASSPORT · EXPERIENCE</span><h2 id="passportExperienceTitle">Projects &amp; practical work</h2></div>
-        <span class="page-number">PAGE 03 / 04</span>
-      </div>
-      <section class="section">
-        <div class="section-head">
-          <div><div class="eyebrow">PRACTICAL WORK</div><h2 class="section-title">Approved creative projects</h2><p class="section-sub">Only your own moderator-approved project titles and descriptions are shown. Private attachments are not exposed.</p></div>
-        </div>
-        <div id="projects" class="list"><div class="empty">Loading approved projects…</div></div>
-      </section>
-      <section class="section">
-        <div class="section-head">
-          <div><div class="eyebrow">REVIEWED PRACTICAL CHALLENGES</div><h2 class="section-title">Reality Lab accomplishments</h2><p class="section-sub">Only challenges that DCDS has reviewed and marked completed appear here. Your submission text, project link and private feedback are not shared through this section.</p></div>
-        </div>
-        <div id="realityEvidence" class="list"><div class="empty">Loading completed Reality Lab challenges…</div></div>
-      </section>
-    </section>
-
-    <section class="passport-page" id="passportProgressPage" aria-labelledby="passportProgressTitle">
-      <div class="page-heading">
-        <div><span class="page-kicker">DCDS SKILL PASSPORT · GROWTH</span><h2 id="passportProgressTitle">Progress &amp; sharing</h2></div>
-        <span class="page-number">PAGE 04 / 04</span>
-      </div>
-      <section class="section">
-        <div class="section-head">
-          <div><div class="eyebrow">LEARNING ACTIVITY</div><h2 class="section-title">My learning record</h2><p class="section-sub">These figures reflect activity recorded in DCDS. They are progress indicators, not professional qualifications.</p></div>
-        </div>
-        <div class="learning-grid">
-          <div class="learning-cell"><strong id="lessonCountPrint">0</strong><span>Lessons completed</span></div>
-          <div class="learning-cell"><strong id="assignmentCountPrint">0</strong><span>Assignments submitted</span></div>
-          <div class="learning-cell"><strong id="enrollmentCountPrint">0</strong><span>Course enrolments</span></div>
-        </div>
-      </section>
-      <section class="section">
-        <div class="section-head">
-          <div><div class="eyebrow">CONTROLLED SHARING</div><h2 class="section-title">Share my DCDS profile</h2><p class="section-sub">Your full Skill Passport remains private. An approved profile link is available only through DCDS's existing verified, age-matched profile rules.</p></div>
+          <div><div class="eyebrow">CONTROLLED PROFILE SHARING</div><h2 class="section-title">Your approved DCDS profile</h2><p class="section-sub">Your complete Skill Passport remains private. This sharing option follows DCDS's existing verified, age-matched profile approval rules.</p></div>
         </div>
         <div id="shareCard" class="share-card">
           <div class="share-copy"><strong id="shareTitle">Your profile is not approved for sharing yet.</strong><p id="shareDescription">You can still use your private Skill Passport. Manage your profile and request review through the DCDS Community.</p></div>
@@ -412,9 +575,110 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;ma
         </div>
       </section>
     </section>
+
+    <section class="passport-page" id="passportQualificationPage" aria-labelledby="passportQualificationTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · QUALIFICATION GUIDE</span><h2 id="passportQualificationTitle">What qualifies for recognition?</h2></div>
+        <span class="page-number">PAGE 07 / 10</span>
+      </div>
+      <p class="section-sub">Different evidence types have different requirements. DCDS keeps learning activity, self-listed skills, approved work and verified awards separate so that every label means what it says.</p>
+      <div class="page-status-key">
+        <div class="page-status-row"><i class="page-status-dot"></i><div><b>DCDS course certificate</b><span>Be enrolled in the course and complete every required lesson in the recorded completion snapshot. The certificate issue process checks the recorded course requirements.</span></div></div>
+        <div class="page-status-row"><i class="page-status-dot"></i><div><b>External professional credential</b><span>Submit its details and requested evidence through Student Community → My Professional Credentials. It appears as verified only after an authorised DCDS administrator records a verified decision.</span></div></div>
+        <div class="page-status-row"><i class="page-status-dot"></i><div><b>Approved creative project</b><span>Submit a project post through DCDS Community and wait until a DCDS moderator approves it. Only approved project posts appear on the Passport.</span></div></div>
+        <div class="page-status-row"><i class="page-status-dot"></i><div><b>Reality Lab accomplishment</b><span>Complete the published challenge brief and submit the required evidence. A DCDS reviewer must record the challenge as completed before it appears here.</span></div></div>
+        <div class="page-status-row"><i class="page-status-dot"></i><div><b>Self-listed capability</b><span>You may list skills in your DCDS profile. They are labelled self-listed until supported by a separate verified record; listing alone does not certify mastery.</span></div></div>
+      </div>
+      <div class="page-guide">
+        <strong>Recognition is evidence-based</strong>
+        <p>There is no automatic “mastery score” or guaranteed job-readiness status in this Passport. Each credential appears according to its own recorded completion or review state.</p>
+      </div>
+    </section>
+
+    <section class="passport-page" id="passportJourneyPage" aria-labelledby="passportJourneyTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · THE STUDENT JOURNEY</span><h2 id="passportJourneyTitle">How DCDS works</h2></div>
+        <span class="page-number">PAGE 08 / 10</span>
+      </div>
+      <p class="section-sub">The platform connects course discovery, student access, learning activity and reviewed evidence in one learning journey.</p>
+      <div class="page-step-list">
+        <div class="page-step"><span class="page-step-num">01</span><div><b>Explore</b><p>Compare available course descriptions, outlines and published prices in the DCDS course catalogue.</p></div></div>
+        <div class="page-step"><span class="page-step-num">02</span><div><b>Choose</b><p>Select the course or learning path that aligns with the skill you want to develop.</p></div></div>
+        <div class="page-step"><span class="page-step-num">03</span><div><b>Sign in or create your account</b><p>Use your DCDS student account and complete the required account verification steps.</p></div></div>
+        <div class="page-step"><span class="page-step-num">04</span><div><b>Complete enrolment and learn</b><p>Follow the available checkout and course-access instructions, then study the lessons in your Learning Hub.</p></div></div>
+      </div>
+      <div class="page-guide">
+        <strong>From learning to evidence</strong>
+        <p>DCDS records lesson activity as you progress. Course certificates are issued only when their completion check passes. Practical projects, external credentials and Reality Lab work follow their own submission and review processes before they are added as approved or verified evidence.</p>
+      </div>
+    </section>
+
+    <section class="passport-page" id="passportTrustPage" aria-labelledby="passportTrustTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · TRUST &amp; PRIVACY</span><h2 id="passportTrustTitle">Understand your record</h2></div>
+        <span class="page-number">PAGE 09 / 10</span>
+      </div>
+      <div class="page-status-key">
+        <div class="page-status-row"><i class="page-status-dot"></i><div><b>Self-listed</b><span>A skill or interest you entered in your own DCDS profile. It represents your statement, not an independent review.</span></div></div>
+        <div class="page-status-row"><i class="page-status-dot"></i><div><b>Recorded activity</b><span>Lessons, quizzes, assignments and course enrolments recorded by DCDS. These are progress indicators.</span></div></div>
+        <div class="page-status-row"><i class="page-status-dot"></i><div><b>Approved</b><span>A DCDS moderator has approved a Community project post or a reviewer has marked a Reality Lab challenge completed, as applicable.</span></div></div>
+        <div class="page-status-row"><i class="page-status-dot"></i><div><b>Verified</b><span>An authorised DCDS administrator has verified the submitted external credential, or the DCDS certificate record has its own recorded issue/verification status.</span></div></div>
+      </div>
+      <div class="page-guide">
+        <strong>Your Passport is private by default</strong>
+        <p>The complete booklet is available to the signed-in account. A QR code appears only when the existing DCDS profile-sharing rules approve the profile. It opens the age-matched public profile, not the private Passport pages or credential files.</p>
+      </div>
+      <div class="page-guide">
+        <strong>Keep your record accurate</strong>
+        <p>Update your profile skills when they change, complete lessons through the Learning Hub, submit practical work through the correct DCDS area, and ask support to review any missing or disputed record. Never share your password or one-time verification code.</p>
+      </div>
+    </section>
+
+    <section class="passport-page" id="passportFounderPage" aria-labelledby="passportFounderTitle">
+      <div class="page-heading">
+        <div><span class="page-kicker">DCDS SKILL PASSPORT · A NOTE FROM THE FOUNDER</span><h2 id="passportFounderTitle">Keep moving with purpose</h2></div>
+        <span class="page-number">PAGE 10 / 10</span>
+      </div>
+      <div class="page-founder-note">
+        <span class="eyebrow">TO EVERY DCDS LEARNER</span>
+        <blockquote>“I want people who have lost direction in their dreams, visions and goals to rediscover their potential and begin moving forward.”</blockquote>
+        <p>Your Passport is not the end of your journey; it is a record of the steps you have taken so far. Be proud of honest progress, keep practising what you learn, and let your work grow stronger with time. Do not measure your future by the resources you had at the beginning or compare your pace with another person's journey. Learn with patience, create with purpose, and use your skills to make something useful.</p>
+        <p>Keep trusting God, value education, stay curious and take the next responsible step. Let your achievements speak through genuine effort and evidence.</p>
+        <div class="page-founder-signature">
+          <img src="./assets/dcds-brand-icon-v3.svg" alt="DCDS logo">
+          <div><b>Jeremiah Chuks Godspower (De Champions)</b><span>Founder &amp; CEO · De Champions Digital services</span></div>
+        </div>
+      </div>
+      <div class="page-guide">
+        <strong>Create. Learn. Innovate. Earn.</strong>
+        <p>The journey is still unfolding. Your next chapter begins with what you choose to learn and build next.</p>
+      </div>
+    </section>
   </div>
   <p class="passport-print-footer">Private DCDS student record · Generated from the signed-in account · Not a government identity document</p>
+
+  <section class="passport-back-cover" aria-label="DCDS Skill Passport back cover">
+    <div class="back-cover-watermark" aria-hidden="true"><img src="./assets/dcds-brand-icon-v3.svg" alt=""></div>
+    <div class="cover-top">
+      <img class="cover-logo" src="./assets/dcds-brand-icon-v3.svg" alt="DCDS logo">
+      <div class="cover-brand-copy"><strong>De Champions Digital services</strong><span>CREATE · LEARN · INNOVATE · EARN</span></div>
+    </div>
+    <div class="back-cover-content">
+      <span class="cover-eyebrow">YOUR NEXT CHAPTER STARTS HERE</span>
+      <h2>Your growth has no final page.</h2>
+      <p>Keep learning. Keep building. Keep practising. Let your work reflect your curiosity, discipline and purpose. Every new skill begins with a willingness to learn and grows through thoughtful practice.</p>
+      <div class="back-cover-values"><span>CREATE WITH PURPOSE</span><span>LEARN WITH COURAGE</span><span>INNOVATE FOR THE FUTURE</span></div>
+      <p>De Champions Digital services exists to help people discover their potential, develop practical abilities and explore opportunities in the digital world.</p>
+    </div>
+    <div class="back-cover-footer">
+      <div><strong>De Champions Digital services</strong><small>Digital skills · Creative learning · Practical growth<br>Not a government identity document.</small></div>
+      <img src="./assets/dcds-brand-icon-v3.svg" alt="Official DCDS logo">
+    </div>
+  </section>
 </section>
+<p class="footer-note">DCDS separates self-listed skills, recorded learning activity, approved practical work and verified credentials. This Passport is a private account record, not a government identity document or a guarantee of employment or income.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
 <p class="footer-note">DCDS distinguishes self-listed skills, learning activity, approved work and administrator-verified credentials. No course enrolment or quiz count is presented as proof of professional mastery.</p>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
