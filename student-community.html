@@ -1078,6 +1078,11 @@ function renderChatAttachment(card,item){
    if(block.dataset.loaded==="true")return;
    if(item.media_kind==="voice"){
     const audio=document.createElement("audio");audio.controls=true;audio.preload="none";audio.src=url;block.append(audio);
+    const speed=document.createElement("select");speed.className="form";speed.style.width="auto";speed.style.margin="0";speed.style.padding="7px";
+    speed.setAttribute("aria-label","Voice note playback speed");
+    [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="1")option.selected=true;speed.append(option);});
+    speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value);});
+    block.append(speed);
    }else if(item.media_kind==="image"){
     const img=document.createElement("img");img.loading="lazy";img.alt=item.file_name;img.src=url;block.append(img);
    }else if(item.media_kind==="video"){
