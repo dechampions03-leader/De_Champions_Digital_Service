@@ -65,13 +65,18 @@ The room chat follows familiar mobile-messenger interaction patterns without rem
 The DCDS group conversation has been compared against current patterns documented by WhatsApp Groups, Telegram Groups, Microsoft Teams Chat, Apple text-field guidance and the MUI Chat Composer:
 
 - **WhatsApp Groups:** member labels, group catch-up, voice messages/video messages, reactions and clear group identity. DCDS adopts visible member identity and direct voice/media actions while keeping cohort privacy and DCDS review rules.
+- **imo:** the group chat keeps voice, photos, videos and files together, with the call action in the group header and group controls close to the conversation. DCDS follows that compact switch between messaging and calling, while only authorised administrators can start calls.
 - **Telegram Groups:** replies/mentions, pinned messages, group permissions, moderation controls and topic separation. DCDS already has same-room replies, pins, admin-only posting and a moderation queue; topics and richer search remain future work.
 - **Microsoft Teams:** quoted replies, a toolbar attached to the compose area, keyboard/screen-reader support, and previews for supported attachments. DCDS keeps the attachment controls beside the text input and stages files with a removable preview before Send.
+- **Discord:** a single chat bar holds the message field, attachment action and emoji/reaction tools; attachments can be sent together with a text caption. DCDS follows the one-composer approach without adding public servers or open member DMs.
 - **Apple and MUI composer guidance:** explicit purpose hints, a clear message field, a compact toolbar and a send action in a predictable composer region. DCDS uses the same stable bottom composer on both member and admin views.
 
 Reference pages:
 - WhatsApp Groups: https://www.whatsapp.com/groups
 - Telegram Group Chats: https://telegram.org/tour/groups
+- imo Group Chats: https://imo.im/groups
+- imo Messaging: https://imo.im/messaging?lang=en
+- Discord Mobile and Chat Bar: https://support.discord.com/hc/en-us/articles/360046618751-Getting-Started-on-Mobile
 - Telegram FAQ: https://telegram.org/faq
 - Microsoft Teams message and attachment guidance: https://support.microsoft.com/en-us/teams/chat/send-a-file-picture-or-link-in-microsoft-teams
 - Apple Human Interface Guidelines — Text Fields: https://developer.apple.com/design/human-interface-guidelines/text-fields
