@@ -932,8 +932,8 @@ function chatFilePolicy(file,forcedKind){
  const policies={
   voice:{max:15*1024*1024,types:{"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3"}},
   image:{max:20*1024*1024,types:{"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}},
-  video:{max:100*1024*1024,types:{"video/mp4":"mp4","video/webm":"webm"}},
-  document:{max:100*1024*1024,types:{"application/pdf":"pdf"}}
+  video:{max:100_000_000,types:{"video/mp4":"mp4","video/webm":"webm"}},
+  document:{max:100_000_000,types:{"application/pdf":"pdf"}}
  };
  const policy=policies[kind];
  if(!policy||!policy.types[mime])throw new Error("Choose a supported file: JPEG/PNG/WebP image, MP4/WebM video, PDF document or a supported voice note.");
