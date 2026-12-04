@@ -201,6 +201,53 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
  .dcds-send-message{min-height:40px;padding:9px 11px}
  .dcds-call-stage{min-height:420px;height:70vh;padding:8px}
 }
+/* Message-first group conversation layout */
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+#tab-chat>h2{margin-bottom:4px}
+#tab-chat>h2+.sub{max-width:760px;margin-bottom:11px}
+.dcds-chat-feed{height:min(58dvh,620px);min-height:330px;padding:14px 12px;background:#f6f3f9;border-color:#e8dfef;border-radius:16px;scroll-behavior:smooth;overscroll-behavior:contain}
+.chat-message{position:relative;width:fit-content;max-width:min(86%,620px);padding:10px 12px;border:1px solid #e8e1ed;border-radius:16px 16px 16px 5px;background:#fff;box-shadow:0 2px 6px rgba(37,15,53,.045)}
+.chat-message.mine{align-self:flex-end;border-color:#e0d1ef;border-radius:16px 16px 5px 16px;background:#f0e7f8}
+.chat-message .who{display:flex;align-items:center;gap:7px;color:#4e266e;font-size:10px;font-weight:850}
+.chat-message .body{margin-top:5px;color:#281b32;font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-message .when{margin-top:5px;color:#877a90;font-size:9px;text-align:right}
+.chat-message .pill{padding:3px 6px;font-size:8px}
+.dcds-chat-composer-form{position:sticky;bottom:0;z-index:7;display:grid;gap:7px;margin:0;padding:9px 10px calc(9px + env(safe-area-inset-bottom));border:1px solid #e6dced;border-radius:16px;background:rgba(255,255,255,.97);box-shadow:0 -7px 24px rgba(38,13,56,.08);backdrop-filter:blur(14px)}
+.dcds-message-composer-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px;align-items:end}
+.dcds-composer-leading-tools{display:flex;align-items:center;gap:4px;padding-bottom:3px}
+.dcds-composer-tool{display:grid;place-items:center;width:37px;height:37px;flex:0 0 37px;border:0;border-radius:50%;background:#f1e9f7;color:#57257d;cursor:pointer}
+.dcds-composer-tool svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.dcds-message-input{display:block;min-width:0;margin:0!important}
+.dcds-message-input textarea{display:block;width:100%;min-height:43px;max-height:120px;resize:none;border:1px solid #e5ddeb;border-radius:14px;padding:11px 12px;background:#faf8fc;color:#29193b;font:500 13px 'DM Sans',sans-serif;line-height:1.4;outline:none}
+.dcds-message-input textarea:focus{border-color:#9b6bc2;box-shadow:0 0 0 3px #8a46bb18}
+.dcds-message-actions{display:flex;align-items:center;gap:6px;padding-bottom:1px}
+.dcds-mic-button{width:42px;height:42px;flex:0 0 42px;border:2px solid #e7d18b;border-radius:50%;background:linear-gradient(145deg,#8036c6,#4c147b);color:#fff;box-shadow:0 4px 11px #54168e28}
+.dcds-mic-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dcds-send-message{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:linear-gradient(145deg,#8036c6,#4c147b);color:#fff;box-shadow:0 4px 11px #54168e25;cursor:pointer}
+.dcds-send-message svg{width:20px;height:20px}
+.dcds-composer-footnote{padding:0 3px;color:#887b91;font-size:9px;line-height:1.4}
+#chatMediaTools{display:grid;gap:8px;margin:0;padding:0;border:0;background:transparent}
+#chatMediaTools .chat-media-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#chatMediaTools .chat-media-actions .btn{min-height:32px;padding:6px 10px;font-size:9px}
+#chatMediaTools .voice-preview{margin:0;padding:9px;border-color:#e8dff0;background:#fbf9fd}
+#chatMediaTools .voice-preview audio{width:100%}
+#chatFileHint{font-size:9px}
+#chatStatus{margin:0;padding:0 3px;min-height:0}
+#chatComposer[hidden],#messageForm[hidden],#chatMediaTools[hidden]{display:none!important}
+@media(max-width:560px){
+ .dcds-chat-feed{height:min(56dvh,570px);min-height:300px;padding:10px 8px;gap:8px}
+ .chat-message{max-width:91%;padding:9px 10px}
+ .chat-message .body{font-size:12px}
+ .dcds-chat-composer-form{padding:7px 7px calc(8px + env(safe-area-inset-bottom));gap:6px}
+ .dcds-message-composer-row{gap:5px}
+ .dcds-composer-leading-tools{gap:2px}
+ .dcds-composer-tool{width:32px;height:36px;flex-basis:32px}
+ .dcds-composer-tool svg{width:18px;height:18px}
+ .dcds-message-input textarea{min-height:40px;padding:9px 10px;font-size:12px}
+ .dcds-message-actions{gap:4px}
+ .dcds-mic-button,.dcds-send-message{width:37px;height:37px;flex-basis:37px}
+ .dcds-composer-footnote{font-size:8px}
+}
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <link rel="stylesheet" href="./assets/dcds-community-highlights.css?v=20261202-2">
