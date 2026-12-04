@@ -60,6 +60,24 @@ The room chat follows familiar mobile-messenger interaction patterns without rem
 - Voice notes stay distinct from calls and attachments: record, pause/resume, stop for preview, cancel/discard, then explicitly send. The existing server-side 15 MiB cap remains.
 - Member message and profile badges use the protected administrator lookup RPC. It returns only the verified role label (admin or super_admin) for accounts in the protected dcds_admins table. It does not grant access or moderation permissions; the function is executable by authenticated users, not anon or PUBLIC.
 - Both administrator identity badges use the DCDS purple-and-gold palette. The regular DCDS ADMIN badge is purple with gold trim; the SUPERINTENDENT ADMIN badge uses a deeper purple shield with a brighter gold edge and text. Member-created profile text cannot set these protected roles.
+## Messenger UX reference audit
+
+The DCDS group conversation has been compared against current patterns documented by WhatsApp Groups, Telegram Groups, Microsoft Teams Chat, Apple text-field guidance and the MUI Chat Composer:
+
+- **WhatsApp Groups:** member labels, group catch-up, voice messages/video messages, reactions and clear group identity. DCDS adopts visible member identity and direct voice/media actions while keeping cohort privacy and DCDS review rules.
+- **Telegram Groups:** replies/mentions, pinned messages, group permissions, moderation controls and topic separation. DCDS already has same-room replies, pins, admin-only posting and a moderation queue; topics and richer search remain future work.
+- **Microsoft Teams:** quoted replies, a toolbar attached to the compose area, keyboard/screen-reader support, and previews for supported attachments. DCDS keeps the attachment controls beside the text input and stages files with a removable preview before Send.
+- **Apple and MUI composer guidance:** explicit purpose hints, a clear message field, a compact toolbar and a send action in a predictable composer region. DCDS uses the same stable bottom composer on both member and admin views.
+
+Reference pages:
+- WhatsApp Groups: https://www.whatsapp.com/groups
+- Telegram Group Chats: https://telegram.org/tour/groups
+- Telegram FAQ: https://telegram.org/faq
+- Microsoft Teams message and attachment guidance: https://support.microsoft.com/en-us/teams/chat/send-a-file-picture-or-link-in-microsoft-teams
+- Apple Human Interface Guidelines — Text Fields: https://developer.apple.com/design/human-interface-guidelines/text-fields
+- MUI X Chat Composer: https://mui.com/x/react-chat/material/composer/
+
+These are interaction references, not a plan to copy another platform's branding or permission model. DCDS deliberately keeps age-separated rooms, no member-to-member direct messages, no member-created private rooms, no read receipts or online presence, and no public open-group discovery.
 ## In-room calling layout (Development)
 
 - Audio and video call actions are embedded in the selected group-room header, beside the room name, rather than presented as a standalone calling card.
@@ -72,6 +90,7 @@ The room chat follows familiar mobile-messenger interaction patterns without rem
 
 The group-chat interface also supports:
 - Same-room replies to visible messages. Replies cannot target hidden/removed messages or members connected by a block.
+- Reaction totals and member/admin reaction actions are shown in each message; the Development RLS policy permits DCDS admins to react to visible messages even in admin-only rooms, while preserving ordinary member access and block checks.
 - Author-only editing and soft deletion of text messages for 15 minutes after sending. Voice notes and file attachments are not edited/deleted through these actions so their private R2 objects cannot be orphaned.
 - Voice recording pause/resume, stop-to-preview, cancel, and explicit send. The browser keeps the recording local until Send is chosen. The voice-note file limit is 15 MiB.
 - Voice-note playback controls with 0.75×, 1×, 1.25×, 1.5× and 2× playback speed.
