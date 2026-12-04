@@ -170,6 +170,16 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <h2>Group Chat Management</h2>
 <p class="sub">Control who can post in each age-separated room. Closing a room switches it to admin-only posting: members can still read and react, while authorised DCDS administrators can continue making announcements. The restriction is enforced in the database, not just in the interface.</p>
 <div class="card">
+<h3>Post an official group announcement</h3>
+<p class="small">Administrators can post to any active room, including rooms switched to admin-only mode. Teen-room administrator posts are published as official DCDS messages.</p>
+<form id="adminMessageForm" class="form">
+<label>Choose group<select id="adminPostRoom" required></select></label>
+<label>Announcement<textarea id="adminMessageBody" maxlength="2000" required placeholder="Write an official DCDS group announcement…"></textarea></label>
+<button class="btn" id="adminSendMessage" type="submit">Post as DCDS administrator</button>
+<div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
+</form>
+</div>
+<div class="card">
 <h3>Room posting controls</h3>
 <p class="small">Use “Close member posting” after a group activity or when you need to pause member messages. Reopen the room whenever members should post again.</p>
 <div id="roomControlList" class="stack"><div class="notice">Loading group controls…</div></div>
@@ -279,7 +289,9 @@ const SUPABASE_URL=IS_DCDS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co"
 const SUPABASE_KEY=IS_DCDS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 
-const DCDS_PRIVATE_MEDIA_API="https://dcds-public-media.dechampions03.workers.dev";
+const DCDS_PRIVATE_MEDIA_API=window.location.hostname.toLowerCase().endsWith(".pages.dev")
+ ?"https://dcds-dev-private-media.dechampions03.workers.dev"
+ :"https://dcds-public-media.dechampions03.workers.dev";
 async function dcdsAdminPrivateMediaUrl(path,legacyBucket){
  const {data,error}=await db.auth.getSession();
  if(error)throw error;
@@ -787,9 +799,33 @@ async function loadRoomsAndAdmins(){
  if(r.error)throw r.error;if(a.error)throw a.error;rooms=r.data||[];admins=a.data||[];
  renderRoomControls();
  $("eventRoom").replaceChildren();rooms.forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title+" · "+room.cohort.replaceAll("_"," ");$("eventRoom").append(o);});
+ if($("adminPostRoom")){$("adminPostRoom").replaceChildren();rooms.forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title+" · "+room.cohort.replaceAll("_"," ")+(room.posting_mode==="admin_only"?" · ADMIN ONLY":"");$("adminPostRoom").append(o);});}
  $("eventCohost").replaceChildren();const none=document.createElement("option");none.value="";none.textContent="No co-host";$("eventCohost").append(none);
  admins.filter(a=>a.user_id!==admin.id).forEach(a=>{const o=document.createElement("option");o.value=a.user_id;o.textContent="Admin "+a.user_id.slice(0,8);$("eventCohost").append(o);});
 }
+$("adminMessageForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const room=rooms.find(x=>x.id===$("adminPostRoom").value);
+ const body=$("adminMessageBody").value.trim();
+ if(!room){setMsg("adminMessageStatus","Choose a group room first.");return;}
+ if(!body){setMsg("adminMessageStatus","Write the announcement before posting.");return;}
+ if(/https?:\\/\\/|www\\.|t\\.me\\/|wa\\.me\\/|bit\\.ly\\/|tinyurl\\.com/i.test(body)){
+  setMsg("adminMessageStatus","External links are not allowed in group chat announcements.");return;
+ }
+ const button=$("adminSendMessage");button.disabled=true;
+ setMsg("adminMessageStatus","Publishing to "+room.title+"…");
+ const result=await db.from("dcds_community_messages").insert({room_id:room.id,author_id:admin.id,body}).select("id").single();
+ if(result.error){button.disabled=false;setMsg("adminMessageStatus","Announcement was not posted: "+result.error.message);return;}
+ const audit=await db.from("dcds_community_moderation_actions").insert({
+  moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data.id,
+  action:"admin_post",note:"Official administrator announcement to "+room.title
+ });
+ if(audit.error)console.warn("Official announcement sent; its additional audit note was not saved:",audit.error.message);
+ $("adminMessageBody").value="";
+ button.disabled=false;
+ setMsg("adminMessageStatus","✓ Official DCDS announcement posted to "+room.title+".");
+ await loadMessages();await refreshMetrics();
+});
 $("eventRoom").addEventListener("change",()=>{const room=rooms.find(x=>x.id===$("eventRoom").value);$("eventCohost").required=room?.cohort==="teen_13_17";});
 async function loadEvents(){
  const root=$("eventList"),r=await db.from("dcds_community_live_sessions").select("id,room_id,title,description,starts_at,ends_at,timezone,host_user_id,cohost_user_id,status").order("starts_at",{ascending:false}).limit(100);
