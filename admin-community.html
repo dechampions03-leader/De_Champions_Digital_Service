@@ -809,7 +809,7 @@ $("adminMessageForm").addEventListener("submit",async event=>{
  const body=$("adminMessageBody").value.trim();
  if(!room){setMsg("adminMessageStatus","Choose a group room first.");return;}
  if(!body){setMsg("adminMessageStatus","Write the announcement before posting.");return;}
- if(/https?:\\/\\/|www\\.|t\\.me\\/|wa\\.me\\/|bit\\.ly\\/|tinyurl\\.com/i.test(body)){
+ if(["http://","https://","www.","t.me/","wa.me/","bit.ly/","tinyurl.com"].some(token=>body.toLowerCase().includes(token))){
   setMsg("adminMessageStatus","External links are not allowed in group chat announcements.");return;
  }
  const button=$("adminSendMessage");button.disabled=true;
