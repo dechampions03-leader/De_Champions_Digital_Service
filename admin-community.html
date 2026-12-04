@@ -200,72 +200,116 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 
 <section class="panel" id="tab-messages" hidden>
 <h2>Group Chat Management</h2>
-<p class="sub">Control who can post in each age-separated room. Closing a room switches it to admin-only posting: members can still read and react, while authorised DCDS administrators can continue making announcements. The restriction is enforced in the database, not just in the interface.</p>
-<div class="card">
-<h3>Post an official group announcement</h3>
-<p class="small">Administrators can post to any active room, including rooms switched to admin-only mode. Teen-room administrator posts are published as official DCDS messages.</p>
-<form id="adminMessageForm" class="form">
-<label>Choose group<select id="adminPostRoom" required></select></label>
-<div id="dcdsCommunityCallPanel" class="dcds-admin-call-inline" hidden aria-label="Call controls for the selected group">
-  <div class="dcds-admin-call-context"><span class="dcds-admin-call-live-dot" aria-hidden="true"></span><span>Group call</span></div>
-  <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
-    <button id="dcdsStartAudioCall" class="dcds-call-icon-button" type="button" aria-label="Start audio call" title="Start group audio call">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.32.56 3.57.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z" fill="currentColor" stroke="none"/></svg>
-    </button>
-    <button id="dcdsStartVideoCall" class="dcds-call-icon-button" type="button" aria-label="Start video call" title="Start group video call">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="13" height="13" rx="3" fill="currentColor" stroke="none"/><path d="m16 9.4 5-3v11.2l-5-3z" fill="currentColor" stroke="none"/></svg>
-    </button>
+<p class="sub">A room-first conversation space for DCDS groups. Keep the discussion visible; open moderation and room settings only when needed.</p>
+<section class="dcds-admin-conversation" aria-label="Live DCDS group conversation">
+  <div class="dcds-admin-chat-top">
+    <label class="dcds-admin-room-select">Choose group
+      <select id="adminPostRoom" required></select>
+    </label>
+    <section id="dcdsCommunityCallPanel" class="dcds-admin-call-inline" hidden aria-label="Call controls for the selected group">
+      <div class="dcds-admin-call-context"><span class="dcds-admin-call-live-dot" aria-hidden="true"></span><span>Group call</span></div>
+      <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
+        <button id="dcdsStartAudioCall" class="dcds-call-icon-button" type="button" aria-label="Start audio call" title="Start group audio call">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.32.56 3.57.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button id="dcdsStartVideoCall" class="dcds-call-icon-button" type="button" aria-label="Start video call" title="Start group video call">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="13" height="13" rx="3" fill="currentColor" stroke="none"/><path d="m16 9.4 5-3v11.2l-5-3z" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
+      <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
+        <button id="dcdsJoinCall" class="dcds-call-join" type="button">Join live call</button>
+        <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
+        <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
+      </div>
+      <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
+      <details class="dcds-call-history-details">
+        <summary>History</summary>
+        <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
+      </details>
+    </section>
   </div>
-  <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
-    <button id="dcdsJoinCall" class="dcds-call-join" type="button">Join live call</button>
-    <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
-    <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
-  </div>
-  <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
-  <details class="dcds-call-history-details">
-    <summary>History</summary>
-    <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
-  </details>
-</div>
-<section id="dcdsCallStage" class="dcds-call-stage dcds-admin-call-stage" hidden aria-label="Live group call">
-  <div class="dcds-call-stage-top">
-    <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
-      <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
-      <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
+  <section id="dcdsCallStage" class="dcds-call-stage dcds-admin-call-stage" hidden aria-label="Live group call">
+    <div class="dcds-call-stage-top">
+      <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
+        <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
+        <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
+      </div>
+      <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
+        <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
+        <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
+        <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button>
+        <button id="dcdsEndCall" class="btn danger" type="button">End call</button>
+      </div>
     </div>
-    <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
-      <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
-      <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
-      <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button>
-      <button id="dcdsEndCall" class="btn danger" type="button">End call</button>
+    <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
+    <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
+      <strong>Manage speakers</strong>
+      <p class="small">Approval never unmutes a member. Each member controls their own microphone.</p>
+      <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
+      <div class="dcds-call-actions">
+        <button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button>
+        <button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button>
+      </div>
+    </div>
+  </section>
+  <div class="dcds-admin-chat-feed-wrap">
+    <div id="adminConversationStatus" class="dcds-admin-chat-status" role="status" aria-live="polite">Choose a group to view its conversation.</div>
+    <div id="adminConversationMessages" class="dcds-admin-chat-feed" role="log" aria-live="polite">
+      <div class="notice">The selected group's messages will appear here.</div>
     </div>
   </div>
-  <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
-  <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
-    <strong>Manage speakers</strong>
-    <p class="small">Approval never unmutes a member. Each member controls their own microphone.</p>
-    <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
-    <div class="dcds-call-actions"><button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button><button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button></div>
-  </div>
+  <form id="adminMessageForm" class="dcds-admin-chat-composer">
+    <div class="dcds-admin-message-row">
+      <div class="dcds-admin-composer-tools">
+        <button class="dcds-admin-tool" id="adminAttachButton" type="button" aria-label="Attach photo, video or document" title="Attach a file">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20.5 11.5-8.9 8.9a5 5 0 0 1-7.1-7.1l9.2-9.2a3.4 3.4 0 0 1 4.8 4.8l-9.2 9.2a1.8 1.8 0 0 1-2.5-2.5l8.6-8.6"/></svg>
+        </button>
+        <input id="adminChatMedia" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" hidden>
+        <button class="dcds-admin-tool" id="adminCameraButton" type="button" aria-label="Take a photo" title="Take a photo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 7z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+        </button>
+        <input id="adminChatCamera" type="file" accept="image/*" capture="environment" hidden>
+      </div>
+      <textarea id="adminMessageBody" rows="1" maxlength="2000" aria-label="Write a group message" placeholder="Message the selected group…"></textarea>
+      <div class="dcds-admin-composer-actions">
+        <button class="dcds-admin-mic-button" id="recordAdminVoice" type="button" aria-label="Record voice note" title="Record voice note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
+        </button>
+        <button class="dcds-admin-send-button" id="adminSendMessage" type="submit" aria-label="Send group message" title="Send message">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-8 16-2-7-6-1z" fill="currentColor" stroke="none"/><path d="m10 13 10-9" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="dcds-admin-recording-actions">
+      <button class="btn secondary" id="adminPauseVoice" type="button" hidden>Pause</button>
+      <button class="btn secondary" id="adminStopVoice" type="button" hidden>Stop & preview</button>
+      <button class="btn danger" id="adminCancelVoice" type="button" hidden>Cancel</button>
+      <button class="btn" id="adminSendVoice" type="button" hidden>Send voice note</button>
+      <button class="btn secondary" id="adminDiscardVoice" type="button" hidden>Discard preview</button>
+      <span id="adminChatFileHint" class="small">Attach media with the paperclip or camera. Record voice notes with the microphone.</span>
+      <div id="adminVoicePreviewWrap" class="dcds-admin-voice-preview" hidden>
+        <audio id="adminVoicePreviewAudio" controls preload="metadata"></audio>
+      </div>
+    </div>
+    <div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
+  </form>
 </section>
-<label>Announcement / file caption<textarea id="adminMessageBody" maxlength="2000" placeholder="Write an official DCDS group announcement or an optional caption for the attachment…"></textarea></label>
-<label>Attach image, video, PDF or document (private Cloudflare R2)<input id="adminChatMedia" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf"></label>
-<div class="small">Images up to 20 MB · videos up to 100 MB · PDFs up to 100 MB. The file is stored privately in Cloudflare R2; Supabase stores only the message and file details.</div>
-<div class="actions"><button class="btn" id="adminSendMessage" type="submit">Post announcement / upload media</button><button class="btn secondary dcds-admin-voice-button" id="recordAdminVoice" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>Record voice announcement</button></div>
-<div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
-</form>
-
-</div>
-<div class="card">
-<h3>Room posting controls</h3>
-<p class="small">Use “Close member posting” after a group activity or when you need to pause member messages. Reopen the room whenever members should post again.</p>
-<div id="roomControlList" class="stack"><div class="notice">Loading group controls…</div></div>
-<div id="roomControlStatus" class="status-line" role="status" aria-live="polite"></div>
-</div>
-<hr>
-<h3>Group Chat Moderation</h3>
-<p class="sub">Teen messages remain pending until published. Adult messages are visible after server-side checks. Remove links, payment solicitation, OTP/password requests, scams, harassment and impersonation. Review attachments as well as message text.</p>
-<div id="messageList" class="stack"><div class="notice">Loading messages…</div></div>
+<details class="dcds-admin-tools">
+  <summary>Room settings and message moderation</summary>
+  <div class="dcds-admin-tools-body">
+    <section class="card">
+      <h3>Room posting controls</h3>
+      <p class="small">Close member posting when a room needs to become read-only. The database continues enforcing the same permissions.</p>
+      <div id="roomControlList" class="stack"><div class="notice">Loading group controls…</div></div>
+      <div id="roomControlStatus" class="status-line" role="status" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h3>Message moderation queue</h3>
+      <p class="small">Review pending teen messages and adult messages flagged by server-side checks. Pin, hide or remove content here without interrupting the conversation.</p>
+      <div id="messageList" class="stack"><div class="notice">Loading messages…</div></div>
+    </section>
+  </div>
+</details>
 </section>
 
 <section class="panel" id="tab-posts" hidden>
