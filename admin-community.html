@@ -585,8 +585,9 @@ async function loadMessages(){
   const card=make("article",undefined,"card");const room=roomMap.get(m.room_id);
   const meta=make("div",undefined,"meta");meta.append(cardStatus(m.status),make("span",room?.title||"Community room"),make("span",room?.cohort||""));
   if(pinMap.has(m.id))meta.append(make("span","📌 Pinned","pill warn"));
-  card.append(meta,make("h3","Student "+m.author_id.slice(0,8)),make("p",m.body),make("div","Created "+safeDate(m.created_at),"small"));
   const files=attachmentMap.get(m.id)||[];
+  const isVoicePlaceholder=files.some(file=>file.media_kind==="voice")&&m.body.startsWith("[Voice note · ")&&m.body.endsWith("]");
+  card.append(meta,make("h3","Student "+m.author_id.slice(0,8)),make("p",isVoicePlaceholder?"Voice note":m.body),make("div","Created "+safeDate(m.created_at),"small"));
   files.forEach(file=>{
    const fileCard=make("div",undefined,"card");
    fileCard.append(make("p","Attachment: "+file.media_kind+" · "+file.file_name+" · "+(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB — private Cloudflare R2","small"));
