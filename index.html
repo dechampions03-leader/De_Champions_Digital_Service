@@ -1897,14 +1897,14 @@ html{scroll-padding-bottom:112px}body{padding-bottom:calc(112px + env(safe-area-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // DCDS browser-safe Supabase configuration. Never put a service-role or secret key here.
-const DCDS_PRODUCTION_HOSTS = ["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
-const DCDS_IS_PRODUCTION = DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
-const SUPABASE_URL = DCDS_IS_PRODUCTION
-  ? "https://qxsenflgaweeadvggnyp.supabase.co"
-  : "https://tjgsxbmkpvktlqulbktv.supabase.co";
-const SUPABASE_PUBLISHABLE_KEY = DCDS_IS_PRODUCTION
-  ? "sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP"
-  : "sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
+const DCDS_DEV_PREVIEW_HOST = window.location.hostname === "dcds-dev-auth-preview.pages.dev"
+  || window.location.hostname.endsWith(".dcds-dev-auth-preview.pages.dev");
+const SUPABASE_URL = DCDS_DEV_PREVIEW_HOST
+  ? "https://tjgsxbmkpvktlqulbktv.supabase.co"
+  : "https://qxsenflgaweeadvggnyp.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = DCDS_DEV_PREVIEW_HOST
+  ? "sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn"
+  : "sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP";
 let supabaseClient = null;
 try { if (window.supabase?.createClient) supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }); } catch (e) { console.error('DCDS account client could not initialise', e); }
 window.dcdsSupabaseClient = supabaseClient;

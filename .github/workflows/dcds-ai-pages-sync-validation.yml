@@ -1,6 +1,9 @@
 name: DCDS GitHub Pages AI sync validation
 
 on:
+  push:
+    branches:
+      - main
   pull_request:
     branches:
       - main
@@ -67,7 +70,6 @@ jobs:
               "knowledge": Path("dcds-ai-knowledge-base.json").read_text(encoding="utf-8"),
           }
           production_url = "https://qxsenflgaweeadvggnyp.supabase.co"
-          development_ref = "tjgsxbmkpvktlqulbktv"
           submit_handler = files["ai"].split("form.addEventListener('submit'", 1)[1].split(" });\n})();", 1)[0]
           release_tracker = (
               files["student-management"].split('id="dcdsReleaseReadiness"', 1)[1].split("</section>", 1)[0]
@@ -86,8 +88,16 @@ jobs:
                 and '  : "https://qxsenflgaweeadvggnyp.supabase.co"' in files["student-management"]
                 and '  : "sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP"' in files["student-management"]
             ),
-            "No Development project URL is embedded in the other published pages": all(
-                development_ref not in value for key, value in files.items() if key != "student-management"
+            "Development Supabase is selected only on the dedicated Cloudflare preview host across public pages": all(
+                'const DCDS_DEV_PREVIEW_HOST = window.location.hostname === "dcds-dev-auth-preview.pages.dev"' in page
+                and '|| window.location.hostname.endsWith(".dcds-dev-auth-preview.pages.dev");' in page
+                and "const SUPABASE_URL = DCDS_DEV_PREVIEW_HOST" in page
+                and "const SUPABASE_PUBLISHABLE_KEY = DCDS_DEV_PREVIEW_HOST" in page
+                and "https://tjgsxbmkpvktlqulbktv.supabase.co" in page
+                and "sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn" in page
+                and '  : "https://qxsenflgaweeadvggnyp.supabase.co"' in page
+                and '  : "sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP"' in page
+                for page in (files["ai"], files["dashboard"], files["home"])
             ),
               "Public guest entry is visible and visitor mode cannot display private student tools": "guestAccessPanel" in files["ai"] and "studentTools.hidden=true" in files["ai"] and "visitor chats are temporary" in files["ai"],
               "AI access review form is present": "dcds_ai_access_eligibility" in files["ai"] and "aiEligibilityPanel" in files["ai"],
@@ -138,7 +148,7 @@ jobs:
               "Homepage resolves administrator access only after a server-side role check": "refreshDcdsAccountButton" in files["home"] and "rpc('is_dcds_admin')" in files["home"] and "Admin Portal" in files["home"] and "if(dcdsAccountRole==='admin')" in files["home"],
               "Administrator portal wording is consistent across the main admin workspaces": "DCDS Administration Portal | Communications" in files["admin"] and "DCDS Administration Portal" in files["student-management"] and "Administration Portal" in files["dashboard"],
                             "Founder & CEO is restricted to the unique designated owner account, not any future super_admin": "dcds_verified_owner_identities" in files["founder-owner-registry-migration"] and "ENABLE ROW LEVEL SECURITY" in files["founder-owner-registry-migration"] and "REVOKE ALL ON TABLE public.dcds_verified_owner_identities FROM authenticated" in files["founder-owner-registry-migration"] and "count(*)" in files["founder-owner-registry-migration"] and "oi.user_id = v_user_id" in files["founder-owner-registry-migration"] and "designated_owner_mapping_verified === true" in files["edge"],
-"Founder & CEO identity is verified for the current auth account through confirmed email and protected owner credentials": "dcds_get_verified_superintendent_identity" in files["edge"] and "ownerIdentity.email_verified === true" in files["edge"] and "email_confirmed_at IS NOT NULL" in files["founder-identity-migration"] and "public.is_dcds_super_admin()" in files["founder-identity-migration"],
+              "Founder & CEO identity is verified for the current auth account through confirmed email and protected owner credentials": "dcds_get_verified_superintendent_identity" in files["edge"] and "ownerIdentity.email_verified === true" in files["edge"] and "email_confirmed_at IS NOT NULL" in files["founder-identity-migration"] and "public.is_dcds_super_admin()" in files["founder-identity-migration"],
               "Deyriva carries verified Founder & CEO identity into every owner response without exposing the email": "verifiedFounderCeoGuidance" in files["edge"] and "Never reveal, quote, repeat or include the actual sign-in email address" in files["edge"] and "is_founder_ceo_verified: isVerifiedFounderCeo" in files["edge"],
               "Owner identity questions include natural language and common wording mistakes": "isOwnerIdentityQuestion" in files["edge"] and "who\\s+(?:am\\s+i|i\\s+am|i\\s+my)" in files["edge"],
               "Superintendent Admin is the platform-wide display title": "DCDS Superintendent Admin" in files["knowledge"] and "Superintendent Admin" in files["superintendent-display-migration"] and "Superintendent Admin" in files["edge"],
