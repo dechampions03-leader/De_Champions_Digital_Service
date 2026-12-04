@@ -286,11 +286,14 @@ html.dcds-learning-twin-embed .twin-prompt-row button:focus-visible{outline:3px 
 <footer>© 2026 De Champions Digital Services.<strong>CREATE • LEARN • INNOVATE • EARN.</strong></footer>
 <script>
 (async function(){
- const PRODUCTION_HOSTS=['dechampions03-leader.github.io','dechampionsdigital.com','www.dechampionsdigital.com'];
- const IS_NATIVE=window.Capacitor?.isNativePlatform?.()===true;
- const IS_PRODUCTION=PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase())||IS_NATIVE;
- const SUPABASE_URL=IS_PRODUCTION?'https://qxsenflgaweeadvggnyp.supabase.co':'https://tjgsxbmkpvktlqulbktv.supabase.co';
- const SUPABASE_PUBLISHABLE_KEY=IS_PRODUCTION?'sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP':'sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn';
+ const DCDS_DEV_PREVIEW_HOST = window.location.hostname === "dcds-dev-auth-preview.pages.dev"
+   || window.location.hostname.endsWith(".dcds-dev-auth-preview.pages.dev");
+ const SUPABASE_URL = DCDS_DEV_PREVIEW_HOST
+   ? "https://tjgsxbmkpvktlqulbktv.supabase.co"
+   : "https://qxsenflgaweeadvggnyp.supabase.co";
+ const SUPABASE_PUBLISHABLE_KEY = DCDS_DEV_PREVIEW_HOST
+   ? "sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn"
+   : "sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP";
  const loginUrl='index.html';
  const statusEl=document.getElementById('status');
  const messagesEl=document.getElementById('messages');
