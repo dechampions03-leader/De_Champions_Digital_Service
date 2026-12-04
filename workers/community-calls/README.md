@@ -49,6 +49,17 @@ Complete a two-account development test (one DCDS admin and one non-admin member
 No production Worker, Production Supabase project, or live user rollout is changed by this development work.
 
 
+## DCDS group messenger layout and composer (Development)
+
+The room chat follows familiar mobile-messenger interaction patterns without removing DCDS's age-separated rooms or safeguarding boundaries:
+
+- The selected group and its audio/video call controls share one compact room header. The call stage appears in that room only while a call is active; room history and the message composer remain in the same conversation.
+- The conversation stream is the primary surface: chronological message bubbles, day dividers, author identities, reply context, pinned labels, status and moderation affordances.
+- The composer is a single bottom-anchored row. Paperclip and camera actions sit before the text field; the microphone and send controls sit at the far edge. Admin room settings and moderation queues are collapsed separately so they do not replace the conversation.
+- Admin attachment selection (JPEG/PNG/WebP, MP4/WebM, PDF) is staged in the composer with a removable preview. Selecting a file does not upload it; tapping Send uploads it to private Cloudflare R2 and writes the media message. A typed caption is included with that same message.
+- Voice notes stay distinct from calls and attachments: record, pause/resume, stop for preview, cancel/discard, then explicitly send. The existing server-side 15 MiB cap remains.
+- Member message and profile badges use the protected administrator lookup RPC. It returns only the verified role label (admin or super_admin) for accounts in the protected dcds_admins table. It does not grant access or moderation permissions; the function is executable by authenticated users, not anon or PUBLIC.
+- The superintendent identity uses a red-and-gold shield badge; regular DCDS administrators use a purple-and-gold badge. Member-created profile text cannot set these protected roles.
 ## In-room calling layout (Development)
 
 - Audio and video call actions are embedded in the selected group-room header, beside the room name, rather than presented as a standalone calling card.
