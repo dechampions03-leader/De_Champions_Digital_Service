@@ -22,6 +22,9 @@
 
 ### Group calling
 - Admin-started group audio and video calls, member join/leave, speaking requests and approvals.
+- The room-call actions are now integrated into the selected group header in the member chat and alongside the selected room in the administrator's group-management view; the oversized standalone call card has been removed.
+- Audio/video call icons are displayed in the DCDS purple/white palette with a subtle gold accent. Member call-start controls remain disabled; members can join an administrator-started call. The live status and join action stay at the top of the selected room.
+- The active meeting stage and speaker controls appear above the message history. The voice-note microphone remains separate beside the message composer.
 - Admin approve-all, approve-selected, revoke-selected, mute-all and end-call controls.
 - Members remain microphone-muted until approved and must manually unmute. Audio/video start disabled.
 - Local microphone/camera status indicators, browser notifications for a call in another room, and per-member recent/missed-call history.
