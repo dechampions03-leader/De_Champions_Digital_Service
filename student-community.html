@@ -854,8 +854,18 @@ async function loadMessages(){
    pinButton.addEventListener("click",async()=>{
     pinButton.disabled=true;
     try{
-     if(pins.has(m.id)){const q=await db.from("dcds_community_message_pins").delete().eq("message_id",m.id);if(q.error)throw q.error;}
-     else{const q=await db.from("dcds_community_message_pins").insert({message_id:m.id,room_id:currentRoom.id,pinned_by:user.id,duration:pinSelect.value});if(q.error)throw q.error;}
+     if(pins.has(m.id)){
+      const q=await db.from("dcds_community_message_pins").update({removed_at:new Date().toISOString()}).eq("message_id",m.id);
+      if(q.error)throw q.error;
+     }else{
+      const existing=await db.from("dcds_community_message_pins").select("id").eq("message_id",m.id).maybeSingle();
+      if(existing.error)throw existing.error;
+      const payload={pinned_by:user.id,duration:pinSelect.value,removed_at:null,created_at:new Date().toISOString()};
+      const q=existing.data
+       ?await db.from("dcds_community_message_pins").update(payload).eq("id",existing.data.id)
+       :await db.from("dcds_community_message_pins").insert({message_id:m.id,room_id:currentRoom.id,...payload});
+      if(q.error)throw q.error;
+     }
      await loadMessages();
     }catch(error){setMsg("chatStatus","Pin action failed: "+error.message);}finally{pinButton.disabled=false;}
    });
