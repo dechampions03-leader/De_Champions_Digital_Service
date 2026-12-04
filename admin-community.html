@@ -576,7 +576,7 @@ async function loadMessages(){
  const ids=r.data.map(x=>x.id);
  const [attachmentResult,pinResult]=ids.length?await Promise.all([
   db.from("dcds_community_message_attachments").select("message_id,object_key,media_kind,file_name,content_type,file_size_bytes").in("message_id",ids),
-  db.from("dcds_community_message_pins").select("message_id,duration,expires_at").in("message_id",ids).is("removed_at",null)
+  db.from("dcds_community_message_pins").select("message_id,duration,expires_at").in("message_id",ids).is("removed_at",null).or("expires_at.is.null,expires_at.gt."+new Date().toISOString())
  ]):[{data:[],error:null},{data:[],error:null}];
  if(attachmentResult.error)throw attachmentResult.error;
  const attachmentMap=new Map();(attachmentResult.data||[]).forEach(x=>{if(!attachmentMap.has(x.message_id))attachmentMap.set(x.message_id,[]);attachmentMap.get(x.message_id).push(x);});
@@ -585,6 +585,25 @@ async function loadMessages(){
   const card=make("article",undefined,"card");const room=roomMap.get(m.room_id);
   const meta=make("div",undefined,"meta");meta.append(cardStatus(m.status),make("span",room?.title||"Community room"),make("span",room?.cohort||""));
   if(pinMap.has(m.id))meta.append(make("span","📌 Pinned","pill warn"));
+  if(m.status==="visible"){
+   const pinControls=make("div",undefined,"actions");
+   const duration=make("select");duration.setAttribute("aria-label","Pin duration");
+   [["24h","Pin for 24 hours"],["48h","Pin for 48 hours"],["7d","Pin for 7 days"],["forever","Pin until manually removed"]].forEach(([value,label])=>{
+    const option=make("option",label);option.value=value;duration.append(option);
+   });
+   if(pinMap.has(m.id))duration.value=pinMap.get(m.id).duration;
+   const pinButton=actionButton(pinMap.has(m.id)?"Unpin message":"Pin message",pinMap.has(m.id)?"secondary":"good",async()=>{
+    if(pinMap.has(m.id)){
+     const result=await db.from("dcds_community_message_pins").delete().eq("message_id",m.id);
+     if(result.error)throw result.error;
+    }else{
+     const result=await db.from("dcds_community_message_pins").insert({message_id:m.id,room_id:m.room_id,pinned_by:admin.id,duration:duration.value});
+     if(result.error)throw result.error;
+    }
+    await loadMessages();
+   });
+   pinControls.append(duration,pinButton);card.append(pinControls);
+  }
   const files=attachmentMap.get(m.id)||[];
   const isVoicePlaceholder=files.some(file=>file.media_kind==="voice")&&m.body.startsWith("[Voice note · ")&&m.body.endsWith("]");
   card.append(meta,make("h3","Student "+m.author_id.slice(0,8)),make("p",isVoicePlaceholder?"Voice note":m.body),make("div","Created "+safeDate(m.created_at),"small"));
