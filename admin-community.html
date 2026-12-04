@@ -146,6 +146,16 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-message-file{display:grid;gap:6px;margin-top:6px;padding:8px;border:1px solid #e9e1ef;border-radius:10px;background:#faf8fc}
 .dcds-admin-message-file img,.dcds-admin-message-file video{max-width:100%;height:auto;border-radius:8px}
 .dcds-admin-message-file audio{width:min(100%,320px)}
+.dcds-admin-reaction-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:7px}
+.dcds-admin-reaction-chip{border:1px solid #e5d9f0;border-radius:999px;padding:4px 8px;background:#faf7fe;color:#43205f;font:800 11px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-admin-reaction-chip.mine{background:#eee2fb;border-color:#b994dc;box-shadow:inset 0 0 0 1px #b994dc}
+.dcds-admin-reaction-picker{position:relative}
+.dcds-admin-reaction-picker>summary{list-style:none;border:1px solid #e5d9f0;border-radius:999px;padding:4px 8px;background:#fff;color:#5a3176;font:800 10px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-admin-reaction-picker>summary::-webkit-details-marker{display:none}
+.dcds-admin-reaction-options{display:flex;gap:3px;flex-wrap:wrap;margin-top:5px;padding:5px;border:1px solid #e5d9f0;border-radius:10px;background:#fff}
+.dcds-admin-reaction-options button{border:0;border-radius:7px;padding:5px;background:#f8f3fc;font-size:16px;cursor:pointer}
+.dcds-admin-reaction-options button:hover{background:#eee2fb}
+
 .dcds-admin-voice-speed{justify-self:start;width:auto;min-height:28px;padding:4px 8px;border:1px solid #e5d9ed;border-radius:8px;background:#fff;color:#4e2869;font:750 9px 'DM Sans',sans-serif}
 
 .dcds-admin-file-open{justify-self:start;border:1px solid #e3d8ec;border-radius:8px;padding:6px 8px;background:#f2eaf8;color:#4c1f6e;font:800 9px 'DM Sans',sans-serif}
@@ -1190,6 +1200,19 @@ function appendAdminIdentityBadge(parent,role){
  badge.append(make("span",superAdmin?"SUPERINTENDENT ADMIN":"DCDS ADMIN"));
  parent.appendChild(badge);
 }
+const DCDS_ADMIN_CHAT_REACTIONS=["👍","❤️","😂","👏","🙏","🎉","💡","🔥"];
+async function toggleAdminChatReaction(messageId,emoji){
+ const room=rooms.find(x=>x.id===$("adminPostRoom")?.value);
+ if(!room)throw new Error("Choose a group first.");
+ const existing=await db.from("dcds_community_message_reactions")
+  .select("message_id").eq("message_id",messageId).eq("user_id",admin.id).eq("emoji",emoji).maybeSingle();
+ if(existing.error)throw existing.error;
+ const result=existing.data
+  ?await db.from("dcds_community_message_reactions").delete().eq("message_id",messageId).eq("user_id",admin.id).eq("emoji",emoji)
+  :await db.from("dcds_community_message_reactions").insert({message_id:messageId,room_id:room.id,user_id:admin.id,emoji});
+ if(result.error)throw result.error;
+ await loadAdminConversation();
+}
 async function loadAdminConversation(){
  if(dcdsAdminConversationLoading){dcdsAdminConversationReloadRequested=true;return;}
  const room=rooms.find(x=>x.id===$("adminPostRoom")?.value&&x.is_active!==false);
@@ -1209,23 +1232,27 @@ async function loadAdminConversation(){
   const parentResult=parentIds.length?await db.from("dcds_community_messages")
    .select("id,room_id,author_id,body,status,created_at").in("id",parentIds):{data:[],error:null};
   if(parentResult.error)console.warn("Reply previews unavailable:",parentResult.error.message);
-  const [attachmentsResult,pinsResult]=ids.length?await Promise.all([
+  const [attachmentsResult,pinsResult,reactionsResult]=ids.length?await Promise.all([
    db.from("dcds_community_message_attachments")
     .select("message_id,object_key,media_kind,file_name,content_type,file_size_bytes").eq("room_id",room.id).in("message_id",ids),
    db.from("dcds_community_message_pins")
     .select("message_id,duration,expires_at").in("message_id",ids).is("removed_at",null)
-    .or("expires_at.is.null,expires_at.gt."+new Date().toISOString())
-  ]):[{data:[],error:null},{data:[],error:null}];
+    .or("expires_at.is.null,expires_at.gt."+new Date().toISOString()),
+   db.from("dcds_community_message_reactions")
+    .select("message_id,user_id,emoji").eq("room_id",room.id).in("message_id",ids)
+  ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null}];
   if(attachmentsResult.error)throw attachmentsResult.error;
   if(pinsResult.error)throw pinsResult.error;
+  if(reactionsResult.error)throw reactionsResult.error;
   const allMessages=[...messages,...(parentResult.data||[])];
   const authors=[...new Set(allMessages.map(x=>x.author_id))];
   const profiles=authors.length?await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",authors):{data:[],error:null};
   const profileMap=new Map((!profiles.error&&profiles.data||[]).map(x=>[x.user_id,x]));
   const names=new Map((!profiles.error&&profiles.data||[]).map(x=>[x.user_id,x.display_name]));
   const badgeRoles=await getAdminBadgeRoles(authors);
-  const attachments=new Map(),pins=new Set((pinsResult.data||[]).map(x=>x.message_id));
+  const attachments=new Map(),pins=new Set((pinsResult.data||[]).map(x=>x.message_id)),reactions=new Map();
   (attachmentsResult.data||[]).forEach(file=>{if(!attachments.has(file.message_id))attachments.set(file.message_id,[]);attachments.get(file.message_id).push(file);});
+  (reactionsResult.data||[]).forEach(item=>{if(!reactions.has(item.message_id))reactions.set(item.message_id,[]);reactions.get(item.message_id).push(item);});
   window.__dcdsAdminMessages=new Map(messages.map(x=>[x.id,x]));
   root.replaceChildren();
   if(!messages.length){
@@ -1270,6 +1297,38 @@ async function loadAdminConversation(){
    const body=make("div",message.status==="removed"?"Message removed by DCDS":(voicePlaceholder?"Voice note":message.body),"dcds-admin-message-body");
    bubble.append(body);
    for(const file of files)await renderAdminAttachment(message,file,bubble);
+   const reactionRows=reactions.get(message.id)||[];
+   if(reactionRows.length||message.status==="visible"){
+    const reactionBar=make("div",undefined,"dcds-admin-reaction-row");
+    const grouped=new Map();
+    reactionRows.forEach(item=>{
+     if(!grouped.has(item.emoji))grouped.set(item.emoji,{count:0,mine:false});
+     const state=grouped.get(item.emoji);state.count++;if(item.user_id===admin.id)state.mine=true;
+    });
+    grouped.forEach((state,emoji)=>{
+     const chip=make("button",emoji+" "+state.count,"dcds-admin-reaction-chip"+(state.mine?" mine":""));
+     chip.type="button";chip.setAttribute("aria-label",emoji+" reaction, "+state.count+" members");
+     if(message.status==="visible")chip.addEventListener("click",()=>toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message)));
+     else chip.disabled=true;
+     reactionBar.append(chip);
+    });
+    if(message.status==="visible"){
+     const picker=make("details",undefined,"dcds-admin-reaction-picker");
+     picker.append(make("summary","＋ React"));
+     const choices=make("div",undefined,"dcds-admin-reaction-options");
+     DCDS_ADMIN_CHAT_REACTIONS.forEach(emoji=>{
+      const choice=make("button",emoji);choice.type="button";
+      choice.setAttribute("aria-label","React with "+emoji);
+      choice.addEventListener("click",()=>{
+       picker.open=false;
+       toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message));
+      });
+      choices.append(choice);
+     });
+     picker.append(choices);reactionBar.append(picker);
+    }
+    bubble.append(reactionBar);
+   }
    const foot=make("div",undefined,"dcds-admin-message-foot");
    foot.append(make("span",adminChatTime(message.created_at)),make("span",message.edited_at?"Edited":""));
    bubble.append(foot);
@@ -1314,6 +1373,7 @@ function subscribeAdminConversation(){
  dcdsAdminChatFeedChannel=db.channel("dcds-admin-chat-feed-"+room.id)
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_messages",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_attachments",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_pins",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .subscribe();
 }
