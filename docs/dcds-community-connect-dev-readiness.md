@@ -24,7 +24,7 @@
 - Admin-started group audio and video calls, member join/leave, speaking requests and approvals.
 - Admin approve-all, approve-selected, revoke-selected, mute-all and end-call controls.
 - Members remain microphone-muted until approved and must manually unmute. Audio/video start disabled.
-- Local microphone/camera status indicators and browser notifications for a call in another room.
+- Local microphone/camera status indicators, browser notifications for a call in another room, and per-member recent/missed-call history.
 - Call worker and UI are deliberately development-only; production call UI remains disabled.
 
 ### Database security
@@ -47,7 +47,7 @@
 1. Configure the private Worker secret `REALTIMEKIT_API_TOKEN` on `dcds-dev-community-calls`. Never commit it to GitHub, Wrangler vars, Supabase or browser code. Use the Cloudflare Worker secret interface or run `npx wrangler secret put REALTIMEKIT_API_TOKEN --config wrangler.jsonc` from `workers/community-calls`.
 2. Confirm the Worker health endpoint reports `ready: true` after the secret is configured.
 3. Create/approve a non-admin development test account and active membership in the same age cohort as the test administrator. There are currently no development call records or participant records, and no active community member memberships to run a genuine two-account call test.
-4. Run the two-account call tests in `workers/community-calls/README.md`: audio/video join, initial mute/camera-off state, speaking request, approve/revoke, late join, temporary mute, require-approval, leave/end, reconnection and age-cohort boundary checks.
+4. Verify recent call history reflects only the signed-in member's own participation and labels calls they did not join as missed. Run the two-account call tests in `workers/community-calls/README.md`: audio/video join, initial mute/camera-off state, speaking request, approve/revoke, late join, temporary mute, require-approval, leave/end, reconnection and age-cohort boundary checks.
 5. Test voice recording and media playback on current Android browsers and an additional desktop browser, including microphone permission denial, pause/resume, cancel, preview, upload failure, playback speed and app/page navigation.
 6. Test browser alert opt-in and message/call alerts. These are browser notifications while the page/PWA is running; they are not push notifications and are not guaranteed after the browser/app is fully closed.
 7. Complete the launch gates in `docs/dcds-student-community-safety-and-moderation.md`: age/guardian review, teen moderation, cross-cohort denial, storage privacy, reports/blocks, admin live-session rules, deletion/retention, moderation staffing, incident response and legal/privacy review.
