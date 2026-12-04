@@ -104,6 +104,80 @@ async function loadActiveCall(room) {
   if (result.error) throw result.error;
   return result.data && result.data.length ? result.data[0] : null;
 }
+async function loadCallHistory(context, room) {
+  const root = $call("dcdsCallHistoryList");
+  if (!root || !context || !room || !context.userId) return;
+  const result = await context.db.from("dcds_community_calls")
+    .select("id,call_type,status,created_by,started_at,ended_at")
+    .eq("room_id", room.id)
+    .order("started_at", { ascending: false })
+    .limit(10);
+  if (result.error) {
+    root.replaceChildren();
+    const notice = document.createElement("div");
+    notice.className = "small";
+    notice.textContent = "Recent call history is temporarily unavailable.";
+    root.appendChild(notice);
+    return;
+  }
+  const calls = result.data || [];
+  root.replaceChildren();
+  if (!calls.length) {
+    const notice = document.createElement("div");
+    notice.className = "small";
+    notice.textContent = "No calls have taken place in this group yet.";
+    root.appendChild(notice);
+    return;
+  }
+  const ids = calls.map(call => call.id);
+  const participation = await context.db.from("dcds_community_call_participants")
+    .select("call_id")
+    .eq("user_id", context.userId)
+    .in("call_id", ids);
+  if (participation.error) {
+    const notice = document.createElement("div");
+    notice.className = "small";
+    notice.textContent = "Call history loaded, but your participation status could not be checked.";
+    root.appendChild(notice);
+    return;
+  }
+  const joinedIds = new Set((participation.data || []).map(row => row.call_id));
+  calls.forEach(call => {
+    const card = document.createElement("article");
+    card.className = "session";
+    const heading = document.createElement("h3");
+    heading.textContent = call.call_type === "video" ? "Video call" : "Audio call";
+    const date = call.started_at ? new Date(call.started_at) : null;
+    const meta = document.createElement("div");
+    meta.className = "meta";
+    meta.textContent = date && !Number.isNaN(date.getTime())
+      ? date.toLocaleString([], { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+      : "Call time unavailable";
+    const joined = joinedIds.has(call.id);
+    const label = call.status === "active"
+      ? "Live now"
+      : joined
+        ? (call.created_by === context.userId ? "You started this call" : "You joined")
+        : call.created_by === context.userId
+          ? "Started by you"
+          : "Missed call";
+    const status = document.createElement("div");
+    status.className = "dcds-call-history-status " +
+      (call.status === "active" ? "live" : joined ? "joined" : "missed");
+    status.textContent = label;
+    if (call.ended_at && call.started_at) {
+      const duration = Math.max(0, Math.floor((new Date(call.ended_at).getTime() - new Date(call.started_at).getTime()) / 1000));
+      if (Number.isFinite(duration)) {
+        const durationText = duration >= 60
+          ? Math.floor(duration / 60) + " min" + (duration % 60 ? " " + (duration % 60) + " sec" : "")
+          : duration + " sec";
+        meta.textContent += " · " + durationText;
+      }
+    }
+    card.append(heading, meta, status);
+    root.appendChild(card);
+  });
+}
 async function updatePanel() {
   const context = ctx();
   if (!context) return;
@@ -114,6 +188,7 @@ async function updatePanel() {
   }
   const room = context.currentRoom;
   setHidden("dcdsCommunityCallPanel", false);
+  await loadCallHistory(context, room);
   if (activeRoomId !== room.id) {
     activeRoomId = room.id;
     if (callChannel) {
