@@ -292,7 +292,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <label class="chat-attach-label">📎 Attach image, video or PDF<input id="chatFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf"></label>
 <button class="btn secondary" id="sendAttachment" type="button">Upload & send</button>
 </div>
-<div id="chatFileHint" class="small">Images up to 10 MB · videos up to 100 MB · PDF up to 20 MB · voice notes up to 15 MB. Media is stored privately in Cloudflare R2.</div>
+<div id="chatFileHint" class="small">Members can send voice notes; administrators can attach images up to 20 MB, videos up to 100 MB and PDFs up to 100 MB. Media is stored privately in Cloudflare R2.</div>
 </div>
 <div id="chatStatus" class="status-line" role="status" aria-live="polite"></div>
 </div>
@@ -751,6 +751,9 @@ function setChatComposerState(){
  const fileLabel=$("chatFile")?.closest(".chat-attach-label");
  if(fileLabel)fileLabel.hidden=!isCommunityAdmin;
  $("sendAttachment").hidden=!isCommunityAdmin;
+ $("chatFileHint").textContent=isCommunityAdmin
+  ?"Administrators can attach images up to 20 MB, videos up to 100 MB and PDFs up to 100 MB. Media is stored privately in Cloudflare R2."
+  :"Members can send text and voice notes. Images, videos and PDFs are administrator-only; voice notes are stored privately in Cloudflare R2.";
  if(currentRoom&&currentRoom.posting_mode==="admin_only"){
   $("chatClosedNotice").textContent=isCommunityAdmin
    ?"🔒 Admin-only mode is active. Members can read and react; DCDS administrators can continue posting."
@@ -900,9 +903,9 @@ function chatFilePolicy(file,forcedKind){
  }
  const policies={
   voice:{max:15*1024*1024,types:{"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3"}},
-  image:{max:10*1024*1024,types:{"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}},
+  image:{max:20*1024*1024,types:{"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}},
   video:{max:100*1024*1024,types:{"video/mp4":"mp4","video/webm":"webm"}},
-  document:{max:20*1024*1024,types:{"application/pdf":"pdf"}}
+  document:{max:100*1024*1024,types:{"application/pdf":"pdf"}}
  };
  const policy=policies[kind];
  if(!policy||!policy.types[mime])throw new Error("Choose a supported file: JPEG/PNG/WebP image, MP4/WebM video, PDF document or a supported voice note.");
