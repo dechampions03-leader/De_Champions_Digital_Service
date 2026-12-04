@@ -78,12 +78,143 @@ html.dcds-launch-active #dcds-signature-sound-control{
       document.documentElement.classList.remove("dcds-shell-loading","dcds-launch-active");
     }
   }
+
+  function installPullToRefresh(win,doc){
+    const root=doc.documentElement;
+    if(!root||root.dataset.dcdsPullRefreshReady==="1")return;
+    root.dataset.dcdsPullRefreshReady="1";
+
+    const style=doc.createElement("style");
+    style.id="dcds-shared-pull-to-refresh-style";
+    style.textContent=
+      ".dcds-refresh-indicator{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;z-index:2147483000;display:flex;align-items:center;gap:10px;padding:10px 16px;border:1px solid #eadff5;border-radius:999px;background:#fff;color:#451078;box-shadow:0 8px 24px #32105f20;font:700 13px 'DM Sans',sans-serif;white-space:nowrap;opacity:0;transform:translate(-50%,-150%);transition:opacity .16s ease,transform .16s ease;pointer-events:none}" +
+      ".dcds-refresh-indicator.is-visible{opacity:1;transform:translate(-50%,0)}" +
+      ".dcds-refresh-icon{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#f1e5ff;color:#7628d8;font-size:17px;line-height:1;transition:transform .12s ease}" +
+      ".dcds-refresh-indicator.is-refreshing .dcds-refresh-icon{animation:dcds-refresh-spin .7s linear infinite}" +
+      "@keyframes dcds-refresh-spin{to{transform:rotate(360deg)}}" +
+      "@media(prefers-reduced-motion:reduce){.dcds-refresh-indicator,.dcds-refresh-icon{transition:none}.dcds-refresh-indicator.is-refreshing .dcds-refresh-icon{animation:none}}";
+    (doc.head||root).appendChild(style);
+
+    const indicator=doc.createElement("div");
+    indicator.className="dcds-refresh-indicator";
+    indicator.setAttribute("data-dcds-shared-refresh","true");
+    indicator.setAttribute("role","status");
+    indicator.setAttribute("aria-live","polite");
+    indicator.setAttribute("aria-atomic","true");
+    const icon=doc.createElement("span");
+    icon.className="dcds-refresh-icon";
+    icon.setAttribute("aria-hidden","true");
+    icon.textContent="↓";
+    const label=doc.createElement("span");
+    label.textContent="Pull down to refresh";
+    indicator.append(icon,label);
+    doc.body.appendChild(indicator);
+
+    const threshold=112;
+    let tracking=false;
+    let pulling=false;
+    let refreshing=false;
+    let startX=0;
+    let startY=0;
+    let pullDistance=0;
+    let recoveryTimer=0;
+
+    const scrollTop=()=>Math.max(
+      win.scrollY||0,
+      root.scrollTop||0,
+      doc.body?.scrollTop||0
+    );
+    const reset=()=>{
+      tracking=false;
+      pulling=false;
+      refreshing=false;
+      pullDistance=0;
+      if(recoveryTimer)win.clearTimeout(recoveryTimer);
+      indicator.classList.remove("is-visible","is-refreshing");
+      indicator.style.removeProperty("--pull-progress");
+      icon.style.transform="";
+      icon.textContent="↓";
+      label.textContent="Pull down to refresh";
+    };
+
+    doc.addEventListener("touchstart",event=>{
+      if(refreshing||event.touches.length!==1||scrollTop()>1){
+        tracking=false;
+        pulling=false;
+        return;
+      }
+      const target=event.target;
+      if(target&&target.closest&&target.closest(
+        "input,textarea,select,button,a,[contenteditable='true'],video,audio,iframe,.dcds-showcase-lane,[data-dcds-no-pull-refresh]"
+      )){
+        tracking=false;
+        pulling=false;
+        return;
+      }
+      const touch=event.touches[0];
+      startX=touch.clientX;
+      startY=touch.clientY;
+      pullDistance=0;
+      tracking=true;
+      pulling=false;
+    },{passive:true});
+
+    doc.addEventListener("touchmove",event=>{
+      if(!tracking||refreshing||event.touches.length!==1)return;
+      const touch=event.touches[0];
+      const dx=touch.clientX-startX;
+      const dy=touch.clientY-startY;
+      if(Math.abs(dx)>Math.max(22,Math.abs(dy)*0.75)){
+        reset();
+        return;
+      }
+      if(dy<=0)return;
+      if(scrollTop()>1){
+        reset();
+        return;
+      }
+      pulling=true;
+      pullDistance=dy;
+      if(event.cancelable)event.preventDefault();
+      const progress=Math.min(1,dy/threshold);
+      indicator.style.setProperty("--pull-progress",String(progress));
+      indicator.classList.add("is-visible");
+      icon.style.transform=progress>=1?"rotate(180deg)":"rotate(0deg)";
+      label.textContent=progress>=1?"Release to refresh":"Pull down to refresh";
+    },{passive:false});
+
+    doc.addEventListener("touchend",()=>{
+      if(!tracking&&!pulling)return;
+      tracking=false;
+      if(pulling&&pullDistance>=threshold){
+        refreshing=true;
+        indicator.classList.add("is-visible","is-refreshing");
+        label.textContent="Refreshing DCDS…";
+        icon.textContent="↻";
+        win.setTimeout(()=>{
+          try{win.location.reload();}
+          catch(error){console.warn("DCDS refresh could not reload this page:",error);reset();}
+        },280);
+        recoveryTimer=win.setTimeout(()=>{
+          if(refreshing)reset();
+        },4000);
+        return;
+      }
+      reset();
+    },{passive:true});
+
+    doc.addEventListener("touchcancel",()=>{
+      if(!refreshing)reset();
+    },{passive:true});
+  }
+
   function prepareFrameDocument(){
     try{
       const win=frame.contentWindow,doc=frame.contentDocument;
       if(!win||!doc||win.location.origin!==base.origin)return;
       if(doc.documentElement.dataset.dcdsShellBound==="1")return;
       doc.documentElement.dataset.dcdsShellBound="1";
+      installPullToRefresh(win,doc);
       doc.addEventListener("click",function(event){
         const anchor=event.target&&event.target.closest?event.target.closest("a[href]"):null;
         if(!anchor||anchor.hasAttribute("download"))return;
