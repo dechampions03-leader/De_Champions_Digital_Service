@@ -3168,7 +3168,15 @@ async function showAccount(){
   if(!user){authMode='login';authScreen();return;}
   if(!hasDcdsVerifiedContact(user)){showPendingAccountVerification(user,'Verify your selected contact method to activate your student account.');return;}
   await refreshDcdsAccountButton(user);
-  if(dcdsAccountRole==='admin'){window.location.assign('student-management.html');return;}
+  if(dcdsAccountRole==='admin'){
+  const adminRoute='student-management.html';
+  try{
+   const shellNavigate=window.top&&window.top.DCDSNavigateToRoute;
+   if(typeof shellNavigate==='function'&&shellNavigate(adminRoute))return;
+  }catch(error){console.warn('DCDS Admin Portal shell navigation failed; using the local page route.',error);}
+  window.location.assign(new URL(adminRoute,window.location.href).href);
+  return;
+ }
   if(dcdsAccountRole==='student'){window.location.assign('student-dashboard.html');return;}
   if(dcdsAccountRole==='unverified'){openModal('<h2 id="modalTitle">Account verification unavailable</h2><p class="modal-sub">Your account is signed in, but DCDS could not verify the workspace permissions. Please try again shortly. Your access has not been changed.</p>');return;}
   openModal('<h2 id="modalTitle">Account verification unavailable</h2><p class="modal-sub">DCDS could not confirm your account role right now. Please refresh and try again.</p>');
