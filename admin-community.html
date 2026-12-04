@@ -167,8 +167,17 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 </section>
 
 <section class="panel" id="tab-messages" hidden>
-<h2>Group Chat Moderation</h2>
-<p class="sub">Teen messages remain pending until published. Adult messages are visible after server-side checks. Remove links, payment solicitation, OTP/password requests, scams, harassment and impersonation. No private messages exist in this system.</p>
+<h2>Group Chat Management</h2>
+<p class="sub">Control who can post in each age-separated room. Closing a room switches it to admin-only posting: members can still read and react, while authorised DCDS administrators can continue making announcements. The restriction is enforced in the database, not just in the interface.</p>
+<div class="card">
+<h3>Room posting controls</h3>
+<p class="small">Use “Close member posting” after a group activity or when you need to pause member messages. Reopen the room whenever members should post again.</p>
+<div id="roomControlList" class="stack"><div class="notice">Loading group controls…</div></div>
+<div id="roomControlStatus" class="status-line" role="status" aria-live="polite"></div>
+</div>
+<hr>
+<h3>Group Chat Moderation</h3>
+<p class="sub">Teen messages remain pending until published. Adult messages are visible after server-side checks. Remove links, payment solicitation, OTP/password requests, scams, harassment and impersonation. Review attachments as well as message text.</p>
 <div id="messageList" class="stack"><div class="notice">Loading messages…</div></div>
 </section>
 
@@ -513,15 +522,57 @@ async function migrateOwnAdminAvatarToR2(){
   button.textContent=original;
  }
 }
+function renderRoomControls(){
+ const root=$("roomControlList");if(!root)return;root.replaceChildren();
+ if(!rooms.length){showNotice(root,"No active community rooms are configured.");return;}
+ rooms.forEach(room=>{
+  const closed=room.posting_mode==="admin_only";
+  const card=make("article",undefined,"card");
+  const meta=make("div",undefined,"meta");
+  meta.append(cardStatus(closed?"admin_only":"members"),make("span",room.cohort.replaceAll("_"," ")),make("span",room.room_type.replaceAll("_"," ")));
+  card.append(meta,make("h3",room.title));
+  card.append(make("p",closed
+   ?"Member posting is closed. Members can still read the group and use emoji reactions. Only authorised DCDS administrators can post."
+   :"Member posting is open. Active members can send messages and permitted media in this room."));
+  const toggle=actionButton(closed?"Reopen member posting":"Close member posting",closed?"good":"danger",async()=>{
+   if(!closed&&!confirm("Close member posting in "+room.title+"? Members will only be able to read and react. DCDS administrators can still post."))return;
+   const nextMode=closed?"members":"admin_only";
+   const update=await db.from("dcds_community_rooms").update({posting_mode:nextMode}).eq("id",room.id).select("id").single();
+   if(update.error)throw update.error;
+   const audit=await db.from("dcds_community_moderation_actions").insert({
+    moderator_user_id:admin.id,target_user_id:null,object_type:"room",object_id:room.id,
+    action:closed?"reopen_room_posting":"close_room_posting",
+    note:(closed?"Reopened member posting in ":"Closed member posting in ")+room.title
+   });
+   if(audit.error)console.warn("Room mode changed, but its audit record could not be saved:",audit.error.message);
+   setMsg("roomControlStatus",closed?"✓ Member posting reopened for "+room.title+".":"✓ "+room.title+" is now admin-only. Members can still read and react.");
+   await loadRoomsAndAdmins();
+   await loadMessages();
+  });
+  const actions=make("div",undefined,"actions");actions.append(toggle);card.append(actions);root.append(card);
+ });
+}
 async function loadMessages(){
+ if(!rooms.length)await loadRoomsAndAdmins();
+ renderRoomControls();
  const root=$("messageList"),r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").order("created_at",{ascending:false}).limit(150);
  if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No community chat messages yet.");return;}
- const roomsRes=await db.from("dcds_community_rooms").select("id,title,cohort");if(roomsRes.error)throw roomsRes.error;
- const roomMap=new Map((roomsRes.data||[]).map(x=>[x.id,x]));
+ const roomMap=new Map(rooms.map(x=>[x.id,x]));
+ const ids=r.data.map(x=>x.id);
+ const [attachmentResult,pinResult]=ids.length?await Promise.all([
+  db.from("dcds_community_message_attachments").select("message_id,media_kind,file_name,content_type,file_size_bytes").in("message_id",ids),
+  db.from("dcds_community_message_pins").select("message_id,duration,expires_at").in("message_id",ids).is("removed_at",null)
+ ]):[{data:[],error:null},{data:[],error:null}];
+ if(attachmentResult.error)throw attachmentResult.error;
+ const attachmentMap=new Map();(attachmentResult.data||[]).forEach(x=>{if(!attachmentMap.has(x.message_id))attachmentMap.set(x.message_id,[]);attachmentMap.get(x.message_id).push(x);});
+ const pinMap=new Map((pinResult.data||[]).map(x=>[x.message_id,x]));
  for(const m of r.data){
   const card=make("article",undefined,"card");const room=roomMap.get(m.room_id);
   const meta=make("div",undefined,"meta");meta.append(cardStatus(m.status),make("span",room?.title||"Community room"),make("span",room?.cohort||""));
+  if(pinMap.has(m.id))meta.append(make("span","📌 Pinned","pill warn"));
   card.append(meta,make("h3","Student "+m.author_id.slice(0,8)),make("p",m.body),make("div","Created "+safeDate(m.created_at),"small"));
+  const files=attachmentMap.get(m.id)||[];
+  files.forEach(file=>card.append(make("p","Attachment: "+file.media_kind+" · "+file.file_name+" · "+(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB — private Cloudflare R2","small")));
   if(["pending","visible"].includes(m.status)){
    addActions(card,[
     actionButton(m.status==="visible"?"Hide message":"Publish message",m.status==="visible"?"secondary":"good",async()=>{const u=await db.from("dcds_community_messages").update({status:m.status==="visible"?"hidden":"visible"}).eq("id",m.id);if(u.error)throw u.error;await loadMessages();await refreshMetrics();}),
@@ -730,10 +781,11 @@ $("communityAwardForm").addEventListener("submit",async event=>{
 });
 async function loadRoomsAndAdmins(){
  const [r,a]=await Promise.all([
-  db.from("dcds_community_rooms").select("id,slug,title,cohort,room_type,is_active").eq("is_active",true).order("sort_order"),
+  db.from("dcds_community_rooms").select("id,slug,title,cohort,room_type,is_active,posting_mode").eq("is_active",true).order("sort_order"),
   db.from("dcds_admins").select("user_id")
  ]);
  if(r.error)throw r.error;if(a.error)throw a.error;rooms=r.data||[];admins=a.data||[];
+ renderRoomControls();
  $("eventRoom").replaceChildren();rooms.forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title+" · "+room.cohort.replaceAll("_"," ");$("eventRoom").append(o);});
  $("eventCohost").replaceChildren();const none=document.createElement("option");none.value="";none.textContent="No co-host";$("eventCohost").append(none);
  admins.filter(a=>a.user_id!==admin.id).forEach(a=>{const o=document.createElement("option");o.value=a.user_id;o.textContent="Admin "+a.user_id.slice(0,8);$("eventCohost").append(o);});
