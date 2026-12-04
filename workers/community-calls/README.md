@@ -11,7 +11,7 @@ The RealtimeKit API credential must be stored as a Cloudflare Worker secret. Nev
 From this directory, run:
 
 ```sh
-npx wrangler secret put REALTIMEKIT_API_TOKEN --config wrangler.jsonc
+npx wrangler secret put REALTIMEKIT_API_TOKEN_SECRET --config wrangler.jsonc
 ```
 
 Provide a Cloudflare API token scoped to the DCDS account with the **Realtime** permission when prompted. Do not paste the token into GitHub or chat.
