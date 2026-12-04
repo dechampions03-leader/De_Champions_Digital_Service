@@ -249,7 +249,10 @@ async function updatePanel() {
   const newlyObserved = latest.id !== lastAnnouncedCallId;
   if (newlyObserved) lastAnnouncedCallId = latest.id;
   if (newlyObserved && !joined && document.hidden && "Notification" in window && Notification.permission === "granted") {
-    try { new Notification("DCDS group call", { body: "A " + callName.toLowerCase() + " is live in " + room.title + "." }); } catch (_) {}
+    try {
+      const notice = new Notification("DCDS group call", { body: "A " + callName.toLowerCase() + " is live in " + room.title + "." });
+      notice.onclick = () => window.focus();
+    } catch (_) {}
   }
   const requestPending = !!(localCallAccess && localCallAccess.speaker_requested_at && !localCallAccess.speaker_approved);
   callMessage(callName + " active" + (newlyObserved && !joined ? " · new call — join when ready" : "") + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · all members approved to speak" : " · admin approval required") + (joined ? " · you are connected" : "") + (requestPending && !isAdmin() ? " · your speaking request is awaiting admin approval" : ""));
