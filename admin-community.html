@@ -1308,62 +1308,148 @@ async function sendAdminChatMedia(file,forcedKind){
   throw error;
  }finally{button.disabled=false;}
 }
+function clearAdminVoicePreview(){
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive"){
+  dcdsAdminVoiceDiscardRequested=true;
+  try{dcdsAdminVoiceRecorder.stop();}catch(_){}
+  return;
+ }
+ if(dcdsAdminVoiceStream){dcdsAdminVoiceStream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;}
+ if(dcdsAdminVoicePreviewUrl){URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);dcdsAdminVoicePreviewUrl=null;}
+ dcdsAdminVoicePreviewBlob=null;dcdsAdminVoiceChunks=[];dcdsAdminVoiceRecorder=null;dcdsAdminVoiceDiscardRequested=false;
+ const audio=$("adminVoicePreviewAudio");if(audio){audio.pause();audio.removeAttribute("src");audio.load();}
+ $("adminVoicePreviewWrap").hidden=true;
+ $("adminSendVoice").hidden=true;$("adminSendVoice").disabled=false;
+ $("adminDiscardVoice").hidden=true;
+ $("adminPauseVoice").hidden=true;$("adminPauseVoice").textContent="Pause";
+ $("adminStopVoice").hidden=true;$("adminStopVoice").disabled=false;
+ $("adminCancelVoice").hidden=true;$("adminCancelVoice").disabled=false;
+ $("recordAdminVoice").disabled=false;$("recordAdminVoice").setAttribute("aria-label","Record voice note");
+ $("recordAdminVoice").title="Record voice note";$("recordAdminVoice").classList.remove("is-recording");
+}
+$("adminAttachButton").addEventListener("click",()=>$("adminChatMedia").click());
+$("adminCameraButton").addEventListener("click",()=>$("adminChatCamera").click());
+async function uploadAdminComposerFile(inputId){
+ const file=$(inputId).files?.[0];if(!file)return;
+ $("adminChatFileHint").textContent=file.name+" · "+(file.size/1048576).toFixed(1)+" MB · Uploading privately…";
+ try{await sendAdminChatMedia(file);}
+ catch(error){setMsg("adminMessageStatus","Media could not be posted: "+error.message);}
+}
+$("adminChatMedia").addEventListener("change",()=>void uploadAdminComposerFile("adminChatMedia"));
+$("adminChatCamera").addEventListener("change",()=>void uploadAdminComposerFile("adminChatCamera"));
 $("adminMessageForm").addEventListener("submit",async event=>{
  event.preventDefault();
  const room=rooms.find(x=>x.id===$("adminPostRoom").value);
  const body=$("adminMessageBody").value.trim();
- const file=$("adminChatMedia").files?.[0];
+ const file=$("adminChatMedia").files?.[0]||$("adminChatCamera").files?.[0];
  if(!room){setMsg("adminMessageStatus","Choose a group room first.");return;}
- if(!body&&!file){setMsg("adminMessageStatus","Write an announcement or choose a file to upload.");return;}
+ if(!body&&!file){setMsg("adminMessageStatus","Write a message, attach a file or record a voice note.");return;}
  if(["http://","https://","www.","t.me/","wa.me/","bit.ly/","tinyurl.com"].some(token=>body.toLowerCase().includes(token))){
-  setMsg("adminMessageStatus","External links are not allowed in group chat announcements.");return;
+  setMsg("adminMessageStatus","External links are not allowed in DCDS group chat.");return;
  }
  const button=$("adminSendMessage");button.disabled=true;
  if(file){
-  try{await sendAdminChatMedia(file);}catch(error){setMsg("adminMessageStatus","Media could not be posted: "+error.message);}finally{button.disabled=false;}
+  try{await sendAdminChatMedia(file);}
+  catch(error){setMsg("adminMessageStatus","Media could not be posted: "+error.message);}
+  finally{button.disabled=false;}
   return;
  }
- setMsg("adminMessageStatus","Publishing to "+room.title+"…");
+ setMsg("adminMessageStatus","Sending to "+room.title+"…");
  const result=await db.from("dcds_community_messages").insert({room_id:room.id,author_id:admin.id,body}).select("id").single();
- if(result.error){button.disabled=false;setMsg("adminMessageStatus","Announcement was not posted: "+result.error.message);return;}
+ if(result.error){button.disabled=false;setMsg("adminMessageStatus","Message was not sent: "+result.error.message);return;}
  const audit=await db.from("dcds_community_moderation_actions").insert({
   moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data.id,
-  action:"admin_post",note:"Official administrator announcement to "+room.title
+  action:"admin_post",note:"Official administrator message to "+room.title
  });
- if(audit.error)console.warn("Official announcement sent; its additional audit note was not saved:",audit.error.message);
+ if(audit.error)console.warn("Administrator message sent; its additional audit note was not saved:",audit.error.message);
  $("adminMessageBody").value="";button.disabled=false;
- setMsg("adminMessageStatus","✓ Message posted to "+room.title+".");
+ setMsg("adminMessageStatus","✓ Message sent to "+room.title+".");
  await loadAdminConversation();await loadMessages();await refreshMetrics();
 });
 $("recordAdminVoice").addEventListener("click",async()=>{
  const button=$("recordAdminVoice");
- if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state==="recording"){
-  button.disabled=true;button.textContent="Saving voice announcement…";dcdsAdminVoiceRecorder.stop();return;
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive"){
+  if(dcdsAdminVoiceRecorder.state==="recording"){dcdsAdminVoiceRecorder.stop();button.setAttribute("aria-label","Preparing voice preview");}
+  return;
  }
- if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){setMsg("adminMessageStatus","Voice recording is not supported by this browser.");return;}
+ if(dcdsAdminVoicePreviewBlob)return;
+ if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){
+  setMsg("adminMessageStatus","Voice recording is not supported by this browser.");return;
+ }
  try{
   const stream=await navigator.mediaDevices.getUserMedia({audio:true});
   const types=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/ogg"];
   const chosen=types.find(x=>MediaRecorder.isTypeSupported(x))||"";
-  dcdsAdminVoiceStream=stream;dcdsAdminVoiceChunks=[];
+  dcdsAdminVoiceStream=stream;dcdsAdminVoiceChunks=[];dcdsAdminVoiceDiscardRequested=false;
   dcdsAdminVoiceRecorder=chosen?new MediaRecorder(stream,{mimeType:chosen}):new MediaRecorder(stream);
-  dcdsAdminVoiceRecorder.ondataavailable=event=>{if(event.data?.size)dcdsAdminVoiceChunks.push(event.data);};
-  dcdsAdminVoiceRecorder.onerror=()=>setMsg("adminMessageStatus","Voice recorder error. Please try again.");
-  dcdsAdminVoiceRecorder.onstop=async()=>{
+  dcdsAdminVoiceRecorder.ondataavailable=event=>{
+   if(event.data?.size)dcdsAdminVoiceChunks.push(event.data);
+   const size=dcdsAdminVoiceChunks.reduce((total,chunk)=>total+chunk.size,0);
+   if(size>15*1024*1024){
+    dcdsAdminVoiceDiscardRequested=true;
+    setMsg("adminMessageStatus","This voice note exceeded 15 MB and has been cancelled.");
+    if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive")dcdsAdminVoiceRecorder.stop();
+   }
+  };
+  dcdsAdminVoiceRecorder.onerror=()=>{
+   dcdsAdminVoiceDiscardRequested=true;setMsg("adminMessageStatus","The voice recorder encountered an error.");clearAdminVoicePreview();
+  };
+  dcdsAdminVoiceRecorder.onstop=()=>{
    stream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;
    const mime=(dcdsAdminVoiceRecorder?.mimeType||"audio/webm").split(";")[0];
    const blob=new Blob(dcdsAdminVoiceChunks,{type:mime});
    dcdsAdminVoiceRecorder=null;dcdsAdminVoiceChunks=[];
-   const ext=mime==="audio/mp4"?"m4a":mime==="audio/ogg"?"ogg":"webm";
-   const voiceFile=new File([blob],"DCDS-voice-announcement-"+Date.now()+"."+ext,{type:mime});
-   button.disabled=false;button.textContent="🎙 Record voice announcement";
-   try{await sendAdminChatMedia(voiceFile,"voice");await loadMessages();await refreshMetrics();}
-   catch(error){setMsg("adminMessageStatus","Voice announcement failed: "+error.message);}
+   if(dcdsAdminVoiceDiscardRequested||!blob.size){
+    dcdsAdminVoiceDiscardRequested=false;
+    clearAdminVoicePreview();
+    if(!blob.size)setMsg("adminMessageStatus","No audio was recorded.");
+    else setMsg("adminMessageStatus","Voice recording discarded.");
+    return;
+   }
+   if(dcdsAdminVoicePreviewUrl)URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);
+   dcdsAdminVoicePreviewBlob=blob;dcdsAdminVoicePreviewUrl=URL.createObjectURL(blob);
+   $("adminVoicePreviewAudio").src=dcdsAdminVoicePreviewUrl;
+   $("adminVoicePreviewWrap").hidden=false;$("adminSendVoice").hidden=false;$("adminDiscardVoice").hidden=false;
+   $("adminPauseVoice").hidden=true;$("adminStopVoice").hidden=true;$("adminCancelVoice").hidden=true;
+   button.disabled=false;button.classList.remove("is-recording");button.setAttribute("aria-label","Record voice note");
+   button.title="Record voice note";
+   setMsg("adminMessageStatus","Preview your voice note. Send it when ready or discard it.");
   };
   dcdsAdminVoiceRecorder.start(500);
-  button.textContent="■ Stop & post voice note";
-  setMsg("adminMessageStatus","Recording voice announcement… tap Stop & post voice note when finished.");
- }catch(error){button.disabled=false;button.textContent="🎙 Record voice announcement";setMsg("adminMessageStatus","Microphone access was not granted: "+error.message);}
+  button.classList.add("is-recording");button.setAttribute("aria-label","Stop recording");button.title="Stop recording";
+  $("adminPauseVoice").hidden=false;$("adminStopVoice").hidden=false;$("adminCancelVoice").hidden=false;
+  setMsg("adminMessageStatus","Recording voice note… pause, stop to preview, or cancel.");
+ }catch(error){
+  if(dcdsAdminVoiceStream){dcdsAdminVoiceStream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;}
+  dcdsAdminVoiceRecorder=null;dcdsAdminVoiceChunks=[];button.disabled=false;button.classList.remove("is-recording");
+  setMsg("adminMessageStatus","Microphone access was not granted: "+error.message);
+ }
+});
+$("adminPauseVoice").addEventListener("click",()=>{
+ if(!dcdsAdminVoiceRecorder)return;
+ if(dcdsAdminVoiceRecorder.state==="recording"){dcdsAdminVoiceRecorder.pause();$("adminPauseVoice").textContent="Resume";setMsg("adminMessageStatus","Recording paused.");}
+ else if(dcdsAdminVoiceRecorder.state==="paused"){dcdsAdminVoiceRecorder.resume();$("adminPauseVoice").textContent="Pause";setMsg("adminMessageStatus","Recording resumed.");}
+});
+$("adminStopVoice").addEventListener("click",()=>{
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive"){$("adminStopVoice").disabled=true;dcdsAdminVoiceRecorder.stop();}
+});
+$("adminCancelVoice").addEventListener("click",()=>{
+ dcdsAdminVoiceDiscardRequested=true;
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive")dcdsAdminVoiceRecorder.stop();
+ else{clearAdminVoicePreview();setMsg("adminMessageStatus","Voice recording cancelled.");}
+});
+$("adminDiscardVoice").addEventListener("click",()=>{
+ clearAdminVoicePreview();setMsg("adminMessageStatus","Voice note discarded.");
+});
+$("adminSendVoice").addEventListener("click",async()=>{
+ if(!dcdsAdminVoicePreviewBlob)return;
+ const blob=dcdsAdminVoicePreviewBlob,mime=blob.type||"audio/webm";
+ const ext=mime==="audio/mp4"?"m4a":mime==="audio/ogg"?"ogg":mime==="audio/mpeg"?"mp3":"webm";
+ const file=new File([blob],"DCDS-voice-note-"+Date.now()+"."+ext,{type:mime});
+ $("adminSendVoice").disabled=true;$("adminDiscardVoice").disabled=true;
+ try{await sendAdminChatMedia(file,"voice");clearAdminVoicePreview();}
+ catch(error){setMsg("adminMessageStatus","Voice note was not sent: "+error.message);}
+ finally{$("adminSendVoice").disabled=false;$("adminDiscardVoice").disabled=false;}
 });
 $("eventRoom").addEventListener("change",()=>{const room=rooms.find(x=>x.id===$("eventRoom").value);$("eventCohost").required=room?.cohort==="teen_13_17";});
 async function loadEvents(){
