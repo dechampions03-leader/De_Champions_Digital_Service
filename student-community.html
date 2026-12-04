@@ -158,6 +158,14 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 <script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
 <style>
 .dcds-call-panel{margin:13px 0;padding:15px;border:1px solid #e3d5f3;border-radius:18px;background:linear-gradient(145deg,#fff 0%,#faf6ff 58%,#f2e9ff 100%);box-shadow:0 10px 26px rgba(54,20,92,.08)}
+.dcds-call-history{display:grid;gap:9px;margin-top:12px;padding-top:12px;border-top:1px solid #e9def5}
+.dcds-call-history>strong{font-size:11px;color:#4b236f;letter-spacing:.03em}
+.dcds-call-history .session{padding:10px 11px}
+.dcds-call-history .meta{margin:4px 0 0;font-size:10px}
+.dcds-call-history-status{font-size:10px;font-weight:850}
+.dcds-call-history-status.missed{color:#9c2f2f}
+.dcds-call-history-status.joined{color:#17683a}
+.dcds-call-history-status.live{color:#76551a}
 .dcds-call-heading{display:flex;align-items:center;gap:11px;margin-bottom:11px}
 .dcds-call-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#8e46d6,#4c137e);color:#fff;font-size:22px;box-shadow:0 6px 14px #54168e30}
 .dcds-call-heading-copy{min-width:0;flex:1}
@@ -354,6 +362,10 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
     </div>
   </div>
   <div id="dcdsCallStatus" class="small" role="status" aria-live="polite"></div>
+  <section class="dcds-call-history" aria-label="Recent group call history">
+    <strong>Recent group calls</strong>
+    <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
+  </section>
 </section>
 <section id="dcdsCallStage" class="dcds-call-stage" hidden aria-label="Live group call">
   <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
