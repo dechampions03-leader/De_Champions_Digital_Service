@@ -80,11 +80,11 @@ let speakerRefreshTimer = null;
 let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
 
-function callMessage(message, error) {
+function callMessage(message, error, state) {
   const node = $call("dcdsCallStatus");
   if (!node) return;
   node.textContent = message || "";
-  node.dataset.state = error ? "error" : "info";
+  node.dataset.state = error ? "error" : (state || "info");
 }
 function setHidden(id, hidden) {
   const node = $call(id);
@@ -262,7 +262,9 @@ async function updatePanel() {
       }, () => { void refreshCallPanel(); })
       .subscribe();
   }
-  setHidden("dcdsCallStartControls", !isAdmin());
+  // Keep the call icons visible in the room header for every member.
+  // Non-admin members see them disabled until a DCDS administrator starts a call.
+  setHidden("dcdsCallStartControls", false);
   if (!callApiReady) {
     setHidden("dcdsCallActiveControls", true);
     callMessage("The call service could not verify its RealtimeKit connection. Refresh this page or contact DCDS support.", true);
@@ -297,17 +299,17 @@ async function updatePanel() {
       speaker_requested_at: own.data.speaker_requested_at
     };
   }
-  setHidden("dcdsCallStartControls", !isAdmin() || !!latest);
+  setHidden("dcdsCallStartControls", !!latest);
   setHidden("dcdsCallActiveControls", !latest);
   if (!latest) {
     lastAnnouncedCallId = null;
-    setDisabled("dcdsStartAudioCall", !callUiReady);
-    setDisabled("dcdsStartVideoCall", !callUiReady);
+    setDisabled("dcdsStartAudioCall", !isAdmin() || !callUiReady);
+    setDisabled("dcdsStartVideoCall", !isAdmin() || !callUiReady);
     callMessage(!callUiReady
-      ? "Group room connected. The meeting interface is still loading; call buttons will unlock when it is ready."
+      ? "Group calling is connecting. Please wait for the call icons to become ready."
       : isAdmin()
-        ? "No live call in this group. Start an audio or video call when your group is ready."
-        : "There is no live call in this group right now.");
+        ? "Start an audio or video call for this group."
+        : "Calls are started by DCDS administrators. Join here when a group call goes live.");
     return;
   }
   const callName = latest.call_type === "audio" ? "Audio call" : "Video call";
@@ -322,7 +324,7 @@ async function updatePanel() {
     } catch (_) {}
   }
   const requestPending = !!(localCallAccess && localCallAccess.speaker_requested_at && !localCallAccess.speaker_approved);
-  callMessage(callName + " active" + (newlyObserved && !joined ? " · new call — join when ready" : "") + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · all members approved to speak" : " · admin approval required") + (joined ? " · you are connected" : "") + (requestPending && !isAdmin() ? " · your speaking request is awaiting admin approval" : ""));
+  callMessage("LIVE · " + callName + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · members may speak" : " · admin approval required") + (joined ? " · you are connected" : " · tap Join to enter"), false, "live");
   setHidden("dcdsJoinCall", joined);
   setDisabled("dcdsJoinCall", !callUiReady);
   setHidden("dcdsLeaveCall", !joined);
