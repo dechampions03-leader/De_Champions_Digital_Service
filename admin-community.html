@@ -206,12 +206,6 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <p class="small">Administrators can post to any active room, including rooms switched to admin-only mode. Teen-room administrator posts are published as official DCDS messages.</p>
 <form id="adminMessageForm" class="form">
 <label>Choose group<select id="adminPostRoom" required></select></label>
-<label>Announcement / file caption<textarea id="adminMessageBody" maxlength="2000" placeholder="Write an official DCDS group announcement or an optional caption for the attachment…"></textarea></label>
-<label>Attach image, video, PDF or document (private Cloudflare R2)<input id="adminChatMedia" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf"></label>
-<div class="small">Images up to 20 MB · videos up to 100 MB · PDFs up to 100 MB. The file is stored privately in Cloudflare R2; Supabase stores only the message and file details.</div>
-<div class="actions"><button class="btn" id="adminSendMessage" type="submit">Post announcement / upload media</button><button class="btn secondary dcds-admin-voice-button" id="recordAdminVoice" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>Record voice announcement</button></div>
-<div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
-</form>
 <div id="dcdsCommunityCallPanel" class="dcds-admin-call-inline" hidden aria-label="Call controls for the selected group">
   <div class="dcds-admin-call-context"><span class="dcds-admin-call-live-dot" aria-hidden="true"></span><span>Group call</span></div>
   <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
@@ -254,6 +248,13 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
     <div class="dcds-call-actions"><button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button><button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button></div>
   </div>
 </section>
+<label>Announcement / file caption<textarea id="adminMessageBody" maxlength="2000" placeholder="Write an official DCDS group announcement or an optional caption for the attachment…"></textarea></label>
+<label>Attach image, video, PDF or document (private Cloudflare R2)<input id="adminChatMedia" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf"></label>
+<div class="small">Images up to 20 MB · videos up to 100 MB · PDFs up to 100 MB. The file is stored privately in Cloudflare R2; Supabase stores only the message and file details.</div>
+<div class="actions"><button class="btn" id="adminSendMessage" type="submit">Post announcement / upload media</button><button class="btn secondary dcds-admin-voice-button" id="recordAdminVoice" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>Record voice announcement</button></div>
+<div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
+</form>
+
 </div>
 <div class="card">
 <h3>Room posting controls</h3>
