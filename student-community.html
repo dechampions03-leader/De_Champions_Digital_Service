@@ -432,39 +432,50 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
     </div>
   </div>
 </section>
-<div id="chatComposer">
-<div id="chatMessages" class="chatbox" role="log" aria-live="polite"><div class="notice">Choose a group room to begin.</div></div>
-<form id="messageForm" class="form">
+<div id="chatComposer" class="dcds-chat-workspace">
+<div id="chatMessages" class="chatbox dcds-chat-feed" role="log" aria-live="polite"><div class="notice">Choose a group room to begin.</div></div>
+<form id="messageForm" class="form dcds-chat-composer-form">
+<div id="replyContext" class="chat-reply-context" hidden aria-live="polite">
+<div class="chat-reply-context-copy"><strong id="replyContextTitle">Replying to a group message</strong><span id="replyContextBody"></span></div>
+<button class="btn secondary" id="cancelReply" type="button">Cancel</button>
+</div>
 <div class="dcds-message-composer-row">
-  <label class="dcds-message-input">Write to this group<textarea id="messageBody" maxlength="2000" placeholder="Be kind, useful and respectful. External links are blocked."></textarea></label>
+  <div class="dcds-composer-leading-tools">
+    <button class="dcds-composer-tool" id="chatAttachButton" type="button" aria-label="Attach a file" title="Attach a file">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20.5 11.5-8.9 8.9a5 5 0 0 1-7.1-7.1l9.2-9.2a3.4 3.4 0 0 1 4.8 4.8l-9.2 9.2a1.8 1.8 0 0 1-2.5-2.5l8.6-8.6"/></svg>
+    </button>
+    <input id="chatFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" hidden>
+    <button class="dcds-composer-tool" id="chatCameraButton" type="button" aria-label="Take a photo" title="Take a photo" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 7z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+    </button>
+    <input id="chatCameraFile" type="file" accept="image/*" capture="environment" hidden>
+  </div>
+  <label class="dcds-message-input"><span class="sr-only">Write to this group</span><textarea id="messageBody" maxlength="2000" rows="1" placeholder="Message your group…" aria-label="Write a message to this group"></textarea></label>
   <div class="dcds-message-actions">
     <button class="dcds-mic-button" id="recordVoice" type="button" aria-label="Record voice note" title="Record voice note">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
     </button>
-    <button class="btn dcds-send-message" id="sendMessage" type="submit">Send</button>
+    <button class="dcds-send-message" id="sendMessage" type="submit" aria-label="Send message" title="Send message">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-8 16-2-7-6-1z" fill="currentColor" stroke="none"/><path d="m10 13 10-9" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
   </div>
 </div>
-<div id="replyContext" class="chat-reply-context" hidden aria-live="polite">
-<div class="chat-reply-context-copy"><strong id="replyContextTitle">Replying to a group message</strong><span id="replyContextBody"></span></div>
-<button class="btn secondary" id="cancelReply" type="button">Cancel reply</button>
-</div>
-<div class="small">Your group has a server-side message limit. Teen messages remain pending until a moderator approves them.</div>
-</form>
+<div class="dcds-composer-footnote">Be kind, useful and respectful. Teen messages are reviewed before classmates can see them.</div>
 <div id="chatMediaTools" class="chat-media-tools">
-<div class="chat-media-actions">
-<button class="btn secondary" id="pauseVoice" type="button" hidden>Pause</button>
-<button class="btn secondary" id="stopVoice" type="button" hidden>Stop & preview</button>
-<button class="btn danger" id="cancelVoice" type="button" hidden>Cancel</button>
-<button class="btn" id="sendVoice" type="button" hidden>Send voice note</button>
-<label class="chat-attach-label">📎 Attach image, video or PDF<input id="chatFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf"></label>
-<button class="btn secondary" id="sendAttachment" type="button">Upload & send</button>
+  <div class="chat-media-actions">
+    <button class="btn secondary" id="pauseVoice" type="button" hidden>Pause</button>
+    <button class="btn secondary" id="stopVoice" type="button" hidden>Stop & preview</button>
+    <button class="btn danger" id="cancelVoice" type="button" hidden>Cancel</button>
+    <button class="btn" id="sendVoice" type="button" hidden>Send voice note</button>
+    <button class="btn secondary" id="sendAttachment" type="button" hidden>Upload & send</button>
+  </div>
+  <div id="voicePreviewWrap" class="voice-preview" hidden>
+    <strong>Preview your voice note before sending</strong>
+    <audio id="voicePreviewAudio" controls preload="metadata"></audio>
+  </div>
+  <div id="chatFileHint" class="small">Members can send voice notes. Group attachments are available to administrators.</div>
 </div>
-<div id="voicePreviewWrap" class="voice-preview" hidden>
-<strong>Preview your voice note before sending</strong>
-<audio id="voicePreviewAudio" controls preload="metadata"></audio>
-</div>
-<div id="chatFileHint" class="small">Members can send voice notes; administrators can attach images up to 20 MB, videos up to 100 MB and PDFs up to 100 MB. Media is stored privately in Cloudflare R2.</div>
-</div>
+</form>
 <div id="chatStatus" class="status-line" role="status" aria-live="polite"></div>
 </div>
 </section>
