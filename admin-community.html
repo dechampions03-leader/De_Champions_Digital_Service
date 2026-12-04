@@ -120,6 +120,14 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-message-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#532a70;font-size:10px;font-weight:850}
 .dcds-admin-message-avatar{display:grid;place-items:center;width:23px;height:23px;flex:0 0 23px;border:1px solid #e7d9f1;border-radius:50%;background:linear-gradient(145deg,#f5eafb,#eadcf5);color:#56267b;font:850 9px 'DM Sans',sans-serif}
 
+.dcds-admin-identity-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid #dfc98a;border-radius:999px;background:linear-gradient(115deg,#f7edca,#fff9e8);color:#684b08;font-size:8px;font-weight:950;letter-spacing:.025em;white-space:nowrap}
+.dcds-admin-identity-badge svg{width:11px;height:11px;flex:0 0 11px}
+.dcds-admin-identity-badge.admin{border-color:#dfc3ef;background:linear-gradient(115deg,#4a1778,#7a35aa);color:#fff}
+.dcds-admin-identity-badge.super-admin{border-color:#efc45e;background:linear-gradient(120deg,#7e1119,#bd262c 58%,#94151c);color:#ffe8ab;box-shadow:0 2px 5px #8b111c25}
+.dcds-admin-attachment-preview{display:flex;align-items:center;gap:9px;min-width:0;padding:8px 10px;border:1px solid #e6d8f0;border-radius:11px;background:linear-gradient(110deg,#faf6ff,#fff);color:#512572;font-size:10px}
+.dcds-admin-attachment-preview[hidden]{display:none!important}
+.dcds-admin-attachment-preview-name{min-width:0;flex:1;overflow-wrap:anywhere;font-weight:850}
+.dcds-admin-attachment-preview-remove{flex:0 0 auto;border:0;border-radius:99px;padding:6px 9px;background:#f8eaea;color:#913c3c;font:850 9px 'DM Sans',sans-serif}
 .dcds-admin-message-role{padding:3px 6px;border-radius:99px;background:#efe5f7;color:#5a287e;font-size:8px;font-weight:850}
 .dcds-admin-message-state{padding:3px 6px;border-radius:99px;background:#f5f0f8;color:#7c7084;font-size:8px;font-weight:800}
 .dcds-admin-message-state.pending{background:#fff1ce;color:#79571a}
@@ -363,6 +371,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
         </button>
       </div>
     </div>
+    <div id="adminChatAttachmentPreview" class="dcds-admin-attachment-preview" hidden></div>
     <div class="dcds-admin-recording-actions">
       <button class="btn secondary" id="adminPauseVoice" type="button" hidden>Pause</button>
       <button class="btn secondary" id="adminStopVoice" type="button" hidden>Stop & preview</button>
@@ -539,6 +548,7 @@ let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
 let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[],dcdsAdminChatMediaUrls=new Map();
 let dcdsAdminVoicePreviewBlob=null,dcdsAdminVoicePreviewUrl=null,dcdsAdminVoiceDiscardRequested=false;
 let dcdsAdminChatFeedChannel=null,dcdsAdminConversationLoading=false;
+let dcdsAdminComposerSelectedFile=null;
 window.dcdsCommunityCallContext={
  get db(){return db;},
  get currentRoom(){return rooms.find(room=>room.id===$("adminPostRoom")?.value&&room.is_active!==false)||null;},
@@ -1143,6 +1153,22 @@ async function adminMessageAction(messageId,action,duration){
  await loadMessages();
  await refreshMetrics();
 }
+async function getAdminBadgeRoles(ids){
+ const values=[...new Set((ids||[]).filter(Boolean))];
+ if(!values.length)return new Map();
+ const r=await db.rpc("dcds_community_admin_badge_roles",{p_user_ids:values});
+ if(r.error){console.warn("DCDS protected admin identity lookup unavailable:",r.error);return new Map();}
+ return new Map((r.data||[]).map(row=>[row.user_id,row.badge_code]));
+}
+function appendAdminIdentityBadge(parent,role){
+ const superAdmin=role==="super_admin";
+ const badge=make("span",undefined,"dcds-admin-identity-badge "+(superAdmin?"super-admin":"admin"));
+ badge.title=superAdmin?"Protected DCDS Superintendent Admin identity":"Protected DCDS administrator identity";
+ badge.setAttribute("aria-label",superAdmin?"Verified DCDS Superintendent Admin":"Verified DCDS administrator");
+ badge.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.5v5.8c0 5.2-3.3 8.6-8 10.2-4.7-1.6-8-5-8-10.2V5.5z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8 12.2 2.5 2.5 5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ badge.append(make("span",superAdmin?"SUPER ADMIN":"DCDS ADMIN"));
+ parent.appendChild(badge);
+}
 async function loadAdminConversation(){
  if(dcdsAdminConversationLoading)return;
  const room=rooms.find(x=>x.id===$("adminPostRoom")?.value&&x.is_active!==false);
@@ -1175,7 +1201,7 @@ async function loadAdminConversation(){
   const authors=[...new Set(allMessages.map(x=>x.author_id))];
   const profiles=authors.length?await db.from("dcds_community_profiles").select("user_id,display_name").in("user_id",authors):{data:[],error:null};
   const names=new Map((!profiles.error&&profiles.data||[]).map(x=>[x.user_id,x.display_name]));
-  const staffIds=new Set((admins||[]).map(x=>x.user_id));
+  const badgeRoles=await getAdminBadgeRoles(authors);
   const attachments=new Map(),pins=new Set((pinsResult.data||[]).map(x=>x.message_id));
   (attachmentsResult.data||[]).forEach(file=>{if(!attachments.has(file.message_id))attachments.set(file.message_id,[]);attachments.get(file.message_id).push(file);});
   window.__dcdsAdminMessages=new Map(messages.map(x=>[x.id,x]));
@@ -1197,7 +1223,7 @@ async function loadAdminConversation(){
    const avatar=make("span",name.trim().charAt(0).toUpperCase()||"D","dcds-admin-message-avatar");
    avatar.setAttribute("aria-hidden","true");
    head.append(avatar,make("span",name));
-   if(staffIds.has(message.author_id))head.append(make("span","DCDS ADMIN","dcds-admin-message-role"));
+   if(badgeRoles.has(message.author_id))appendAdminIdentityBadge(head,badgeRoles.get(message.author_id));
    if(message.status!=="visible")head.append(make("span",message.status==="pending"?"Awaiting review":message.status==="hidden"?"Hidden":"Removed","dcds-admin-message-state "+(message.status==="pending"?"pending":message.status==="removed"||message.status==="hidden"?"removed":"")));
    if(pins.has(message.id))head.append(make("span","Pinned","dcds-admin-message-role"));
    bubble.append(head);
@@ -1274,7 +1300,8 @@ function dcdsAdminMediaPolicy(file,forcedKind){
  if(!file.size||file.size>rule.max)throw new Error("This "+kind+" file exceeds the "+Math.round(rule.max/1048576)+" MB limit.");
  return {kind,mime,extension:rule.types[mime]};
 }
-async function sendAdminChatMedia(file,forcedKind){
+async function sendAdminChatMedia(file,forcedKind,bodyText){
+ const messageBody=String(bodyText??$("adminMessageBody").value??"").trim();
  const room=rooms.find(x=>x.id===$("adminPostRoom").value);
  if(!room)throw new Error("Choose an active group first.");
  const policy=dcdsAdminMediaPolicy(file,forcedKind);
@@ -1298,7 +1325,7 @@ async function sendAdminChatMedia(file,forcedKind){
   if(!upload.ok||saved.success!==true||Number(saved.size)!==file.size)throw new Error(saved.error||"Cloudflare did not confirm the complete file upload.");
   setMsg("adminMessageStatus","File stored in Cloudflare R2. Saving group message…");
   const result=await db.rpc("dcds_community_send_media_message",{
-   p_room_id:room.id,p_body:$("adminMessageBody").value.trim(),p_object_key:key,
+   p_room_id:room.id,p_body:messageBody,p_object_key:key,
    p_media_kind:policy.kind,p_file_name:String(file.name||"DCDS-"+policy.kind+"."+policy.extension).replace(/[\\r\\n\\\\/:*?"<>|]/g,"_").slice(0,180),
    p_content_type:policy.mime,p_file_size_bytes:file.size
   });
@@ -1308,7 +1335,8 @@ async function sendAdminChatMedia(file,forcedKind){
    action:"admin_post",note:"Official administrator "+policy.kind+" upload to "+room.title
   });
   if(audit.error)console.warn("Administrator media announcement posted, but its audit note needs review:",audit.error.message);
-  $("adminMessageBody").value="";$("adminChatMedia").value="";$("adminChatCamera").value="";
+  $("adminMessageBody").value="";
+  clearAdminComposerFile();
   setMsg("adminMessageStatus","✓ "+policy.kind+" posted to "+room.title+".");
   await loadAdminConversation();await loadMessages();await refreshMetrics();
  }catch(error){
@@ -1343,42 +1371,56 @@ function dcdsFitAdminMessageComposer(){
 dcdsFitAdminMessageComposer();
 $("adminAttachButton").addEventListener("click",()=>$("adminChatMedia").click());
 $("adminCameraButton").addEventListener("click",()=>$("adminChatCamera").click());
-async function uploadAdminComposerFile(inputId){
- const file=$(inputId).files?.[0];if(!file)return;
- $("adminChatFileHint").textContent=file.name+" · "+(file.size/1048576).toFixed(1)+" MB · Uploading privately…";
- try{await sendAdminChatMedia(file);}
- catch(error){setMsg("adminMessageStatus","Media could not be posted: "+error.message);}
+function clearAdminComposerFile(){
+ dcdsAdminComposerSelectedFile=null;
+ $("adminChatMedia").value="";$("adminChatCamera").value="";
+ const preview=$("adminChatAttachmentPreview");
+ preview.replaceChildren();preview.hidden=true;
+ $("adminChatFileHint").textContent="Attach media with the paperclip or camera. Record voice notes with the microphone.";
 }
-$("adminChatMedia").addEventListener("change",()=>void uploadAdminComposerFile("adminChatMedia"));
-$("adminChatCamera").addEventListener("change",()=>void uploadAdminComposerFile("adminChatCamera"));
+function stageAdminComposerFile(inputId){
+ const file=$(inputId).files?.[0]||null;
+ if(!file)return;
+ dcdsAdminComposerSelectedFile=file;
+ const preview=$("adminChatAttachmentPreview");preview.replaceChildren();preview.hidden=false;
+ const type=file.type.startsWith("image/")?"Image":file.type.startsWith("video/")?"Video":"PDF";
+ preview.append(make("span",type+" · "+file.name+" · "+(file.size/1048576).toFixed(1)+" MB","dcds-admin-attachment-preview-name"));
+ const remove=make("button","Remove","dcds-admin-attachment-preview-remove");
+ remove.type="button";remove.addEventListener("click",clearAdminComposerFile);
+ preview.appendChild(remove);
+ $("adminChatFileHint").textContent="Ready to send with your message. Nothing is uploaded until you press Send.";
+}
+$("adminChatMedia").addEventListener("change",()=>stageAdminComposerFile("adminChatMedia"));
+$("adminChatCamera").addEventListener("change",()=>stageAdminComposerFile("adminChatCamera"));
 $("adminMessageForm").addEventListener("submit",async event=>{
  event.preventDefault();
  const room=rooms.find(x=>x.id===$("adminPostRoom").value);
  const body=$("adminMessageBody").value.trim();
- const file=$("adminChatMedia").files?.[0]||$("adminChatCamera").files?.[0];
+ const file=dcdsAdminComposerSelectedFile||$("adminChatMedia").files?.[0]||$("adminChatCamera").files?.[0];
  if(!room){setMsg("adminMessageStatus","Choose a group room first.");return;}
- if(!body&&!file){setMsg("adminMessageStatus","Write a message, attach a file or record a voice note.");return;}
- if(["http://","https://","www.","t.me/","wa.me/","bit.ly/","tinyurl.com"].some(token=>body.toLowerCase().includes(token))){
+ if(!body&&!file){setMsg("adminMessageStatus","Write a group message or attach a file before sending.");$("adminMessageBody").focus();return;}
+ if(/https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com/i.test(body)){
   setMsg("adminMessageStatus","External links are not allowed in DCDS group chat.");return;
  }
  const button=$("adminSendMessage");button.disabled=true;
- if(file){
-  try{await sendAdminChatMedia(file);}
-  catch(error){setMsg("adminMessageStatus","Media could not be posted: "+error.message);}
-  finally{button.disabled=false;}
-  return;
+ try{
+  if(file){await sendAdminChatMedia(file,undefined,body);return;}
+  setMsg("adminMessageStatus","Sending to "+room.title+"…");
+  const result=await db.from("dcds_community_messages").insert({room_id:room.id,author_id:admin.id,body}).select("id").single();
+  if(result.error)throw result.error;
+  const audit=await db.from("dcds_community_moderation_actions").insert({
+   moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data.id,
+   action:"admin_post",note:"Administrator group message to "+room.title
+  });
+  if(audit.error)console.warn("Message sent; additional audit note was not saved:",audit.error.message);
+  $("adminMessageBody").value="";
+  setMsg("adminMessageStatus","✓ Message sent to "+room.title+".");
+  await loadAdminConversation();await loadMessages();await refreshMetrics();
+ }catch(error){
+  setMsg("adminMessageStatus","Message could not be sent: "+error.message);
+ }finally{
+  button.disabled=false;
  }
- setMsg("adminMessageStatus","Sending to "+room.title+"…");
- const result=await db.from("dcds_community_messages").insert({room_id:room.id,author_id:admin.id,body}).select("id").single();
- if(result.error){button.disabled=false;setMsg("adminMessageStatus","Message was not sent: "+result.error.message);return;}
- const audit=await db.from("dcds_community_moderation_actions").insert({
-  moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data.id,
-  action:"admin_post",note:"Official administrator message to "+room.title
- });
- if(audit.error)console.warn("Administrator message sent; its additional audit note was not saved:",audit.error.message);
- $("adminMessageBody").value="";button.disabled=false;
- setMsg("adminMessageStatus","✓ Message sent to "+room.title+".");
- await loadAdminConversation();await loadMessages();await refreshMetrics();
 });
 $("recordAdminVoice").addEventListener("click",async()=>{
  const button=$("recordAdminVoice");
@@ -1461,7 +1503,7 @@ $("adminSendVoice").addEventListener("click",async()=>{
  const ext=mime==="audio/mp4"?"m4a":mime==="audio/ogg"?"ogg":mime==="audio/mpeg"?"mp3":"webm";
  const file=new File([blob],"DCDS-voice-note-"+Date.now()+"."+ext,{type:mime});
  $("adminSendVoice").disabled=true;$("adminDiscardVoice").disabled=true;
- try{await sendAdminChatMedia(file,"voice");clearAdminVoicePreview();}
+ try{await sendAdminChatMedia(file,"voice",$("adminMessageBody").value.trim());clearAdminVoicePreview();}
  catch(error){setMsg("adminMessageStatus","Voice note was not sent: "+error.message);}
  finally{$("adminSendVoice").disabled=false;$("adminDiscardVoice").disabled=false;}
 });
@@ -1586,7 +1628,7 @@ async function loadTab(tab){
  if(tab==="access")await loadAccess();
  if(tab==="profiles")await loadProfiles();
   if(tab==="milestones")await loadMilestones();
- if(tab==="messages")await loadMessages();
+ if(tab==="messages"){await loadMessages();await loadAdminConversation();subscribeAdminConversation();}
  if(tab==="posts")await loadPosts();
  if(tab==="replies")await loadReplies();
  if(tab==="reports")await loadReports();
@@ -1605,6 +1647,7 @@ async function init(){
  await Promise.all([loadRoomsAndAdmins(),refreshMetrics(),loadAge()]);
  $("adminPostRoom")?.addEventListener("change",()=>{
   clearAdminVoicePreview();
+  clearAdminComposerFile();
   if(window.dcdsCommunityCallRefresh)void window.dcdsCommunityCallRefresh();
   void loadAdminConversation().then(subscribeAdminConversation);
  });
