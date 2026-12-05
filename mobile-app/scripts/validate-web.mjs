@@ -176,6 +176,9 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
   assert.ok(html.includes('id="dcdsCallQuickReactions"') &&
     ["speak","question","love","laugh","agree"].every(code => html.includes('data-call-reaction="' + code + '"')),
     name + " must include all five DCDS live call quick reactions");
+  assert.ok(html.includes(".dcds-call-quick-reaction>span{font-size:25px") &&
+    html.includes("min-height:54px"),
+    name + " must keep the call reaction emojis prominent and touch-friendly on mobile");
   assert.ok(html.includes('id="dcdsCallPanelStatus"') && html.includes('id="dcdsCallRetry"'),
     name + " must expose call readiness feedback and a retry control on mobile");
   assert.ok(html.includes('id="dcds-community-call-status-retry-20261205"'),
@@ -202,6 +205,10 @@ assert.ok(callController.includes('bind("dcdsCallRetry", retryCallSetup)'),
 assert.ok(callController.includes("rememberEndedCall") &&
   callController.includes('select("id,room_id,call_type,status,started_at,ended_at")'),
   "The call timer must use persisted start and end timestamps");
+assert.ok(callController.includes("const display=hours>0") &&
+  callController.includes('String(hours)+":"+pad(minutes)+":"+pad(remaining)') &&
+  callController.includes('pad(minutes)+":"+pad(remaining)'),
+  "The call timer must display MM:SS until one hour and H:MM:SS thereafter");
 assert.ok(callController.includes("dcds_community_call_reactions") &&
   callController.includes('onConflict:"call_id,user_id"') &&
   callController.includes('subscribe()'),
