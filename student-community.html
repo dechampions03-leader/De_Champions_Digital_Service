@@ -356,6 +356,9 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .dcds-call-media-state{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:2px 2px 4px}
 .dcds-call-output-switch{min-height:28px;padding:6px 10px;border:1px solid #e5d39b;border-radius:999px;background:linear-gradient(115deg,#f7edca,#fff9e8);color:#594215;font:850 9px 'DM Sans',sans-serif;cursor:pointer}
 .dcds-call-output-switch:disabled{opacity:.55;cursor:wait}
+.dcds-call-output-notice{flex:1 0 100%;padding:7px 9px;border:1px solid #6d5a7d;border-radius:10px;background:#241a2d;color:#eee5f7;font:600 10px/1.4 'DM Sans',sans-serif}
+.dcds-call-output-notice[data-state="error"]{border-color:#b96363;background:#351c25;color:#ffe3e3}
+.dcds-call-output-notice[hidden]{display:none!important}
 .dcds-media-indicator{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:6px 9px;border-radius:999px;font:850 9px 'DM Sans',sans-serif;letter-spacing:.04em}
 .dcds-media-indicator[data-state="off"]{background:#33283f;color:#f3eaf9;border:1px solid #574965}
 .dcds-media-indicator[data-state="on"]{background:#ffe9e8;color:#982f2d;border:1px solid #ffb8b3}
@@ -538,6 +541,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
       <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
       <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
       <button id="dcdsCallOutputSwitch" class="dcds-call-output-switch" type="button" hidden>🔊 SPEAKER OUTPUT</button>
+      <div id="dcdsCallOutputNotice" class="dcds-call-output-notice" hidden role="status" aria-live="polite"></div>
     </div>
     <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
       <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
