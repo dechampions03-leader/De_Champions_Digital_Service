@@ -571,6 +571,11 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 .dcds-message-quick-reactions{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px 5px 9px;border-bottom:1px solid #f0e8f5}
 .dcds-message-quick-reactions button{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:#f6effb;font-size:19px;cursor:pointer}
 .dcds-message-quick-reactions button:active{transform:scale(.92);background:#e9daf5}
+</style><style id="dcds-search-row-fix">
+.dcds-room-search-row{display:flex!important;align-items:center!important;width:100%;min-width:0;gap:8px}
+.dcds-room-search-row label[hidden]{display:none!important}
+.dcds-room-search-row input#chatMessageSearch{display:block;flex:1 1 0;width:100%;min-width:0;max-width:none;box-sizing:border-box}
+#tab-chat #chatComposer{display:flex;width:100%;max-width:none;min-width:0}
 </style></head>
 <body>
 <main class="wrap">
@@ -742,7 +747,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
   </section>
 </div>
 <div class="dcds-room-search-row">
- <label class="sr-only" for="chatMessageSearch">Search recent messages in this group</label>
+ <label class="sr-only" for="chatMessageSearch" hidden>Search recent messages in this group</label>
  <input id="chatMessageSearch" type="search" maxlength="100" autocomplete="off" placeholder="Search recent messages…" aria-label="Search recent messages in this group">
  <span id="chatMessageSearchCount" class="dcds-chat-search-count" role="status" aria-live="polite">Recent messages</span>
 </div>
@@ -799,7 +804,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
         <span>End call</span>
       </button>
       <details id="dcdsCallHostTools" class="dcds-call-host-tools">
-        <summary aria-label="Open call host tools" title="Call host tools">•••</summary>
+        <summary aria-label="More call controls and settings" title="More call controls">•••</summary>
         <div class="dcds-call-host-tools-panel">
             <section class="dcds-call-audio-settings">
               <strong>Enhanced voice</strong>
@@ -3012,5 +3017,5 @@ window.dcdsCommunityCallContext={
 init().catch(err=>{console.error("DCDS Student Community",err);$("status").hidden=false;$("status").textContent="The community page could not load safely. No community record was changed. Please return to the Student Dashboard or contact DCDS support.";});
 window.addEventListener("pagehide",clearRealtime);
 </script>
-<script type="module" src="assets/dcds-community-calls.js?v=20261205-3"></script>
+<script type="module" src="assets/dcds-community-calls.js?v=20261205-4"></script>
 </body></html>
