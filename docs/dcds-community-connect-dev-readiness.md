@@ -2,8 +2,8 @@
 
 **Snapshot:** 5 December 2026  
 **Working branch:** `feature/dcds-community-connect-20261204`  
-**Environment:** Development UI preview; Production Supabase schema and Production media Worker prepared; separate Production calls Worker provisioned but gated  
-**Release status:** Partial Production infrastructure deployed. The community UI remains on the open PR and has not been merged to the live Pages site. Production calling is not enabled.
+**Environment:** Development UI preview; Production Supabase schema and Production media Worker deployed; separate Production calls Worker deployed with its private credential configured, pending health and two-account verification  
+**Release status:** Partial Production infrastructure deployed. The community UI remains on the open PR and has not been merged to the live Pages site. The Production calls Worker now has its secret configured, but live calling remains disabled pending a successful health probe and approved two-account tests.
 
 ## Production rollout — 5 December 2026
 
@@ -14,8 +14,10 @@ The following additive Production changes have been made while preserving existi
 - Published the rooms, messages, call, participant, attachment, pin and reaction tables to Supabase Realtime.
 - Verified that the public edit/delete/send-media/call RPC wrappers use SECURITY INVOKER and are not executable by `anon`. The public administrator-badge RPC was hardened to a SECURITY INVOKER wrapper over a private helper; the helper is not executable by `anon`.
 - Updated the existing Production `dcds-public-media` Worker in place to support the private group-chat media key, room/media headers, upload permission check, content-signature validation and R2 metadata. The existing Worker bindings and existing Showcase, prompt-library, admin-upload and private-media routes were retained. Cloudflare confirmed a successful 100% Worker deployment to version `22f0c524-85f3-4634-a777-2b27db4e1d84`.
-- Created a separate `dcds-community-calls` Worker with Production Supabase bindings and production-only CORS origins. The private `REALTIMEKIT_API_TOKEN_SECRET` has not yet been added, so its health check is not ready and calls remain unavailable. The Development call Worker was not repointed or overwritten.
+- Created a separate `dcds-community-calls` Worker with Production Supabase bindings and production-only CORS origins. On 5 December 2026, the `REALTIMEKIT_API_TOKEN_SECRET` was added as a Cloudflare `secret_text` binding in the Production environment, and Cloudflare confirmed the secret-bearing version `794ecabd-1703-4c09-9618-1af4a49980df` is deployed to 100% of traffic. The secret value is not exposed in this repository. The Production `/health` endpoint still needs a live verification; the Development call Worker was not repointed or overwritten.
 - Production row counts after the schema rollout: 32 rooms, 1 existing message, 16 membership rows, 1 access row and 11 moderation actions. The new call, attachment, pin and reaction tables contain zero rows. These counts match the pre-rollout values for the existing community data.
+
+- The seven GitHub Actions checks associated with PR #297 completed successfully on 5 December 2026: DCDS signup OTP/referral, privacy/account deletion, GitHub Pages AI sync, Community UI, international payout lifecycle, Phase 1 validation and read-only Production schema export. These automated checks do not replace the manual Production health, authenticated two-account and safeguarding tests below.
 - Production currently has 16 active room-membership rows but only one distinct active user, who is a DCDS administrator. There are zero active non-admin room members, so a real admin/member call and media test cannot yet be completed in Production.
 - The DCDS Community UI and its recent-message search/header work are still in PR #297. The live GitHub Pages site has not yet received the new student/admin community UI. The latest Development UI preview deployed successfully; authenticated Android, second-account message delivery and two-account calling tests remain outstanding.
 
@@ -74,7 +76,7 @@ The rollout did not delete existing community rows, disable the existing LMS, pa
 - A headless browser smoke test loaded the Development direct admin route with HTTP 200, no JavaScript errors and no failed requests; authentication was not available in that isolated browser session, so the authenticated mobile render still requires the administrator's retest.
 - Development call-worker CORS now allows the DCDS Development Pages project and its unique deployment subdomains, without broadening the rule to unrelated Pages projects.
 - Development preflight found six active cohort rooms, one authorised admin, zero active community-access records, zero active room memberships, and zero call records before interactive testing. One age-review request is pending; it must be processed using the normal independent review workflow.
-- Production Supabase schema migrations and the existing Production media Worker were updated on 5 December 2026 as described above. The new community UI has not been merged to `main`; the Production calls Worker is provisioned but has no private RealtimeKit secret and is not ready. No existing Production user rows were removed.
+- Production Supabase schema migrations and the existing Production media Worker were updated on 5 December 2026 as described above. The separate Production calls Worker now has its private RealtimeKit secret configured and its newest version deployed, but `/health` has not yet been verified end-to-end. The new community UI has not been merged to `main`, and production call controls remain gated. No existing Production user rows were removed.
 
 ## Messenger UX reference audit
 
@@ -91,7 +93,7 @@ The latest Development preview containing the updated group header, longer conve
 
 ## Required before the live UI and calls can be released
 
-1. Add the private `REALTIMEKIT_API_TOKEN_SECRET` as a Cloudflare **Secret** binding on the separate `dcds-community-calls` Worker. Do not commit it to GitHub, place it in plain-text Worker variables, Supabase or browser code. Do not paste it into ChatGPT. The Worker currently has no secrets configured.
+1. **COMPLETE — 5 December 2026.** The private `REALTIMEKIT_API_TOKEN_SECRET` is configured as a Cloudflare **Secret** binding on the separate `dcds-community-calls` Production Worker. Do not commit it to GitHub, place it in plain-text Worker variables, Supabase or browser code, or paste it into ChatGPT.
 2. Confirm the Production call Worker `/health` endpoint reports `ready: true` and `realtimekit_api: authenticated`. The endpoint uses a read-only one-item RealtimeKit meetings-list request; it does not create a meeting.
 3. Approve one non-admin Production test account for a normal adult or teen cohort and add its active membership through the existing DCDS access-review workflow. Production currently has no active non-admin room members, so a two-account test is not yet possible. Do not create a fake student or bypass age/guardian review to satisfy this test.
 4. Complete the two-account Production call tests in `workers/community-calls/README.md`: audio/video join, microphone/camera initially off, speaking request, approve/revoke, late join, temporary mute, require-approval, leave/end, reconnect and adult/teen cohort boundary checks. Production call controls must remain hidden until these pass.
