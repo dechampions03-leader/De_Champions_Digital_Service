@@ -1,5 +1,6 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PRIVATE_MEDIA_API = "https://dcds-public-media.dechampions03.workers.dev";
 
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "";
@@ -79,7 +80,7 @@ async function authenticate(request, env) {
   return { jwt, user, isAdmin: isAdmin === true };
 }
 function assertProviderConfigured(env) {
-  if (!env.REALTIMEKIT_API_TOKEN_SECRET) throw fail(503, "The DCDS production call service needs its private RealtimeKit API token secret configured.");
+  if (!env.REALTIMEKIT_API_TOKEN_SECRET) throw fail(503, "The DCDS Production call service needs its private RealtimeKit API token secret configured.");
 }
 async function rtkRequest(env, path, method, body) {
   assertProviderConfigured(env);
@@ -96,8 +97,19 @@ async function rtkRequest(env, path, method, body) {
   let payload = {};
   try { payload = await response.json(); } catch (_) {}
   if (!response.ok || payload.success === false) {
-    const message = payload.error && payload.error.message ? payload.error.message : "RealtimeKit could not complete this call action.";
-    throw fail(response.status >= 400 && response.status < 500 ? response.status : 502, message);
+    const providerError = payload.error && typeof payload.error === "object" ? payload.error : {};
+    const message = providerError.message || (typeof payload.error === "string" ? payload.error : "") ||
+      "RealtimeKit could not complete this call action.";
+    const error = fail(response.status >= 400 && response.status < 500 ? response.status : 502, message);
+    error.providerPath = path;
+    error.providerStatus = response.status;
+    error.providerDetails = Array.isArray(providerError.errors)
+      ? providerError.errors.slice(0, 4).map(item => ({
+          field: item && (item.field || item.path || item.parameter) || null,
+          message: item && item.message || null
+        }))
+      : [];
+    throw error;
   }
   return payload.data || {};
 }
@@ -152,33 +164,141 @@ async function registerParticipant(env, auth, callId, providerParticipant, prese
     p_preset_name: presetName
   });
 }
-async function issueParticipant(env, meetingId, user, presetName, previousId) {
+async function loadCallParticipantProfile(env, auth) {
+  const fallbackName = String(
+    auth.user.user_metadata &&
+      (auth.user.user_metadata.full_name || auth.user.user_metadata.name || auth.user.user_metadata.display_name) ||
+    "DCDS Community member"
+  ).trim().slice(0, 80);
+  let profile = null;
+  try {
+    const rows = await sbRequest(
+      env,
+      auth.jwt,
+      "dcds_community_profiles?user_id=eq." + encodeURIComponent(auth.user.id) +
+        "&select=display_name,avatar_path&limit=1",
+      "GET"
+    );
+    profile = Array.isArray(rows) && rows.length ? rows[0] : null;
+  } catch (error) {
+    console.warn(JSON.stringify({
+      event: "community_call_profile_lookup_unavailable",
+      user_id: auth.user.id,
+      error: String(error && error.message || error)
+    }));
+  }
+
+  let picture = null;
+  // Production R2 currently exposes private/media but not the avatar URL signer. Do not call Development for optional profile photos.
+  const avatarPath = "";
+  if (avatarPath) {
+    try {
+      // The private-media Worker validates this member's own profile reference,
+      // then returns a short-lived HMAC URL that RealtimeKit can fetch without a DCDS JWT.
+      const response = await fetch(PRIVATE_MEDIA_API + "/private/avatar-url", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + auth.jwt,
+          "X-Object-Key": avatarPath
+        },
+        cache: "no-store"
+      });
+      let result = {};
+      try { result = await response.json(); } catch (_) {}
+      const candidate = typeof result.url === "string" ? result.url : "";
+      if (response.ok && result.success === true && candidate.startsWith("https://")) {
+        // Confirm that RealtimeKit can fetch the temporary URL as an image before
+        // including it in the participant-creation payload.
+        const urlCheck = await fetch(candidate, { method: "HEAD", cache: "no-store" });
+        const contentType = (urlCheck.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+        if (urlCheck.ok && ["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+          picture = candidate;
+        } else {
+          console.warn(JSON.stringify({
+            event: "community_call_avatar_url_not_fetchable",
+            user_id: auth.user.id,
+            status: urlCheck.status,
+            content_type: contentType || null
+          }));
+        }
+      } else {
+        console.warn(JSON.stringify({
+          event: "community_call_avatar_unavailable",
+          user_id: auth.user.id,
+          status: response.status,
+          error: result.error || "Private media did not issue a temporary avatar URL."
+        }));
+      }
+    } catch (error) {
+      console.warn(JSON.stringify({
+        event: "community_call_avatar_unavailable",
+        user_id: auth.user.id,
+        error: String(error && error.message || error)
+      }));
+    }
+  }
+
+  return {
+    displayName: String(profile && profile.display_name || fallbackName).trim().slice(0, 80) || fallbackName,
+    picture
+  };
+}
+async function issueParticipant(env, meetingId, auth, presetName, previousId) {
   const expiresOn = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
   const base = "/meetings/" + meetingId + "/participants";
+  const profile = await loadCallParticipantProfile(env, auth);
+  const participantDetails = { name: profile.displayName };
+  if (profile.picture) participantDetails.picture = profile.picture;
+
+  const retryWithoutPicture = async (operation) => {
+    try {
+      return await operation({ ...participantDetails });
+    } catch (error) {
+      const isValidationFailure = error && (
+        error.providerStatus === 400 ||
+        error.providerStatus === 422 ||
+        /request validation failed/i.test(String(error.message || ""))
+      );
+      if (!profile.picture || !isValidationFailure) throw error;
+
+      console.warn(JSON.stringify({
+        event: "community_call_avatar_payload_rejected_retrying_without_picture",
+        user_id: auth.user.id,
+        provider_path: error.providerPath || base,
+        provider_status: error.providerStatus || null,
+        provider_details: error.providerDetails || []
+      }));
+      // Photo metadata must never block an otherwise-authorised audio/video call.
+      return await operation({ name: profile.displayName });
+    }
+  };
+
   if (previousId) {
-    await rtkRequest(env, base + "/" + previousId, "PATCH", { preset_name: presetName });
+    await retryWithoutPicture(details => rtkRequest(env, base + "/" + previousId, "PATCH", {
+      ...details,
+      preset_name: presetName
+    }));
     const refreshed = await rtkRequest(env, base + "/" + previousId + "/token", "POST", { expires_on: expiresOn });
     if (!refreshed.token) throw fail(502, "RealtimeKit did not issue a participant token.");
-    return { id: previousId, token: refreshed.token };
+    return { id: previousId, token: refreshed.token, picture: profile.picture };
   }
-  const displayName = String(
-    user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name || user.user_metadata.display_name) ||
-    "DCDS Community member"
-  ).slice(0, 80);
-  const created = await rtkRequest(env, base, "POST", {
-    name: displayName,
-    custom_participant_id: user.id,
+
+  const created = await retryWithoutPicture(details => rtkRequest(env, base, "POST", {
+    ...details,
+    custom_participant_id: auth.user.id,
     preset_name: presetName,
     token: { expires_on: expiresOn }
-  });
+  }));
   if (!created.id || !created.token) throw fail(502, "RealtimeKit did not issue a participant token.");
-  return { id: created.id, token: created.token };
+  return { id: created.id, token: created.token, picture: profile.picture };
 }
 async function startCall(request, env, auth, body) {
   if (!auth.isAdmin) throw fail(403, "Only an authorised DCDS administrator can start a group call.");
   const roomId = requireUuid(body.room_id, "group");
   const callType = body.call_type === "audio" ? "audio" : body.call_type === "video" ? "video" : "";
   if (!callType) throw fail(400, "Choose an audio or video call.");
+  // Record the moment the administrator initiates Start, before provider setup work.
+  const startedAt = new Date().toISOString();
   const room = await getRoom(env, auth.jwt, roomId);
   const current = await getActiveCall(env, auth.jwt, roomId);
   if (current) throw fail(409, "A call is already active in this group.");
@@ -199,12 +319,13 @@ async function startCall(request, env, auth, body) {
       provider_meeting_id: providerMeeting.id,
       status: "active",
       speaking_mode: "approval",
+      started_at: startedAt,
       created_by: auth.user.id
     }, "return=representation");
     call = Array.isArray(rows) ? rows[0] : null;
     if (!call) throw fail(502, "The call session could not be saved.");
     const preset = presetFor(env, callType, true, true);
-    const participant = await issueParticipant(env, providerMeeting.id, auth.user, preset, null);
+    const participant = await issueParticipant(env, providerMeeting.id, auth, preset, null);
     await registerParticipant(env, auth, call.id, participant, preset);
     return reply(request, {
       call: call,
@@ -247,7 +368,7 @@ async function joinCall(request, env, auth, body) {
   const approved = auth.isAdmin || call.speaking_mode === "all" || !!(existing && existing.speaker_approved);
   const preset = presetFor(env, call.call_type, auth.isAdmin, approved);
   const participant = await issueParticipant(
-    env, call.provider_meeting_id, auth.user, preset,
+    env, call.provider_meeting_id, auth, preset,
     existing ? existing.provider_participant_id : null
   );
   await registerParticipant(env, auth, call.id, participant, preset);
@@ -368,17 +489,78 @@ async function muteAll(request, env, auth, body) {
 async function endCall(request, env, auth, body) {
   if (!auth.isAdmin) throw fail(403, "Only an authorised DCDS administrator can end a group call.");
   const callId = requireUuid(body.call_id, "call");
+  // Capture the end boundary immediately on request receipt, before database/provider latency.
+  const endedAt = new Date().toISOString();
   const calls = await sbRequest(env, auth.jwt,
-    "dcds_community_calls?id=eq." + callId + "&status=eq.active&select=id,provider_meeting_id",
+    "dcds_community_calls?id=eq." + callId + "&status=eq.active&select=id,room_id,call_type,started_at,provider_meeting_id",
     "GET");
   const call = Array.isArray(calls) && calls.length ? calls[0] : null;
   if (!call) throw fail(404, "This call has already ended.");
+
   await rtkRequest(env, "/meetings/" + call.provider_meeting_id, "PATCH", { status: "INACTIVE" });
   await sbRequest(env, auth.jwt, "dcds_community_calls?id=eq." + callId, "PATCH", {
     status: "ended",
-    ended_at: new Date().toISOString()
+    ended_at: endedAt
   }, "return=minimal");
-  return reply(request, { success: true, ended: true });
+
+  // Calculate the final duration from this call row only. A later call gets a new row
+  // and a new started_at, so no previous session duration can carry over.
+  const startedMs = Date.parse(call.started_at || "");
+  const endedMs = Date.parse(endedAt);
+  const durationSeconds = Number.isFinite(startedMs) && Number.isFinite(endedMs)
+    ? Math.max(0, Math.floor((endedMs - startedMs) / 1000))
+    : null;
+  const formatClock = seconds => {
+    const safe = Math.max(0, Number(seconds) || 0);
+    const hours = Math.floor(safe / 3600);
+    const minutes = Math.floor(safe / 60) % 60;
+    const remaining = safe % 60;
+    return [hours, minutes, remaining].map(value => String(value).padStart(2, "0")).join(":");
+  };
+  const formatWords = seconds => {
+    if (seconds === null) return "duration unavailable";
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    const remaining = seconds % 60;
+    const parts = [];
+    if (hours) parts.push(hours + " hour" + (hours === 1 ? "" : "s"));
+    if (minutes) parts.push(minutes + " minute" + (minutes === 1 ? "" : "s"));
+    if (remaining || !parts.length) parts.push(remaining + " second" + (remaining === 1 ? "" : "s"));
+    return parts.join(", ");
+  };
+  const durationClock = durationSeconds === null ? "Unavailable" : formatClock(durationSeconds);
+  const durationWords = formatWords(durationSeconds);
+  const callLabel = call.call_type === "video" ? "Video call" : "Audio call";
+  const summaryBody = "📞 Group call ended · " + callLabel + " · Duration: " +
+    (durationSeconds === null ? durationWords : durationClock + " (" + durationWords + ")") + ".";
+
+  // This authenticated admin insert uses the same room permissions as a normal
+  // administrator message. The message guard publishes it to the whole group.
+  let summaryPosted = false;
+  try {
+    await sbRequest(env, auth.jwt, "dcds_community_messages", "POST", {
+      room_id: call.room_id,
+      author_id: auth.user.id,
+      body: summaryBody
+    }, "return=minimal");
+    summaryPosted = true;
+  } catch (summaryError) {
+    console.error(JSON.stringify({
+      event: "community_call_summary_message_failed",
+      call_id: callId,
+      room_id: call.room_id,
+      error: summaryError instanceof Error ? summaryError.message : String(summaryError)
+    }));
+  }
+
+  return reply(request, {
+    success: true,
+    ended: true,
+    duration_seconds: durationSeconds,
+    duration_clock: durationClock,
+    duration_text: durationWords,
+    summary_posted: summaryPosted
+  });
 }
 export default {
   async fetch(request, env) {
@@ -427,7 +609,15 @@ export default {
     } catch (error) {
       const status = error && error.status ? error.status : 500;
       const message = status === 500 ? "The call service encountered an unexpected error. Please try again." : error.message;
-      console.error(JSON.stringify({ event: "community_call_request_failed", path: url.pathname, status, error: error instanceof Error ? error.message : String(error) }));
+      console.error(JSON.stringify({
+        event: "community_call_request_failed",
+        path: url.pathname,
+        status,
+        error: error instanceof Error ? error.message : String(error),
+        provider_path: error && error.providerPath || null,
+        provider_status: error && error.providerStatus || null,
+        provider_details: error && error.providerDetails || []
+      }));
       return reply(request, { error: message }, status);
     }
   }

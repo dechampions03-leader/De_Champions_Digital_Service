@@ -662,6 +662,20 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 }
 
 </style>
+<style id="dcds-admin-group-photo-viewer-20261206">
+.dcds-call-network-help{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin:4px 0;padding:7px 10px;border:1px solid #d9c5eb;border-radius:999px;background:#f6effc;color:#4e1e72;font:800 10px/1.35 'DM Sans',sans-serif;text-decoration:none}
+.dcds-call-network-help[hidden]{display:none!important}
+.dcds-admin-chat-photo{display:block;margin-top:9px;padding:0;border:0;background:transparent}
+.dcds-admin-chat-photo-open{display:block;width:min(100%,520px);padding:0;border:0;border-radius:13px;background:#f5f0f8;cursor:zoom-in;overflow:hidden}
+.dcds-admin-inline-photo{display:block;width:100%;max-height:520px;min-height:90px;object-fit:contain;border:1px solid #eadff3;border-radius:13px;background:#f5f0f8}
+.dcds-admin-chat-photo-open:focus-visible{outline:3px solid #b78bd7;outline-offset:3px}
+.dcds-admin-photo-status{display:block;margin:5px 2px 0;color:#776a82;font:600 10px 'DM Sans',sans-serif}
+.dcds-admin-photo-viewer{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgba(13,8,20,.97);color:#fff;overflow:hidden}
+.dcds-admin-photo-viewer::backdrop{background:rgba(13,8,20,.94);backdrop-filter:blur(4px)}
+.dcds-admin-photo-viewer[open]{display:grid;grid-template-rows:54px minmax(0,1fr);align-items:center;justify-items:center}
+.dcds-admin-photo-viewer-close{justify-self:end;margin:10px 12px 0;width:38px;height:38px;border:1px solid #ffffff66;border-radius:50%;background:#ffffff1c;color:#fff;font:500 26px/1 'DM Sans',sans-serif;cursor:pointer}
+.dcds-admin-photo-viewer img{display:block;max-width:100%;max-height:calc(100dvh - 66px);width:auto;height:auto;object-fit:contain}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -799,6 +813,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       </div>
       <div id="dcdsCallPanelStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
       <button id="dcdsCallRetry" class="dcds-call-retry" type="button" hidden>Retry call setup</button>
+       <a id="dcdsCallNetworkHelp" class="dcds-call-network-help" href="https://test.realtime.cloudflare.com/" target="_blank" rel="noopener noreferrer" hidden>Test this device's call connection</a>
     </section>
 </div>
 <section id="dcdsCallStage" class="dcds-call-stage dcds-call-fullscreen" hidden aria-label="DCDS live group call">
@@ -1837,11 +1852,60 @@ function adminChatDay(value){
  const date=new Date(value);
  return Number.isNaN(date.getTime())?"":date.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric",year:"numeric"});
 }
+function dcdsOpenAdminPhotoViewer(url,alt){
+ let dialog=document.getElementById("dcdsAdminPhotoViewer");
+ if(!dialog){
+  dialog=document.createElement("dialog");dialog.id="dcdsAdminPhotoViewer";dialog.className="dcds-admin-photo-viewer";dialog.setAttribute("aria-label","Full-size group photo");
+  const close=make("button","×","dcds-admin-photo-viewer-close");close.type="button";close.setAttribute("aria-label","Close photo");
+  const image=make("img");
+  close.addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
+  dialog.append(close,image);document.body.append(dialog);
+ }
+ const image=dialog.querySelector("img");image.src=url;image.alt=alt||"Photo shared in DCDS Community";
+ if(typeof dialog.showModal==="function"){if(!dialog.open)dialog.showModal();}else dialog.setAttribute("open","");
+}
+function dcdsRenderAdminChatPhoto(file,block){
+ const open=make("button",undefined,"dcds-admin-chat-photo-open");open.type="button";open.setAttribute("aria-label","Open photo in full screen");
+ const image=make("img",undefined,"dcds-admin-inline-photo");image.alt="Photo shared in this group";image.loading="lazy";image.decoding="async";
+ const status=make("span","Loading photo…","dcds-admin-photo-status");
+ let pending=null;
+ const loadPhoto=()=>{
+  if(image.dataset.loaded==="true")return Promise.resolve(dcdsAdminChatMediaUrls.get(file.object_key)||null);
+  if(pending)return pending;
+  status.hidden=false;status.textContent="Loading photo…";
+  pending=(async()=>{
+   let url=dcdsAdminChatMediaUrls.get(file.object_key);
+   if(!url){
+    const session=await db.auth.getSession();if(session.error)throw session.error;
+    const token=session.data?.session?.access_token;if(!token)throw new Error("Your administrator session has expired.");
+    const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(file.object_key),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+    if(!response.ok){let payload={};try{payload=await response.json();}catch(_){}throw new Error(payload.error||"This photo could not be loaded.");}
+    const blob=await response.blob();if(!blob.size)throw new Error("The photo file is empty.");
+    url=URL.createObjectURL(blob);dcdsAdminChatMediaUrls.set(file.object_key,url);
+   }
+   if(image.isConnected){image.src=url;image.dataset.loaded="true";status.hidden=true;}
+   return url;
+  })().catch(error=>{pending=null;status.hidden=false;status.textContent="Photo unavailable. Tap the image to retry.";console.warn("DCDS admin group photo could not be loaded:",error);return null;});
+  return pending;
+ };
+ const showPhoto=async()=>{const url=await loadPhoto();if(url)dcdsOpenAdminPhotoViewer(url,"Photo shared in this group");};
+ open.addEventListener("click",()=>{void showPhoto();});
+ open.append(image);block.append(open,status);
+ if("IntersectionObserver" in window){
+  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();void loadPhoto();}},{rootMargin:"260px"});
+  observer.observe(open);
+ }else void loadPhoto();
+}
 async function renderAdminAttachment(message,file,card){
  const block=make("div",undefined,"dcds-admin-message-file");
- const label=make("strong",(file.media_kind==="voice"?"Voice note":file.media_kind==="image"?"Photo":file.media_kind==="video"?"Video":"Document")+" · "+file.file_name);
- const info=make("span",(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB · Private Cloudflare R2","small");
- const open=make("button",file.media_kind==="voice"?"Load voice note":file.media_kind==="video"?"Load video":file.media_kind==="image"?"View photo":"Open document","dcds-admin-file-open");
+ if(file.media_kind==="image"){
+  block.classList.add("dcds-admin-chat-photo");
+  dcdsRenderAdminChatPhoto(file,block);card.append(block);return;
+ }
+ const label=make("strong",(file.media_kind==="voice"?"Voice note":file.media_kind==="video"?"Video":"Document")+" · "+file.file_name);
+ const info=make("span",(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB","small");
+ const open=make("button",file.media_kind==="voice"?"Load voice note":file.media_kind==="video"?"Load video":"Open document","dcds-admin-file-open");
  open.type="button";
  open.addEventListener("click",async()=>{
   open.disabled=true;
@@ -1858,17 +1922,12 @@ async function renderAdminAttachment(message,file,card){
    if(file.media_kind==="voice"){
     const audio=make("audio");audio.controls=true;audio.preload="metadata";audio.src=url;block.append(audio);
     const speed=make("select",undefined,"dcds-admin-voice-speed");speed.setAttribute("aria-label","Voice-note playback speed");
-    [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{
-     const option=make("option",label);option.value=value;if(value==="1")option.selected=true;speed.append(option);
-    });
-    speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value);});
-    block.append(speed);
-   }else if(file.media_kind==="image"){
-    const image=make("img");image.loading="lazy";image.alt=file.file_name;image.src=url;block.append(image);
+    [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;if(value==="1")option.selected=true;speed.append(option);});
+    speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value);});block.append(speed);
    }else if(file.media_kind==="video"){
     const video=make("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=url;block.append(video);
    }else{
-    const link=make("a","Download "+file.file_name,"dcds-admin-file-open");link.href=url;link.download=file.file_name;link.target="_blank";link.rel="noopener noreferrer";block.append(link);
+    const link=make("a","Download PDF","dcds-admin-file-open");link.href=url;link.download=file.file_name;link.target="_blank";link.rel="noopener noreferrer";block.append(link);
    }
    block.dataset.loaded="true";open.hidden=true;
   }catch(error){$("adminConversationStatus").textContent="Attachment could not be opened: "+error.message;}
@@ -1876,6 +1935,7 @@ async function renderAdminAttachment(message,file,card){
  });
  block.append(label,info,open);card.append(block);
 }
+
 async function adminPermanentlyDeleteCommunityMessage(messageId){
  const session=await db.auth.getSession();
  if(session.error)throw session.error;
@@ -2114,7 +2174,9 @@ async function loadAdminConversation(){
    }
    const files=attachments.get(message.id)||[];
    const voicePlaceholder=files.some(file=>file.media_kind==="voice")&&String(message.body||"").startsWith("[Voice note · ");
+   const imagePlaceholder=files.some(file=>file.media_kind==="image")&&String(message.body||"").trim()==="[Media attachment]";
    const body=make("div",message.status==="removed"?"Message removed by DCDS":(voicePlaceholder?"Voice note":message.body),"dcds-admin-message-body");
+   body.hidden=message.status==="visible"&&imagePlaceholder;
    bubble.append(body);
    for(const file of files)await renderAdminAttachment(message,file,bubble);
    const reactionRows=reactions.get(message.id)||[];
@@ -2819,7 +2881,7 @@ window.addEventListener("pagehide",()=>{
 .dcds-admin-chat-header-row{
   display:grid;
   grid-template-columns:minmax(0,1fr) auto;
-  grid-template-areas:"room actions" "feedback feedback" "retry retry";
+  grid-template-areas:"room actions" "feedback feedback" "retry retry" "network network";
   align-items:center;
   gap:5px 9px;
   width:100%;
@@ -2919,6 +2981,7 @@ window.addEventListener("pagehide",()=>{
   padding:4px 9px;
   font-size:9px;
 }
+.dcds-admin-chat-header-row #dcdsCallNetworkHelp{grid-area:network;justify-self:end;margin-top:0}
 .dcds-admin-conversation{
   display:flex;
   flex-direction:column;

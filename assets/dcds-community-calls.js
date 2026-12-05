@@ -495,7 +495,7 @@ function realtimeKitErrorDetails(error){
 }
 function isRealtimeKitNetworkError(error){
   const details=realtimeKitErrorDetails(error).toLowerCase();
-  return /0011|unable to connect|network error|failed to fetch|connection.*(?:failed|lost|refused|timed out)|socket.*(?:failed|closed|error)|check your internet/i.test(details);
+  return /0011|0012|0014|unable to connect|network error|failed to fetch|connection.*(?:failed|lost|refused|timed out)|socket.*(?:failed|closed|error)|check your internet|ice.*failed|media connection failed/i.test(details);
 }
 function realtimeKitErrorCode(error){
   let current=error;
@@ -512,18 +512,30 @@ async function initializeRealtimeKitWithRetry(authToken){
     return await RealtimeKitClient.init(options);
   }catch(firstError){
     if(!isRealtimeKitNetworkError(firstError))throw firstError;
-    callMessage("The call service responded, but RealtimeKit is taking too long to connect. Retrying once…");
-    await new Promise(resolve=>setTimeout(resolve,1400));
+    callMessage("The call service responded, but RealtimeKit could not connect. Retrying once…");
+    await new Promise(resolve=>setTimeout(resolve,1200));
     try{
       return await RealtimeKitClient.init(options);
     }catch(secondError){
-      if(isRealtimeKitNetworkError(secondError))setCallNetworkHelpVisible(true);
-      const code=realtimeKitErrorCode(secondError)||realtimeKitErrorCode(firstError);
+      let finalError=secondError;
+      const combined=(realtimeKitErrorDetails(firstError)+" "+realtimeKitErrorDetails(secondError)).toLowerCase();
+      const mediaPathFailed=/0014|media connection failed|ice connection failed|ice candidate.*failed/.test(combined);
+      if(mediaPathFailed){
+        callMessage("The direct media path failed. Trying a secure relayed connection…");
+        await new Promise(resolve=>setTimeout(resolve,500));
+        try{
+          return await RealtimeKitClient.init({...options,overrides:{forceRelay:true}});
+        }catch(relayError){
+          finalError=relayError;
+        }
+      }
+      if(isRealtimeKitNetworkError(finalError))setCallNetworkHelpVisible(true);
+      const code=realtimeKitErrorCode(finalError)||realtimeKitErrorCode(firstError);
       const suffix=code?" (RealtimeKit "+code+")":"";
-      const message="DCDS issued your call access, but the meeting connection could not be established"+suffix+". Run the RealtimeKit network test below, or try another connection.";
-      const finalError=new Error(message);
-      finalError.cause=secondError;
-      throw finalError;
+      const message="DCDS issued your call access, but the meeting connection could not be established"+suffix+". Open the RealtimeKit network test below, then retry the call.";
+      const wrapped=new Error(message);
+      wrapped.cause=finalError;
+      throw wrapped;
     }
   }
 }
@@ -1989,6 +2001,8 @@ async function startCall(type) {
     await refreshCallPanel();
   } catch (error) {
     callMessage(friendlyCallError(error),true);
+    // The Worker may have created the call even if the browser lost its response.
+    try{await refreshCallPanel();}catch(refreshError){console.warn("DCDS could not reconcile the group call after a start failure:",refreshError);}
   } finally {
     setDisabled(type === "audio" ? "dcdsStartAudioCall" : "dcdsStartVideoCall", false);
   }
