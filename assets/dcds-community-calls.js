@@ -426,10 +426,14 @@ function removeRemoteSpeakingDetector(participantId) {
   try { entry.analyser.disconnect(); } catch (_) {}
   remoteSpeakingEntries.delete(String(participantId));
 }
-function attachRemoteSpeakingDetector(participant) {
+function attachRemoteSpeakingDetector(participant, audioUpdate) {
   if (!participant || !participant.id) return;
   const id = String(participant.id);
-  const track = participant.audioEnabled === false ? null : getAudioMediaTrack(participant.audioTrack);
+  const audioEnabled = audioUpdate && typeof audioUpdate.audioEnabled === "boolean"
+    ? audioUpdate.audioEnabled
+    : participant.audioEnabled;
+  const audioTrack = audioUpdate && audioUpdate.audioTrack || participant.audioTrack;
+  const track = audioEnabled === false ? null : getAudioMediaTrack(audioTrack);
   if (!track || track.readyState === "ended") {
     removeRemoteSpeakingDetector(id);
     applySpeakingGlow();
@@ -610,8 +614,8 @@ function attachActiveSpeakerGlow() {
       if (participant && participant.id) removeRemoteSpeakingDetector(participant.id);
       applySpeakingGlow();
     };
-    participantAudioUpdateHandler = participant => {
-      attachRemoteSpeakingDetector(participant);
+    participantAudioUpdateHandler = (participant, audioUpdate) => {
+      attachRemoteSpeakingDetector(participant, audioUpdate);
       applySpeakingGlow();
     };
     try { joined.on("participantJoined", joinedParticipantHandler); } catch (_) {}
