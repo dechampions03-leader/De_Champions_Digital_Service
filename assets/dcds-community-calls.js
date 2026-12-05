@@ -740,12 +740,17 @@ async function updatePanel() {
   }
   const previousCall=activeCall;
   const latest = await loadActiveCall(room);
-  if(!latest&&meeting&&previousCall&&previousCall.status==="active"&&String(previousCall.room_id)===String(room.id)){
-    const endedLookup=await context.db.from("dcds_community_calls")
-      .select("id,room_id,call_type,status,started_at,ended_at")
-      .eq("id",previousCall.id).maybeSingle();
-    if(!endedLookup.error&&endedLookup.data&&endedLookup.data.status==="ended"){
-      const endedRecord={...previousCall,...endedLookup.data};
+  if(!latest&&meeting&&previousCall&&String(previousCall.room_id)===String(room.id)){
+    let endedRecord=previousCall.status==="ended"?previousCall:null;
+    if(!endedRecord){
+      const endedLookup=await context.db.from("dcds_community_calls")
+        .select("id,room_id,call_type,status,started_at,ended_at")
+        .eq("id",previousCall.id).maybeSingle();
+      if(!endedLookup.error&&endedLookup.data&&endedLookup.data.status==="ended"){
+        endedRecord={...previousCall,...endedLookup.data};
+      }
+    }
+    if(endedRecord){
       rememberEndedCall(endedRecord);
       activeCall=endedRecord;
       await leaveCall({refresh:false,ended:true,message:"The administrator ended this group call."});
