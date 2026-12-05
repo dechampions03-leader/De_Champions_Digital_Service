@@ -3326,7 +3326,10 @@ init().catch(err=>{
  setMsg("ageMessage","Community setup warning: "+String(err?.message||"Please reload and try again."));
 });
 document.addEventListener("visibilitychange",()=>{
- if(document.visibilityState==="visible"&&rooms.length)void refreshCommunityLiveCalls();
+ if(document.visibilityState==="visible"&&rooms.length){
+  void subscribeCommunityFeed().catch(error=>console.warn("DCDS community realtime reconnect failed:",error));
+  void refreshCommunityLiveCalls();
+ }
 });
 window.addEventListener("focus",()=>{
  if(rooms.length)void refreshCommunityLiveCalls();
