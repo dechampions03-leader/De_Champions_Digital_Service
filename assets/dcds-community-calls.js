@@ -201,12 +201,23 @@ function setSpeakerButtonState(isSpeaker){
   button.title=isSpeaker?"Return to normal call audio":"Try loudspeaker mode";
   button.setAttribute("aria-label",button.title);
 }
+let dcdsNativeCallAudioRouter=null;
 function getNativeCallAudioRouter(){
   try{
     const capacitor=window.Capacitor;
     if(!capacitor||capacitor.getPlatform?.()!=="android"||!capacitor.isNativePlatform?.())return null;
-    return capacitor.Plugins?.CallAudioRouter||null;
-  }catch(_){return null;}
+    if(!dcdsNativeCallAudioRouter){
+      if(typeof capacitor.registerPlugin==="function"){
+        dcdsNativeCallAudioRouter=capacitor.registerPlugin("CallAudioRouter");
+      }else{
+        dcdsNativeCallAudioRouter=capacitor.Plugins?.CallAudioRouter||null;
+      }
+    }
+    return dcdsNativeCallAudioRouter;
+  }catch(error){
+    console.warn("DCDS native Android call-audio plugin is unavailable:",error);
+    return null;
+  }
 }
 async function resetNativeCallAudioRoute(){
   const router=getNativeCallAudioRouter();
