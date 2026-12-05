@@ -92,6 +92,21 @@ function formatElapsedCallTime(totalSeconds) {
     ? pad(hours) + ":" + pad(minutes) + ":" + pad(seconds)
     : pad(minutes) + ":" + pad(seconds);
 }
+function positionCallElapsedClock(floating) {
+  const node = $call("dcdsCallElapsedClock");
+  if (!node || !document.body) return;
+  if (floating) {
+    // Move the DCDS clock to the document root while inside the RealtimeKit
+    // view so it can sit over the provider's native clock without clipping.
+    if (node.parentNode !== document.body) document.body.appendChild(node);
+    node.classList.add("is-floating");
+  } else {
+    node.classList.remove("is-floating");
+    const panel = $call("dcdsCommunityCallPanel");
+    const history = panel && panel.querySelector(".dcds-call-history-details");
+    if (panel && history && node.parentNode !== panel) panel.insertBefore(node, history);
+  }
+}
 function stopCallElapsedClock() {
   if (callElapsedTimer) clearInterval(callElapsedTimer);
   callElapsedTimer = null;
@@ -295,6 +310,7 @@ async function updatePanel() {
   const context = ctx();
   if (!context) return;
   if (context.isProduction || !context.currentRoom) {
+    positionCallElapsedClock(false);
     stopCallElapsedClock();
     setHidden("dcdsCommunityCallPanel", true);
     setHidden("dcdsCallStage", true);
@@ -358,6 +374,7 @@ async function updatePanel() {
   setHidden("dcdsCallActiveControls", !latest);
   if (!latest) {
     lastAnnouncedCallId = null;
+    positionCallElapsedClock(false);
     setHidden("dcdsCallOutputSwitch", true);
     setDisabled("dcdsStartAudioCall", !isAdmin() || !callUiReady);
     setDisabled("dcdsStartVideoCall", !isAdmin() || !callUiReady);
@@ -377,6 +394,7 @@ async function updatePanel() {
   if (joinButton) joinButton.title = "Join the live group " + callName.toLowerCase();
   const started = latest.started_at ? new Date(latest.started_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
   const joined = !!meeting;
+  positionCallElapsedClock(joined);
   const newlyObserved = latest.id !== lastAnnouncedCallId;
   if (newlyObserved) lastAnnouncedCallId = latest.id;
   if (newlyObserved && !joined && document.hidden && "Notification" in window && Notification.permission === "granted") {
@@ -673,6 +691,7 @@ async function leaveCall() {
   try { await meeting.leave(); } catch (_) {}
   meeting = null;
   localCallAccess = null;
+  positionCallElapsedClock(false);
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = null;
   if (meetingElement) meetingElement.meeting = null;
