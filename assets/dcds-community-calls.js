@@ -83,8 +83,10 @@ let lastAnnouncedCallId = null;
 function callMessage(message, error, state) {
   const node = $call("dcdsCallStatus");
   if (!node) return;
+  node.hidden = false;
   node.textContent = message || "";
   node.dataset.state = error ? "error" : (state || "info");
+  node.setAttribute("aria-live", error ? "assertive" : "polite");
 }
 function setHidden(id, hidden) {
   const node = $call(id);
@@ -92,7 +94,10 @@ function setHidden(id, hidden) {
 }
 function setDisabled(id, disabled) {
   const node = $call(id);
-  if (node) node.disabled = !!disabled;
+  if (!node) return;
+  node.disabled = !!disabled;
+  if (disabled) node.setAttribute("aria-busy", "true");
+  else node.removeAttribute("aria-busy");
 }
 function updateLocalMediaIndicators() {
   const self = meeting && meeting.self ? meeting.self : null;
@@ -305,14 +310,20 @@ async function updatePanel() {
     lastAnnouncedCallId = null;
     setDisabled("dcdsStartAudioCall", !isAdmin() || !callUiReady);
     setDisabled("dcdsStartVideoCall", !isAdmin() || !callUiReady);
+    const joinLabel = $call("dcdsJoinCallLabel");
+    if (joinLabel) joinLabel.textContent = "Join live call";
     callMessage(!callUiReady
-      ? "Group calling is connecting. Please wait for the call icons to become ready."
+      ? "Preparing the group-call controls. The audio and video buttons will activate when the meeting interface is ready."
       : isAdmin()
-        ? "Start an audio or video call for this group."
-        : "Calls are started by DCDS administrators. Join here when a group call goes live.");
+        ? "No call is live. Start an audio or video call for this group."
+        : "No call is live. DCDS administrators can start one for this group.");
     return;
   }
   const callName = latest.call_type === "audio" ? "Audio call" : "Video call";
+  const joinLabel = $call("dcdsJoinCallLabel");
+  if (joinLabel) joinLabel.textContent = "Join " + callName.toLowerCase();
+  const joinButton = $call("dcdsJoinCall");
+  if (joinButton) joinButton.title = "Join the live group " + callName.toLowerCase();
   const started = latest.started_at ? new Date(latest.started_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
   const joined = !!meeting;
   const newlyObserved = latest.id !== lastAnnouncedCallId;
@@ -324,7 +335,7 @@ async function updatePanel() {
     } catch (_) {}
   }
   const requestPending = !!(localCallAccess && localCallAccess.speaker_requested_at && !localCallAccess.speaker_approved);
-  callMessage("LIVE · " + callName + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · members may speak" : " · admin approval required") + (joined ? " · you are connected" : " · tap Join to enter"), false, "live");
+  callMessage("LIVE · " + callName + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · members may speak" : " · admin approval required") + (joined ? " · you are connected" : callUiReady ? " · tap Join to enter" : " · preparing the call interface"), false, "live");
   setHidden("dcdsJoinCall", joined);
   setDisabled("dcdsJoinCall", !callUiReady);
   setHidden("dcdsLeaveCall", !joined);
@@ -400,6 +411,8 @@ async function initMeeting(authToken, callInfo) {
   attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
   setHidden("dcdsLeaveCall", false);
+  const stage = $call("dcdsCallStage");
+  if (stage) window.requestAnimationFrame(() => stage.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   setHidden("dcdsJoinCall", true);
   setHidden("dcdsRequestSpeak", !callInfo.is_admin);
   setHidden("dcdsAdminCallControls", !callInfo.is_admin);
@@ -430,9 +443,19 @@ async function startCall(type) {
 }
 async function joinCall() {
   const room = currentRoom();
-  if (!room || !activeCall) return;
+  if (!room) {
+    callMessage("Choose a group before joining a call.", true);
+    return;
+  }
+  if (!activeCall) {
+    callMessage("There is no live call in this group right now. The audio and video start buttons appear when no call is active.", true);
+    await refreshCallPanel();
+    return;
+  }
   if (!callApiReady || !callUiReady) {
-    callMessage("The call service or meeting interface is not ready yet. Please wait for the ready message before joining.", true);
+    callMessage(!callApiReady
+      ? "The secure DCDS call service is not ready yet. Refresh the page or contact DCDS support if this continues."
+      : "The meeting controls are still loading. The Join button will activate as soon as they are ready.", true);
     return;
   }
   setDisabled("dcdsJoinCall", true);
