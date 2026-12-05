@@ -327,6 +327,11 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 @media(prefers-reduced-motion:reduce){.dcds-call-participant-list{scroll-behavior:auto}}
 </style>
 
+<style id="dcds-call-network-help-style">
+.dcds-call-network-help{display:grid;gap:4px;margin:7px 0 2px;padding:9px 11px;border:1px solid #e4d2ef;border-radius:11px;background:#fbf7ff;color:#5b3b72;font:600 10px/1.5 'DM Sans',sans-serif}
+.dcds-call-network-help[hidden]{display:none!important}
+.dcds-call-network-help a{color:#54217b;font-weight:900;text-decoration:underline;text-underline-offset:2px}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -457,6 +462,10 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
         <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
       </div>
       <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
+      <div id="dcdsCallNetworkHelp" class="dcds-call-network-help" hidden>
+        <a href="https://test.realtime.cloudflare.com" target="_blank" rel="noopener noreferrer">Run the RealtimeKit network test</a>
+        <span>Open it in this browser and check whether the meeting services and network paths are reachable.</span>
+      </div>
       <details class="dcds-call-history-details">
         <summary>History</summary>
         <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
