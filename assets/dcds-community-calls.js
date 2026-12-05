@@ -115,7 +115,7 @@ function callMessage(message, error, state) {
   const node=inStage?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
   if(!node)return;
   if(inStage&&!error&&state==="live"){
-    if(node.dataset.state==="action")return;
+    if(node.dataset.state==="action"||node.dataset.state==="action-error")return;
     node.hidden=true;
     node.textContent="";
     node.dataset.state="live";
@@ -127,7 +127,7 @@ function callMessage(message, error, state) {
     :rawMessage;
   node.hidden=!safeMessage;
   node.textContent=safeMessage;
-  node.dataset.state=error?"error":(state||"info");
+  node.dataset.state=state==="action"?(error?"action-error":"action"):(error?"error":(state||"info"));
   node.setAttribute("aria-live",error?"assertive":"polite");
 }
 function showTemporaryCallMessage(message,duration=6500){
@@ -148,7 +148,7 @@ function showCallActionNotice(message,error=false,duration=6500){
   const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
   if(!node)return;
   window.setTimeout(()=>{
-    if(node.isConnected&&node.dataset.state==="action"&&node.textContent===message){
+    if(node.isConnected&&(node.dataset.state==="action"||node.dataset.state==="action-error")&&node.textContent===message){
       node.textContent="";
       node.hidden=true;
       node.dataset.state="";
