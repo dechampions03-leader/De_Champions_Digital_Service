@@ -96,6 +96,56 @@ function callMessage(message, error, state) {
   node.dataset.state = error ? "error" : (state || "info");
   node.setAttribute("aria-live", error ? "assertive" : "polite");
 }
+function setCallNetworkHelpVisible(visible){
+  const link=$call("dcdsCallNetworkHelp");
+  if(link)link.hidden=!visible;
+}
+function realtimeKitErrorDetails(error){
+  const items=[];
+  let current=error;
+  for(let depth=0;current&&depth<4;depth++){
+    const message=typeof current.message==="string"?current.message:"";
+    const code=current.code??current.errorCode??current.error_code??"";
+    if(message)items.push(message);
+    if(code)items.push("code "+String(code));
+    current=current.cause||current.error||null;
+  }
+  return [...new Set(items)].join(" · ");
+}
+function isRealtimeKitNetworkError(error){
+  const details=realtimeKitErrorDetails(error).toLowerCase();
+  return /0011|unable to connect|network error|failed to fetch|connection.*(?:failed|lost|refused|timed out)|socket.*(?:failed|closed|error)|check your internet/i.test(details);
+}
+function realtimeKitErrorCode(error){
+  let current=error;
+  for(let depth=0;current&&depth<4;depth++){
+    const value=current.code??current.errorCode??current.error_code;
+    if(value!==undefined&&value!==null&&String(value).trim())return String(value);
+    current=current.cause||current.error||null;
+  }
+  return "";
+}
+async function initializeRealtimeKitWithRetry(authToken){
+  const options={authToken,defaults:{audio:false,video:false}};
+  try{
+    return await RealtimeKitClient.init(options);
+  }catch(firstError){
+    if(!isRealtimeKitNetworkError(firstError))throw firstError;
+    callMessage("The call service responded, but RealtimeKit is taking too long to connect. Retrying once…");
+    await new Promise(resolve=>setTimeout(resolve,1400));
+    try{
+      return await RealtimeKitClient.init(options);
+    }catch(secondError){
+      if(isRealtimeKitNetworkError(secondError))setCallNetworkHelpVisible(true);
+      const code=realtimeKitErrorCode(secondError)||realtimeKitErrorCode(firstError);
+      const suffix=code?" (RealtimeKit "+code+")":"";
+      const message="DCDS issued your call access, but the meeting connection could not be established"+suffix+". Run the RealtimeKit network test below, or try another connection.";
+      const finalError=new Error(message);
+      finalError.cause=secondError;
+      throw finalError;
+    }
+  }
+}
 function setHidden(id, hidden) {
   const node = $call(id);
   if (node) node.hidden = !!hidden;
@@ -602,10 +652,8 @@ async function initMeeting(authToken, callInfo) {
 
   // Initialising the client creates the local meeting object; join() is the
   // explicit step that connects this participant to the RealtimeKit room.
-  meeting = await RealtimeKitClient.init({
-    authToken,
-    defaults: { audio: false, video: false }
-  });
+  setCallNetworkHelpVisible(false);
+  meeting = await initializeRealtimeKitWithRetry(authToken);
   attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
   setHidden("dcdsLeaveCall", true);
@@ -628,10 +676,12 @@ async function initMeeting(authToken, callInfo) {
     setHidden("dcdsAdminCallControls", true);
     setHidden("dcdsManualSpeakerBox", true);
     const detail = error && error.message ? error.message : "RealtimeKit did not complete the room join.";
+    if(isRealtimeKitNetworkError(error))setCallNetworkHelpVisible(true);
     throw new Error("The group call could not connect: " + detail);
   }
 
   // Attach the UI after the core client has confirmed the room join.
+  setCallNetworkHelpVisible(false);
   meetingElement.meeting = meeting;
   void renderCallParticipants();
   setHidden("dcdsLeaveCall", false);
