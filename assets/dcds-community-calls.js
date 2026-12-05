@@ -2159,31 +2159,34 @@ async function endCall() {
 async function checkCallServiceHealth(){
   callApiReady=false;
   callApiLoadError="";
-  try{
-    const controller=new AbortController();
-    const timeoutId=window.setTimeout(()=>controller.abort(),10000);
-    let response;
+  for(let attempt=0;attempt<2;attempt++){
     try{
-      response=await fetch(COMMUNITY_CALLS_API+"/health",{cache:"no-store",signal:controller.signal});
-    }finally{
-      window.clearTimeout(timeoutId);
+      const controller=new AbortController();
+      const timeoutId=window.setTimeout(()=>controller.abort(),10000);
+      let response;
+      try{
+        response=await fetch(COMMUNITY_CALLS_API+"/health",{cache:"no-store",signal:controller.signal});
+      }finally{
+        window.clearTimeout(timeoutId);
+      }
+      let healthData={};
+      try{healthData=await response.json();}catch(_){}
+      callApiReady=response.ok&&healthData.ready===true&&healthData.realtimekit_api==="authenticated";
+      if(!callApiReady){
+        callApiLoadError=String(healthData.error||healthData.message||
+          (!response.ok?"Health check returned HTTP "+response.status:"The service did not confirm RealtimeKit authentication."));
+      }
+      break;
+    }catch(error){
+      callApiReady=false;
+      callApiLoadError=error&&error.name==="AbortError"
+        ?"The call-service health check timed out after 10 seconds."
+        :error&&error.message?error.message:"The call-service health request failed.";
+      console.warn("DCDS Community Calls health check failed (attempt "+(attempt+1)+"):",error);
+      if(attempt===0)await new Promise(resolve=>window.setTimeout(resolve,700));
     }
-    let healthData={};
-    try{healthData=await response.json();}catch(_){}
-    callApiReady=response.ok&&healthData.ready===true&&healthData.realtimekit_api==="authenticated";
-    if(!callApiReady){
-      callApiLoadError=String(healthData.error||healthData.message||
-        (!response.ok?"Health check returned HTTP "+response.status:"The service did not confirm RealtimeKit authentication."));
-    }
-  }catch(error){
-    callApiReady=false;
-    callApiLoadError=error&&error.name==="AbortError"
-      ?"The call-service health check timed out after 10 seconds."
-      :error&&error.message?error.message:"The call-service health request failed.";
-    console.warn("DCDS Community Calls health check failed:",error);
-  }finally{
-    callApiCheckCompleted=true;
   }
+  callApiCheckCompleted=true;
   return callApiReady;
 }
 async function loadCallMeetingInterface(forceRetry = false){
