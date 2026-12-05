@@ -168,6 +168,8 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .dcds-call-join{min-height:40px;border:1px solid #e8d18c;border-radius:999px;padding:9px 14px;background:linear-gradient(110deg,#f1dda2,#d5b052);color:#32124f;font:850 11px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
 .dcds-call-status{max-width:210px;color:#695579;font:700 9px 'DM Sans',sans-serif;line-height:1.45}
 .dcds-call-status[data-state="live"]{padding:7px 9px;border-radius:10px;background:#f8f0d6;color:#5b4214}
+.dcds-call-elapsed{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:6px 9px;border:1px solid #e5d39b;border-radius:999px;background:#fff9e8;color:#614715;font:850 10px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dcds-call-elapsed[hidden]{display:none!important}
 .dcds-call-status[data-state="error"]{color:#b42318}
 .dcds-call-history-details{position:relative;flex:0 0 auto}
 .dcds-call-history-details summary{list-style:none;cursor:pointer;border:1px solid #e7daf2;border-radius:999px;padding:8px 9px;background:#fff;color:#522078;font:800 9px 'DM Sans',sans-serif}
@@ -199,6 +201,10 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
  .dcds-call-inline{gap:5px}
  .dcds-call-status{display:none}
  .dcds-call-history-details summary{padding:7px 8px}
+ #chatComposer{height:min(86dvh,760px);min-height:min(86dvh,560px)}
+ .dcds-room-search-row{padding:5px 8px}
+ .dcds-room-search-row input{height:32px;font-size:10px}
+ .dcds-chat-search-count{font-size:8px}
  .dcds-message-composer-row{grid-template-columns:minmax(0,1fr) auto;gap:6px}
  .dcds-message-actions{gap:5px}
  .dcds-mic-button{width:40px;height:40px;flex-basis:40px}
@@ -210,7 +216,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .dcds-room-search-row input{display:block;flex:1;min-width:0;height:35px;border:1px solid #e5ddeb;border-radius:10px;padding:8px 10px;background:#faf8fc;color:#29193b;font:500 11px 'DM Sans',sans-serif;outline:none}
 .dcds-room-search-row input:focus{border-color:#9b6bc2;box-shadow:0 0 0 3px #8a46bb18}
 .dcds-chat-search-count{flex:0 0 auto;color:#81748c;font-size:9px;font-weight:750}
-#chatComposer{display:flex;flex-direction:column;height:min(76dvh,700px);min-height:470px;overflow:hidden;border:1px solid #e6dced;border-radius:16px;background:#fff}
+#chatComposer{display:flex;flex-direction:column;height:min(80dvh,760px);min-height:520px;overflow:hidden;border:1px solid #e6dced;border-radius:16px;background:#fff}
 #chatComposer .dcds-chat-feed{flex:1;height:auto;min-height:0;overflow:auto;border:0;border-radius:0;padding:12px;background:#f6f3f9}
 #chatComposer .dcds-chat-composer-form{position:relative;bottom:auto;flex:0 0 auto;border:0;border-top:1px solid #e8deef;border-radius:0 0 16px 16px;box-shadow:0 -5px 16px rgba(38,13,56,.055)}
 @media(max-width:560px){
@@ -269,7 +275,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
  .room-btn{flex:0 0 auto}
  .dcds-chat-feed{height:min(56dvh,570px);min-height:300px;padding:10px 8px;gap:8px}
  .chat-message{max-width:91%;padding:9px 10px}
- .chat-message .body{font-size:12px}
+ .chat-message .body{font-size:11.5px;line-height:1.5}
  .dcds-chat-composer-form{padding:7px 7px calc(8px + env(safe-area-inset-bottom));gap:6px}
  .dcds-message-composer-row{gap:5px}
  .dcds-composer-leading-tools{gap:2px}
@@ -346,6 +352,8 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .dcds-call-speaker-choice input{width:18px;height:18px;accent-color:#7c3aed}
 .dcds-call-stage{display:flex;flex-direction:column;gap:8px;margin:14px 0;padding:10px;min-height:480px;height:min(78vh,800px);border:1px solid #2e1c41;border-radius:18px;overflow:hidden;background:#171322;box-shadow:0 12px 30px #21083f25}
 .dcds-call-media-state{display:flex;gap:7px;flex-wrap:wrap;align-items:center;padding:2px 2px 4px}
+.dcds-call-output-switch{min-height:28px;padding:6px 10px;border:1px solid #e5d39b;border-radius:999px;background:linear-gradient(115deg,#f7edca,#fff9e8);color:#594215;font:850 9px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-call-output-switch:disabled{opacity:.55;cursor:wait}
 .dcds-media-indicator{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:6px 9px;border-radius:999px;font:850 9px 'DM Sans',sans-serif;letter-spacing:.04em}
 .dcds-media-indicator[data-state="off"]{background:#33283f;color:#f3eaf9;border:1px solid #574965}
 .dcds-media-indicator[data-state="on"]{background:#ffe9e8;color:#982f2d;border:1px solid #ffb8b3}
@@ -506,6 +514,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
       <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
     </div>
     <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
+    <span id="dcdsCallElapsedClock" class="dcds-call-elapsed" hidden aria-live="off">00:00</span>
     <details class="dcds-call-history-details">
       <summary aria-label="Recent calls in this group">History</summary>
       <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent calls will appear here.</div></div>
@@ -526,6 +535,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
     <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
       <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
       <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
+      <button id="dcdsCallOutputSwitch" class="dcds-call-output-switch" type="button" hidden>🔊 SPEAKER OUTPUT</button>
     </div>
     <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
       <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
