@@ -12,7 +12,13 @@ const outputDirectory = path.join(mobileDirectory, "www");
 // are never copied into the mobile application's web bundle.
 const publicFiles = [
   "index.html",
+  "app-shell.html",
+  "dcds-celebration-calendar.css",
+  "dcds-celebration-calendar.js",
+  "ai-config/captcha-public-config.js",
   "student-dashboard.html",
+  "student-community.html",
+  "admin-community.html",
   "student-career-centre.html",
   "admin-career-centre.html",
   "creator-studio.html",

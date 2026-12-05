@@ -111,6 +111,9 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-call-icon-button{width:43px;height:43px;flex-basis:43px;border:2px solid #e9d18b;background:linear-gradient(145deg,#8439ca,#4a1478);color:#fff;box-shadow:0 4px 11px rgba(73,20,119,.2)}
 .dcds-call-icon-button svg{width:21px;height:21px;fill:currentColor;stroke:none}
 .dcds-call-history-details summary{padding:7px 9px;font-size:9px}
+.dcds-call-elapsed{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:6px 9px;border:1px solid #e5d39b;border-radius:999px;background:#fff9e8;color:#614715;font:850 10px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dcds-call-elapsed[hidden]{display:none!important}
+.dcds-call-elapsed.is-floating{position:fixed!important;top:21px!important;right:12px!important;z-index:2147483647!important;min-width:48px;min-height:32px;padding:6px 8px;border:1px solid #665776!important;border-radius:999px;background:#231b2c!important;color:#fff!important;box-shadow:0 4px 14px rgba(0,0,0,.4)!important;pointer-events:none}
 .dcds-admin-chat-search-row{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border-bottom:1px solid #eee6f3;background:#fff}
 .dcds-admin-chat-search-row input{display:block;flex:1;min-width:0;height:35px;border:1px solid #e5ddeb;border-radius:10px;padding:8px 10px;background:#faf8fc;color:#29193b;font:500 11px 'DM Sans',sans-serif;outline:none}
 .dcds-admin-chat-search-row input:focus{border-color:#9b6bc2;box-shadow:0 0 0 3px #8a46bb18}
@@ -189,6 +192,11 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-tools[open]>summary:after{content:"−"}
 .dcds-admin-tools-body{display:grid;gap:10px;padding:0 10px 10px}
 .dcds-admin-tools-body .card{margin:0;box-shadow:none}
+.dcds-call-output-switch{min-height:28px;padding:6px 10px;border:1px solid #e5d39b;border-radius:999px;background:linear-gradient(115deg,#f7edca,#fff9e8);color:#594215;font:850 9px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-call-output-switch:disabled{opacity:.55;cursor:wait}
+.dcds-call-output-notice{flex:1 0 100%;padding:7px 9px;border:1px solid #6d5a7d;border-radius:10px;background:#241a2d;color:#eee5f7;font:600 10px/1.4 'DM Sans',sans-serif}
+.dcds-call-output-notice[data-state="error"]{border-color:#b96363;background:#351c25;color:#ffe3e3}
+.dcds-call-output-notice[hidden]{display:none!important}
 .dcds-call-stage.dcds-admin-call-stage{margin:8px 10px 10px;min-height:390px;height:min(56dvh,650px)}
 @media(max-width:600px){
  .dcds-admin-chat-top{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
@@ -197,7 +205,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
  .dcds-call-icon-button{width:40px;height:40px;flex-basis:40px}
  .dcds-admin-chat-feed{height:min(53dvh,560px);min-height:290px;padding:8px 2px 10px}
  .dcds-admin-message{max-width:91%;padding:8px 9px}
- .dcds-admin-message-body{font-size:12px}
+ .dcds-admin-message-body{font-size:11px;line-height:1.45}
  .dcds-admin-chat-composer{padding:7px 7px calc(8px + env(safe-area-inset-bottom));gap:5px}
  .dcds-admin-message-row{gap:4px}
  .dcds-admin-composer-tools{gap:2px}
@@ -271,12 +279,231 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
  .dcds-admin-voice-preview{padding:9px}
 }
 
+
+/* Compact live voice recorder and message actions */
+.dcds-recording-live{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 11px;border:1px solid #eadcf4;border-radius:14px;background:#fbf7ff;color:#482064}
+.dcds-recording-live[hidden]{display:none}
+.dcds-recording-live .dcds-rec-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#d93452;box-shadow:0 0 0 4px #d9345220;animation:dcdsRecPulse 1.1s infinite}
+.dcds-recording-live .dcds-rec-label{font-size:10px;font-weight:900;letter-spacing:.08em;color:#b52e4c}
+.dcds-recording-live .dcds-rec-time{font:800 13px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dcds-live-waveform{display:flex;align-items:center;justify-content:center;gap:2px;min-width:0;flex:1;height:27px;overflow:hidden}
+.dcds-live-waveform i{display:block;width:3px;min-width:2px;height:4px;border-radius:4px;background:linear-gradient(180deg,#a66bd0,#542080);transform:scaleY(.12);transform-origin:center;transition:transform 75ms linear}
+.dcds-chat-message-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:7px}
+.dcds-chat-message-tools details{position:relative}
+.dcds-chat-message-tools summary{list-style:none;cursor:pointer;border:1px solid #e5d9f0;border-radius:999px;padding:6px 10px;background:#fff;color:#542080;font:800 11px 'DM Sans',sans-serif}
+.dcds-chat-message-tools summary::-webkit-details-marker{display:none}
+.dcds-chat-message-tools .dcds-tool-popover{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:6px;padding:8px;border:1px solid #e5d9f0;border-radius:12px;background:#fff;box-shadow:0 8px 24px #32134e18}
+.dcds-chat-message-tools select{max-width:145px;padding:7px;border:1px solid #e5d9f0;border-radius:9px;background:#fff;color:#32134e}
+.dcds-member-group-settings{border:1px solid #e7d9f0;border-radius:999px;background:#fff;color:#542080;padding:8px 11px;font-weight:800}
+.dcds-member-group-dialog{width:min(520px,calc(100vw - 24px));max-height:86dvh;margin:auto;padding:0;border:1px solid #e4d6ef;border-radius:20px;background:#fff;color:#28183a;box-shadow:0 24px 70px #19082b55;overflow:hidden}
+.dcds-member-group-dialog::backdrop{background:#19082b88;backdrop-filter:blur(3px)}
+.dcds-member-group-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:17px;background:linear-gradient(135deg,#2b1044,#642b91);color:#fff}
+.dcds-member-group-head h3{margin:4px 0;color:#fff;font:700 21px 'Playfair Display',serif}
+.dcds-member-group-head p{margin:0;color:#eadcf8;font-size:11px}
+.dcds-member-group-body{display:grid;gap:12px;max-height:calc(86dvh - 90px);overflow:auto;padding:14px}
+.dcds-member-group-card{padding:12px;border:1px solid #eee5f4;border-radius:13px;background:#fcfaff}
+.dcds-member-group-card strong{display:block;color:#472065;font-size:12px}
+.dcds-member-group-card p{margin:5px 0 0;color:#746580;font-size:11px;line-height:1.5}
+@keyframes dcdsRecPulse{50%{opacity:.35;transform:scale(.82)}}
+
+
+/* Compact DCDS call participant layout for the administration workspace. */
+.dcds-call-stage{position:relative;display:flex;flex-direction:column;gap:10px;height:auto;min-height:0;max-height:none;margin:8px 8px 10px;padding:11px;border:1px solid #4b315f;border-radius:16px;overflow:visible;background:linear-gradient(145deg,#21152d,#17111f);box-shadow:0 8px 22px rgba(31,12,48,.13)}
+.dcds-call-stage-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#fff}
+.dcds-call-stage-title{display:flex;align-items:center;gap:8px;min-width:0;font:800 12px 'DM Sans',sans-serif}
+.dcds-call-live-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#64d5a0;box-shadow:0 0 0 4px #64d5a01c}
+.dcds-call-participants{display:flex;align-items:flex-start;justify-content:center;gap:14px;flex-wrap:wrap;max-height:190px;min-height:92px;overflow:auto;padding:9px 4px;overscroll-behavior:contain}
+.dcds-call-participants-empty{align-self:center;color:#d7cce0;font:600 11px 'DM Sans',sans-serif}
+.dcds-call-person{display:flex;flex:0 0 82px;width:82px;min-width:0;flex-direction:column;align-items:center;gap:6px;text-align:center;color:#fff}
+.dcds-call-avatar-wrap{position:relative;display:grid;place-items:center;width:66px;height:66px;flex:0 0 66px;overflow:hidden;border:2px solid #8e67b3;border-radius:50%;background:linear-gradient(145deg,#6d36a2,#3e1e61);box-shadow:0 0 0 3px #ffffff10}
+.dcds-call-avatar-img,.dcds-call-avatar-video{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#3b2a4b}
+.dcds-call-avatar-video{transform:scaleX(-1)}
+.dcds-call-avatar-initials{color:#fff;font:800 18px 'DM Sans',sans-serif}
+.dcds-call-person-muted{position:absolute;right:-1px;bottom:-1px;display:grid;place-items:center;width:23px;height:23px;border:2px solid #24172e;border-radius:50%;background:#34283d;color:#fff;font-size:11px}
+.dcds-call-person-name{width:100%;overflow:hidden;color:#f7f2fb;font:700 10px/1.3 'DM Sans',sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.dcds-call-controlbar{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.dcds-call-control{min-height:34px;padding:7px 11px;border:1px solid #755c8b;border-radius:999px;background:#32253d;color:#fff;font:800 10px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-call-control.leave{border-color:#ac4965;background:#8f2947}
+.dcds-call-control:disabled{opacity:.5;cursor:wait}
+.dcds-call-ui-provider{position:absolute!important;left:0!important;top:0!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
+@media(max-width:600px){.dcds-call-stage{gap:8px;margin:7px;padding:9px}.dcds-call-participants{max-height:174px;gap:11px}.dcds-call-person{flex-basis:74px;width:74px}.dcds-call-avatar-wrap{width:60px;height:60px;flex-basis:60px}.dcds-call-person-name{font-size:9px}}
+
+/* DCDS restores RealtimeKit's native full-screen room and control bar. */
+.dcds-call-stage,
+.dcds-call-stage.dcds-admin-call-stage{
+ position:fixed!important;inset:0!important;z-index:99990!important;
+ display:flex;flex-direction:column;width:100vw!important;height:100vh!important;height:100dvh!important;
+ min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;
+ overflow:hidden!important;border:0!important;border-radius:0!important;
+ background:#17111e!important;box-shadow:none!important;
+}
+.dcds-call-stage[hidden]{display:none!important}
+.dcds-call-stage>rtk-meeting{
+ display:block!important;position:absolute!important;inset:0!important;width:100%!important;height:100%!important;
+ min-height:0!important;max-height:none!important;flex:1 1 auto!important;
+ --rtk-colors-background-900:#17111e;
+}
+html.dcds-call-room-open,body.dcds-call-room-open{height:100%!important;overflow:hidden!important;overscroll-behavior:none!important}
+.dcds-request-speak-overlay{position:absolute;z-index:100006;top:62px;left:12px;min-height:34px;padding:7px 12px;border:1px solid #e4cf8c;border-radius:999px;background:#f5e5b7;color:#3e2252;font:800 11px 'DM Sans',sans-serif;box-shadow:0 5px 18px #0004}
+.dcds-request-speak-overlay[hidden]{display:none!important}
+.dcds-call-status-overlay{position:absolute;z-index:100006;top:105px;left:12px;right:12px;max-width:560px;margin:auto;padding:8px 12px;border:1px solid #675271;border-radius:12px;background:#261a30eF;color:#f7effb;font:600 11px/1.4 'DM Sans',sans-serif;pointer-events:none;opacity:0;transition:opacity .18s ease}
+.dcds-call-status-overlay:not(:empty){opacity:1}
+.dcds-call-status-overlay[data-state="error"]{border-color:#b96363;background:#351c25;color:#ffe3e3}
+.dcds-call-admin-tools{position:absolute;z-index:100007;top:62px;right:12px;max-width:min(330px,calc(100vw - 24px));}
+.dcds-call-admin-tools>summary{list-style:none;cursor:pointer;border:1px solid #d8be79;border-radius:999px;padding:8px 12px;background:#25192e;color:#f3dfaa;font:800 10px 'DM Sans',sans-serif;box-shadow:0 5px 18px #0004}
+.dcds-call-admin-tools>summary::-webkit-details-marker{display:none}
+.dcds-call-admin-actions,.dcds-call-speakers{margin-top:8px;padding:10px;border:1px solid #60466d;border-radius:14px;background:#21172b;color:#fff;box-shadow:0 8px 24px #0006}
+.dcds-call-admin-actions{display:flex;gap:7px;flex-wrap:wrap}
+.dcds-call-admin-actions .btn{font-size:10px;padding:8px 10px}
+.dcds-call-speakers{max-height:38vh;overflow:auto}
+.dcds-call-speakers .small{color:#e0d6e7}
+.dcds-call-admin-tools[hidden]{display:none!important}
+rtk-participant-tile.dcds-active-speaker,rtk-audio-tile.dcds-active-speaker{outline:none!important}
+rtk-avatar.dcds-active-speaker-avatar{
+ border-radius:50%!important;
+ box-shadow:0 0 0 4px #70e0ac,0 0 14px 5px #70e0acb8!important;
+ animation:dcds-avatar-speaking-glow 1.15s ease-in-out infinite!important;
+}
+@keyframes dcds-avatar-speaking-glow{
+ 0%,100%{filter:drop-shadow(0 0 2px #70e0ac);transform:scale(1)}
+ 50%{filter:drop-shadow(0 0 10px #70e0ac);transform:scale(1.025)}
+}
+@media(max-width:560px){
+ .dcds-request-speak-overlay{top:58px;left:9px;padding:7px 10px;font-size:10px}
+ .dcds-call-admin-tools{top:58px;right:9px}
+ .dcds-call-status-overlay{top:100px;left:9px;right:9px}
+}
+
+.dcds-call-admin-tools{top:58px!important;bottom:auto!important;right:9px!important}
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
 <script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+<style id="dcds-fullscreen-call-screen">
+.dcds-call-fullscreen[hidden]{display:none!important}
+.dcds-call-fullscreen{position:fixed!important;inset:0!important;z-index:2147483000!important;display:grid!important;grid-template-rows:auto minmax(0,1fr) auto;gap:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:100vh!important;margin:0!important;padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom))!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:radial-gradient(ellipse at 50% 32%,#261a31 0%,#141018 55%,#0c0b10 100%)!important;color:#fff!important;box-shadow:none!important;font-family:'DM Sans',sans-serif!important}
+body.dcds-call-open{overflow:hidden!important;overscroll-behavior:none!important}
+.dcds-call-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:5px 3px 14px;border-bottom:1px solid rgba(255,255,255,.12)}
+.dcds-call-heading{display:grid;gap:3px;min-width:0}
+.dcds-call-header-kicker{color:#e6cb81;font-size:9px;font-weight:900;letter-spacing:.17em}
+.dcds-call-heading h2{overflow:hidden;max-width:58vw;margin:0;color:#fff;font:700 18px 'Playfair Display',serif;text-overflow:ellipsis;white-space:nowrap}
+.dcds-call-header-meta{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.dcds-call-header-count{display:flex;align-items:center;gap:5px;color:#f5e7bc;font-size:10px;font-weight:800;white-space:nowrap}
+.dcds-call-header-count>span:first-child{color:#79d5a6;font-size:9px}
+.dcds-call-elapsed{padding:6px 9px;border:1px solid rgba(255,255,255,.14);border-radius:99px;background:rgba(255,255,255,.06);color:#eee5f5;font:700 10px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
+.dcds-call-participant-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,190px));align-content:center;justify-content:center;align-items:center;gap:26px 20px;width:100%;min-height:0;overflow:auto;padding:20px 4px;overscroll-behavior:contain}
+.dcds-call-participant-tile{display:grid;justify-items:center;align-content:center;gap:10px;min-width:0;text-align:center}
+.dcds-call-participant-visual{position:relative;display:grid;place-items:center;width:clamp(92px,24vw,126px);height:clamp(92px,24vw,126px);overflow:hidden;border:3px solid #dfc477;border-radius:50%;background:linear-gradient(145deg,#542b76,#28153b);box-shadow:0 8px 25px rgba(0,0,0,.35),0 0 0 5px rgba(219,190,113,.10)}
+.dcds-call-participant-avatar-img[hidden],.dcds-call-participant-initial[hidden]{display:none!important}
+.dcds-call-participant-avatar-img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#25152f}
+.dcds-call-participant-initial{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:linear-gradient(145deg,#7443a0,#3d1c5a);color:#fff;font:700 36px 'Playfair Display',serif}
+.dcds-call-participant-video{display:none;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#17131c}
+.dcds-call-participant-visual.has-video{border-color:#e6d197;box-shadow:0 0 0 4px rgba(128,74,175,.30),0 10px 30px #0008}
+.dcds-call-participant-visual.has-video .dcds-call-participant-video{display:block}
+.dcds-call-participant-visual.has-video .dcds-call-participant-avatar-img,.dcds-call-participant-visual.has-video .dcds-call-participant-initial{display:none}
+.dcds-call-participant-name{max-width:190px;overflow:hidden;color:#fff;font-size:13px;font-weight:850;text-overflow:ellipsis;white-space:nowrap}
+.dcds-call-participant-state{display:flex;align-items:center;justify-content:center;gap:6px;color:#c9bbd4;font-size:10px;font-weight:650}
+.dcds-call-participant-state-dot{width:6px;height:6px;border-radius:50%;background:#70d6a1}
+.dcds-call-participant-state-dot.muted{background:#c3b8ca}
+.dcds-call-grid-loading{grid-column:1/-1;justify-self:center;color:#cfc3d8;font-size:12px}
+.dcds-call-stage-status{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:80;transform:translateX(-50%);width:max-content;max-width:min(94vw,500px);margin:0;padding:8px 12px;border:1px solid rgba(230,199,124,.2);border-radius:12px;background:rgba(33,20,47,.94);color:#f2e7fa;font-size:10px;text-align:center;box-shadow:0 5px 18px rgba(0,0,0,.28)}
+.dcds-call-stage-status[hidden]{display:none!important}
+.dcds-call-audio-output{position:absolute!important;left:-10000px!important;top:0!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
+.dcds-call-footer{display:grid;gap:9px;align-items:center;padding:11px 3px calc(2px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.12)}
+.dcds-call-media-state{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.dcds-call-media-state .dcds-media-indicator{padding:5px 8px;border:1px solid rgba(255,255,255,.13);border-radius:99px;background:rgba(255,255,255,.055);color:#dfd5e7;font-size:8px;font-weight:850;letter-spacing:.07em}
+.dcds-call-controls{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.dcds-call-control{display:grid;justify-items:center;align-content:center;gap:5px;min-width:58px;min-height:64px;padding:7px 9px;border:1px solid rgba(255,255,255,.16);border-radius:17px;background:rgba(255,255,255,.08);color:#fff;font:750 9px 'DM Sans',sans-serif;cursor:pointer;transition:transform .15s ease,background .15s ease,border-color .15s ease}
+.dcds-call-control:active{transform:scale(.96)}
+.dcds-call-control:disabled{opacity:.42;cursor:not-allowed}
+.dcds-call-control svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dcds-call-control.is-on{border-color:#e6d197;background:#f0d67f;color:#321c48}
+.dcds-call-control.is-off{background:rgba(255,255,255,.09)}
+.dcds-call-control.dcds-call-request{border-color:#e6d197;background:linear-gradient(135deg,#8d53be,#52257d)}
+.dcds-call-control.dcds-call-leave{border-color:#77658a;background:#33243f}
+.dcds-call-control.dcds-call-end{border-color:#a73750;background:#a72e49}
+.dcds-call-host-tools{position:relative;flex:0 0 auto}
+.dcds-call-host-tools>summary{display:grid;place-items:center;width:52px;height:56px;border:1px solid rgba(255,255,255,.16);border-radius:17px;background:rgba(255,255,255,.08);color:#fff;font-size:19px;font-weight:900;cursor:pointer;list-style:none}
+.dcds-call-host-tools>summary::-webkit-details-marker{display:none}
+.dcds-call-host-tools-panel{position:absolute;right:0;bottom:calc(100% + 10px);z-index:3;display:grid;gap:9px;width:min(340px,calc(100vw - 28px));max-height:55dvh;overflow:auto;padding:12px;border:1px solid #e4d7ef;border-radius:16px;background:#fff;color:#3d2054;box-shadow:0 15px 38px #0006}
+.dcds-call-host-tools-panel .dcds-call-admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.dcds-call-host-tools-panel .dcds-call-admin-actions .btn{min-height:37px;padding:8px;font-size:10px}
+.dcds-call-host-tools-panel .dcds-call-speakers{margin:0;padding:8px;border:1px solid #eee4f5;border-radius:12px;background:#fff;color:#3f205a}
+.dcds-call-host-tools-panel .dcds-call-speakers p{font-size:10px}
+.dcds-call-host-tools-panel .dcds-call-speaker-choice{font-size:10px}
+.dcds-call-host-tools-panel .dcds-call-actions{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:600px){
+ .dcds-call-fullscreen{padding-left:11px!important;padding-right:11px!important}
+ .dcds-call-header{padding-bottom:11px}
+ .dcds-call-heading h2{font-size:16px;max-width:52vw}
+ .dcds-call-header-meta{gap:6px}
+ .dcds-call-header-count{font-size:9px}
+ .dcds-call-elapsed{padding:6px 7px;font-size:9px}
+ .dcds-call-participant-grid{grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:24px 9px;padding:16px 4px}
+ .dcds-call-participant-visual{width:clamp(88px,25vw,112px);height:clamp(88px,25vw,112px)}
+ .dcds-call-participant-name{max-width:140px;font-size:11px}
+ .dcds-call-controls{gap:8px}
+ .dcds-call-control{min-width:53px;min-height:60px;padding:6px 7px;border-radius:15px}
+ .dcds-call-host-tools>summary{width:48px;height:54px}
+}
+
+.dcds-call-ui-support{position:fixed!important;left:-10000px!important;top:0!important;width:1px!important;height:1px!important;max-width:1px!important;max-height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
+body.dcds-call-open #dcds-signature-sound-control{display:none!important}
+</style>
+<style id="dcds-call-obstruction-and-reminder-fix">
+/* Keep call feedback out of the bottom media-control area. */
+.dcds-call-stage-status{top:calc(68px + env(safe-area-inset-top));bottom:auto!important;left:50%;transform:translateX(-50%);width:max-content;max-width:min(92vw,460px);margin:0;pointer-events:none}
+.dcds-call-stage-status[hidden]{display:none!important}
+.dcds-call-media-state{position:relative;z-index:2;flex-shrink:0}
+.dcds-call-footer{position:relative;z-index:3;background:linear-gradient(180deg,rgba(15,12,19,0),rgba(15,12,19,.28))}
+.dcds-call-remind{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 12px;border:1px solid #e7d28c;border-radius:12px;background:#f8edc9;color:#432052;font:850 10px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-call-remind:disabled{opacity:.5;cursor:wait}
+.dcds-call-participant-visual{--dcds-speaker-color:#dfc477;transition:box-shadow .22s ease,border-color .22s ease,filter .22s ease}
+.dcds-call-participant-visual.is-speaking{border-color:var(--dcds-speaker-color)!important;box-shadow:0 0 0 5px color-mix(in srgb,var(--dcds-speaker-color) 25%,transparent),0 0 24px 8px color-mix(in srgb,var(--dcds-speaker-color) 70%,transparent),0 8px 25px rgba(0,0,0,.35)!important;animation:dcds-speaker-pulse 1.05s ease-in-out infinite}
+.dcds-call-participant-tile.is-speaking .dcds-call-participant-name{color:var(--dcds-speaker-color,#f4d88c);text-shadow:0 0 12px color-mix(in srgb,var(--dcds-speaker-color,#dfc477) 55%,transparent)}
+@keyframes dcds-speaker-pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.23)}}
+@media(prefers-reduced-motion:reduce){.dcds-call-participant-visual.is-speaking{animation:none}}
+</style>
+<style id="dcds-call-professional-controls">
+.dcds-call-participant-visual{border-color:var(--dcds-profile-ring-color,#dfc477)!important;box-shadow:0 8px 25px rgba(0,0,0,.35),0 0 0 5px color-mix(in srgb,var(--dcds-profile-ring-color,#dfc477) 18%,transparent)}
+.dcds-call-participant-visual.has-video{border-color:var(--dcds-profile-ring-color,#dfc477)!important}
+.dcds-call-participant-visual.is-speaking{border-color:var(--dcds-profile-ring-color,#dfc477)!important;box-shadow:0 0 0 5px color-mix(in srgb,var(--dcds-profile-ring-color,#dfc477) 24%,transparent),0 0 27px 9px color-mix(in srgb,var(--dcds-profile-ring-color,#dfc477) 75%,transparent),0 8px 25px rgba(0,0,0,.35)!important;animation:dcds-speaker-pulse 1s ease-in-out infinite}
+.dcds-call-participant-visual.is-speaking .dcds-call-participant-name{color:var(--dcds-profile-ring-color,#f4d88c)}
+.dcds-call-raised-hand{position:absolute;right:0;top:0;z-index:4;display:grid;place-items:center;width:31px;height:31px;border:2px solid #fff;border-radius:50%;background:#f7e8b4;color:#4b2467;font-size:17px;box-shadow:0 3px 12px #0005}
+.dcds-call-raised-hand[hidden]{display:none!important}
+.dcds-call-hand-icon{font-size:23px;line-height:1}
+.dcds-call-speaker{border-color:#d9c17a}
+.dcds-call-speaker.is-on{background:#f0d67f;color:#321c48;border-color:#f2dc91}
+.dcds-call-host-tools{position:relative;z-index:90}
+.dcds-call-host-tools[open] .dcds-call-host-tools-panel{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(88px + env(safe-area-inset-bottom));left:auto;top:auto;z-index:10050;width:min(420px,calc(100vw - 24px));max-height:min(72dvh,620px);overflow-y:auto;overscroll-behavior:contain}
+.dcds-call-audio-settings{display:grid;gap:8px;padding:10px;border:1px solid #eee4f5;border-radius:12px;background:#fbf8ff}
+.dcds-call-audio-settings strong{font-size:13px;color:#482065}
+.dcds-call-audio-settings label,.dcds-call-audio-settings p{font-size:10px;line-height:1.5;color:#786b85}
+.dcds-call-audio-settings select{width:100%;min-height:42px;padding:9px;border:1px solid #e3d6ef;border-radius:10px;background:#fff;color:#3c2052;font:650 12px 'DM Sans',sans-serif}
+.dcds-call-stage-status{top:calc(66px + env(safe-area-inset-top));bottom:auto!important;left:50%;transform:translateX(-50%);max-width:min(92vw,460px)}
+.dcds-call-stage-status[hidden]{display:none!important}
+@media(max-width:600px){.dcds-call-host-tools[open] .dcds-call-host-tools-panel{right:10px;bottom:calc(86px + env(safe-area-inset-bottom));width:calc(100vw - 20px);max-height:min(72dvh,600px)}.dcds-call-controls{gap:7px}.dcds-call-control{min-width:55px;min-height:62px}}
+@media(prefers-reduced-motion:reduce){.dcds-call-participant-visual.is-speaking{animation:none}}
+</style>
+<style id="dcds-call-tools-mobile-sheet-20261205">
+.dcds-call-host-tools-backdrop{display:none;position:fixed;inset:0;z-index:10040;border:0;padding:0;background:rgba(12,7,20,.58);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.dcds-call-host-tools-topbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 2px 9px;background:#fff;border-bottom:1px solid #eee5f4}
+.dcds-call-host-tools-topbar strong{font-size:13px;color:#3d2054}
+.dcds-call-host-tools-close{flex:0 0 auto;min-height:36px;padding:7px 12px;border:1px solid #e4d6ef;border-radius:10px;background:#f4eafb;color:#482065;font:750 11px 'DM Sans',sans-serif}
+.dcds-call-policy-status{margin:0 0 8px;padding:9px 10px;border:1px solid #eadcf3;border-radius:10px;background:#faf6ff;color:#57356c;font-size:10px;font-weight:750;line-height:1.45}
+.dcds-call-host-tools-panel .dcds-call-policy-status{grid-column:1/-1;flex:0 0 100%}
+.dcds-call-host-tools-panel{box-sizing:border-box;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.dcds-call-host-tools[open]>.dcds-call-host-tools-backdrop{display:block}
+.dcds-call-host-tools[open]>.dcds-call-host-tools-panel{position:fixed!important;left:12px!important;right:12px!important;top:auto!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;width:auto!important;max-height:min(68dvh,640px)!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:10050!important;padding:12px!important;border-radius:20px!important;box-shadow:0 22px 55px rgba(0,0,0,.42)!important}
+.dcds-call-host-tools-panel .dcds-call-audio-settings{min-width:0}
+.dcds-call-host-tools-panel .dcds-call-audio-settings p{overflow-wrap:anywhere}
+.dcds-call-host-tools-panel button:disabled{opacity:.45;cursor:not-allowed}
+@media(min-width:700px){
+ .dcds-call-host-tools[open]>.dcds-call-host-tools-panel{left:auto!important;right:24px!important;bottom:calc(94px + env(safe-area-inset-bottom))!important;width:min(430px,calc(100vw - 48px))!important;max-height:min(72dvh,720px)!important}
+}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -403,41 +630,99 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.2.2 2.4.6 3.6a1 1 0 0 1-.3 1z"/></svg>
           <span id="dcdsJoinCallLabel">Join live call</span>
         </button>
-        <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
-        <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
       </div>
-      <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
+      <div id="dcdsCallPanelStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
       <details class="dcds-call-history-details">
         <summary>History</summary>
         <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
       </details>
     </section>
   </div>
-  <section id="dcdsCallStage" class="dcds-call-stage dcds-admin-call-stage" hidden aria-label="Live group call">
-    <div class="dcds-call-stage-top">
+  <section id="dcdsCallStage" class="dcds-call-stage dcds-call-fullscreen" hidden aria-label="DCDS live group call">
+    <header class="dcds-call-header">
+      <div class="dcds-call-heading">
+        <span id="dcdsCallHeaderType" class="dcds-call-header-kicker">DCDS AUDIO CALL</span>
+        <h2 id="dcdsCallHeaderRoom">Community call</h2>
+      </div>
+      <div class="dcds-call-header-meta">
+        <span class="dcds-call-header-count"><span aria-hidden="true">●</span><span id="dcdsCallParticipantCount">1 participant</span></span>
+        <span id="dcdsCallElapsed" class="dcds-call-elapsed">00:00</span>
+      </div>
+    </header>
+    <main id="dcdsCallParticipantGrid" class="dcds-call-participant-grid" role="list" aria-label="Call participants">
+      <div class="dcds-call-grid-loading">Connecting participants…</div>
+    </main>
+    <div id="dcdsCallStageStatus" class="dcds-call-stage-status" role="status" aria-live="polite" hidden></div>
+    <rtk-participants-audio id="dcdsCallAudioOutput" class="dcds-call-audio-output" aria-hidden="true"></rtk-participants-audio>
+    <rtk-notifications id="dcdsCallNotifications" class="dcds-call-ui-support"></rtk-notifications>
+    <rtk-dialog-manager id="dcdsCallDialogManager" class="dcds-call-ui-support"></rtk-dialog-manager>
+    <footer class="dcds-call-footer">
       <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
         <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
         <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
       </div>
-      <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
-        <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
-        <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
-        <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button>
-        <button id="dcdsEndCall" class="btn danger" type="button">End call</button>
+      <div class="dcds-call-controls">
+        <button id="dcdsCallSpeakerToggle" class="dcds-call-control dcds-call-speaker" type="button" aria-label="Switch call audio to speaker" title="Switch call audio to speaker">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></svg>
+        <span>Speaker</span>
+      </button>
+      <button id="dcdsCallMicToggle" class="dcds-call-control" type="button" aria-label="Turn microphone on" title="Turn microphone on">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
+          <span>Mic off</span>
+        </button>
+        <button id="dcdsCallCameraToggle" class="dcds-call-control" type="button" aria-label="Turn camera on" title="Turn camera on" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3z"/></svg>
+          <span>Camera off</span>
+        </button>
+        <button id="dcdsRequestSpeak" class="dcds-call-control dcds-call-request" type="button" hidden aria-label="Raise hand to request speaking permission" title="Raise your hand">
+        <span aria-hidden="true" class="dcds-call-hand-icon">✋</span>
+        <span>Raise hand</span>
+      </button>
+        <button id="dcdsLeaveCall" class="dcds-call-control dcds-call-leave" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14.5a12 12 0 0 1 16 0M7.5 18l-3 3M16.5 18l3 3"/></svg>
+          <span>Leave</span>
+        </button>
+        <button id="dcdsEndCall" class="dcds-call-control dcds-call-end" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 14.5 3.2-3.2a1.5 1.5 0 0 1 1.6-.3l2.1 1a3 3 0 0 0 2.2 0l2.1-1a1.5 1.5 0 0 1 1.6.3l3.2 3.2a1.5 1.5 0 0 1 0 2.1l-1.8 1.8a1.5 1.5 0 0 1-1.9.2l-3.4-2.2a1.5 1.5 0 0 0-1.6 0l-3.4 2.2a1.5 1.5 0 0 1-1.9-.2L4 16.6a1.5 1.5 0 0 1 0-2.1z"/></svg>
+          <span>End call</span>
+        </button>
+        <details id="dcdsCallHostTools" class="dcds-call-host-tools">
+          <summary aria-label="More call controls and settings" title="More call controls">•••</summary>
+          <button id="dcdsCallHostToolsBackdrop" class="dcds-call-host-tools-backdrop" type="button" aria-label="Close call controls"></button>
+          <div class="dcds-call-host-tools-panel">
+            <div class="dcds-call-host-tools-topbar"><strong>Call controls and settings</strong><button id="dcdsCallHostToolsClose" class="dcds-call-host-tools-close" type="button">Close ×</button></div>
+            <section class="dcds-call-audio-settings">
+              <strong>Enhanced voice</strong>
+              <button id="dcdsCallNoiseToggle" class="btn secondary" type="button" disabled aria-pressed="false"><span>Loading voice filter…</span></button>
+              <p id="dcdsCallNoiseHelp">Optional background-noise reduction. It never turns your microphone on.</p>
+            </section>
+            <section class="dcds-call-audio-settings">
+              <strong>Audio output</strong>
+              <label for="dcdsCallSpeakerSelect">Choose speaker or connected audio device</label>
+              <select id="dcdsCallSpeakerSelect" aria-label="Select call audio output"><option value="">System default</option></select>
+              <p id="dcdsCallSpeakerHelp">Your phone may control speaker routing through its media-output controls.</p>
+            </section>
+            <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
+            <p id="dcdsCallSpeakerPolicyStatus" class="dcds-call-policy-status">Speaking policy: checking…</p>
+              <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
+              <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
+              <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button>
+            </div>
+            <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
+              <strong>Manage speakers</strong>
+              <p class="small">Approval never unmutes a member. Each member controls their own microphone.</p>
+              <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
+              <div class="dcds-call-actions">
+                <button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button>
+                <button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
-    </div>
-    <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
-    <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
-      <strong>Manage speakers</strong>
-      <p class="small">Approval never unmutes a member. Each member controls their own microphone.</p>
-      <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
-      <div class="dcds-call-actions">
-        <button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button>
-        <button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button>
-      </div>
-    </div>
-  </section>
-  <div class="dcds-admin-chat-feed-wrap">
+    </footer>
+    </section>
+<div class="dcds-admin-chat-feed-wrap">
   <div class="dcds-admin-chat-search-row">
     <label class="sr-only" for="adminMessageSearch">Search recent messages in this group</label>
     <input id="adminMessageSearch" type="search" maxlength="100" autocomplete="off" placeholder="Search recent messages…" aria-label="Search recent messages in this group">
@@ -477,7 +762,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
       <button class="btn danger" id="adminCancelVoice" type="button" hidden>Cancel</button>
       <button class="btn" id="adminSendVoice" type="button" hidden>Send voice note</button>
       <button class="btn secondary" id="adminDiscardVoice" type="button" hidden>Discard preview</button>
-      <span id="adminVoiceTimer" class="dcds-admin-voice-timer" hidden>00:00</span>
+      <div id="adminVoiceLive" class="dcds-recording-live" hidden aria-live="off"><span class="dcds-rec-dot" aria-hidden="true"></span><span class="dcds-rec-label">REC</span><span id="adminVoiceTimer" class="dcds-rec-time">00:00</span><div id="adminVoiceWaveform" class="dcds-live-waveform" role="img" aria-label="Live microphone waveform"></div></div>
       <span id="adminChatFileHint" class="small">Attach media with the paperclip or camera. Record voice notes with the microphone.</span>
       <div id="adminVoicePreviewWrap" class="dcds-admin-voice-preview" hidden>
         <div class="dcds-admin-voice-preview-head">
@@ -708,8 +993,8 @@ let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[
 let dcdsAdminVoicePreviewBlob=null,dcdsAdminVoicePreviewUrl=null,dcdsAdminVoiceDiscardRequested=false;
 let dcdsAdminVoiceElapsedMs=0,dcdsAdminVoiceSegmentStartedAt=0,dcdsAdminVoiceClock=null;
 function formatAdminVoiceTime(milliseconds){
- const total=Math.max(0,Math.floor((Number(milliseconds)||0)/1000));
- return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");
+ const total=Math.max(0,Math.floor((Number(milliseconds)||0)/1000)),hours=Math.floor(total/3600),minutes=Math.floor((total%3600)/60),seconds=total%60;
+ return hours?String(hours).padStart(2,"0")+":"+String(minutes).padStart(2,"0")+":"+String(seconds).padStart(2,"0"):String(minutes).padStart(2,"0")+":"+String(seconds).padStart(2,"0");
 }
 function updateAdminVoiceClock(){
  const elapsed=dcdsAdminVoiceElapsedMs+(dcdsAdminVoiceSegmentStartedAt?Date.now()-dcdsAdminVoiceSegmentStartedAt:0);
@@ -719,13 +1004,12 @@ function updateAdminVoiceClock(){
  if(duration)duration.textContent=value;
 }
 function stopAdminVoiceClock(){
- if(dcdsAdminVoiceSegmentStartedAt){
-  dcdsAdminVoiceElapsedMs+=Date.now()-dcdsAdminVoiceSegmentStartedAt;
-  dcdsAdminVoiceSegmentStartedAt=0;
- }
- if(dcdsAdminVoiceClock){clearInterval(dcdsAdminVoiceClock);dcdsAdminVoiceClock=null;}
- updateAdminVoiceClock();
+ if(dcdsAdminVoiceSegmentStartedAt){dcdsAdminVoiceElapsedMs+=Date.now()-dcdsAdminVoiceSegmentStartedAt;dcdsAdminVoiceSegmentStartedAt=0;}
+ if(dcdsAdminVoiceClock){clearInterval(dcdsAdminVoiceClock);dcdsAdminVoiceClock=null;}updateAdminVoiceClock();
 }
+let dcdsAdminVoiceAudioContext=null,dcdsAdminVoiceAnalyser=null,dcdsAdminVoiceWaveFrame=0;
+function startAdminVoiceWaveform(stream){stopAdminVoiceWaveform();const root=$("adminVoiceWaveform");if(!root)return;root.replaceChildren();for(let i=0;i<34;i++)root.appendChild(document.createElement("i"));const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;try{dcdsAdminVoiceAudioContext=new AudioCtx();dcdsAdminVoiceAudioContext.resume().catch(()=>{});dcdsAdminVoiceAnalyser=dcdsAdminVoiceAudioContext.createAnalyser();dcdsAdminVoiceAnalyser.fftSize=128;dcdsAdminVoiceAudioContext.createMediaStreamSource(stream).connect(dcdsAdminVoiceAnalyser);const values=new Uint8Array(dcdsAdminVoiceAnalyser.frequencyBinCount),bars=[...root.children];const draw=()=>{if(!dcdsAdminVoiceAnalyser)return;dcdsAdminVoiceAnalyser.getByteFrequencyData(values);bars.forEach((bar,i)=>{const level=values[Math.min(values.length-1,Math.floor(i*values.length/bars.length))]/255;bar.style.transform="scaleY("+Math.max(.12,Math.min(1.8,.12+level*2.8))+")";});dcdsAdminVoiceWaveFrame=requestAnimationFrame(draw);};draw();}catch(error){console.warn("DCDS admin waveform unavailable:",error);}}
+function stopAdminVoiceWaveform(){if(dcdsAdminVoiceWaveFrame)cancelAnimationFrame(dcdsAdminVoiceWaveFrame);dcdsAdminVoiceWaveFrame=0;dcdsAdminVoiceAnalyser=null;if(dcdsAdminVoiceAudioContext){const ctx=dcdsAdminVoiceAudioContext;dcdsAdminVoiceAudioContext=null;ctx.close().catch(()=>{});}const root=$("adminVoiceWaveform");if(root)[...root.children].forEach(bar=>bar.style.transform="scaleY(.12)");}
 let dcdsAdminChatFeedChannel=null,dcdsAdminConversationLoading=false;
 let dcdsAdminConversationReloadRequested=false;
 let dcdsAdminComposerSelectedFile=null,dcdsAdminComposerPreviewUrl=null;
@@ -734,6 +1018,7 @@ window.dcdsCommunityCallContext={
  get currentRoom(){return rooms.find(room=>room.id===$("adminPostRoom")?.value&&room.is_active!==false)||null;},
  get isAdmin(){return !!admin;},
  get userId(){return admin?.id||null;},
+ getAvatarUrl(path){return dcdsAdminPrivateMediaUrl(path,"dcds-community-avatars");},
  get isProduction(){return IS_DCDS_PRODUCTION;}
 };
 function currentAdminSelectedRoom(){
@@ -1682,12 +1967,12 @@ function clearAdminVoicePreview(){
   try{dcdsAdminVoiceRecorder.stop();}catch(_){}
   return;
  }
- stopAdminVoiceClock();
+ stopAdminVoiceClock();stopAdminVoiceWaveform();
  dcdsAdminVoiceElapsedMs=0;
  if(dcdsAdminVoiceStream){dcdsAdminVoiceStream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;}
  if(dcdsAdminVoicePreviewUrl){URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);dcdsAdminVoicePreviewUrl=null;}
  dcdsAdminVoicePreviewBlob=null;dcdsAdminVoiceChunks=[];dcdsAdminVoiceRecorder=null;dcdsAdminVoiceDiscardRequested=false;
- if($("adminVoiceTimer"))$("adminVoiceTimer").hidden=true;
+ if($("adminVoiceLive"))$("adminVoiceLive").hidden=true;
  if($("adminVoicePreviewDuration"))$("adminVoicePreviewDuration").textContent="00:00";
  if($("adminVoicePreviewSpeed"))$("adminVoicePreviewSpeed").value="1";
  const audio=$("adminVoicePreviewAudio");if(audio){audio.pause();audio.removeAttribute("src");audio.load();}
@@ -1806,7 +2091,7 @@ $("recordAdminVoice").addEventListener("click",async()=>{
    dcdsAdminVoiceDiscardRequested=true;setMsg("adminMessageStatus","The voice recorder encountered an error.");clearAdminVoicePreview();
   };
   dcdsAdminVoiceRecorder.onstop=()=>{
-   stopAdminVoiceClock();
+   stopAdminVoiceClock();stopAdminVoiceWaveform();$("adminVoiceLive").hidden=true;
    stream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;
    const mime=(dcdsAdminVoiceRecorder?.mimeType||dcdsAdminVoiceChunks.find(chunk=>chunk.type)?.type||"audio/webm").split(";")[0];
    const blob=new Blob(dcdsAdminVoiceChunks,{type:mime});
@@ -1832,10 +2117,10 @@ $("recordAdminVoice").addEventListener("click",async()=>{
    setMsg("adminMessageStatus","Preview your voice note. Send it when ready or discard it.");
   };
   dcdsAdminVoiceElapsedMs=0;dcdsAdminVoiceSegmentStartedAt=Date.now();
-  $("adminVoiceTimer").hidden=false;updateAdminVoiceClock();
+  $("adminVoiceLive").hidden=false;updateAdminVoiceClock();
   if(dcdsAdminVoiceClock)clearInterval(dcdsAdminVoiceClock);
-  dcdsAdminVoiceClock=setInterval(updateAdminVoiceClock,250);
-  dcdsAdminVoiceRecorder.start(500);
+  dcdsAdminVoiceClock=setInterval(updateAdminVoiceClock,200);startAdminVoiceWaveform(stream);
+  dcdsAdminVoiceRecorder.start(250);
   button.classList.add("is-recording");button.setAttribute("aria-label","Stop recording");button.title="Stop recording";updateAdminComposerActions();
   $("adminPauseVoice").hidden=false;$("adminStopVoice").hidden=false;$("adminCancelVoice").hidden=false;
   setMsg("adminMessageStatus","Recording voice note… pause, stop to preview, or cancel.");
@@ -1849,10 +2134,10 @@ $("adminPauseVoice").addEventListener("click",()=>{
  if(!dcdsAdminVoiceRecorder)return;
  if(dcdsAdminVoiceRecorder.state==="recording"){
   dcdsAdminVoiceElapsedMs+=Date.now()-dcdsAdminVoiceSegmentStartedAt;dcdsAdminVoiceSegmentStartedAt=0;
-  dcdsAdminVoiceRecorder.pause();$("adminPauseVoice").textContent="Resume";updateAdminVoiceClock();setMsg("adminMessageStatus","Recording paused. Resume when ready, or stop to preview.");
+  dcdsAdminVoiceRecorder.pause();stopAdminVoiceWaveform();$("adminPauseVoice").textContent="Resume";updateAdminVoiceClock();setMsg("adminMessageStatus","Recording paused. Resume when ready, or stop to preview.");
  }
  else if(dcdsAdminVoiceRecorder.state==="paused"){
-  dcdsAdminVoiceSegmentStartedAt=Date.now();dcdsAdminVoiceRecorder.resume();$("adminPauseVoice").textContent="Pause";updateAdminVoiceClock();setMsg("adminMessageStatus","Recording resumed.");
+  dcdsAdminVoiceSegmentStartedAt=Date.now();dcdsAdminVoiceRecorder.resume();if(dcdsAdminVoiceStream)startAdminVoiceWaveform(dcdsAdminVoiceStream);$("adminPauseVoice").textContent="Pause";updateAdminVoiceClock();setMsg("adminMessageStatus","Recording resumed.");
  }
 });
 $("adminStopVoice").addEventListener("click",()=>{

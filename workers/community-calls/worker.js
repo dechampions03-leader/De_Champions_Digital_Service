@@ -1,5 +1,6 @@
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PRIVATE_MEDIA_API = "https://dcds-dev-private-media.dechampions03.workers.dev";
 
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "";
@@ -93,8 +94,19 @@ async function rtkRequest(env, path, method, body) {
   let payload = {};
   try { payload = await response.json(); } catch (_) {}
   if (!response.ok || payload.success === false) {
-    const message = payload.error && payload.error.message ? payload.error.message : "RealtimeKit could not complete this call action.";
-    throw fail(response.status >= 400 && response.status < 500 ? response.status : 502, message);
+    const providerError = payload.error && typeof payload.error === "object" ? payload.error : {};
+    const message = providerError.message || (typeof payload.error === "string" ? payload.error : "") ||
+      "RealtimeKit could not complete this call action.";
+    const error = fail(response.status >= 400 && response.status < 500 ? response.status : 502, message);
+    error.providerPath = path;
+    error.providerStatus = response.status;
+    error.providerDetails = Array.isArray(providerError.errors)
+      ? providerError.errors.slice(0, 4).map(item => ({
+          field: item && (item.field || item.path || item.parameter) || null,
+          message: item && item.message || null
+        }))
+      : [];
+    throw error;
   }
   return payload.data || {};
 }
@@ -149,27 +161,132 @@ async function registerParticipant(env, auth, callId, providerParticipant, prese
     p_preset_name: presetName
   });
 }
-async function issueParticipant(env, meetingId, user, presetName, previousId) {
+async function loadCallParticipantProfile(env, auth) {
+  const fallbackName = String(
+    auth.user.user_metadata &&
+      (auth.user.user_metadata.full_name || auth.user.user_metadata.name || auth.user.user_metadata.display_name) ||
+    "DCDS Community member"
+  ).trim().slice(0, 80);
+  let profile = null;
+  try {
+    const rows = await sbRequest(
+      env,
+      auth.jwt,
+      "dcds_community_profiles?user_id=eq." + encodeURIComponent(auth.user.id) +
+        "&select=display_name,avatar_path&limit=1",
+      "GET"
+    );
+    profile = Array.isArray(rows) && rows.length ? rows[0] : null;
+  } catch (error) {
+    console.warn(JSON.stringify({
+      event: "community_call_profile_lookup_unavailable",
+      user_id: auth.user.id,
+      error: String(error && error.message || error)
+    }));
+  }
+
+  let picture = null;
+  const avatarPath = profile && typeof profile.avatar_path === "string" ? profile.avatar_path : "";
+  if (avatarPath) {
+    try {
+      // The private-media Worker validates this member's own profile reference,
+      // then returns a short-lived HMAC URL that RealtimeKit can fetch without a DCDS JWT.
+      const response = await fetch(PRIVATE_MEDIA_API + "/private/avatar-url", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + auth.jwt,
+          "X-Object-Key": avatarPath
+        },
+        cache: "no-store"
+      });
+      let result = {};
+      try { result = await response.json(); } catch (_) {}
+      const candidate = typeof result.url === "string" ? result.url : "";
+      if (response.ok && result.success === true && candidate.startsWith("https://")) {
+        // Confirm that RealtimeKit can fetch the temporary URL as an image before
+        // including it in the participant-creation payload.
+        const urlCheck = await fetch(candidate, { method: "HEAD", cache: "no-store" });
+        const contentType = (urlCheck.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+        if (urlCheck.ok && ["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+          picture = candidate;
+        } else {
+          console.warn(JSON.stringify({
+            event: "community_call_avatar_url_not_fetchable",
+            user_id: auth.user.id,
+            status: urlCheck.status,
+            content_type: contentType || null
+          }));
+        }
+      } else {
+        console.warn(JSON.stringify({
+          event: "community_call_avatar_unavailable",
+          user_id: auth.user.id,
+          status: response.status,
+          error: result.error || "Private media did not issue a temporary avatar URL."
+        }));
+      }
+    } catch (error) {
+      console.warn(JSON.stringify({
+        event: "community_call_avatar_unavailable",
+        user_id: auth.user.id,
+        error: String(error && error.message || error)
+      }));
+    }
+  }
+
+  return {
+    displayName: String(profile && profile.display_name || fallbackName).trim().slice(0, 80) || fallbackName,
+    picture
+  };
+}
+async function issueParticipant(env, meetingId, auth, presetName, previousId) {
   const expiresOn = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
   const base = "/meetings/" + meetingId + "/participants";
+  const profile = await loadCallParticipantProfile(env, auth);
+  const participantDetails = { name: profile.displayName };
+  if (profile.picture) participantDetails.picture = profile.picture;
+
+  const retryWithoutPicture = async (operation) => {
+    try {
+      return await operation({ ...participantDetails });
+    } catch (error) {
+      const isValidationFailure = error && (
+        error.providerStatus === 400 ||
+        error.providerStatus === 422 ||
+        /request validation failed/i.test(String(error.message || ""))
+      );
+      if (!profile.picture || !isValidationFailure) throw error;
+
+      console.warn(JSON.stringify({
+        event: "community_call_avatar_payload_rejected_retrying_without_picture",
+        user_id: auth.user.id,
+        provider_path: error.providerPath || base,
+        provider_status: error.providerStatus || null,
+        provider_details: error.providerDetails || []
+      }));
+      // Photo metadata must never block an otherwise-authorised audio/video call.
+      return await operation({ name: profile.displayName });
+    }
+  };
+
   if (previousId) {
-    await rtkRequest(env, base + "/" + previousId, "PATCH", { preset_name: presetName });
+    await retryWithoutPicture(details => rtkRequest(env, base + "/" + previousId, "PATCH", {
+      ...details,
+      preset_name: presetName
+    }));
     const refreshed = await rtkRequest(env, base + "/" + previousId + "/token", "POST", { expires_on: expiresOn });
     if (!refreshed.token) throw fail(502, "RealtimeKit did not issue a participant token.");
-    return { id: previousId, token: refreshed.token };
+    return { id: previousId, token: refreshed.token, picture: profile.picture };
   }
-  const displayName = String(
-    user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name || user.user_metadata.display_name) ||
-    "DCDS Community member"
-  ).slice(0, 80);
-  const created = await rtkRequest(env, base, "POST", {
-    name: displayName,
-    custom_participant_id: user.id,
+
+  const created = await retryWithoutPicture(details => rtkRequest(env, base, "POST", {
+    ...details,
+    custom_participant_id: auth.user.id,
     preset_name: presetName,
     token: { expires_on: expiresOn }
-  });
+  }));
   if (!created.id || !created.token) throw fail(502, "RealtimeKit did not issue a participant token.");
-  return { id: created.id, token: created.token };
+  return { id: created.id, token: created.token, picture: profile.picture };
 }
 async function startCall(request, env, auth, body) {
   if (!auth.isAdmin) throw fail(403, "Only an authorised DCDS administrator can start a group call.");
@@ -201,7 +318,7 @@ async function startCall(request, env, auth, body) {
     call = Array.isArray(rows) ? rows[0] : null;
     if (!call) throw fail(502, "The call session could not be saved.");
     const preset = presetFor(env, callType, true, true);
-    const participant = await issueParticipant(env, providerMeeting.id, auth.user, preset, null);
+    const participant = await issueParticipant(env, providerMeeting.id, auth, preset, null);
     await registerParticipant(env, auth, call.id, participant, preset);
     return reply(request, {
       call: call,
@@ -244,7 +361,7 @@ async function joinCall(request, env, auth, body) {
   const approved = auth.isAdmin || call.speaking_mode === "all" || !!(existing && existing.speaker_approved);
   const preset = presetFor(env, call.call_type, auth.isAdmin, approved);
   const participant = await issueParticipant(
-    env, call.provider_meeting_id, auth.user, preset,
+    env, call.provider_meeting_id, auth, preset,
     existing ? existing.provider_participant_id : null
   );
   await registerParticipant(env, auth, call.id, participant, preset);
@@ -424,7 +541,15 @@ export default {
     } catch (error) {
       const status = error && error.status ? error.status : 500;
       const message = status === 500 ? "The call service encountered an unexpected error. Please try again." : error.message;
-      console.error(JSON.stringify({ event: "community_call_request_failed", path: url.pathname, status, error: error instanceof Error ? error.message : String(error) }));
+      console.error(JSON.stringify({
+        event: "community_call_request_failed",
+        path: url.pathname,
+        status,
+        error: error instanceof Error ? error.message : String(error),
+        provider_path: error && error.providerPath || null,
+        provider_status: error && error.providerStatus || null,
+        provider_details: error && error.providerDetails || []
+      }));
       return reply(request, { error: message }, status);
     }
   }

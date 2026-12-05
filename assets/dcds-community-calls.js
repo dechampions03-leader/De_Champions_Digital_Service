@@ -68,25 +68,240 @@ const ctx = () => window.dcdsCommunityCallContext || null;
 let activeCall = null;
 let activeRoomId = null;
 let localCallAccess = null;
+let activeSpeakerMapHandlers = null;
+let activeSpeakerPollTimer = null;
+let callParticipantStatuses = new Map();
+let callSpeakerDevices = [];
+let callSpeakerCurrentId = "";
+let callSpeakerBusy = false;
+let callNoiseCanceller = null;
+let callNoiseModulePromise = null;
+let callNoiseInitPromise = null;
+let callNoiseLoading = false;
+let callNoiseBusy = false;
+let callNoiseLoadError = "";
+let callNoiseEnabled = false;
+let callSpeakerMode = "normal";
+let callAudioSessionOriginalType = null;
+let localVoiceMonitor = null;
+let localVoiceSpeaking = false;
+let signatureSoundControlOriginalStyle = null;
+const callReminderLastSent = new Map();
 let meeting = null;
 let meetingElement = null;
 let callChannel = null;
 let participantChannel = null;
 let participantCallId = null;
 let callApiReady = false;
+let callApiCheckCompleted = false;
 let callUiReady = false;
 let refreshing = false;
+let refreshQueued = false;
 let speakerRefreshTimer = null;
 let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
+let callParticipantRenderBusy = false;
+let callParticipantRenderQueued = false;
+let callParticipantProfileUserSignature = "";
+let callParticipantProfileFetchedAt = 0;
+let callParticipantProfiles = new Map();
+let callParticipantAvatarUrls = new Map();
+let callParticipantTiles = new Map();
+let callDurationTimer = null;
+let callTimerSourceId = null;
+let callTimerElapsedBaseMs = 0;
+let callTimerPerformanceAnchor = 0;
+let callTimerStartedAtEpoch = 0;
 
 function callMessage(message, error, state) {
-  const node = $call("dcdsCallStatus");
-  if (!node) return;
-  node.hidden = false;
-  node.textContent = message || "";
-  node.dataset.state = error ? "error" : (state || "info");
-  node.setAttribute("aria-live", error ? "assertive" : "polite");
+  const stage=$call("dcdsCallStage");
+  const inStage=!!(stage&&!stage.hidden);
+  const node=inStage?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
+  if(!node)return;
+  if(inStage&&!error&&state==="live"){
+    if(node.dataset.state==="action"||node.dataset.state==="action-error")return;
+    node.hidden=true;
+    node.textContent="";
+    node.dataset.state="live";
+    return;
+  }
+  const rawMessage=String(message||"");
+  const safeMessage=/Failed to fetch/i.test(rawMessage)
+    ?"A call request could not reach the service. Your current call may remain connected; check your internet connection and retry the action."
+    :rawMessage;
+  node.hidden=!safeMessage;
+  node.textContent=safeMessage;
+  node.dataset.state=state==="action"?(error?"action-error":"action"):(error?"error":(state||"info"));
+  node.setAttribute("aria-live",error?"assertive":"polite");
+}
+function showTemporaryCallMessage(message,duration=6500){
+  callMessage(message,false,"info");
+  const stage=$call("dcdsCallStage");
+  const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
+  if(!node)return;
+  window.setTimeout(()=>{
+    if(node.isConnected&&node.textContent===message){
+      node.textContent="";
+      node.hidden=true;
+    }
+  },duration);
+}
+function showCallActionNotice(message,error=false,duration=6500){
+  callMessage(message,!!error,"action");
+  const stage=$call("dcdsCallStage");
+  const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
+  if(!node)return;
+  window.setTimeout(()=>{
+    if(node.isConnected&&(node.dataset.state==="action"||node.dataset.state==="action-error")&&node.textContent===message){
+      node.textContent="";
+      node.hidden=true;
+      node.dataset.state="";
+    }
+  },duration);
+}
+function getCallAudioSession(){
+  try{return typeof navigator!=="undefined"&&navigator.audioSession?navigator.audioSession:null;}
+  catch(_){return null;}
+}
+function setCallAudioSessionMode(type){
+  const session=getCallAudioSession();
+  if(!session||typeof session.type!=="string")return false;
+  try{
+    if(callAudioSessionOriginalType===null)callAudioSessionOriginalType=session.type;
+    session.type=type;
+    return session.type===type;
+  }catch(error){
+    console.warn("DCDS audio-session mode could not be changed:",error);
+    return false;
+  }
+}
+function restoreCallAudioSessionMode(){
+  const session=getCallAudioSession();
+  if(session&&callAudioSessionOriginalType!==null){
+    try{session.type=callAudioSessionOriginalType;}catch(error){console.warn("DCDS audio-session mode could not be restored:",error);}
+  }
+  callAudioSessionOriginalType=null;
+  callSpeakerMode="normal";
+  const button=$call("dcdsCallSpeakerToggle");
+  if(button){
+    button.classList.remove("is-on");
+    const label=button.querySelector("span");
+    if(label)label.textContent="Speaker";
+    button.setAttribute("aria-pressed","false");
+  }
+}
+function setSpeakerButtonState(isSpeaker){
+  callSpeakerMode=isSpeaker?"speaker":"normal";
+  const button=$call("dcdsCallSpeakerToggle");
+  if(!button)return;
+  button.classList.toggle("is-on",!!isSpeaker);
+  const label=button.querySelector("span");
+  if(label)label.textContent=isSpeaker?"Speaker on":"Speaker";
+  button.setAttribute("aria-pressed",isSpeaker?"true":"false");
+  button.title=isSpeaker?"Return to normal call audio":"Try loudspeaker mode";
+  button.setAttribute("aria-label",button.title);
+}
+let dcdsNativeCallAudioRouter=null;
+function getNativeCallAudioRouter(){
+  try{
+    const capacitor=window.Capacitor;
+    if(!capacitor||capacitor.getPlatform?.()!=="android"||!capacitor.isNativePlatform?.())return null;
+    if(!dcdsNativeCallAudioRouter){
+      if(typeof capacitor.registerPlugin==="function"){
+        dcdsNativeCallAudioRouter=capacitor.registerPlugin("CallAudioRouter");
+      }else{
+        dcdsNativeCallAudioRouter=capacitor.Plugins?.CallAudioRouter||null;
+      }
+    }
+    return dcdsNativeCallAudioRouter;
+  }catch(error){
+    console.warn("DCDS native Android call-audio plugin is unavailable:",error);
+    return null;
+  }
+}
+async function resetNativeCallAudioRoute(){
+  const router=getNativeCallAudioRouter();
+  if(!router||typeof router.reset!=="function")return false;
+  try{await router.reset();return true;}
+  catch(error){console.warn("DCDS native audio route could not be restored:",error);return false;}
+}
+function setTopLevelSignatureSoundHidden(hidden){
+  try{window.top&&window.top.postMessage({type:"dcds-call-screen-visibility",hidden:!!hidden},"*");}catch(_){}
+  try{
+    const topDocument=window.top&&window.top.document;
+    const control=topDocument&&topDocument.getElementById("dcds-signature-sound-control");
+    if(!control)return;
+    if(hidden){
+      if(signatureSoundControlOriginalStyle===null)signatureSoundControlOriginalStyle=control.getAttribute("style");
+      control.style.setProperty("display","none","important");
+      control.setAttribute("aria-hidden","true");
+      control.setAttribute("tabindex","-1");
+    }else if(signatureSoundControlOriginalStyle!==null){
+      if(signatureSoundControlOriginalStyle)control.setAttribute("style",signatureSoundControlOriginalStyle);
+      else control.removeAttribute("style");
+      control.removeAttribute("aria-hidden");
+      control.removeAttribute("tabindex");
+      signatureSoundControlOriginalStyle=null;
+    }
+  }catch(error){console.warn("DCDS could not adjust the floating anthem control during a call:",error);}
+}
+function setCallNetworkHelpVisible(visible){
+  const link=$call("dcdsCallNetworkHelp");
+  if(link)link.hidden=!visible;
+}
+function friendlyCallError(error){
+  const detail=error&&error.message?String(error.message):String(error||"");
+  if(/failed to fetch|networkerror|load failed|network request failed/i.test(detail)){
+    setCallNetworkHelpVisible(true);
+    return "The call connection was interrupted while loading call data. Your internet or the meeting network may be unstable. Please retry; if it continues, run the RealtimeKit network test below.";
+  }
+  return detail||"The call could not complete that action. Please try again.";
+}
+function realtimeKitErrorDetails(error){
+  const items=[];
+  let current=error;
+  for(let depth=0;current&&depth<4;depth++){
+    const message=typeof current.message==="string"?current.message:"";
+    const code=current.code??current.errorCode??current.error_code??"";
+    if(message)items.push(message);
+    if(code)items.push("code "+String(code));
+    current=current.cause||current.error||null;
+  }
+  return [...new Set(items)].join(" · ");
+}
+function isRealtimeKitNetworkError(error){
+  const details=realtimeKitErrorDetails(error).toLowerCase();
+  return /0011|unable to connect|network error|failed to fetch|connection.*(?:failed|lost|refused|timed out)|socket.*(?:failed|closed|error)|check your internet/i.test(details);
+}
+function realtimeKitErrorCode(error){
+  let current=error;
+  for(let depth=0;current&&depth<4;depth++){
+    const value=current.code??current.errorCode??current.error_code;
+    if(value!==undefined&&value!==null&&String(value).trim())return String(value);
+    current=current.cause||current.error||null;
+  }
+  return "";
+}
+async function initializeRealtimeKitWithRetry(authToken){
+  const options={authToken,defaults:{audio:false,video:false}};
+  try{
+    return await RealtimeKitClient.init(options);
+  }catch(firstError){
+    if(!isRealtimeKitNetworkError(firstError))throw firstError;
+    callMessage("The call service responded, but RealtimeKit is taking too long to connect. Retrying once…");
+    await new Promise(resolve=>setTimeout(resolve,1400));
+    try{
+      return await RealtimeKitClient.init(options);
+    }catch(secondError){
+      if(isRealtimeKitNetworkError(secondError))setCallNetworkHelpVisible(true);
+      const code=realtimeKitErrorCode(secondError)||realtimeKitErrorCode(firstError);
+      const suffix=code?" (RealtimeKit "+code+")":"";
+      const message="DCDS issued your call access, but the meeting connection could not be established"+suffix+". Run the RealtimeKit network test below, or try another connection.";
+      const finalError=new Error(message);
+      finalError.cause=secondError;
+      throw finalError;
+    }
+  }
 }
 function setHidden(id, hidden) {
   const node = $call(id);
@@ -98,6 +313,48 @@ function setDisabled(id, disabled) {
   node.disabled = !!disabled;
   if (disabled) node.setAttribute("aria-busy", "true");
   else node.removeAttribute("aria-busy");
+}
+function stopLocalVoiceActivityMonitor(){
+  if(localVoiceMonitor&&localVoiceMonitor.frame)cancelAnimationFrame(localVoiceMonitor.frame);
+  if(localVoiceMonitor){
+    try{localVoiceMonitor.source.disconnect();}catch(_){}
+    try{localVoiceMonitor.context.close();}catch(_){}
+  }
+  localVoiceMonitor=null;
+  if(localVoiceSpeaking){localVoiceSpeaking=false;updateActiveSpeakerTiles();}
+}
+async function startLocalVoiceActivityMonitor(){
+  if(localVoiceMonitor||!meeting||!meeting.self||meeting.self.audioEnabled!==true)return;
+  const track=meeting.self.audioTrack||meeting.self.rawAudioTrack;
+  if(!track||track.readyState!=="live"||typeof MediaStream==="undefined")return;
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)return;
+  try{
+    const context=new AudioContextClass();
+    if(context.state==="suspended")await context.resume();
+    const source=context.createMediaStreamSource(new MediaStream([track]));
+    const analyser=context.createAnalyser();
+    analyser.fftSize=512;
+    analyser.smoothingTimeConstant=.35;
+    source.connect(analyser);
+    const samples=new Uint8Array(analyser.fftSize);
+    let activeFrames=0,quietFrames=0;
+    const monitor={context,source,analyser,samples,frame:0};
+    localVoiceMonitor=monitor;
+    const tick=()=>{
+      if(localVoiceMonitor!==monitor||!meeting||meeting.self.audioEnabled!==true)return;
+      analyser.getByteTimeDomainData(samples);
+      let energy=0;
+      for(let i=0;i<samples.length;i++){const value=(samples[i]-128)/128;energy+=value*value;}
+      const rms=Math.sqrt(energy/samples.length);
+      if(rms>.035){activeFrames++;quietFrames=0;}
+      else{quietFrames++;activeFrames=0;}
+      const next=localVoiceSpeaking?quietFrames<7:activeFrames>=2;
+      if(next!==localVoiceSpeaking){localVoiceSpeaking=next;updateActiveSpeakerTiles();}
+      monitor.frame=requestAnimationFrame(tick);
+    };
+    tick();
+  }catch(error){console.warn("DCDS local voice activity detection is unavailable:",error);}
 }
 function updateLocalMediaIndicators() {
   const self = meeting && meeting.self ? meeting.self : null;
@@ -122,16 +379,20 @@ function clearLocalMediaListeners() {
   selfMediaHandlers = null;
 }
 function attachLocalMediaListeners() {
-  const self = meeting && meeting.self ? meeting.self : null;
+  const self=meeting&&meeting.self?meeting.self:null;
   clearLocalMediaListeners();
-  if (self && typeof self.on === "function") {
-    const onAudio = () => updateLocalMediaIndicators();
-    const onVideo = () => updateLocalMediaIndicators();
-    self.on("audioUpdate", onAudio);
-    self.on("videoUpdate", onVideo);
-    selfMediaHandlers = { self, onAudio, onVideo };
+  if(self&&typeof self.on==="function"){
+    const onAudio=()=>{
+      updateLocalMediaIndicators();void renderCallParticipants();updateCallControlButtons();
+      if(self.audioEnabled===true)void startLocalVoiceActivityMonitor();else stopLocalVoiceActivityMonitor();
+    };
+    const onVideo=()=>{updateLocalMediaIndicators();void renderCallParticipants();updateCallControlButtons();};
+    self.on("audioUpdate",onAudio);
+    self.on("videoUpdate",onVideo);
+    selfMediaHandlers={self,onAudio,onVideo};
   }
   updateLocalMediaIndicators();
+  updateCallControlButtons();
 }
 async function callApi(path, payload) {
   const context = ctx();
@@ -244,6 +505,35 @@ async function loadCallHistory(context, room) {
     root.appendChild(card);
   });
 }
+async function sendCallReminder(){
+  const context=ctx(),room=currentRoom(),call=activeCall;
+  if(!context||!room||!call||meeting)return;
+  const now=Date.now(),last=callReminderLastSent.get(call.id)||0;
+  if(now-last<60000){
+    const seconds=Math.ceil((60000-(now-last))/1000);
+    callMessage("You can send another reminder in "+seconds+" seconds.",true);
+    return;
+  }
+  const button=$call("dcdsRemindEveryone");
+  setDisabled("dcdsRemindEveryone",true);
+  try{
+    const callName=call.call_type==="video"?"video":"audio";
+    const body="📣 CALL REMINDER: The DCDS "+callName+" call is live in "+(room.title||"your community group")+". Join everyone now from the group call panel.";
+    const result=await context.db.from("dcds_community_messages").insert({
+      room_id:room.id,
+      author_id:context.userId,
+      body
+    });
+    if(result.error)throw result.error;
+    callReminderLastSent.set(call.id,Date.now());
+    callMessage("Reminder sent to the group chat. Members with group alerts enabled will be notified.",false,"success");
+  }catch(error){
+    console.warn("DCDS call reminder could not be sent:",error);
+    callMessage(friendlyCallError(error),true);
+  }finally{
+    if(button){button.disabled=false;}
+  }
+}
 async function updatePanel() {
   const context = ctx();
   if (!context) return;
@@ -270,6 +560,12 @@ async function updatePanel() {
   // Keep the call icons visible in the room header for every member.
   // Non-admin members see them disabled until a DCDS administrator starts a call.
   setHidden("dcdsCallStartControls", false);
+  if (!callApiCheckCompleted) {
+    setHidden("dcdsCallActiveControls", true);
+    callMessage("Checking the group-call connection…");
+    ["dcdsStartAudioCall","dcdsStartVideoCall","dcdsJoinCall","dcdsRequestSpeak","dcdsApproveAll","dcdsRequireApproval","dcdsMuteAll","dcdsEndCall","dcdsLeaveCall","dcdsApproveSelected","dcdsRevokeSelected"].forEach(id=>setDisabled(id,true));
+    return;
+  }
   if (!callApiReady) {
     setHidden("dcdsCallActiveControls", true);
     callMessage("The call service could not verify its RealtimeKit connection. Refresh this page or contact DCDS support.", true);
@@ -300,14 +596,19 @@ async function updatePanel() {
       .select("speaker_approved,speaker_requested_at")
       .eq("call_id", latest.id).eq("user_id", context.userId).maybeSingle();
     if (!own.error && own.data) localCallAccess = {
+      is_admin: false,
       speaker_approved: !!own.data.speaker_approved,
-      speaker_requested_at: own.data.speaker_requested_at
+      speaker_requested_at: own.data.speaker_requested_at,
+      speaking_mode: latest.speaking_mode
     };
   }
   setHidden("dcdsCallStartControls", !!latest);
   setHidden("dcdsCallActiveControls", !latest);
   if (!latest) {
+    const activeTypeNotice=$call("dcdsCallActiveTypeNotice");
+    if(activeTypeNotice){activeTypeNotice.hidden=true;activeTypeNotice.textContent="";}
     lastAnnouncedCallId = null;
+    setHidden("dcdsRemindEveryone",true);
     setDisabled("dcdsStartAudioCall", !isAdmin() || !callUiReady);
     setDisabled("dcdsStartVideoCall", !isAdmin() || !callUiReady);
     const joinLabel = $call("dcdsJoinCallLabel");
@@ -326,6 +627,15 @@ async function updatePanel() {
   if (joinButton) joinButton.title = "Join the live group " + callName.toLowerCase();
   const started = latest.started_at ? new Date(latest.started_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
   const joined = !!meeting;
+  const audioOutput=$call("dcdsCallAudioOutput");
+  if(audioOutput&&meeting)audioOutput.meeting=meeting;
+  const activeTypeNotice=$call("dcdsCallActiveTypeNotice");
+  if(activeTypeNotice){
+    activeTypeNotice.hidden=false;
+    activeTypeNotice.textContent=latest.call_type==="video"
+      ?"VIDEO CALL LIVE · Participants can turn on their cameras when ready."
+      :"AUDIO CALL LIVE · To start video, the administrator must end this audio call and start a video call.";
+  }
   const newlyObserved = latest.id !== lastAnnouncedCallId;
   if (newlyObserved) lastAnnouncedCallId = latest.id;
   if (newlyObserved && !joined && document.hidden && "Notification" in window && Notification.permission === "granted") {
@@ -335,27 +645,771 @@ async function updatePanel() {
     } catch (_) {}
   }
   const requestPending = !!(localCallAccess && localCallAccess.speaker_requested_at && !localCallAccess.speaker_approved);
+  const policyStatus=$call("dcdsCallSpeakerPolicyStatus");
+  if(policyStatus)policyStatus.textContent=latest.speaking_mode==="all"
+    ?"Speaking policy: Open · members may unmute when ready"
+    :"Speaking policy: Approval required · administrator approval before speaking";
   callMessage("LIVE · " + callName + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · members may speak" : " · admin approval required") + (joined ? " · you are connected" : callUiReady ? " · tap Join to enter" : " · preparing the call interface"), false, "live");
   setHidden("dcdsJoinCall", joined);
+  setHidden("dcdsRemindEveryone",joined);
   setDisabled("dcdsJoinCall", !callUiReady);
   setHidden("dcdsLeaveCall", !joined);
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
   setHidden("dcdsAdminCallControls", !joined || !isAdmin());
   setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
-  if (joined) renderSpeakerChoices();
+  setHidden("dcdsEndCall", !joined || !isAdmin());
+  const hostTools=$call("dcdsCallHostTools");
+  if(hostTools)hostTools.hidden=!joined;
+  if (joined) {
+    renderSpeakerChoices();
+    updateCallControlButtons();
+    updateCallHeader();
+  }
 }
+let refreshCallPanelWaiters=[];
 async function refreshCallPanel() {
-  if (refreshing) return;
-  refreshing = true;
-  try { await updatePanel(); }
-  catch (error) { callMessage(error.message || "Call status could not be loaded.", true); }
-  finally { refreshing = false; }
+  if(refreshing){
+    refreshQueued=true;
+    await new Promise(resolve=>refreshCallPanelWaiters.push(resolve));
+    return;
+  }
+  refreshing=true;
+  try{
+    do{
+      refreshQueued=false;
+      try{await updatePanel();}
+      catch(error){console.warn("DCDS call status refresh failed:",error);callMessage(friendlyCallError(error),true);}
+    }while(refreshQueued);
+  }finally{
+    refreshing=false;
+    const waiters=refreshCallPanelWaiters.splice(0);
+    waiters.forEach(resolve=>resolve());
+  }
 }
-function remoteParticipants() {
-  if (!meeting || !meeting.participants || typeof meeting.participants.toArray !== "function") return [];
-  const selfId = meeting.self && meeting.self.userId;
-  return meeting.participants.toArray().filter(person => person && person.userId && person.userId !== selfId);
+function callParticipantAppId(person){
+  return String(person&&(person.customParticipantId||person.userId)||"");
 }
+function remoteParticipants(){
+  if(!meeting||!meeting.participants)return [];
+  const joined=meeting.participants.joined;
+  const people=joined&&typeof joined.toArray==="function"?joined.toArray():
+    (meeting.participants.toArray instanceof Function?meeting.participants.toArray():[]);
+  const self=meeting.self;
+  const selfAppId=callParticipantAppId(self);
+  const selfPeerId=String(self&&self.id||"");
+  return people.filter(person=>person&&person.id!==selfPeerId&&callParticipantAppId(person)!==selfAppId);
+}
+function callParticipantPeople(){
+  if(!meeting)return [];
+  const self=meeting.self;
+  const people=[];
+  if(self)people.push(self);
+  return [...people,...remoteParticipants()].filter((person,index,array)=>{
+    const id=callParticipantAppId(person)||String(person&&person.id||"");
+    return !!id&&array.findIndex(item=>(callParticipantAppId(item)||String(item&&item.id||""))===id)===index;
+  });
+}
+function callParticipantMediaPeer(person){
+  if(!meeting||!meeting.participants||!person)return person;
+  const active=meeting.participants.active;
+  if(!active)return person;
+  const direct=person.id&&typeof active.get==="function"?active.get(person.id):null;
+  if(direct)return direct;
+  if(typeof active.toArray==="function"){
+    const appId=callParticipantAppId(person);
+    return active.toArray().find(item=>item&&(
+      (appId&&callParticipantAppId(item)===appId)||
+      (person.id&&item.id===person.id)
+    ))||person;
+  }
+  return person;
+}
+function cleanupCallParticipantTile(tile){
+  if(!tile)return;
+  if(tile.videoRegistered&&tile.videoOwner){
+    try{tile.videoOwner.deregisterVideoElement(tile.video);}catch(_){}
+  }
+  if(tile.handlers&&tile.person&&typeof tile.person.off==="function"){
+    try{tile.person.off("audioUpdate",tile.handlers.onAudio);}catch(_){}
+    try{tile.person.off("videoUpdate",tile.handlers.onVideo);}catch(_){}
+  }
+}
+function clearCallParticipantStrip(){
+  const root=$call("dcdsCallParticipantGrid");
+  const count=$call("dcdsCallParticipantCount");
+  if(root)root.replaceChildren();
+  if(count)count.textContent="0 participants";
+  for(const tile of callParticipantTiles.values())cleanupCallParticipantTile(tile);
+  callParticipantTiles.clear();
+  callParticipantAvatarUrls.forEach(item=>{
+    if(item&&item.url&&item.isObjectUrl)URL.revokeObjectURL(item.url);
+  });
+  callParticipantAvatarUrls.clear();
+  callParticipantProfiles.clear();
+  callParticipantProfileUserSignature="";
+  callParticipantProfileFetchedAt=0;
+  callParticipantRenderQueued=false;
+  if(callDurationTimer){clearInterval(callDurationTimer);callDurationTimer=null;}
+  document.body.classList.remove("dcds-call-open");
+  restoreCallAudioSessionMode();
+  setTopLevelSignatureSoundHidden(false);
+}
+async function loadCallParticipantAvatar(path,context){
+  if(!path||!context)return null;
+  const cached=callParticipantAvatarUrls.get(path);
+  if(cached)return cached.promise;
+  const entry={url:null,isObjectUrl:false,promise:null};
+  entry.promise=(async()=>{
+    try{
+      const session=await context.db.auth.getSession();
+      if(session.error)throw session.error;
+      const token=session.data?.session?.access_token;
+      if(!token)return null;
+      const api=window.location.hostname.toLowerCase().endsWith(".pages.dev")
+        ?"https://dcds-dev-private-media.dechampions03.workers.dev"
+        :"https://dcds-public-media.dechampions03.workers.dev";
+      const response=await fetch(api+"/private/media?key="+encodeURIComponent(path),{
+        headers:{Authorization:"Bearer "+token},cache:"no-store"
+      });
+      if(response.ok){
+        entry.url=URL.createObjectURL(await response.blob());
+        entry.isObjectUrl=true;
+        return entry.url;
+      }
+      if(response.status===404){
+        const legacy=await context.db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+        if(!legacy.error&&legacy.data?.signedUrl){
+          entry.url=legacy.data.signedUrl;
+          return entry.url;
+        }
+      }
+      console.warn("DCDS call profile photo request returned:",response.status);
+    }catch(error){
+      console.warn("DCDS call participant profile photo could not be loaded:",error);
+    }
+    return null;
+  })();
+  callParticipantAvatarUrls.set(path,entry);
+  return entry.promise;
+}
+function setParticipantAvatarAccent(tile){
+  if(!tile||!tile.image||!tile.image.complete||!tile.image.naturalWidth)return;
+  try{
+    const canvas=document.createElement("canvas");
+    canvas.width=20;canvas.height=20;
+    const context=canvas.getContext("2d",{willReadFrequently:true});
+    if(!context)return;
+    context.drawImage(tile.image,0,0,20,20);
+    const pixels=context.getImageData(0,0,20,20).data;
+    let red=0,green=0,blue=0,total=0;
+    for(let i=0;i<pixels.length;i+=4){
+      const a=pixels[i+3]/255;
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      const max=Math.max(r,g,b),min=Math.min(r,g,b);
+      const saturation=max===0?0:(max-min)/max;
+      if(a<.5||max<45||min>242||saturation<.16)continue;
+      const weight=(.35+saturation)*a;
+      red+=r*weight;green+=g*weight;blue+=b*weight;total+=weight;
+    }
+    if(total>0){
+      const color="rgb("+Math.round(red/total)+", "+Math.round(green/total)+", "+Math.round(blue/total)+")";
+      tile.visual.style.setProperty("--dcds-speaker-color",color);
+    }
+  }catch(_){}
+}
+function updateActiveSpeakerTiles(){
+  const participants=meeting&&meeting.participants;
+  const activeMap=participants&&participants.active;
+  const active=activeMap&&typeof activeMap.toArray==="function"?activeMap.toArray():[];
+  const activeIds=new Set(active.map(person=>String(person&&(person.id||person.customParticipantId||person.userId)||"")).filter(Boolean));
+  for(const tile of callParticipantTiles.values()){
+    const peers=[tile.person,callParticipantMediaPeer(tile.person)].filter(Boolean);
+    const isLocal=!!(meeting&&tile.person===meeting.self);
+    const speaking=(isLocal&&localVoiceSpeaking)||peers.some(person=>activeIds.has(String(person.id||""))||
+      (callParticipantAppId(person)&&activeIds.has(callParticipantAppId(person))));
+    tile.visual.classList.toggle("is-speaking",speaking);
+    tile.card.classList.toggle("is-speaking",speaking);
+    tile.stateText.textContent=tile.stateText.textContent.replace(/^Speaking · /,"");
+    if(speaking)tile.stateText.textContent="Speaking · "+tile.stateText.textContent;
+  }
+}
+function attachActiveSpeakerListeners(){
+  detachActiveSpeakerListeners();
+  const participants=meeting&&meeting.participants;
+  if(!participants)return;
+  // RealtimeKit documents activeSpeaker on meeting.participants (not on the active map).
+  const onActiveSpeaker=event=>{
+    const peerId=event&&event.peerId;
+    if(peerId){
+      const activeMap=participants.active;
+      const person=participants.joined&&typeof participants.joined.get==="function"?participants.joined.get(peerId):null;
+      if(person&&activeMap&&typeof activeMap.toArray==="function"){
+        const current=activeMap.toArray();
+        if(!current.some(item=>item&&item.id===person.id))current.push(person);
+      }
+    }
+    updateActiveSpeakerTiles();
+  };
+  if(typeof participants.on==="function"){
+    participants.on("activeSpeaker",onActiveSpeaker);
+    activeSpeakerMapHandlers={participants,onActiveSpeaker};
+  }
+  updateActiveSpeakerTiles();
+  activeSpeakerPollTimer=setInterval(updateActiveSpeakerTiles,300);
+}
+function detachActiveSpeakerListeners(){
+  if(activeSpeakerMapHandlers){
+    try{activeSpeakerMapHandlers.participants.off("activeSpeaker",activeSpeakerMapHandlers.onActiveSpeaker);}catch(_){}
+    activeSpeakerMapHandlers=null;
+  }
+  if(activeSpeakerPollTimer)clearInterval(activeSpeakerPollTimer);
+  activeSpeakerPollTimer=null;
+  callParticipantStatuses.clear();
+  for(const tile of callParticipantTiles.values()){
+    tile.visual.classList.remove("is-speaking");
+    tile.card.classList.remove("is-speaking");
+  }
+}
+function dcdsProfileRingColor(userId){
+  const palette=["#dfc477","#e45b69","#43bf8b","#efc34f","#58a7df","#a77be5","#35b9b1","#e58d4f"];
+  const value=String(userId||"DCDS");
+  let hash=2166136261;
+  for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+  return palette[(hash>>>0)%palette.length];
+}
+function ensureCallParticipantTile(person,profile,context){
+  const appId=callParticipantAppId(person);
+  const key=appId||String(person.id||"");
+  const isSelf=person===meeting.self||key===String(context.userId||"");
+  const mediaPerson=callParticipantMediaPeer(person);
+  const displayName=String(profile?.display_name||person.name||person.displayName||person.display_name||(isSelf?"You":"DCDS member")).trim()||(isSelf?"You":"DCDS member");
+  let tile=callParticipantTiles.get(key);
+  if(!tile){
+    const card=document.createElement("article");
+    card.className="dcds-call-participant-tile";
+    card.setAttribute("role","listitem");
+    card.dataset.participantId=key;
+    const visual=document.createElement("div");
+    visual.className="dcds-call-participant-visual";
+    const image=document.createElement("img");
+    image.className="dcds-call-participant-avatar-img";
+    image.alt="";
+    image.hidden=true;
+    image.decoding="async";
+    image.referrerPolicy="no-referrer";
+    image.addEventListener("load",()=>setParticipantAvatarAccent({image,visual}));
+    const initial=document.createElement("span");
+    initial.className="dcds-call-participant-initial";
+    const raisedHand=document.createElement("span");
+    raisedHand.className="dcds-call-raised-hand";
+    raisedHand.textContent="✋";
+    raisedHand.hidden=true;
+    raisedHand.setAttribute("aria-label","Hand raised");
+    visual.appendChild(raisedHand);
+    const video=document.createElement("video");
+    video.className="dcds-call-participant-video";
+    video.autoplay=true;
+    video.playsInline=true;
+    video.muted=true;
+    video.setAttribute("aria-label",displayName+" video");
+    visual.append(image,initial,video);
+    const name=document.createElement("span");
+    name.className="dcds-call-participant-name";
+    const state=document.createElement("span");
+    state.className="dcds-call-participant-state";
+    const dot=document.createElement("span");
+    dot.className="dcds-call-participant-state-dot muted";
+    const stateText=document.createElement("span");
+    state.append(dot,stateText);
+    card.append(visual,name,state);
+    tile={key,card,visual,image,initial,video,name,state,dot,stateText,raisedHand,person:null,videoOwner:null,videoRegistered:false,handlers:null,avatarPath:""};
+    callParticipantTiles.set(key,tile);
+  }
+  tile.person=person;
+  const ringColor=dcdsProfileRingColor(appId||key);
+  tile.visual.style.setProperty("--dcds-profile-ring-color",ringColor);
+  tile.visual.style.setProperty("--dcds-speaker-color",ringColor);
+  const participantStatus=callParticipantStatuses.get(appId||key);
+  tile.raisedHand.hidden=!(participantStatus&&participantStatus.speaker_requested_at&&!participantStatus.speaker_approved);
+  const currentAvatarPath=profile?.avatar_path||"";
+  if(currentAvatarPath&&tile.avatarPath!==currentAvatarPath){
+    tile.avatarPath=currentAvatarPath;
+    tile.image.hidden=true;
+    tile.initial.hidden=false;
+    tile.initial.textContent=(displayName.charAt(0)||"D").toUpperCase();
+    void loadCallParticipantAvatar(currentAvatarPath,context).then(url=>{
+      if(!tile.image.isConnected||tile.avatarPath!==currentAvatarPath)return;
+      const pictureUrl=url||person.picture||"";
+      if(pictureUrl){
+        tile.image.src=pictureUrl;
+        tile.image.hidden=false;
+        tile.initial.hidden=true;
+        if(tile.image.complete)setParticipantAvatarAccent(tile);
+      }else{
+        tile.image.hidden=true;
+        tile.initial.hidden=false;
+      }
+    });
+  }else if(!currentAvatarPath&&person.picture&&tile.image.dataset.picture!==person.picture){
+    tile.image.dataset.picture=person.picture;
+    tile.image.src=person.picture;
+    tile.image.hidden=false;
+    tile.initial.hidden=true;
+    if(tile.image.complete)setParticipantAvatarAccent(tile);
+  }else if(!currentAvatarPath&&!person.picture&&!tile.avatarPath){
+    tile.initial.textContent=(displayName.charAt(0)||"D").toUpperCase();
+    tile.initial.hidden=false;
+  }
+  tile.name.textContent=displayName+(isSelf?" (You)":"");
+  const micOn=person.audioEnabled===true;
+  const cameraOn=mediaPerson.videoEnabled===true||person.videoEnabled===true;
+  tile.dot.classList.toggle("muted",!micOn);
+  tile.stateText.textContent=(micOn?"Mic on":"Muted")+(cameraOn?" · Camera on":"");
+  const isVideoCall=!!(activeCall&&activeCall.call_type==="video");
+  const hasVideo=isVideoCall&&cameraOn&&!!mediaPerson.videoTrack;
+  if(hasVideo){
+    if(!tile.videoRegistered||tile.videoOwner!==mediaPerson){
+      if(tile.videoRegistered&&tile.videoOwner){try{tile.videoOwner.deregisterVideoElement(tile.video);}catch(_){}}
+      try{
+        if(typeof mediaPerson.registerVideoElement==="function")mediaPerson.registerVideoElement(tile.video);
+        tile.videoOwner=mediaPerson;
+        tile.videoRegistered=true;
+      }catch(error){console.warn("DCDS participant video could not be registered:",error);}
+    }
+    tile.visual.classList.add("has-video");
+  }else{
+    if(tile.videoRegistered&&tile.videoOwner){
+      try{tile.videoOwner.deregisterVideoElement(tile.video);}catch(_){}
+      tile.videoOwner=null;
+      tile.videoRegistered=false;
+    }
+    tile.visual.classList.remove("has-video");
+  }
+  if(!tile.handlers&&typeof person.on==="function"){
+    const onAudio=()=>{void renderCallParticipants();};
+    const onVideo=()=>{void renderCallParticipants();};
+    try{
+      person.on("audioUpdate",onAudio);
+      person.on("videoUpdate",onVideo);
+      tile.handlers={onAudio,onVideo};
+    }catch(_){}
+  }
+  return tile;
+}
+function syncCallTimerSource(){
+  const nextId=activeCall&&activeCall.id?String(activeCall.id):null;
+  if(nextId===callTimerSourceId)return;
+  callTimerSourceId=nextId;
+  const parsed=activeCall&&activeCall.started_at?Date.parse(activeCall.started_at):NaN;
+  callTimerStartedAtEpoch=Number.isFinite(parsed)?parsed:Date.now();
+  callTimerElapsedBaseMs=Math.max(0,Date.now()-callTimerStartedAtEpoch);
+  callTimerPerformanceAnchor=performance.now();
+}
+function updateCallHeader(){
+  const room=currentRoom();
+  const title=$call("dcdsCallHeaderRoom");
+  const type=$call("dcdsCallHeaderType");
+  const elapsed=$call("dcdsCallElapsed");
+  if(title)title.textContent=room?.title||"DCDS Community Call";
+  const callType=activeCall?.call_type==="video"?"VIDEO CALL":"AUDIO CALL";
+  if(type)type.textContent="DCDS "+callType;
+  syncCallTimerSource();
+  const sinceSync=Math.max(0,performance.now()-callTimerPerformanceAnchor);
+  const elapsedMs=activeCall&&activeCall.id?callTimerElapsedBaseMs+sinceSync:0;
+  const seconds=Math.max(0,Math.floor(elapsedMs/1000));
+  const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60,remaining=seconds%60;
+  const display=hours>0
+    ?[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":")
+    :[minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":");
+  if(elapsed){
+    elapsed.textContent=display;
+    elapsed.title="Elapsed time for this call session only. A newly started call begins at 00:00:00.";
+    elapsed.setAttribute("aria-label","Call session duration: "+hours+" hours, "+minutes+" minutes, "+remaining+" seconds");
+  }
+}
+async function renderCallParticipants(){
+  if(callParticipantRenderBusy){callParticipantRenderQueued=true;return;}
+  callParticipantRenderBusy=true;
+  try{
+    do{
+      callParticipantRenderQueued=false;
+      const context=ctx();
+      const root=$call("dcdsCallParticipantGrid");
+      const count=$call("dcdsCallParticipantCount");
+      if(!context||!root||!meeting){
+        if(root)root.replaceChildren();
+        continue;
+      }
+      const people=callParticipantPeople();
+      const userIds=people.map(callParticipantAppId).filter(Boolean);
+      const signature=[...userIds].sort().join("|");
+      const now=Date.now();
+      const shouldFetch=signature!==callParticipantProfileUserSignature||now-callParticipantProfileFetchedAt>20000;
+      if(shouldFetch&&userIds.length){
+        const result=await context.db.from("dcds_community_profiles")
+          .select("user_id,display_name,avatar_path,visibility")
+          .in("user_id",userIds);
+        if(!result.error){
+          callParticipantProfiles=new Map((result.data||[]).map(profile=>[String(profile.user_id),profile]));
+          callParticipantProfileUserSignature=signature;
+          callParticipantProfileFetchedAt=now;
+        }else{
+          console.warn("DCDS call profiles could not be read:",result.error.message);
+          if(signature!==callParticipantProfileUserSignature)callParticipantProfiles=new Map();
+          callParticipantProfileUserSignature=signature;
+          callParticipantProfileFetchedAt=now;
+        }
+      }
+      if(activeCall&&userIds.length){
+        const statusResult=await context.db.from("dcds_community_call_participants")
+          .select("user_id,speaker_approved,speaker_requested_at")
+          .eq("call_id",activeCall.id)
+          .in("user_id",userIds);
+        if(!statusResult.error){
+          callParticipantStatuses=new Map((statusResult.data||[]).map(row=>[String(row.user_id),row]));
+          const ownStatus=callParticipantStatuses.get(String(context.userId||""));
+          if(ownStatus&&localCallAccess){
+            localCallAccess={...localCallAccess,speaker_requested_at:ownStatus.speaker_requested_at||null,speaker_approved:!!ownStatus.speaker_approved};
+          }
+        }
+      }
+      root.querySelectorAll(".dcds-call-grid-loading").forEach(node=>node.remove());
+      const activeKeys=new Set();
+      for(const person of people){
+        const appId=callParticipantAppId(person)||String(person.id||"");
+        const profile=callParticipantProfiles.get(appId)||null;
+        const tile=ensureCallParticipantTile(person,profile,context);
+        activeKeys.add(tile.key);
+        root.append(tile.card);
+      }
+      for(const [key,tile] of callParticipantTiles){
+        if(!activeKeys.has(key)){
+          cleanupCallParticipantTile(tile);
+          tile.card.remove();
+          callParticipantTiles.delete(key);
+        }
+      }
+      if(count)count.textContent=people.length+" participant"+(people.length===1?"":"s");
+      updateCallHeader();
+      updateActiveSpeakerTiles();
+      if(!people.length){
+        const empty=document.createElement("div");
+        empty.className="dcds-call-grid-loading";
+        empty.textContent="Waiting for group members to join…";
+        root.append(empty);
+      }
+    }while(callParticipantRenderQueued);
+  }catch(error){
+    console.warn("DCDS call participant refresh failed:",error);
+    callMessage(friendlyCallError(error),true);
+  }finally{callParticipantRenderBusy=false;}
+}
+function updateCallControlButtons(){
+  const self=meeting&&meeting.self;
+  const mic=$call("dcdsCallMicToggle");
+  const camera=$call("dcdsCallCameraToggle");
+  const isVideoCall=!!(activeCall&&activeCall.call_type==="video");
+  const admin=!!(localCallAccess&&localCallAccess.is_admin)||isAdmin();
+  const approved=admin||!!(localCallAccess&&(localCallAccess.speaker_approved||localCallAccess.speaking_mode==="all"));
+  if(mic){
+    const enabled=!!(self&&self.audioEnabled===true);
+    mic.classList.toggle("is-on",enabled);
+    mic.classList.toggle("is-off",!enabled);
+    mic.disabled=!self||(!approved&&!enabled);
+    mic.setAttribute("aria-label",enabled?"Mute microphone":approved?"Turn microphone on":"Microphone locked until approval");
+    mic.title=enabled?"Mute microphone":approved?"Turn microphone on":"Request permission before speaking";
+    const label=mic.querySelector("span");
+    if(label)label.textContent=enabled?"Mic on":approved?"Mic off":"Mic locked";
+  }
+  if(camera){
+    const enabled=!!(self&&self.videoEnabled===true);
+    camera.hidden=!isVideoCall;
+    camera.classList.toggle("is-on",enabled);
+    camera.classList.toggle("is-off",!enabled);
+    camera.disabled=!self||!isVideoCall;
+    camera.setAttribute("aria-label",enabled?"Turn camera off":"Turn camera on");
+    camera.title=enabled?"Turn camera off":"Turn camera on";
+    const label=camera.querySelector("span");
+    if(label)label.textContent=enabled?"Camera on":"Camera off";
+  }
+}
+async function loadCallNoiseCancellation(){
+  if(!meeting)return null;
+  if(callNoiseCanceller)return callNoiseCanceller;
+  if(callNoiseInitPromise)return callNoiseInitPromise;
+  const meetingAtStart=meeting;
+  callNoiseLoading=true;
+  callNoiseLoadError="";
+  updateCallNoiseButton();
+  callNoiseInitPromise=(async()=>{
+    try{
+      if(!callNoiseModulePromise){
+        callNoiseModulePromise=import("https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-noise-cancellation@0.1.0/dist/index.js");
+      }
+      const module=await callNoiseModulePromise;
+      if(!meeting||meeting!==meetingAtStart)return null;
+      if(!module||!module.RealtimeKitNoiseCancellation)throw new Error("The voice enhancement module is unavailable.");
+      const canceller=await module.RealtimeKitNoiseCancellation.init({meeting:meetingAtStart,autoManage:false});
+      if(!meeting||meeting!==meetingAtStart){
+        try{await canceller.dispose();}catch(_){}
+        return null;
+      }
+      callNoiseCanceller=canceller;
+      callNoiseEnabled=!!canceller.enabled;
+      const note=$call("dcdsCallNoiseHelp");
+      if(note)note.textContent="Optional background-noise reduction. Turn your microphone on before enabling it; it never unmutes you.";
+      return callNoiseCanceller;
+    }catch(error){
+      callNoiseModulePromise=null;
+      callNoiseLoadError=error&&error.message?String(error.message):"Noise filter could not be loaded.";
+      console.warn("DCDS enhanced voice could not be loaded:",error);
+      const note=$call("dcdsCallNoiseHelp");
+      if(note)note.textContent="Noise filtering could not initialise. Tap Retry noise filter to try again. Normal call audio is still available.";
+      return null;
+    }finally{
+      callNoiseLoading=false;
+      callNoiseInitPromise=null;
+      updateCallNoiseButton();
+    }
+  })();
+  return callNoiseInitPromise;
+}
+function updateCallNoiseButton(){
+  const button=$call("dcdsCallNoiseToggle");
+  if(!button)return;
+  button.disabled=!meeting||callNoiseLoading||callNoiseBusy;
+  button.classList.toggle("is-on",callNoiseEnabled);
+  const label=button.querySelector("span");
+  if(label)label.textContent=callNoiseLoading
+    ?"Loading noise filter…"
+    :callNoiseEnabled
+      ?"Noise filter on"
+      :callNoiseLoadError
+        ?"Retry noise filter"
+        :"Noise filter off";
+  button.setAttribute("aria-pressed",callNoiseEnabled?"true":"false");
+  button.title=callNoiseEnabled?"Turn background-noise filtering off":"Turn background-noise filtering on";
+}
+async function toggleCallNoiseCancellation(){
+  if(!meeting||callNoiseBusy)return;
+  callNoiseBusy=true;
+  updateCallNoiseButton();
+  try{
+    const canceller=await loadCallNoiseCancellation();
+    if(!canceller){
+      showCallActionNotice(callNoiseLoadError||"The noise filter could not be loaded. Tap Retry noise filter to try again.",true);
+      return;
+    }
+    if(callNoiseEnabled){
+      await canceller.disable();
+      callNoiseEnabled=false;
+      showCallActionNotice("Enhanced voice is off. Normal microphone processing has been restored.");
+    }else{
+      if(!meeting||!meeting.self||meeting.self.audioEnabled!==true){
+        showCallActionNotice("Turn your microphone on before enabling enhanced voice. Your microphone has not been switched on automatically.",true);
+        return;
+      }
+      await canceller.enable();
+      callNoiseEnabled=true;
+      showCallActionNotice("✓ Enhanced voice is on. Background noise is being filtered before your audio is sent to the group.");
+    }
+    callNoiseLoadError="";
+    updateCallNoiseButton();
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{
+    callNoiseBusy=false;
+    updateCallNoiseButton();
+  }
+}
+async function disposeCallNoiseCancellation(){
+  if(callNoiseCanceller){
+    try{await callNoiseCanceller.dispose();}catch(error){console.warn("DCDS voice filter cleanup failed:",error);}
+  }
+  callNoiseCanceller=null;
+  callNoiseModulePromise=null;
+  callNoiseInitPromise=null;
+  callNoiseLoading=false;
+  callNoiseBusy=false;
+  callNoiseLoadError="";
+  callNoiseEnabled=false;
+  updateCallNoiseButton();
+}
+async function refreshCallSpeakerDevices(){
+  if(!meeting||!meeting.self)return;
+  const select=$call("dcdsCallSpeakerSelect");
+  const button=$call("dcdsCallSpeakerToggle");
+  try{
+    const nativeRouter=getNativeCallAudioRouter();
+    if(nativeRouter&&typeof nativeRouter.getState==="function"){
+      const state=await nativeRouter.getState();
+      callSpeakerDevices=[];
+      if(select){
+        select.replaceChildren();
+        const nativeOption=document.createElement("option");
+        nativeOption.value="";
+        nativeOption.textContent="Phone audio routing";
+        select.appendChild(nativeOption);
+        select.disabled=true;
+      }
+      setSpeakerButtonState(!!state.speakerphoneEnabled);
+      if(button){
+        button.disabled=false;
+        button.title="Switch between phone loudspeaker and normal call audio";
+        button.setAttribute("aria-label",button.title);
+      }
+      const note=$call("dcdsCallSpeakerHelp");
+      if(note)note.textContent="Native Android call audio is active. Tap Speaker to switch between the phone loudspeaker and normal handset route.";
+      return;
+    }
+    if(select)select.disabled=false;
+    callSpeakerDevices=typeof meeting.self.getSpeakerDevices==="function"?(await meeting.self.getSpeakerDevices()||[]):[];
+    const current=typeof meeting.self.getCurrentDevices==="function"?meeting.self.getCurrentDevices():null;
+    callSpeakerCurrentId=current&&current.speaker?current.speaker.deviceId:"";
+    if(select){
+      const previous=select.value;
+      select.replaceChildren();
+      const fallback=document.createElement("option");
+      fallback.value="";fallback.textContent="System default";select.appendChild(fallback);
+      callSpeakerDevices.forEach((device,index)=>{
+        const option=document.createElement("option");
+        option.value=device.deviceId||String(index);
+        option.textContent=device.label||("Speaker "+(index+1));
+        select.appendChild(option);
+      });
+      select.value=callSpeakerDevices.some((device,index)=>(device.deviceId||String(index))===previous)?previous:callSpeakerCurrentId;
+    }
+    const currentDevice=callSpeakerDevices.find(device=>device.deviceId===callSpeakerCurrentId);
+    const isSpeaker=!!(currentDevice&&/speaker|loudspeaker/i.test(currentDevice.label||""));
+    const audioSession=getCallAudioSession();
+    const sessionSpeaker=!!(audioSession&&audioSession.type==="playback");
+    const effectiveSpeaker=callSpeakerDevices.length?isSpeaker:sessionSpeaker;
+    if(callSpeakerDevices.length)setSpeakerButtonState(isSpeaker);
+    else setSpeakerButtonState(effectiveSpeaker);
+    if(button&&!callSpeakerDevices.length){
+      button.title="Try to switch between loudspeaker and normal call audio";
+      button.setAttribute("aria-label",button.title);
+    }
+    const note=$call("dcdsCallSpeakerHelp");
+    if(note)note.textContent=callSpeakerDevices.length
+      ?"Choose a listed audio output here, or tap Speaker to switch between available loudspeaker and handset devices."
+      :audioSession
+        ?"This browser exposes audio-session controls. Tap Speaker to request loudspeaker mode; tap again to return to normal call audio."
+        :"This Android browser does not expose speakerphone routing to webpages. Use your phone's Media output / Bluetooth controls. A native DCDS app can provide direct speakerphone switching.";
+  }catch(error){
+    console.warn("DCDS speaker devices could not be listed:",error);
+    if(button)button.title="Use your phone's media-output controls";
+  }
+}
+async function changeCallSpeakerDevice(){
+  if(!meeting||!meeting.self)return;
+  const select=$call("dcdsCallSpeakerSelect");
+  if(!select||!select.value)return;
+  const index=callSpeakerDevices.findIndex((device,i)=>(device.deviceId||String(i))===select.value);
+  const device=callSpeakerDevices[index];
+  if(!device)return;
+  try{
+    await meeting.self.setDevice(device);
+    callSpeakerCurrentId=device.deviceId||"";
+    await refreshCallSpeakerDevices();
+    showCallActionNotice("Audio output changed to "+(device.label||"the selected device")+".");
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }
+}
+async function toggleCallSpeaker(){
+  if(!meeting||!meeting.self||callSpeakerBusy)return;
+  callSpeakerBusy=true;
+  const button=$call("dcdsCallSpeakerToggle");
+  if(button)button.disabled=true;
+  try{
+    const nativeRouter=getNativeCallAudioRouter();
+    if(nativeRouter&&typeof nativeRouter.setSpeakerphone==="function"){
+      const enableSpeaker=callSpeakerMode!=="speaker";
+      const result=await nativeRouter.setSpeakerphone({enabled:enableSpeaker});
+      const enabled=!!result.speakerphoneEnabled;
+      setSpeakerButtonState(enabled);
+      showCallActionNotice(enabled
+        ?"✓ Loudspeaker is on. Group audio is routed through your phone speaker."
+        :"✓ Loudspeaker is off. Group audio has returned to the normal call audio route.");
+      return;
+    }
+    if(!callSpeakerDevices.length)await refreshCallSpeakerDevices();
+    const current=typeof meeting.self.getCurrentDevices==="function"?meeting.self.getCurrentDevices():null;
+    const currentId=current&&current.speaker?current.speaker.deviceId:"";
+    const currentDevice=callSpeakerDevices.find(device=>device.deviceId===currentId);
+    const currentIsSpeaker=!!(currentDevice&&/speaker|loudspeaker/i.test(currentDevice.label||""));
+    const patterns=currentIsSpeaker?/earpiece|receiver|phone|default/i:/speaker|loudspeaker/i;
+    const target=callSpeakerDevices.find(device=>patterns.test(device.label||"")&&device.deviceId!==currentId);
+    if(target){
+      await meeting.self.setDevice(target);
+      callSpeakerCurrentId=target.deviceId||"";
+      await refreshCallSpeakerDevices();
+      showCallActionNotice("Audio output changed to "+(target.label||"the selected device")+".");
+      return;
+    }
+    if(navigator.mediaDevices&&typeof navigator.mediaDevices.selectAudioOutput==="function"){
+      const selected=await navigator.mediaDevices.selectAudioOutput();
+      if(selected){
+        await meeting.self.setDevice(selected);
+        callSpeakerCurrentId=selected.deviceId||"";
+        await refreshCallSpeakerDevices();
+        showCallActionNotice("Audio output changed to "+(selected.label||"the selected output")+".");
+        return;
+      }
+    }
+    if(callSpeakerDevices.length&&callSpeakerDevices.every(device=>device.deviceId===currentId)){
+      showCallActionNotice("This browser exposes only its current call output. Direct phone loudspeaker switching needs the native DCDS Android app.",true);
+      return;
+    }
+    const session=getCallAudioSession();
+    if(session){
+      const next=callSpeakerMode==="speaker"?"play-and-record":"playback";
+      if(setCallAudioSessionMode(next)){
+        setSpeakerButtonState(next==="playback");
+        showCallActionNotice(next==="playback"
+          ?"Speaker mode requested. Your browser may route call audio to the loudspeaker."
+          :"Normal call audio mode requested. Your browser may return audio to its usual handset route.");
+        return;
+      }
+    }
+    showCallActionNotice("This Android browser does not expose a loudspeaker switch to webpages. Use the phone's Media output / Bluetooth control. Direct in-call speaker switching requires a native DCDS app.",true);
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{
+    callSpeakerBusy=false;
+    if(button)button.disabled=false;
+  }
+}
+async function toggleCallMicrophone(){
+  if(!meeting||!meeting.self)return;
+  const self=meeting.self;
+  const enabled=self.audioEnabled===true;
+  if(!enabled){
+    const admin=!!(localCallAccess&&localCallAccess.is_admin)||isAdmin();
+    const approved=admin||!!(localCallAccess&&(localCallAccess.speaker_approved||localCallAccess.speaking_mode==="all"));
+    if(!approved){
+      callMessage("Your microphone is locked until the DCDS administrator approves your request.",true);
+      setHidden("dcdsRequestSpeak",false);
+      return;
+    }
+  }
+  setDisabled("dcdsCallMicToggle",true);
+  try{
+    if(enabled)await self.disableAudio();else await self.enableAudio();
+  }catch(error){callMessage(friendlyCallError(error),true);}
+  finally{setDisabled("dcdsCallMicToggle",false);updateCallControlButtons();updateLocalMediaIndicators();}
+}
+async function toggleCallCamera(){
+  if(!meeting||!meeting.self||!activeCall||activeCall.call_type!=="video")return;
+  const self=meeting.self;
+  setDisabled("dcdsCallCameraToggle",true);
+  try{
+    if(self.videoEnabled===true)await self.disableVideo();else await self.enableVideo();
+  }catch(error){callMessage(friendlyCallError(error),true);}
+  finally{setDisabled("dcdsCallCameraToggle",false);updateCallControlButtons();updateLocalMediaIndicators();}
+}
+
 async function renderSpeakerChoices() {
   const root = $call("dcdsCallSpeakerChoices");
   const context = ctx();
@@ -365,22 +1419,27 @@ async function renderSpeakerChoices() {
   const statusResult = await context.db.from("dcds_community_call_participants")
     .select("user_id,speaker_approved,speaker_requested_at").eq("call_id", activeCall.id);
   const statusByUser = new Map((!statusResult.error && statusResult.data || []).map(item => [item.user_id, item]));
-  if (!people.length) {
-    const empty = document.createElement("p");
-    empty.className = "small";
-    empty.textContent = "Other group members will appear here when they join.";
+  if(!people.length){
+    const empty=document.createElement("p");
+    empty.className="small";
+    empty.textContent="No other members are connected yet. Their names and approval status will appear here when they join.";
     root.append(empty);
+    setDisabled("dcdsApproveSelected",true);
+    setDisabled("dcdsRevokeSelected",true);
     return;
   }
+  setDisabled("dcdsApproveSelected",false);
+  setDisabled("dcdsRevokeSelected",false);
   for (const person of people) {
     const label = document.createElement("label");
     label.className = "dcds-call-speaker-choice";
+    const appUserId = callParticipantAppId(person);
     const box = document.createElement("input");
     box.type = "checkbox";
-    box.value = person.userId;
-    box.dataset.speakerId = person.userId;
+    box.value = appUserId;
+    box.dataset.speakerId = appUserId;
     const name = document.createElement("span");
-    const status = statusByUser.get(person.userId);
+    const status = statusByUser.get(appUserId);
     const statusText = status?.speaker_approved ? "Approved to speak" : status?.speaker_requested_at ? "Requested to speak" : person.stageStatus === "REQUESTED_TO_JOIN_STAGE" ? "Requested to speak" : "Waiting for approval";
     name.textContent = String(person.name || person.displayName || "Group member") + " · " + statusText;
     label.append(box, name);
@@ -393,26 +1452,51 @@ function selectedSpeakerIds() {
   return Array.from(root.querySelectorAll("input[type=checkbox]:checked")).map(input => input.value);
 }
 async function initMeeting(authToken, callInfo) {
-  if (!window.customElements || !customElements.get("rtk-meeting")) {
-    await customElements.whenDefined("rtk-meeting");
+  if (!window.customElements || !customElements.get("rtk-participants-audio")) {
+    await customElements.whenDefined("rtk-participants-audio");
   }
   if (meeting) {
     clearLocalMediaListeners();
+    stopLocalVoiceActivityMonitor();
+    detachActiveSpeakerListeners();
+    await disposeCallNoiseCancellation();
+    if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
+    speakerRefreshTimer = null;
+    if (callDurationTimer) clearInterval(callDurationTimer);
+    callDurationTimer = null;
+    clearCallParticipantStrip();
     try { await meeting.leave(); } catch (_) {}
     meeting = null;
   }
-  meetingElement = $call("dcdsRealtimeKitMeeting");
-  if (!meetingElement) throw new Error("The call screen is not available on this page.");
+  meetingElement = $call("dcdsCallAudioOutput");
+  if (!meetingElement) throw new Error("The DCDS call audio output is not available on this page.");
 
-  // Initialising the client creates the local meeting object; join() is the
-  // explicit step that connects this participant to the RealtimeKit room.
-  meeting = await RealtimeKitClient.init({
-    authToken,
-    defaults: { audio: false, video: false }
-  });
+  activeCall = callInfo.call || activeCall;
+  localCallAccess = {
+    is_admin: !!callInfo.is_admin,
+    speaker_approved: !!callInfo.speaker_approved,
+    speaker_requested_at: callInfo.speaker_requested_at || null,
+    speaking_mode: callInfo.speaking_mode || activeCall?.speaking_mode || "approval"
+  };
+  setCallNetworkHelpVisible(false);
+  meeting = await initializeRealtimeKitWithRetry(authToken);
+  const nativeRouter=getNativeCallAudioRouter();
+  if(nativeRouter&&typeof nativeRouter.setSpeakerphone==="function"){
+    try{
+      const route=await nativeRouter.setSpeakerphone({enabled:false});
+      setSpeakerButtonState(!!route.speakerphoneEnabled);
+    }catch(error){
+      console.warn("DCDS could not set the normal Android call route:",error);
+    }
+  }
+  callSpeakerMode="normal";
+  if(getCallAudioSession()&&callAudioSessionOriginalType===null)setCallAudioSessionMode("play-and-record");
   attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
+  document.body.classList.add("dcds-call-open");
+  setTopLevelSignatureSoundHidden(true);
   setHidden("dcdsLeaveCall", true);
+  updateCallHeader();
   const stage = $call("dcdsCallStage");
   if (stage) window.requestAnimationFrame(() => stage.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   callMessage("Connecting to the group call…");
@@ -424,26 +1508,55 @@ async function initMeeting(authToken, callInfo) {
     try { await meeting.leave(); } catch (_) {}
     meeting = null;
     if (meetingElement) meetingElement.meeting = null;
+    clearCallParticipantStrip();
     setHidden("dcdsCallStage", true);
     setHidden("dcdsJoinCall", false);
     setHidden("dcdsLeaveCall", true);
     setHidden("dcdsRequestSpeak", true);
     setHidden("dcdsAdminCallControls", true);
     setHidden("dcdsManualSpeakerBox", true);
+    setHidden("dcdsEndCall", true);
     const detail = error && error.message ? error.message : "RealtimeKit did not complete the room join.";
+    if(isRealtimeKitNetworkError(error))setCallNetworkHelpVisible(true);
     throw new Error("The group call could not connect: " + detail);
   }
 
-  // Attach the UI after the core client has confirmed the room join.
+  // RealtimeKit supplies remote audio and the DCDS page owns the visible participant layout and controls.
+  try{
+    if(meeting.participants&&typeof meeting.participants.setViewMode==="function"){
+      await meeting.participants.setViewMode("ACTIVE_GRID");
+    }
+  }catch(error){console.warn("DCDS participant active-grid mode could not be selected:",error);}
+  setCallNetworkHelpVisible(false);
   meetingElement.meeting = meeting;
+  attachActiveSpeakerListeners();
+  const notificationElement=$call("dcdsCallNotifications");
+  if(notificationElement)notificationElement.meeting=meeting;
+  const dialogManager=$call("dcdsCallDialogManager");
+  if(dialogManager)dialogManager.meeting=meeting;
   setHidden("dcdsLeaveCall", false);
   setHidden("dcdsJoinCall", true);
-  setHidden("dcdsRequestSpeak", !callInfo.is_admin);
+  setHidden("dcdsRequestSpeak", !!callInfo.is_admin || callInfo.speaking_mode === "all" || !!callInfo.speaker_approved);
   setHidden("dcdsAdminCallControls", !callInfo.is_admin);
   setHidden("dcdsManualSpeakerBox", !callInfo.is_admin);
-  callMessage("Connected. Your microphone and camera are off. Turn them on yourself only when you are ready and permitted.");
+  setHidden("dcdsEndCall", !callInfo.is_admin);
+  const hostTools = $call("dcdsCallHostTools");
+  if (hostTools) hostTools.hidden = false;
+  await refreshCallSpeakerDevices();
+  updateCallNoiseButton();
+  updateCallControlButtons();
+  updateCallHeader();
+  callMessage("Connected. Your microphone and camera start off. Use the DCDS controls below when you are ready.");
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
-  speakerRefreshTimer = setInterval(renderSpeakerChoices, 2500);
+  speakerRefreshTimer = setInterval(()=>{
+    void renderSpeakerChoices().catch(error=>{
+      console.warn("DCDS speaker permission list refresh failed:",error);
+    });
+    void renderCallParticipants();
+  },1500);
+  if (callDurationTimer) clearInterval(callDurationTimer);
+  callDurationTimer = setInterval(updateCallHeader,1000);
+  await renderCallParticipants();
   await refreshCallPanel();
 }
 async function startCall(type) {
@@ -457,10 +1570,10 @@ async function startCall(type) {
   callMessage("Starting the " + type + " call…");
   try {
     const result = await callApi("/calls/start", { room_id: room.id, call_type: type });
-    await initMeeting(result.auth_token, { is_admin: true, call_type: type });
+    await initMeeting(result.auth_token, { ...result, is_admin: true, call_type: type });
     await refreshCallPanel();
   } catch (error) {
-    callMessage(error.message, true);
+    callMessage(friendlyCallError(error),true);
   } finally {
     setDisabled(type === "audio" ? "dcdsStartAudioCall" : "dcdsStartVideoCall", false);
   }
@@ -489,7 +1602,7 @@ async function joinCall() {
     await initMeeting(result.auth_token, result);
     await refreshCallPanel();
   } catch (error) {
-    callMessage(error.message, true);
+    callMessage(friendlyCallError(error),true);
   } finally {
     setDisabled("dcdsJoinCall", false);
   }
@@ -498,78 +1611,97 @@ async function requestToSpeak() {
   if (!meeting || !activeCall) return;
   setDisabled("dcdsRequestSpeak", true);
   try {
-    await callApi("/calls/request-speaking", { call_id: activeCall.id });
+    const result=await callApi("/calls/request-speaking", { call_id: activeCall.id });
+    localCallAccess={...(localCallAccess||{}),speaker_requested_at:result.requested_at||new Date().toISOString()};
     await refreshCallPanel();
-    callMessage("Your request has been sent to the administrator. Your microphone stays OFF until approval and you manually unmute.");
+    await renderCallParticipants();
+    callMessage("✋ Your hand is raised. The administrator can now see your request. Your microphone remains OFF until approval.");
   } catch (error) {
-    callMessage(error.message || "Your speaking request could not be sent.", true);
+    callMessage(friendlyCallError(error),true);
   } finally { setDisabled("dcdsRequestSpeak", false); }
 }
-async function approveAll() {
-  if (!activeCall) return;
-  const ids = remoteParticipants().map(person => person.userId);
-  setDisabled("dcdsApproveAll", true);
-  try {
-    await callApi("/calls/speaking-mode", { call_id: activeCall.id, mode: "all" });
-    callMessage("Everyone is approved to speak. Every microphone stays OFF until its owner manually unmutes.");
+async function approveAll(){
+  if(!activeCall){showCallActionNotice("There is no active group call to approve.");return;}
+  setDisabled("dcdsApproveAll",true);
+  try{
+    const result=await callApi("/calls/speaking-mode",{call_id:activeCall.id,mode:"all"});
     await refreshCallPanel();
-  } catch (error) {
-    callMessage(error.message || "Speaking permissions could not be updated.", true);
-  } finally { setDisabled("dcdsApproveAll", false); }
+    const connected=remoteParticipants().length;
+    showCallActionNotice(connected
+      ?"✓ Speaking permission granted to everyone in this group call. Their microphones remain off until each person unmutes."
+      :"✓ Open-speaking mode is now active. No other members are connected yet; new members can speak without waiting for approval.");
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{setDisabled("dcdsApproveAll",false);}
 }
-async function requireApproval() {
-  if (!activeCall) return;
-  const ids = remoteParticipants().map(person => person.userId);
-  setDisabled("dcdsRequireApproval", true);
-  try {
-    await callApi("/calls/speaking-mode", { call_id: activeCall.id, mode: "approval" });
-    callMessage("All members are back under admin approval. Their microphones must be muted and they must request permission again.");
+async function requireApproval(){
+  if(!activeCall){showCallActionNotice("There is no active group call to change.");return;}
+  setDisabled("dcdsRequireApproval",true);
+  try{
+    await callApi("/calls/speaking-mode",{call_id:activeCall.id,mode:"approval"});
     await refreshCallPanel();
-  } catch (error) {
-    callMessage(error.message || "Speaking permissions could not be changed.", true);
-  } finally { setDisabled("dcdsRequireApproval", false); }
+    const connected=remoteParticipants().length;
+    showCallActionNotice(connected
+      ?"✓ Speaking permission is now controlled by the DCDS administrator. Members must request approval before unmuting."
+      :"✓ Approval-required mode is now active. Members joining this call will need administrator approval before speaking.");
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{setDisabled("dcdsRequireApproval",false);}
 }
-async function updateSelectedSpeakers(approved) {
-  if (!meeting || !activeCall) return;
-  const ids = selectedSpeakerIds();
-  if (!ids.length) { callMessage("Select at least one participant first.", true); return; }
-  const buttonId = approved ? "dcdsApproveSelected" : "dcdsRevokeSelected";
-  setDisabled(buttonId, true);
-  try {
-    await callApi("/calls/approvals", { call_id: activeCall.id, user_ids: ids, approved });
-    callMessage(approved ? "Selected members are approved to speak. Their microphones remain OFF until they unmute." : "Speaking permission has been revoked for the selected members, and they have been muted.");
+async function updateSelectedSpeakers(approved){
+  if(!meeting||!activeCall)return;
+  const ids=selectedSpeakerIds();
+  if(!ids.length){showCallActionNotice("Select one or more connected members first.",true);return;}
+  const buttonId=approved?"dcdsApproveSelected":"dcdsRevokeSelected";
+  setDisabled(buttonId,true);
+  try{
+    await callApi("/calls/approvals",{call_id:activeCall.id,user_ids:ids,approved});
     await renderSpeakerChoices();
-  } catch (error) {
-    callMessage(error.message || "Selected speaker permissions could not be updated.", true);
-  } finally { setDisabled(buttonId, false); }
+    showCallActionNotice(approved
+      ?"✓ Speaking permission granted to the selected members. Their microphones remain off until they unmute."
+      :"✓ Speaking permission revoked for the selected members. They have been muted.");
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{setDisabled(buttonId,false);}
 }
-async function muteEveryone() {
-  if (!meeting || !activeCall) return;
-  setDisabled("dcdsMuteAll", true);
-  try {
-    await callApi("/calls/mute-all", { call_id: activeCall.id });
-    callMessage("All connected members have been muted. Members who already have speaking permission may manually unmute again.");
+async function muteEveryone(){
+  if(!meeting||!activeCall)return;
+  setDisabled("dcdsMuteAll",true);
+  try{
+    const result=await callApi("/calls/mute-all",{call_id:activeCall.id});
     await refreshCallPanel();
-  } catch (error) {
-    callMessage(error.message || "The group could not be muted.", true);
-  } finally { setDisabled("dcdsMuteAll", false); }
+    const count=Number(result&&result.muted_participants_count||0);
+    showCallActionNotice(count
+      ?"✓ Muted "+count+" connected group member"+(count===1?"":"s")+". Their speaking permission is unchanged."
+      :"You are the only participant connected right now. There is no other member to mute; your own microphone was not changed.");
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{setDisabled("dcdsMuteAll",false);}
 }
 async function leaveCall() {
   if (!meeting) return;
   setDisabled("dcdsLeaveCall", true);
   clearLocalMediaListeners();
+  stopLocalVoiceActivityMonitor();
+  detachActiveSpeakerListeners();
+  await disposeCallNoiseCancellation();
+  await resetNativeCallAudioRoute();
   try { await meeting.leave(); } catch (_) {}
   meeting = null;
   localCallAccess = null;
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = null;
+  if (callDurationTimer) clearInterval(callDurationTimer);
+  callDurationTimer = null;
   if (meetingElement) meetingElement.meeting = null;
+  clearCallParticipantStrip();
   setHidden("dcdsCallStage", true);
   setHidden("dcdsJoinCall", false);
   setHidden("dcdsLeaveCall", true);
   setHidden("dcdsRequestSpeak", true);
   setHidden("dcdsAdminCallControls", true);
   setHidden("dcdsManualSpeakerBox", true);
+  setHidden("dcdsEndCall", true);
   callMessage("You left the call. The group call may still be active.");
   await refreshCallPanel();
 }
@@ -583,7 +1715,7 @@ async function endCall() {
     callMessage("The administrator ended the group call.");
     await refreshCallPanel();
   } catch (error) {
-    callMessage(error.message || "The group call could not be ended.", true);
+    callMessage(friendlyCallError(error),true);
   } finally { setDisabled("dcdsEndCall", false); }
 }
 function bind(id, handler) {
@@ -602,6 +1734,7 @@ async function init() {
   bind("dcdsStartAudioCall", () => startCall("audio"));
   bind("dcdsStartVideoCall", () => startCall("video"));
   bind("dcdsJoinCall", joinCall);
+  bind("dcdsRemindEveryone",sendCallReminder);
   bind("dcdsRequestSpeak", requestToSpeak);
   bind("dcdsApproveAll", approveAll);
   bind("dcdsRequireApproval", requireApproval);
@@ -610,6 +1743,15 @@ async function init() {
   bind("dcdsMuteAll", muteEveryone);
   bind("dcdsLeaveCall", leaveCall);
   bind("dcdsEndCall", endCall);
+  bind("dcdsCallMicToggle", toggleCallMicrophone);
+  bind("dcdsCallCameraToggle", toggleCallCamera);
+  bind("dcdsCallSpeakerToggle",toggleCallSpeaker);
+  bind("dcdsCallNoiseToggle",toggleCallNoiseCancellation);
+  const closeHostTools=()=>{const details=$call("dcdsCallHostTools");if(details)details.open=false;};
+  bind("dcdsCallHostToolsClose",closeHostTools);
+  bind("dcdsCallHostToolsBackdrop",closeHostTools);
+  const speakerSelect=$call("dcdsCallSpeakerSelect");
+  if(speakerSelect)speakerSelect.addEventListener("change",()=>{void changeCallSpeakerDevice();});
 
   try {
     const health = await fetch(COMMUNITY_CALLS_API + "/health", { cache: "no-store" });
@@ -620,6 +1762,7 @@ async function init() {
     callApiReady = false;
     console.warn("DCDS Community Calls health check failed:", error);
   }
+  callApiCheckCompleted = true;
 
   // Render room and service status before contacting the third-party SDK CDN.
   await refreshCallPanel();
@@ -630,13 +1773,13 @@ async function init() {
       defineCustomElements(),
       new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting UI initialisation timed out.")), 12000))
     ]);
-    if (!window.customElements || !customElements.get("rtk-meeting")) {
-      await Promise.race([
-        customElements.whenDefined("rtk-meeting"),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting component was not registered.")), 8000))
-      ]);
-    }
-    callUiReady = !!(RealtimeKitClient && typeof RealtimeKitClient.init === "function");
+    const requiredElements=["rtk-participants-audio","rtk-notifications","rtk-dialog-manager"];
+    await Promise.all(requiredElements.map(name=>Promise.race([
+      window.customElements&&customElements.get(name)?Promise.resolve():customElements.whenDefined(name),
+      new Promise((_,reject)=>setTimeout(()=>reject(new Error("RealtimeKit support component was not registered: "+name)),8000))
+    ])));
+    callUiReady = !!(RealtimeKitClient && typeof RealtimeKitClient.init === "function" &&
+      requiredElements.every(name=>customElements.get(name)));
   } catch (error) {
     callUiReady = false;
     uiKitLoadError = error;
@@ -653,6 +1796,12 @@ async function init() {
 window.dcdsCommunityCallRefresh = refreshCallPanel;
 void init();
 window.addEventListener("pagehide", () => {
+  void resetNativeCallAudioRoute();
+  setTopLevelSignatureSoundHidden(false);
+  detachActiveSpeakerListeners();
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
+  if (callDurationTimer) clearInterval(callDurationTimer);
+  if (meetingElement) meetingElement.meeting = null;
   if (meeting) { clearLocalMediaListeners(); void meeting.leave(); }
+  clearCallParticipantStrip();
 });

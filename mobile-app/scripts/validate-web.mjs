@@ -9,7 +9,10 @@ const outputDirectory = path.join(mobileDirectory, "www");
 
 const requiredPages = [
   "index.html",
+  "app-shell.html",
   "student-dashboard.html",
+  "student-community.html",
+  "admin-community.html",
   "student-career-centre.html",
   "admin-career-centre.html",
   "creator-studio.html",
@@ -35,6 +38,15 @@ const requiredPages = [
   "payment-return.html",
   "offline.html"
 ];
+
+const requiredAssets = [
+  "dcds-celebration-calendar.css",
+  "dcds-celebration-calendar.js",
+  "ai-config/captcha-public-config.js"
+];
+for (const asset of requiredAssets) {
+  await access(path.join(outputDirectory, asset));
+}
 
 const config = JSON.parse(
   await readFile(path.join(mobileDirectory, "capacitor.config.json"), "utf8")
@@ -65,7 +77,28 @@ for (const page of requiredPages) {
   }
 }
 
+const mobileShell = await readFile(path.join(outputDirectory, "app-shell.html"), "utf8");
+assert.match(mobileShell, /id="dcdsAppFrame"/, "Native app shell must contain its persistent DCDS route frame");
+assert.ok(
+  mobileShell.includes('frame.src=decodeRoute().href'),
+  "Native app shell must open the selected DCDS page inside its persistent frame"
+);
+assert.ok(
+  mobileShell.includes('new URL("index.html",base)'),
+  "Native app shell must fall back to the DCDS homepage when no valid route is provided"
+);
+
 const mobileHome = await readFile(path.join(outputDirectory, "index.html"), "utf8");
+assert.ok(mobileHome.includes("dcds-celebration-calendar.css"), "Native homepage must load the DCDS celebration styles");
+assert.ok(mobileHome.includes("dcds-celebration-calendar.js"), "Native homepage must load the DCDS live celebration calendar");
+assert.ok(mobileHome.includes("ai-config/captcha-public-config.js"), "Native homepage must load the public CAPTCHA configuration");
+const captchaConfigSource = await readFile(path.join(outputDirectory, "ai-config", "captcha-public-config.js"), "utf8");
+assert.ok(captchaConfigSource.includes('provider: "turnstile"'), "Native authentication must retain Turnstile protection");
+assert.ok(captchaConfigSource.includes("authProtectionEnabled: true"), "Native authentication CAPTCHA must remain enabled");
+assert.ok(captchaConfigSource.includes("siteKey:"), "Native authentication must have its public Turnstile site key");
+const mobilePolishStyles = await readFile(path.join(outputDirectory, "assets", "dcds-public-mobile-polish.css"), "utf8");
+assert.ok(mobilePolishStyles.includes("#dcds-fixed-bottom-nav"), "Native homepage must include the refined compact mobile navigation styles");
+
 assert.match(mobileHome, /id="dcds-launch-screen"/, "Native homepage must reuse the existing DCDS launch screen");
 assert.match(mobileHome, /id="dcds-launch-bootstrap"/, "DCDS launch bootstrap must be present");
 assert.ok(
@@ -109,6 +142,31 @@ assert.doesNotMatch(
   /dcds-install-invitation|beforeinstallprompt|Install DCDS|Maybe later/i,
   "The student dashboard must not reintroduce the removed install invitation"
 );
+
+const studentCommunity = await readFile(path.join(outputDirectory, "student-community.html"), "utf8");
+const adminCommunity = await readFile(path.join(outputDirectory, "admin-community.html"), "utf8");
+for (const [name, html] of [["student-community.html", studentCommunity], ["admin-community.html", adminCommunity]]) {
+  assert.ok(
+    html.includes("dcds-community-calls.js"),
+    name + " must load the DCDS community call controller"
+  );
+  assert.ok(
+    html.includes('id="dcdsCallSpeakerToggle"'),
+    name + " must include the DCDS speaker control"
+  );
+}
+const callController = await readFile(path.join(outputDirectory, "assets", "dcds-community-calls.js"), "utf8");
+assert.ok(
+  callController.includes('capacitor.registerPlugin("CallAudioRouter")'),
+  "The DCDS call controller must register the native Android speaker router"
+);
+const nativeRouterSource = await readFile(
+  path.join(mobileDirectory, "native-plugins", "android", "CallAudioRouterPlugin.java"),
+  "utf8"
+);
+for (const requiredMethod of ["getState", "setSpeakerphone", "reset"]) {
+  assert.ok(nativeRouterSource.includes("void " + requiredMethod + "("), "Android call audio plugin is missing " + requiredMethod);
+}
 
 const manifest = JSON.parse(
   await readFile(path.join(outputDirectory, "manifest-v4.webmanifest"), "utf8")
