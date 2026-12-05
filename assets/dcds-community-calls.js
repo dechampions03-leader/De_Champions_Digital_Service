@@ -965,6 +965,9 @@ async function renderCallParticipants(){
         root.append(empty);
       }
     }while(callParticipantRenderQueued);
+  }catch(error){
+    console.warn("DCDS call participant refresh failed:",error);
+    callMessage(friendlyCallError(error),true);
   }finally{callParticipantRenderBusy=false;}
 }
 function updateCallControlButtons(){
@@ -1295,7 +1298,7 @@ async function initMeeting(authToken, callInfo) {
   callMessage("Connected. Your microphone and camera start off. Use the DCDS controls below when you are ready.");
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = setInterval(()=>{
-    void renderSpeakerChoices();
+    void renderSpeakerChoices().catch(error=>{console.warn("DCDS speaker list refresh failed:",error);callMessage(friendlyCallError(error),true);});
     void renderCallParticipants();
   },1500);
   if (callDurationTimer) clearInterval(callDurationTimer);
