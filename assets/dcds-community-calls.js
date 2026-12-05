@@ -153,6 +153,15 @@ function callMessage(message, error, state) {
   node.dataset.state = error ? "error" : (state || "info");
   node.setAttribute("aria-live", error ? "assertive" : "polite");
 }
+function callOutputMessage(message, error) {
+  const notice = $call("dcdsCallOutputNotice");
+  if (notice) {
+    notice.hidden = false;
+    notice.textContent = message || "";
+    notice.dataset.state = error ? "error" : "info";
+  }
+  callMessage(message, error);
+}
 function setHidden(id, hidden) {
   const node = $call(id);
   if (node) node.hidden = !!hidden;
@@ -376,6 +385,7 @@ async function updatePanel() {
     lastAnnouncedCallId = null;
     positionCallElapsedClock(false);
     setHidden("dcdsCallOutputSwitch", true);
+    setHidden("dcdsCallOutputNotice", true);
     setDisabled("dcdsStartAudioCall", !isAdmin() || !callUiReady);
     setDisabled("dcdsStartVideoCall", !isAdmin() || !callUiReady);
     const joinLabel = $call("dcdsJoinCallLabel");
@@ -429,7 +439,7 @@ function remoteParticipants() {
 async function switchSpeakerOutput() {
   const self = meeting && meeting.self ? meeting.self : null;
   if (!self || typeof self.setDevice !== "function" || typeof self.getSpeakerDevices !== "function") {
-    callMessage("Audio output controls are not available until you are connected to the call.", true);
+    callOutputMessage("Audio output controls are not available until you are connected to the call.", true);
     return;
   }
 
@@ -450,7 +460,7 @@ async function switchSpeakerOutput() {
         const selected = await outputPicker;
         if (selected && selected.deviceId) {
           await self.setDevice(selected);
-          callMessage("Audio output changed to " + (selected.label || "the selected device") + ".");
+          callOutputMessage("Audio output changed to " + (selected.label || "the selected device") + ".");
           return;
         }
       } catch (pickerError) {
@@ -473,16 +483,16 @@ async function switchSpeakerOutput() {
       const next = devices[(currentIndex + 1 + devices.length) % devices.length];
       if (!next) throw new Error("No alternate audio output is available.");
       await self.setDevice(next);
-      callMessage("Audio output changed to " + (next.label || "the next available device") + ".");
+      callOutputMessage("Audio output changed to " + (next.label || "the next available device") + ".");
       return;
     }
 
-    callMessage(
-      "This browser exposes only one audio output, so DCDS cannot switch the phone between earpiece and loudspeaker here. Use Android's audio-output control, or connect a headset/Bluetooth speaker.",
+    callOutputMessage(
+      "Only one audio output is available to this browser. Use your Android audio-output controls to switch the phone speaker/headset, or connect a Bluetooth headset. A webpage cannot force the phone's earpiece/loudspeaker route when Android exposes only one output.",
       false
     );
   } catch (error) {
-    callMessage("Audio output could not be changed: " + (error && error.message ? error.message : "Please check your phone's audio settings."), true);
+    callOutputMessage("Audio output could not be changed: " + (error && error.message ? error.message : "Please check your phone's audio settings."), true);
   }
 }
 
@@ -699,6 +709,7 @@ async function leaveCall() {
   setHidden("dcdsJoinCall", false);
   setHidden("dcdsLeaveCall", true);
   setHidden("dcdsCallOutputSwitch", true);
+  setHidden("dcdsCallOutputNotice", true);
   setHidden("dcdsRequestSpeak", true);
   setHidden("dcdsAdminCallControls", true);
   setHidden("dcdsManualSpeakerBox", true);
