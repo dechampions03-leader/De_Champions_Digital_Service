@@ -488,16 +488,75 @@ async function endCall(request, env, auth, body) {
   // Capture the end boundary immediately on request receipt, before database/provider latency.
   const endedAt = new Date().toISOString();
   const calls = await sbRequest(env, auth.jwt,
-    "dcds_community_calls?id=eq." + callId + "&status=eq.active&select=id,provider_meeting_id",
+    "dcds_community_calls?id=eq." + callId + "&status=eq.active&select=id,room_id,call_type,started_at,provider_meeting_id",
     "GET");
   const call = Array.isArray(calls) && calls.length ? calls[0] : null;
   if (!call) throw fail(404, "This call has already ended.");
+
   await rtkRequest(env, "/meetings/" + call.provider_meeting_id, "PATCH", { status: "INACTIVE" });
   await sbRequest(env, auth.jwt, "dcds_community_calls?id=eq." + callId, "PATCH", {
     status: "ended",
     ended_at: endedAt
   }, "return=minimal");
-  return reply(request, { success: true, ended: true });
+
+  // Calculate the final duration from this call row only. A later call gets a new row
+  // and a new started_at, so no previous session duration can carry over.
+  const startedMs = Date.parse(call.started_at || "");
+  const endedMs = Date.parse(endedAt);
+  const durationSeconds = Number.isFinite(startedMs) && Number.isFinite(endedMs)
+    ? Math.max(0, Math.floor((endedMs - startedMs) / 1000))
+    : null;
+  const formatClock = seconds => {
+    const safe = Math.max(0, Number(seconds) || 0);
+    const hours = Math.floor(safe / 3600);
+    const minutes = Math.floor(safe / 60) % 60;
+    const remaining = safe % 60;
+    return [hours, minutes, remaining].map(value => String(value).padStart(2, "0")).join(":");
+  };
+  const formatWords = seconds => {
+    if (seconds === null) return "duration unavailable";
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor(seconds / 60) % 60;
+    const remaining = seconds % 60;
+    const parts = [];
+    if (hours) parts.push(hours + " hour" + (hours === 1 ? "" : "s"));
+    if (minutes) parts.push(minutes + " minute" + (minutes === 1 ? "" : "s"));
+    if (remaining || !parts.length) parts.push(remaining + " second" + (remaining === 1 ? "" : "s"));
+    return parts.join(", ");
+  };
+  const durationClock = durationSeconds === null ? "Unavailable" : formatClock(durationSeconds);
+  const durationWords = formatWords(durationSeconds);
+  const callLabel = call.call_type === "video" ? "Video call" : "Audio call";
+  const summaryBody = "📞 Group call ended · " + callLabel + " · Duration: " +
+    (durationSeconds === null ? durationWords : durationClock + " (" + durationWords + ")") + ".";
+
+  // This authenticated admin insert uses the same room permissions as a normal
+  // administrator message. The message guard publishes it to the whole group.
+  let summaryPosted = false;
+  try {
+    await sbRequest(env, auth.jwt, "dcds_community_messages", "POST", {
+      room_id: call.room_id,
+      author_id: auth.user.id,
+      body: summaryBody
+    }, "return=minimal");
+    summaryPosted = true;
+  } catch (summaryError) {
+    console.error(JSON.stringify({
+      event: "community_call_summary_message_failed",
+      call_id: callId,
+      room_id: call.room_id,
+      error: summaryError instanceof Error ? summaryError.message : String(summaryError)
+    }));
+  }
+
+  return reply(request, {
+    success: true,
+    ended: true,
+    duration_seconds: durationSeconds,
+    duration_clock: durationClock,
+    duration_text: durationWords,
+    summary_posted: summaryPosted
+  });
 }
 export default {
   async fetch(request, env) {
