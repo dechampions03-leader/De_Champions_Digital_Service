@@ -465,6 +465,22 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
  .dcds-admin-message-action-item{min-height:47px;font-size:13px}
 }
 </style>
+<style id="dcds-call-tools-mobile-sheet-20261205">
+.dcds-call-host-tools-backdrop{display:none;position:fixed;inset:0;z-index:10040;border:0;padding:0;background:rgba(12,7,20,.58);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+.dcds-call-host-tools-topbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:3px 2px 9px;background:#fff;border-bottom:1px solid #eee5f4}
+.dcds-call-host-tools-topbar strong{font-size:13px;color:#3d2054}
+.dcds-call-host-tools-close{flex:0 0 auto;min-height:36px;padding:7px 12px;border:1px solid #e4d6ef;border-radius:10px;background:#f4eafb;color:#482065;font:750 11px 'DM Sans',sans-serif}
+.dcds-call-policy-status{margin:0 0 8px;padding:9px 10px;border:1px solid #eadcf3;border-radius:10px;background:#faf6ff;color:#57356c;font-size:10px;font-weight:750;line-height:1.45}
+.dcds-call-host-tools-panel{box-sizing:border-box;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.dcds-call-host-tools[open]>.dcds-call-host-tools-backdrop{display:block}
+.dcds-call-host-tools[open]>.dcds-call-host-tools-panel{position:fixed!important;left:12px!important;right:12px!important;top:auto!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;width:auto!important;max-height:min(68dvh,640px)!important;overflow-y:auto!important;overflow-x:hidden!important;z-index:10050!important;padding:12px!important;border-radius:20px!important;box-shadow:0 22px 55px rgba(0,0,0,.42)!important}
+.dcds-call-host-tools-panel .dcds-call-audio-settings{min-width:0}
+.dcds-call-host-tools-panel .dcds-call-audio-settings p{overflow-wrap:anywhere}
+.dcds-call-host-tools-panel button:disabled{opacity:.45;cursor:not-allowed}
+@media(min-width:700px){
+ .dcds-call-host-tools[open]>.dcds-call-host-tools-panel{left:auto!important;right:24px!important;bottom:calc(94px + env(safe-area-inset-bottom))!important;width:min(430px,calc(100vw - 48px))!important;max-height:min(72dvh,720px)!important}
+}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -659,7 +675,9 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
         </button>
         <details id="dcdsCallHostTools" class="dcds-call-host-tools">
           <summary aria-label="More call controls and settings" title="More call controls">•••</summary>
+          <button id="dcdsCallHostToolsBackdrop" class="dcds-call-host-tools-backdrop" type="button" aria-label="Close call controls"></button>
           <div class="dcds-call-host-tools-panel">
+            <div class="dcds-call-host-tools-topbar"><strong>Call controls and settings</strong><button id="dcdsCallHostToolsClose" class="dcds-call-host-tools-close" type="button">Close ×</button></div>
             <section class="dcds-call-audio-settings">
               <strong>Enhanced voice</strong>
               <button id="dcdsCallNoiseToggle" class="btn secondary" type="button" disabled aria-pressed="false"><span>Loading voice filter…</span></button>
@@ -672,6 +690,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
               <p id="dcdsCallSpeakerHelp">Your phone may control speaker routing through its media-output controls.</p>
             </section>
             <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
+            <p id="dcdsCallSpeakerPolicyStatus" class="dcds-call-policy-status">Speaking policy: checking…</p>
               <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
               <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
               <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button>
@@ -2543,5 +2562,5 @@ window.addEventListener("pagehide",()=>{
  if(dcdsAdminVoicePreviewUrl)URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);
 });
 </script>
-<script type="module" src="assets/dcds-community-calls.js?v=20261205-8"></script>
+<script type="module" src="assets/dcds-community-calls.js?v=20261205-9"></script>
 </body></html>
