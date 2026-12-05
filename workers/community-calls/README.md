@@ -120,3 +120,11 @@ Before release, verify:
 15. The microphone/camera indicators track local RealtimeKit media state after the member toggles them.
 16. Recent call history lists calls for the current room, identifies the signed-in member's own joined/missed status, and does not disclose other members' attendance.
 
+
+## Production call service preparation
+
+The production call service is isolated as `dcds-community-calls` and uses the Production Supabase project, production-only CORS origins, the same configured RealtimeKit app and the DCDS call presets. Its source is `production-worker.js`; its non-secret configuration is in `production-wrangler.jsonc`. The Development Worker and its settings are not changed.
+
+The private `REALTIMEKIT_API_TOKEN_SECRET` is intentionally omitted from source control and from the initial Worker upload. Add it to the Cloudflare Worker as a **Secret** binding with that exact name using the Cloudflare dashboard. Do not commit it, expose it in a variable, or paste it into source files or chat. Until the secret is present and the production `/health` endpoint returns `ready: true` and `realtimekit_api: authenticated`, production calling must remain unavailable to students.
+
+Before enabling the production call buttons, complete the administrator/member two-account checks from the list above against Production test accounts, including mute defaults, approval/revocation, cohort separation, joining, reconnect, leave and end-call behavior. No call recording or livestreaming is enabled.
