@@ -171,6 +171,10 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
     name + " must load the DCDS community call controller");
   assert.ok(html.includes('id="dcdsCallSpeakerToggle"'),
     name + " must include the DCDS speaker control");
+  assert.ok(html.includes('id="dcdsCallPanelStatus"') && html.includes('id="dcdsCallRetry"'),
+    name + " must expose call readiness feedback and a retry control on mobile");
+  assert.ok(html.includes('id="dcds-community-call-status-retry-20261205"'),
+    name + " must keep call setup feedback visible on narrow screens");
   assert.ok(html.includes('id="dcdsCallVolumeBoost"'),
     name + " must include the incoming-call software volume control");
   assert.ok(html.includes('id="dcdsEndCall"') && html.includes('aria-label="End call"'),
@@ -186,6 +190,10 @@ const communityWallpaper = await readFile(
 assert.ok(communityWallpaper.includes("<svg") && communityWallpaper.includes("CREATE • LEARN • INNOVATE • EARN"),
   "The DCDS community wallpaper asset must be copied into the mobile web bundle");
 const callController = await readFile(path.join(outputDirectory, "assets", "dcds-community-calls.js"), "utf8");
+assert.ok(callController.includes('($call("dcdsCallPanelStatus")||$call("dcdsCallStatus"))'),
+  "Call startup messages must resolve the real Community panel status element");
+assert.ok(callController.includes('bind("dcdsCallRetry", retryCallSetup)'),
+  "The visible call setup retry control must be wired to its retry handler");
 assert.ok(
   callController.includes('capacitor.registerPlugin("CallAudioRouter")'),
   "The DCDS call controller must register the native Android speaker router"
