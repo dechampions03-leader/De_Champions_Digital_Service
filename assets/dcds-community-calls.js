@@ -1341,7 +1341,8 @@ async function init() {
   bind("dcdsCallMicToggle", toggleCallMicrophone);
   bind("dcdsCallCameraToggle", toggleCallCamera);
   bind("dcdsCallSpeakerToggle",toggleCallSpeaker);
-  bind("dcdsCallSpeakerSelect",changeCallSpeakerDevice);
+  const speakerSelect=$call("dcdsCallSpeakerSelect");
+  if(speakerSelect)speakerSelect.addEventListener("change",()=>{void changeCallSpeakerDevice();});
 
   try {
     const health = await fetch(COMMUNITY_CALLS_API + "/health", { cache: "no-store" });
