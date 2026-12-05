@@ -476,18 +476,40 @@ function remoteParticipants() {
       ? meeting.participants.toArray()
       : [];
   const selfId = meeting.self && (meeting.self.customParticipantId || meeting.self.userId);
-  return joined.filter(person => person && (person.userId || person.customParticipantId || person.id) &&
-    (person.customParticipantId || person.userId || person.id) !== selfId);
+  return joined.filter(person => {
+    if (!person) return false;
+    const ids = callParticipantIdentifiers(person);
+    return ids.length > 0 && !ids.includes(String(selfId || ""));
+  });
 }
 function callInitials(name) {
   const words = String(name || "DCDS member").trim().split(/\s+/).filter(Boolean);
   return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || "D").slice(0, 2)).toUpperCase();
 }
-function callParticipantKey(person, isLocal) {
+function callParticipantIdentifiers(person) {
+  return [...new Set([
+    person && person.customParticipantId,
+    person && person.custom_participant_id,
+    person && person.userId,
+    person && person.user_id,
+    person && person.id,
+    person && person.participantId,
+    person && person.participant_id
+  ].filter(Boolean).map(String))];
+}
+function callParticipantUserId(person, isLocal) {
   const context = ctx();
   if (isLocal) return String(context && context.userId || "local-self");
-  return String(person && (person.customParticipantId || person.custom_participant_id ||
-    person.userId || person.user_id || person.id || person.participantId) || "");
+  const candidates = callParticipantIdentifiers(person);
+  for (const candidate of candidates) {
+    if (callParticipantUserByProviderId.has(candidate)) {
+      return callParticipantUserByProviderId.get(candidate);
+    }
+  }
+  for (const candidate of candidates) {
+    if (callParticipantProfiles.has(candidate)) return candidate;
+  }
+  return candidates[0] || "";
 }
 async function refreshCallParticipantProfiles(participantRecords) {
   const context = ctx();
@@ -512,10 +534,9 @@ async function refreshCallParticipantProfiles(participantRecords) {
     }
   }
 
-  const userIds = [...new Set(participantRecords.map(record => {
-    const raw = callParticipantKey(record.person, record.isLocal);
-    return callParticipantUserByProviderId.get(raw) || raw;
-  }).filter(Boolean))];
+  const userIds = [...new Set(participantRecords.map(record =>
+    callParticipantUserId(record.person, record.isLocal)
+  ).filter(Boolean))];
   const missing = userIds.filter(id => !callParticipantProfiles.has(id) && !callParticipantProfileMisses.has(id));
   if (!missing.length) return;
   const result = await context.db.from("dcds_community_profiles")
@@ -661,9 +682,7 @@ async function renderCallParticipants() {
   records.forEach(record => {
     const person = record.person;
     if (!person) return;
-    const contextUserId = record.isLocal ? context.userId : null;
-    const rawKey = callParticipantKey(person, record.isLocal);
-    const userId = contextUserId || callParticipantUserByProviderId.get(rawKey) || rawKey;
+    const userId = callParticipantUserId(person, record.isLocal);
     const key = String(userId || person.id || person.userId || (record.isLocal ? "self" : "participant"));
     activeKeys.add(key);
     let tile = callParticipantTiles.get(key);
