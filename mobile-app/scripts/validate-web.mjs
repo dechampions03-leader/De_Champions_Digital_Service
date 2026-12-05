@@ -177,6 +177,16 @@ assert.ok(
   callController.includes('capacitor.registerPlugin("CallAudioRouter")'),
   "The DCDS call controller must register the native Android speaker router"
 );
+for (const requiredAudioFeature of [
+  "createMediaElementSource",
+  "createDynamicsCompressor",
+  "meetingElement.preloadedAudioElem=callOutputAudioElement",
+  "applyCallOutputGain",
+  "setTargetAtTime"
+]) {
+  assert.ok(callController.includes(requiredAudioFeature),
+    "The DCDS call audio pipeline is missing " + requiredAudioFeature);
+}
 const nativeRouterSource = await readFile(
   path.join(mobileDirectory, "native-plugins", "android", "CallAudioRouterPlugin.java"),
   "utf8"
