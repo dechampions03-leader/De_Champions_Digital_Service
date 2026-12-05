@@ -626,10 +626,10 @@ function renderRoomControls(){
   meta.append(cardStatus(closed?"admin_only":"members"),make("span",room.cohort.replaceAll("_"," ")),make("span",room.room_type.replaceAll("_"," ")));
   card.append(meta,make("h3",room.title));
   card.append(make("p",closed
-   ?"Member posting and reactions are paused. Members can read the group only; only authorised DCDS administrators can post and react."
-   :"Member posting is open. Active members can send messages, voice notes and reactions in this room."));
+   ?"Student contributions are paused: group messages, voice notes, image/video/PDF uploads, Lounge posts, comments and reactions are read-only. Authorised DCDS administrators can continue."
+   :"Student contributions are open. Active members can send group messages, voice notes, images, videos, PDFs, Lounge posts, comments and reactions. Lounge posts remain subject to DCDS moderation."));
   const toggle=actionButton(closed?"Reopen member posting":"Close member posting",closed?"good":"danger",async()=>{
-   if(!closed&&!confirm("Close member posting in "+room.title+"? Members will only be able to read. Posting and reactions will be paused; DCDS administrators can still post and react."))return;
+   if(!closed&&!confirm("Close student contributions in "+room.title+"? Students will still be able to read, but group messages, voice notes, image/video/PDF uploads, Lounge posts, comments and reactions will be paused. DCDS administrators can continue."))return;
    const nextMode=closed?"members":"admin_only";
    const update=await db.from("dcds_community_rooms").update({posting_mode:nextMode}).eq("id",room.id).select("id").single();
    if(update.error)throw update.error;
@@ -639,7 +639,7 @@ function renderRoomControls(){
     note:(closed?"Reopened member posting in ":"Closed member posting in ")+room.title
    });
    if(audit.error)console.warn("Room mode changed, but its audit record could not be saved:",audit.error.message);
-   setMsg("roomControlStatus",closed?"✓ Member posting reopened for "+room.title+".":"✓ "+room.title+" is now admin-only. Members can now read only; posting and reactions are paused.");
+   setMsg("roomControlStatus",closed?"✓ Student contributions reopened for "+room.title+".":"✓ "+room.title+" is now admin-only. Student messages, uploads, Lounge posts, comments and reactions are paused; reading remains available.");
    await loadRoomsAndAdmins();
    await loadMessages();
   });
