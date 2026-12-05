@@ -541,6 +541,32 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 @media(max-width:600px){.dcds-call-host-tools[open] .dcds-call-host-tools-panel{right:10px;bottom:calc(86px + env(safe-area-inset-bottom));width:calc(100vw - 20px);max-height:min(72dvh,600px)}.dcds-call-controls{gap:7px}.dcds-call-control{min-width:55px;min-height:62px}}
 @media(prefers-reduced-motion:reduce){.dcds-call-participant-visual.is-speaking{animation:none}}
 </style>
+<style id="dcds-professional-messenger-layout">
+#chatComposer{width:100%;max-width:none;min-width:0}
+#chatComposer .dcds-chat-feed,#chatMessages{width:100%;max-width:none;min-width:0;box-sizing:border-box}
+#chatComposer .dcds-chat-feed{min-height:0;height:auto;flex:1 1 auto;padding:14px 12px}
+.chat-message{width:fit-content!important;max-width:min(72%,560px)!important;padding:9px 11px!important;box-sizing:border-box}
+.chat-message .body{font-size:12px!important;line-height:1.5!important;overflow-wrap:anywhere}
+.chat-message .who{gap:6px}
+.chat-message .when{font-size:9px}
+.chat-message .actions{display:flex;gap:6px;flex-wrap:wrap}
+.chat-message .actions .btn{min-height:30px;padding:6px 9px;font-size:10px}
+.chat-message .chat-message-manage,.chat-message .chat-message-manage-tools{max-width:100%}
+.dcds-message-action-overlay{position:fixed;inset:0;z-index:10080;background:rgba(20,10,30,.38);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.dcds-message-action-menu{position:fixed;z-index:10081;display:grid;gap:3px;width:min(240px,calc(100vw - 24px));max-height:min(68dvh,520px);overflow:auto;padding:10px;border:1px solid #e8dced;border-radius:17px;background:#fff;box-shadow:0 18px 48px rgba(24,8,40,.25)}
+.dcds-message-action-menu>strong{padding:7px 9px;color:#806b91;font-size:10px;text-transform:uppercase;letter-spacing:.08em}
+.dcds-message-action-item{display:flex;align-items:center;gap:11px;width:100%;min-height:42px;padding:9px 10px;border:0;border-radius:10px;background:#fff;color:#42205f;text-align:left;font:750 12px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-message-action-item:active{background:#f4ebfb}
+.dcds-message-action-item>span:first-child{width:20px;text-align:center;font-size:16px}
+.dcds-message-action-item.danger{color:#b42335}
+@media(max-width:600px){
+ #chatComposer{height:min(76dvh,760px);min-height:480px}
+ #chatComposer .dcds-chat-feed{padding:12px 9px}
+ .chat-message{max-width:min(78%,520px)!important}
+ .dcds-message-action-menu{left:12px!important;right:12px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;top:auto!important;width:auto;max-height:70dvh;border-radius:20px;padding:12px}
+ .dcds-message-action-item{min-height:46px;font-size:13px}
+}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -1532,6 +1558,73 @@ function beginChatReply(message,displayName){
 }
 $("cancelReply").addEventListener("click",clearChatReply);
 const DCDS_CHAT_REACTIONS=["👍","❤️","😂","👏","🙏","🎉","💡","🔥"];
+let dcdsMessageLongPressTimer=null;
+function closeDcdsMessageMenu(){
+ const overlay=document.getElementById("dcdsMessageActionOverlay");
+ if(overlay)overlay.remove();
+}
+function openDcdsMessageMenu(event,box,message,attachments){
+ closeDcdsMessageMenu();
+ const isMine=message.author_id===user.id;
+ const canDelete=(isMine||isCommunityAdmin)&&attachments.length===0&&message.status==="visible";
+ const canEdit=isMine&&attachments.length===0&&message.status==="visible"&&Date.now()-new Date(message.created_at).getTime()<=15*60*1000;
+ const overlay=document.createElement("div");
+ overlay.id="dcdsMessageActionOverlay";
+ overlay.className="dcds-message-action-overlay";
+ overlay.addEventListener("click",event=>{if(event.target===overlay)closeDcdsMessageMenu();});
+ const menu=document.createElement("div");
+ menu.className="dcds-message-action-menu";
+ menu.setAttribute("role","menu");
+ const heading=document.createElement("strong");
+ heading.textContent=isMine?"Your message":"Message actions";
+ menu.appendChild(heading);
+ const actions=[
+  ["↩","Reply",()=>beginChatReply(message,isMine?"your message":"group member")],
+  ["⧉","Copy text",()=>{void navigator.clipboard?.writeText(String(message.body||"")).then(()=>setMsg("chatStatus","Message copied."),()=>setMsg("chatStatus","Copy is unavailable in this browser."));}],
+  ["😊","React",()=>{void toggleChatReaction(message.id,"❤️");}],
+ ];
+ if(canEdit)actions.push(["✎","Edit",()=>openChatMessageEditor(box,message)]);
+ if(!isMine&&message.status==="visible")actions.push(["⚑","Report",()=>reportContent({type:"message",id:message.id,user:message.author_id})]);
+ if(canDelete)actions.push(["⌫","Delete permanently",()=>deleteChatMessage(message)]);
+ actions.forEach(([icon,label,handler])=>{
+  const button=document.createElement("button");
+  button.type="button";button.className="dcds-message-action-item"+(label==="Delete permanently"?" danger":"");
+  button.setAttribute("role","menuitem");
+  const symbol=document.createElement("span");symbol.textContent=icon;
+  const text=document.createElement("span");text.textContent=label;
+  button.append(symbol,text);
+  button.addEventListener("click",()=>{closeDcdsMessageMenu();handler();});
+  menu.appendChild(button);
+ });
+ overlay.appendChild(menu);
+ document.body.appendChild(overlay);
+ const x=event&&Number.isFinite(event.clientX)?event.clientX:window.innerWidth/2;
+ const y=event&&Number.isFinite(event.clientY)?event.clientY:window.innerHeight/2;
+ if(window.matchMedia("(max-width: 600px)").matches){
+  menu.style.left="12px";menu.style.right="12px";menu.style.bottom="calc(12px + env(safe-area-inset-bottom))";menu.style.top="auto";
+ }else{
+  menu.style.left=Math.max(12,Math.min(x,window.innerWidth-250))+"px";
+  menu.style.top=Math.max(12,Math.min(y,window.innerHeight-340))+"px";
+ }
+}
+function attachDcdsMessageLongPress(box,message,attachments){
+ let fired=false;
+ box.addEventListener("pointerdown",event=>{
+  if(event.pointerType==="mouse"&&event.button!==0)return;
+  fired=false;
+  clearTimeout(dcdsMessageLongPressTimer);
+  dcdsMessageLongPressTimer=setTimeout(()=>{
+   fired=true;
+   if(event.cancelable)event.preventDefault();
+   openDcdsMessageMenu(event,box,message,attachments);
+  },520);
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(name=>box.addEventListener(name,()=>clearTimeout(dcdsMessageLongPressTimer)));
+ box.addEventListener("contextmenu",event=>{
+  event.preventDefault();
+  openDcdsMessageMenu(event,box,message,attachments);
+ });
+}
 function applyChatMessageSearch(){
  const root=$("chatMessages"),field=$("chatMessageSearch");
  if(!root||!field)return;
@@ -1662,9 +1755,12 @@ async function loadMessages(){
    if(m.author_id===user.id&&messageAttachments.length===0&&Date.now()-new Date(m.created_at).getTime()<=15*60*1000){
     const edit=document.createElement("button");edit.className="btn secondary";edit.type="button";edit.textContent="Edit";
     edit.addEventListener("click",()=>openChatMessageEditor(box,m));
-    const remove=document.createElement("button");remove.className="btn danger";remove.type="button";remove.textContent="Delete";
+    actions.append(edit);
+   }
+   if((m.author_id===user.id||isCommunityAdmin)&&messageAttachments.length===0){
+    const remove=document.createElement("button");remove.className="btn danger";remove.type="button";remove.textContent="Delete permanently";
     remove.addEventListener("click",()=>deleteChatMessage(m));
-    actions.append(edit,remove);
+    actions.append(remove);
    }
    box.appendChild(actions);
   }
@@ -1704,6 +1800,7 @@ async function loadMessages(){
    });
    manageTools.append(pinSelect,pinButton);adminActions.append(manageSummary,manageTools);box.appendChild(adminActions);
   }
+  attachDcdsMessageLongPress(box,m,messageAttachments);
   root.appendChild(box);
  });
  applyChatMessageSearch();
@@ -1731,10 +1828,10 @@ function openChatMessageEditor(card,message){
  card.appendChild(form);input.focus();
 }
 async function deleteChatMessage(message){
- if(!confirm("Delete this text message? This cannot be undone for other group members."))return;
- const result=await db.rpc("dcds_community_delete_message",{p_message_id:message.id});
- if(result.error){setMsg("chatStatus","Message could not be deleted: "+result.error.message);return;}
- setMsg("chatStatus","✓ Message deleted.");await loadMessages();
+ if(!confirm("Permanently delete this text message for everyone? This action cannot be undone."))return;
+ const result=await db.rpc("dcds_community_permanently_delete_message",{p_message_id:message.id});
+ if(result.error){setMsg("chatStatus","Message could not be permanently deleted: "+result.error.message);return;}
+ setMsg("chatStatus","✓ Message permanently deleted.");await loadMessages();
 }
 function renderChatAttachment(card,item){
  const block=document.createElement("div");block.className="chat-attachment";
