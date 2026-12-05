@@ -5,7 +5,10 @@
 <script id="dcds-persistent-shell-guard">
 (function(){
   "use strict";
-  if(window.top!==window.self)return;
+  const host=window.location.hostname.toLowerCase();
+  const directDevelopmentPreview=host.endsWith(".pages.dev")&&
+    new URLSearchParams(window.location.search).get("dcdsDirect")==="1";
+  if(directDevelopmentPreview||window.top!==window.self)return;
   const current=new URL(window.location.href);
   const base=new URL("./",current);
   const route=current.pathname.slice(base.pathname.length)+current.search+current.hash;
@@ -62,6 +65,212 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-milestone-preview h3{position:relative;z-index:1;color:#fff!important;font-size:19px}
 .dcds-admin-milestone-preview p,.dcds-admin-milestone-preview .small{position:relative;z-index:1;color:#f0e6f8!important}
 .dcds-admin-milestone-preview .meta{position:relative;z-index:1}
+
+.dcds-admin-voice-button{display:inline-flex;align-items:center;gap:8px}
+.dcds-admin-voice-button svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dcds-admin-call-inline{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:8px 0 12px;padding:9px 10px;border:1px solid #e7daf2;border-radius:14px;background:linear-gradient(145deg,#fff,#faf6ff)}
+.dcds-admin-call-context{display:inline-flex;align-items:center;gap:7px;color:#43205f;font:850 10px 'DM Sans',sans-serif;margin-right:auto}
+.dcds-admin-call-live-dot{width:9px;height:9px;border-radius:50%;background:#a77b19;box-shadow:0 0 0 4px #f6ebc9}
+.dcds-admin-call-stage{margin-top:8px}
+.dcds-call-start-actions,.dcds-call-active-actions{display:flex;align-items:center;gap:8px;margin:0}
+.dcds-call-icon-button{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;border-radius:50%;border:2px solid #ead69a;background:linear-gradient(145deg,#8537d0,#4b147b);color:#fff;box-shadow:0 5px 13px #54168e26;cursor:pointer}
+.dcds-call-icon-button svg{width:21px;height:21px;fill:currentColor;stroke:none}
+.dcds-call-join{min-height:40px;border:1px solid #e8d18c;border-radius:999px;padding:9px 14px;background:linear-gradient(110deg,#f1dda2,#d5b052);color:#32124f;font:850 11px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-call-status{max-width:230px;color:#695579;font:700 9px 'DM Sans',sans-serif;line-height:1.45}
+.dcds-call-status[data-state="live"]{padding:7px 9px;border-radius:10px;background:#f8f0d6;color:#5b4214}
+.dcds-call-status[data-state="error"]{color:#b42318}
+.dcds-call-history-details{position:relative}
+.dcds-call-history-details summary{list-style:none;cursor:pointer;border:1px solid #e7daf2;border-radius:999px;padding:7px 9px;background:#fff;color:#522078;font:800 9px 'DM Sans',sans-serif}
+.dcds-call-history-details summary::-webkit-details-marker{display:none}
+.dcds-call-history-details[open] #dcdsCallHistoryList{position:absolute;right:0;top:calc(100% + 8px);z-index:12;width:min(280px,82vw);max-height:260px;overflow:auto;padding:10px;border:1px solid #e6d9f2;border-radius:13px;background:#fff;box-shadow:0 12px 28px #2b0d481f}
+.dcds-call-stage-top{display:grid;gap:8px}
+.dcds-call-admin-actions{display:flex;gap:7px;flex-wrap:wrap}
+.dcds-call-admin-actions .btn{padding:8px 10px;font-size:9px}
+@media(max-width:560px){.dcds-admin-call-inline{gap:7px;padding:8px}.dcds-admin-call-context{font-size:9px}.dcds-call-status{width:100%;max-width:none}.dcds-call-icon-button{width:41px;height:41px;flex-basis:41px}}
+
+
+/* Hidden call surfaces must never render until explicitly opened.
+   Display rules above (flex/grid) must not override the HTML hidden attribute. */
+[hidden]{
+  display:none !important;
+}
+/* Mobile navigation: never let the administrator toolbar cover the conversation */
+[hidden]{display:none!important}
+@media(max-width:600px){
+ .tabs{position:static;display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:5px;margin:10px 0 12px}
+ .tabs::-webkit-scrollbar{display:none}
+ .tabs button{flex:0 0 auto;min-width:max-content;padding:9px 12px}
+}
+.dcds-admin-conversation{display:flex;flex-direction:column;height:min(78dvh,760px);min-height:500px;min-width:0;overflow:hidden;border:1px solid #e7ddef;border-radius:18px;background:#fff;box-shadow:0 9px 26px rgba(42,14,65,.06)}
+.dcds-admin-chat-top{display:grid;grid-template-columns:minmax(190px,1fr) auto;gap:10px;align-items:center;flex:0 0 auto;padding:12px;border-bottom:1px solid #eee6f3;background:linear-gradient(145deg,#fff,#faf7fd)}
+.dcds-admin-room-select{display:grid;gap:5px;min-width:0;color:#4d286b;font-size:10px;font-weight:850}
+.dcds-admin-room-select select{width:100%;min-width:0;min-height:42px;border:1px solid #e1d5ea;border-radius:11px;padding:9px 12px;background:#fff;color:#2c1b3a;font:700 12px 'DM Sans',sans-serif}
+.dcds-admin-call-inline{margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.dcds-admin-call-context{display:none}
+.dcds-admin-call-start-actions,.dcds-admin-call-active-actions{display:flex;align-items:center;gap:7px;margin:0}
+.dcds-call-icon-button{width:43px;height:43px;flex-basis:43px;border:2px solid #e9d18b;background:linear-gradient(145deg,#8439ca,#4a1478);color:#fff;box-shadow:0 4px 11px rgba(73,20,119,.2)}
+.dcds-call-icon-button svg{width:21px;height:21px;fill:currentColor;stroke:none}
+.dcds-call-history-details summary{padding:7px 9px;font-size:9px}
+.dcds-admin-chat-search-row{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border-bottom:1px solid #eee6f3;background:#fff}
+.dcds-admin-chat-search-row input{display:block;flex:1;min-width:0;height:35px;border:1px solid #e5ddeb;border-radius:10px;padding:8px 10px;background:#faf8fc;color:#29193b;font:500 11px 'DM Sans',sans-serif;outline:none}
+.dcds-admin-chat-search-row input:focus{border-color:#9b6bc2;box-shadow:0 0 0 3px #8a46bb18}
+.dcds-admin-chat-search-row span{flex:0 0 auto;color:#81748c;font-size:9px;font-weight:750}
+.dcds-admin-chat-status{padding:7px 12px 5px;color:#776a82;font-size:9px;line-height:1.4}
+.dcds-admin-chat-feed-wrap{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden;padding:0 10px;background:#f7f4fa}
+.dcds-admin-chat-feed-wrap>.dcds-admin-chat-search-row{position:relative;z-index:2;flex:0 0 auto;margin:0 -10px 0;padding:9px 10px;border-bottom:1px solid #e8deef;background:#fff}
+.dcds-admin-chat-feed-wrap>.dcds-admin-chat-status{flex:0 0 auto}
+.dcds-admin-chat-feed-wrap>.dcds-admin-chat-feed{flex:1 1 auto;min-height:0}
+.dcds-admin-chat-feed{display:flex;flex:1;flex-direction:column;gap:8px;height:auto;min-height:0;overflow:auto;padding:11px 4px 13px;overscroll-behavior:contain;scroll-behavior:smooth}
+.dcds-admin-day-divider{align-self:center;margin:6px 0;padding:5px 10px;border:1px solid #e8dfef;border-radius:99px;background:#fff;color:#85778f;font-size:9px;font-weight:800}
+.dcds-admin-message{position:relative;display:flex;flex-direction:column;gap:4px;align-self:flex-start;width:fit-content;max-width:min(84%,680px);padding:9px 11px;border:1px solid #e8e1ed;border-radius:15px 15px 15px 5px;background:#fff;box-shadow:0 2px 5px rgba(37,15,53,.04)}
+.dcds-admin-message.mine{align-self:flex-end;border-color:#dfd0ed;border-radius:15px 15px 5px 15px;background:#f0e7f8}
+.dcds-admin-message-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:#532a70;font-size:10px;font-weight:850}
+.dcds-admin-message-avatar{display:grid;place-items:center;width:23px;height:23px;flex:0 0 23px;border:1px solid #e7d9f1;border-radius:50%;background:linear-gradient(145deg,#f5eafb,#eadcf5);color:#56267b;font:850 9px 'DM Sans',sans-serif}
+
+.dcds-admin-message-avatar-img{display:block;width:27px;height:27px;flex:0 0 27px;border:1px solid #eadff5;border-radius:50%;object-fit:cover;background:#f1e8f8}
+.dcds-admin-identity-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border:1px solid #dfc98a;border-radius:999px;background:linear-gradient(115deg,#f7edca,#fff9e8);color:#684b08;font-size:8px;font-weight:950;letter-spacing:.025em;white-space:nowrap}
+.dcds-admin-identity-badge svg{width:11px;height:11px;flex:0 0 11px}
+.dcds-admin-identity-badge.admin{border-color:#e5c66b;background:linear-gradient(115deg,#542078,#7434a0);color:#fff8df;box-shadow:0 2px 5px #4b1c7022}
+.dcds-admin-identity-badge.super-admin{border-color:#e6c46a;background:linear-gradient(115deg,#32104f,#57217f 58%,#3c165e);color:#ffe5a0;box-shadow:0 2px 6px #3a155025}
+.dcds-admin-attachment-preview{display:flex;align-items:center;gap:9px;min-width:0;padding:8px 10px;border:1px solid #e6d8f0;border-radius:11px;background:linear-gradient(110deg,#faf6ff,#fff);color:#512572;font-size:10px}
+.dcds-admin-attachment-preview[hidden]{display:none!important}
+.dcds-admin-attachment-preview-name{min-width:0;flex:1;overflow-wrap:anywhere;font-weight:850}
+.dcds-admin-attachment-thumb{width:42px;height:42px;flex:0 0 42px;border-radius:8px;object-fit:cover;border:1px solid #e7ddef}
+.dcds-admin-attachment-filemark{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:8px;background:#efe6f7;color:#532079;font-size:10px;font-weight:950}
+
+.dcds-admin-attachment-preview-remove{flex:0 0 auto;border:0;border-radius:99px;padding:6px 9px;background:#f8eaea;color:#913c3c;font:850 9px 'DM Sans',sans-serif}
+.dcds-admin-message-role{padding:3px 6px;border-radius:99px;background:#efe5f7;color:#5a287e;font-size:8px;font-weight:850}
+.dcds-admin-message-state{padding:3px 6px;border-radius:99px;background:#f5f0f8;color:#7c7084;font-size:8px;font-weight:800}
+.dcds-admin-message-state.pending{background:#fff1ce;color:#79571a}
+.dcds-admin-message-state.removed,.dcds-admin-message-state.hidden{background:#f7e9e9;color:#973d3d}
+.dcds-admin-message-body{color:#2c2033;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.dcds-admin-message-foot{display:flex;justify-content:flex-end;align-items:center;gap:7px;color:#8a7e92;font-size:8px}
+.dcds-admin-message-manage{align-self:flex-start;border:0;padding:3px 0;background:transparent;color:#674282;font:800 9px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-admin-message-manage[aria-expanded="true"]{color:#3f145f}
+.dcds-admin-message-tools{display:flex;flex-wrap:wrap;gap:5px;padding-top:6px;border-top:1px solid #ece4f1}
+.dcds-admin-message-tools select{max-width:145px;border:1px solid #e2d7eb;border-radius:8px;padding:5px;font:600 9px 'DM Sans',sans-serif}
+.dcds-admin-message-tools .btn{padding:6px 8px;font-size:8px}
+.dcds-admin-message-file{display:grid;gap:6px;margin-top:6px;padding:8px;border:1px solid #e9e1ef;border-radius:10px;background:#faf8fc}
+.dcds-admin-message-file img,.dcds-admin-message-file video{max-width:100%;height:auto;border-radius:8px}
+.dcds-admin-message-file audio{width:min(100%,320px)}
+.dcds-admin-reaction-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:7px}
+.dcds-admin-reaction-chip{border:1px solid #e5d9f0;border-radius:999px;padding:4px 8px;background:#faf7fe;color:#43205f;font:800 11px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-admin-reaction-chip.mine{background:#eee2fb;border-color:#b994dc;box-shadow:inset 0 0 0 1px #b994dc}
+.dcds-admin-reaction-picker{position:relative}
+.dcds-admin-reaction-picker>summary{list-style:none;border:1px solid #e5d9f0;border-radius:999px;padding:4px 8px;background:#fff;color:#5a3176;font:800 10px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-admin-reaction-picker>summary::-webkit-details-marker{display:none}
+.dcds-admin-reaction-options{display:flex;gap:3px;flex-wrap:wrap;margin-top:5px;padding:5px;border:1px solid #e5d9f0;border-radius:10px;background:#fff}
+.dcds-admin-reaction-options button{border:0;border-radius:7px;padding:5px;background:#f8f3fc;font-size:16px;cursor:pointer}
+.dcds-admin-reaction-options button:hover{background:#eee2fb}
+
+.dcds-admin-voice-speed{justify-self:start;width:auto;min-height:28px;padding:4px 8px;border:1px solid #e5d9ed;border-radius:8px;background:#fff;color:#4e2869;font:750 9px 'DM Sans',sans-serif}
+
+.dcds-admin-file-open{justify-self:start;border:1px solid #e3d8ec;border-radius:8px;padding:6px 8px;background:#f2eaf8;color:#4c1f6e;font:800 9px 'DM Sans',sans-serif}
+.dcds-admin-chat-composer{position:relative;bottom:auto;z-index:6;display:grid;flex:0 0 auto;gap:6px;margin:0;padding:9px 10px calc(9px + env(safe-area-inset-bottom));border-top:1px solid #e8deef;background:rgba(255,255,255,.98);box-shadow:0 -7px 21px rgba(37,13,55,.07);backdrop-filter:blur(14px)}
+.dcds-admin-message-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px;align-items:end}
+.dcds-admin-composer-tools,.dcds-admin-composer-actions{display:flex;align-items:center;gap:5px;padding-bottom:1px}
+.dcds-admin-tool{display:grid;place-items:center;width:36px;height:38px;border:0;border-radius:50%;background:#f1e9f7;color:#57257d;cursor:pointer}
+.dcds-admin-tool svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.dcds-admin-message-row textarea{display:block;min-width:0;width:100%;min-height:43px;max-height:120px;resize:none;border:1px solid #e5ddeb;border-radius:14px;padding:11px 12px;background:#faf8fc;color:#29193b;font:500 13px 'DM Sans',sans-serif;line-height:1.4;outline:none}
+.dcds-admin-message-row textarea:focus{border-color:#9b6bc2;box-shadow:0 0 0 3px #8a46bb18}
+.dcds-admin-mic-button,.dcds-admin-send-button{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:2px solid #e8d28c;border-radius:50%;background:linear-gradient(145deg,#8439ca,#4a1478);color:#fff;box-shadow:0 4px 11px rgba(73,20,119,.2);cursor:pointer}
+.dcds-admin-mic-button svg,.dcds-admin-send-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dcds-admin-send-button svg{fill:currentColor;stroke:none}
+.dcds-admin-recording-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dcds-admin-recording-actions .btn{padding:6px 9px;font-size:9px}
+.dcds-admin-recording-actions .small{font-size:9px}
+.dcds-admin-voice-preview{width:100%;padding:7px;border:1px solid #e8deef;border-radius:10px;background:#faf8fc}
+.dcds-admin-voice-preview audio{width:100%}
+.dcds-admin-chat-composer .status-line{margin:0;min-height:0}
+.dcds-admin-tools{margin-top:12px;border:1px solid #e6dced;border-radius:14px;background:#fff;overflow:hidden}
+.dcds-admin-tools>summary{padding:13px 14px;color:#552278;font-size:11px;font-weight:850;cursor:pointer;list-style:none}
+.dcds-admin-tools>summary::-webkit-details-marker{display:none}
+.dcds-admin-tools>summary:after{content:"＋";float:right;font-size:15px}
+.dcds-admin-tools[open]>summary:after{content:"−"}
+.dcds-admin-tools-body{display:grid;gap:10px;padding:0 10px 10px}
+.dcds-admin-tools-body .card{margin:0;box-shadow:none}
+.dcds-call-stage.dcds-admin-call-stage{margin:8px 10px 10px;min-height:390px;height:min(56dvh,650px)}
+@media(max-width:600px){
+ .dcds-admin-chat-top{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
+ .dcds-admin-call-inline{display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap}
+ .dcds-call-status{display:none}
+ .dcds-call-icon-button{width:40px;height:40px;flex-basis:40px}
+ .dcds-admin-chat-feed{height:min(53dvh,560px);min-height:290px;padding:8px 2px 10px}
+ .dcds-admin-message{max-width:91%;padding:8px 9px}
+ .dcds-admin-message-body{font-size:12px}
+ .dcds-admin-chat-composer{padding:7px 7px calc(8px + env(safe-area-inset-bottom));gap:5px}
+ .dcds-admin-message-row{gap:4px}
+ .dcds-admin-composer-tools{gap:2px}
+ .dcds-admin-tool{width:31px;height:36px}
+ .dcds-admin-tool svg{width:17px;height:17px}
+ .dcds-admin-message-row textarea{min-height:40px;padding:9px 10px;font-size:12px}
+ .dcds-admin-composer-actions{gap:4px}
+ .dcds-admin-mic-button,.dcds-admin-send-button{width:37px;height:37px;flex-basis:37px}
+ .dcds-call-stage.dcds-admin-call-stage{margin:7px;min-height:360px;height:54dvh}
+}
+
+/* DCDS Telegram-style group workspace and group-settings entry point */
+.dcds-admin-conversation{height:clamp(620px,88dvh,980px);min-height:620px}
+.dcds-admin-group-trigger{display:flex;align-items:center;gap:11px;min-width:0;width:100%;padding:10px 12px;border:1px solid #e7ddef;border-radius:15px;background:linear-gradient(145deg,#fff,#faf6ff);color:#32134e;text-align:left;cursor:pointer;box-shadow:0 4px 12px rgba(48,17,78,.05)}
+.dcds-admin-group-trigger:focus-visible{outline:3px solid #b28ad4;outline-offset:2px}
+.dcds-admin-group-avatar{display:grid;place-items:center;width:45px;height:45px;flex:0 0 45px;border:1px solid #e8cf8c;border-radius:50%;background:linear-gradient(145deg,#8539ca,#4b147b);color:#fff;font:800 18px 'Playfair Display',serif;box-shadow:0 4px 10px #54168e20}
+.dcds-admin-group-copy{display:grid;gap:3px;min-width:0;flex:1}
+.dcds-admin-group-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#32134e;font-size:13px;font-weight:900}
+.dcds-admin-group-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#786b85;font-size:9px;font-weight:700}
+.dcds-admin-group-chevron{width:19px;height:19px;flex:0 0 19px;fill:none;stroke:#6c4788;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dcds-call-join{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.dcds-call-join svg{width:17px;height:17px;flex:0 0 17px;fill:currentColor;stroke:none}
+.dcds-call-join:disabled{opacity:.48;filter:saturate(.55);cursor:not-allowed;box-shadow:none}
+.dcds-call-status{display:block!important;max-width:100%;min-width:0;line-height:1.45}
+.dcds-call-status[data-state="error"]{padding:7px 9px;border:1px solid #f1caca;border-radius:9px;background:#fff6f6;color:#9b2d2d}
+.dcds-call-status[data-state="live"]{padding:7px 9px;border:1px solid #ead89b;border-radius:9px;background:#fff8e4;color:#5b4214}
+.dcds-group-settings-dialog{width:min(560px,calc(100vw - 26px));max-width:none;max-height:min(88dvh,820px);margin:auto;padding:0;border:1px solid #e4d6ef;border-radius:22px;background:#fff;color:#28183a;box-shadow:0 24px 70px rgba(25,8,43,.32);overflow:hidden}
+.dcds-group-settings-dialog::backdrop{background:rgba(25,8,43,.58);backdrop-filter:blur(4px)}
+.dcds-group-settings-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:18px 18px 14px;background:linear-gradient(135deg,#2b1044,#552080 70%,#7433ad);color:#fff}
+.dcds-group-settings-head .kicker{color:#f4dc98;font-size:9px;font-weight:900;letter-spacing:.15em}
+.dcds-group-settings-head h3{margin:6px 0 5px;color:#fff;font:700 22px 'Playfair Display',serif}
+.dcds-group-settings-head p{margin:0;color:#eadcf8;font-size:11px;line-height:1.5}
+.dcds-group-settings-close{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border:1px solid #ffffff55;border-radius:50%;background:#ffffff18;color:#fff;font-size:25px;line-height:1;cursor:pointer}
+.dcds-group-settings-body{display:grid;gap:13px;max-height:calc(88dvh - 110px);overflow:auto;padding:14px}
+.dcds-group-info-card{display:grid;gap:10px;padding:13px;border:1px solid #e7ddef;border-radius:15px;background:#fcf9ff}
+.dcds-group-info-row{display:flex;align-items:center;gap:10px;min-width:0}
+.dcds-group-info-row strong{display:block;color:#35144f;font-size:13px;overflow-wrap:anywhere}
+.dcds-group-info-card p{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.dcds-group-settings-section{display:grid;gap:7px}
+.dcds-group-settings-section h4{margin:0 0 2px;color:#472065;font-size:12px;font-weight:900}
+.dcds-group-settings-action{display:grid;grid-template-columns:35px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:10px;border:1px solid #ebe2f2;border-radius:12px;background:#fff;color:#32134e;text-align:left;cursor:pointer}
+.dcds-group-settings-action:focus-visible{outline:3px solid #b28ad4;outline-offset:1px}
+.dcds-group-settings-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#f2e9f9;color:#5a267f;font-size:17px}
+.dcds-group-settings-action strong,.dcds-group-settings-action small{display:block}
+.dcds-group-settings-action strong{font-size:11px;font-weight:900}
+.dcds-group-settings-action small{margin-top:3px;color:#80738c;font-size:9px;line-height:1.45}
+.dcds-group-settings-arrow{color:#7b5595;font-size:22px}
+.dcds-group-settings-note{margin:0;padding:10px;border-radius:10px;background:#f8f4fb;color:#7a6a87;font-size:9px;line-height:1.5}
+.dcds-admin-voice-timer{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:6px 9px;border:1px solid #efc5c5;border-radius:999px;background:#fff5f5;color:#9d3030;font-size:10px;font-weight:900;font-variant-numeric:tabular-nums}
+.dcds-admin-voice-timer::before{content:"";width:7px;height:7px;margin-right:6px;border-radius:50%;background:#c13b3b;box-shadow:0 0 0 3px #f8dddd}
+.dcds-admin-voice-preview{display:grid;width:100%;gap:9px;padding:11px;border:1px solid #e1d3ed;border-radius:13px;background:linear-gradient(145deg,#fcf9ff,#fff)}
+.dcds-admin-voice-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#4d236d;font-size:10px}
+.dcds-admin-voice-preview-head span{color:#83758f;font-variant-numeric:tabular-nums}
+.dcds-admin-voice-preview audio{display:block;width:100%;max-width:100%}
+.dcds-admin-preview-speed{display:flex;align-items:center;gap:8px;color:#766783;font-size:9px;font-weight:800}
+.dcds-admin-preview-speed select{border:1px solid #e4d8ee;border-radius:8px;padding:5px 8px;background:#fff;color:#4f2671;font:700 10px 'DM Sans',sans-serif}
+@media(max-width:600px){
+ .dcds-admin-conversation{height:clamp(740px,94dvh,1080px);min-height:740px}
+ .dcds-admin-chat-top{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
+ .dcds-admin-group-trigger{min-height:62px}
+ .dcds-admin-call-inline{display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap}
+ .dcds-call-status{display:block!important;width:100%;max-width:none;order:3}
+ .dcds-admin-chat-feed{height:auto!important;min-height:0!important;flex:1 1 auto}
+ .dcds-admin-chat-feed-wrap{min-height:0;flex:1 1 auto}
+ .dcds-admin-chat-feed-wrap>.dcds-admin-chat-search-row{padding:8px 9px}
+ .dcds-group-settings-dialog{width:calc(100vw - 18px);max-height:88dvh;border-radius:19px}
+ .dcds-group-settings-body{max-height:calc(88dvh - 105px);padding:11px}
+ .dcds-group-settings-head{padding:15px 14px 12px}
+ .dcds-group-settings-head h3{font-size:20px}
+ .dcds-admin-recording-actions{gap:7px}
+ .dcds-admin-voice-preview{padding:9px}
+}
+
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
@@ -167,9 +376,191 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 </section>
 
 <section class="panel" id="tab-messages" hidden>
-<h2>Group Chat Moderation</h2>
-<p class="sub">Teen messages remain pending until published. Adult messages are visible after server-side checks. Remove links, payment solicitation, OTP/password requests, scams, harassment and impersonation. No private messages exist in this system.</p>
-<div id="messageList" class="stack"><div class="notice">Loading messages…</div></div>
+<h2>Group Chat Management</h2>
+<p class="sub">A room-first conversation space for DCDS groups. Keep the discussion visible; open moderation and room settings only when needed.</p>
+<section class="dcds-admin-conversation" aria-label="Live DCDS group conversation">
+  <div class="dcds-admin-chat-top">
+    <button id="dcdsAdminGroupHeader" class="dcds-admin-group-trigger" type="button" aria-haspopup="dialog" aria-controls="dcdsGroupSettingsDialog" aria-expanded="false">
+      <span id="dcdsAdminGroupAvatar" class="dcds-admin-group-avatar" aria-hidden="true">D</span>
+      <span class="dcds-admin-group-copy">
+        <strong id="dcdsAdminGroupTitle">Choose a group</strong>
+        <small id="dcdsAdminGroupSubtitle">Tap to open group details and settings</small>
+      </span>
+      <svg class="dcds-admin-group-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
+    <section id="dcdsCommunityCallPanel" class="dcds-admin-call-inline" hidden aria-label="Call controls for the selected group">
+      <div class="dcds-admin-call-context"><span class="dcds-admin-call-live-dot" aria-hidden="true"></span><span>Group call</span></div>
+      <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
+        <button id="dcdsStartAudioCall" class="dcds-call-icon-button" type="button" aria-label="Start audio call" title="Start group audio call">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.32.56 3.57.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z" fill="currentColor" stroke="none"/></svg>
+        </button>
+        <button id="dcdsStartVideoCall" class="dcds-call-icon-button" type="button" aria-label="Start video call" title="Start group video call">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="13" height="13" rx="3" fill="currentColor" stroke="none"/><path d="m16 9.4 5-3v11.2l-5-3z" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </div>
+      <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
+        <button id="dcdsJoinCall" class="dcds-call-join" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.2.2 2.4.6 3.6a1 1 0 0 1-.3 1z"/></svg>
+          <span id="dcdsJoinCallLabel">Join live call</span>
+        </button>
+        <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
+        <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
+      </div>
+      <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
+      <details class="dcds-call-history-details">
+        <summary>History</summary>
+        <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
+      </details>
+    </section>
+  </div>
+  <section id="dcdsCallStage" class="dcds-call-stage dcds-admin-call-stage" hidden aria-label="Live group call">
+    <div class="dcds-call-stage-top">
+      <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
+        <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
+        <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
+      </div>
+      <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
+        <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
+        <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
+        <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button>
+        <button id="dcdsEndCall" class="btn danger" type="button">End call</button>
+      </div>
+    </div>
+    <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
+    <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
+      <strong>Manage speakers</strong>
+      <p class="small">Approval never unmutes a member. Each member controls their own microphone.</p>
+      <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
+      <div class="dcds-call-actions">
+        <button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button>
+        <button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button>
+      </div>
+    </div>
+  </section>
+  <div class="dcds-admin-chat-feed-wrap">
+  <div class="dcds-admin-chat-search-row">
+    <label class="sr-only" for="adminMessageSearch">Search recent messages in this group</label>
+    <input id="adminMessageSearch" type="search" maxlength="100" autocomplete="off" placeholder="Search recent messages…" aria-label="Search recent messages in this group">
+    <span id="adminMessageSearchCount" role="status" aria-live="polite">Recent messages</span>
+  </div>
+    <div id="adminConversationStatus" class="dcds-admin-chat-status" role="status" aria-live="polite">Choose a group to view its conversation.</div>
+    <div id="adminConversationMessages" class="dcds-admin-chat-feed" role="log" aria-live="polite">
+      <div class="notice">The selected group's messages will appear here.</div>
+    </div>
+  </div>
+  <form id="adminMessageForm" class="dcds-admin-chat-composer">
+    <div class="dcds-admin-message-row">
+      <div class="dcds-admin-composer-tools">
+        <button class="dcds-admin-tool" id="adminAttachButton" type="button" aria-label="Attach photo, video or document" title="Attach a file">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20.5 11.5-8.9 8.9a5 5 0 0 1-7.1-7.1l9.2-9.2a3.4 3.4 0 0 1 4.8 4.8l-9.2 9.2a1.8 1.8 0 0 1-2.5-2.5l8.6-8.6"/></svg>
+        </button>
+        <input id="adminChatMedia" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" hidden>
+        <button class="dcds-admin-tool" id="adminCameraButton" type="button" aria-label="Take a photo" title="Take a photo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 7z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
+        </button>
+        <input id="adminChatCamera" type="file" accept="image/*" capture="environment" hidden>
+      </div>
+      <textarea id="adminMessageBody" rows="1" maxlength="2000" aria-label="Write a group message" placeholder="Message your group…"></textarea>
+      <div class="dcds-admin-composer-actions">
+        <button class="dcds-admin-mic-button" id="recordAdminVoice" type="button" aria-label="Record voice note" title="Record voice note">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
+        </button>
+        <button class="dcds-admin-send-button" id="adminSendMessage" type="submit" aria-label="Send group message" title="Send message">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-8 16-2-7-6-1z" fill="currentColor" stroke="none"/><path d="m10 13 10-9" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="adminChatAttachmentPreview" class="dcds-admin-attachment-preview" hidden></div>
+    <div class="dcds-admin-recording-actions">
+      <button class="btn secondary" id="adminPauseVoice" type="button" hidden>Pause</button>
+      <button class="btn secondary" id="adminStopVoice" type="button" hidden>Stop & preview</button>
+      <button class="btn danger" id="adminCancelVoice" type="button" hidden>Cancel</button>
+      <button class="btn" id="adminSendVoice" type="button" hidden>Send voice note</button>
+      <button class="btn secondary" id="adminDiscardVoice" type="button" hidden>Discard preview</button>
+      <span id="adminVoiceTimer" class="dcds-admin-voice-timer" hidden>00:00</span>
+      <span id="adminChatFileHint" class="small">Attach media with the paperclip or camera. Record voice notes with the microphone.</span>
+      <div id="adminVoicePreviewWrap" class="dcds-admin-voice-preview" hidden>
+        <div class="dcds-admin-voice-preview-head">
+          <strong>Preview your voice note</strong>
+          <span id="adminVoicePreviewDuration">00:00</span>
+        </div>
+        <audio id="adminVoicePreviewAudio" controls preload="metadata"></audio>
+        <label class="dcds-admin-preview-speed">Playback speed
+          <select id="adminVoicePreviewSpeed" aria-label="Voice preview playback speed">
+            <option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
+  </form>
+</section>
+<dialog id="dcdsGroupSettingsDialog" class="dcds-group-settings-dialog" aria-labelledby="dcdsGroupSettingsTitle">
+  <div class="dcds-group-settings-head">
+    <div>
+      <span class="kicker">DCDS GROUP CONTROL</span>
+      <h3 id="dcdsGroupSettingsTitle">Group details &amp; settings</h3>
+      <p>Manage this room and reach the right administration tools without leaving the conversation.</p>
+    </div>
+    <button id="dcdsCloseGroupSettings" class="dcds-group-settings-close" type="button" aria-label="Close group settings">×</button>
+  </div>
+  <div class="dcds-group-settings-body">
+    <section class="dcds-group-info-card">
+      <div class="dcds-group-info-row">
+        <span id="dcdsAdminGroupInfoAvatar" class="dcds-admin-group-avatar" aria-hidden="true">D</span>
+        <div>
+          <strong id="dcdsAdminGroupInfoTitle">Choose a group</strong>
+          <div id="dcdsAdminGroupInfoMeta" class="small">Room details will appear here.</div>
+        </div>
+      </div>
+      <p id="dcdsAdminGroupDescription" class="small">Select a group to view its description and controls.</p>
+      <label class="dcds-admin-room-select">Switch group
+        <select id="adminPostRoom" required></select>
+      </label>
+    </section>
+    <section class="dcds-group-settings-section">
+      <h4>Group settings</h4>
+      <button id="dcdsOpenRoomModeration" class="dcds-group-settings-action" type="button">
+        <span class="dcds-group-settings-icon">⚙</span><span><strong>Room posting &amp; message moderation</strong><small>Open posting permissions, message review, pinning and moderation tools</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="members">
+        <span class="dcds-group-settings-icon">👥</span><span><strong>Members &amp; community leaders</strong><small>Review member access, suspensions and leadership appointments</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="access">
+        <span class="dcds-group-settings-icon">✅</span><span><strong>Membership &amp; access approvals</strong><small>Review requests and approved community access</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="age">
+        <span class="dcds-group-settings-icon">🛡</span><span><strong>Age review &amp; guardian consent</strong><small>Open age-band and guardian review controls</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="reports">
+        <span class="dcds-group-settings-icon">🚩</span><span><strong>Safety reports</strong><small>Review and resolve private community reports</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="audit">
+        <span class="dcds-group-settings-icon">🧾</span><span><strong>Administration audit log</strong><small>Inspect recorded community administration actions</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="events">
+        <span class="dcds-group-settings-icon">🎥</span><span><strong>Group live events</strong><small>Schedule and manage supervised community sessions</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+    </section>
+    <p class="dcds-group-settings-note">Administrator tools remain protected by DCDS permissions and the database. Opening this panel does not change a room or grant new access.</p>
+  </div>
+</dialog>
+<details class="dcds-admin-tools">
+  <summary>Room settings and message moderation</summary>
+  <div class="dcds-admin-tools-body">
+    <section class="card">
+      <h3>Room posting controls</h3>
+      <p class="small">Close member posting when a room needs to become read-only. The database continues enforcing the same permissions.</p>
+      <div id="roomControlList" class="stack"><div class="notice">Loading group controls…</div></div>
+      <div id="roomControlStatus" class="status-line" role="status" aria-live="polite"></div>
+    </section>
+    <section class="card">
+      <h3>Message moderation queue</h3>
+      <p class="small">Review pending teen messages and adult messages flagged by server-side checks. Pin, hide or remove content here without interrupting the conversation.</p>
+      <div id="messageList" class="stack"><div class="notice">Loading messages…</div></div>
+    </section>
+  </div>
+</details>
 </section>
 
 <section class="panel" id="tab-posts" hidden>
@@ -270,7 +661,9 @@ const SUPABASE_URL=IS_DCDS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co"
 const SUPABASE_KEY=IS_DCDS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 
-const DCDS_PRIVATE_MEDIA_API="https://dcds-public-media.dechampions03.workers.dev";
+const DCDS_PRIVATE_MEDIA_API=window.location.hostname.toLowerCase().endsWith(".pages.dev")
+ ?"https://dcds-dev-private-media.dechampions03.workers.dev"
+ :"https://dcds-public-media.dechampions03.workers.dev";
 async function dcdsAdminPrivateMediaUrl(path,legacyBucket){
  const {data,error}=await db.auth.getSession();
  if(error)throw error;
@@ -311,6 +704,91 @@ const showNotice=(node,t)=>{node.replaceChildren();const n=document.createElemen
 const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const validMeetingUrl=v=>{try{const u=new URL(v);const h=u.hostname.toLowerCase();return u.protocol==="https:"&&(h==="meet.google.com"||h==="zoom.us"||h.endsWith(".zoom.us")||h==="teams.microsoft.com"||h==="webex.com"||h.endsWith(".webex.com")||h==="meet.jit.si");}catch(_){return false}};
 let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
+let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[],dcdsAdminChatMediaUrls=new Map();
+let dcdsAdminVoicePreviewBlob=null,dcdsAdminVoicePreviewUrl=null,dcdsAdminVoiceDiscardRequested=false;
+let dcdsAdminVoiceElapsedMs=0,dcdsAdminVoiceSegmentStartedAt=0,dcdsAdminVoiceClock=null;
+function formatAdminVoiceTime(milliseconds){
+ const total=Math.max(0,Math.floor((Number(milliseconds)||0)/1000));
+ return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");
+}
+function updateAdminVoiceClock(){
+ const elapsed=dcdsAdminVoiceElapsedMs+(dcdsAdminVoiceSegmentStartedAt?Date.now()-dcdsAdminVoiceSegmentStartedAt:0);
+ const value=formatAdminVoiceTime(elapsed);
+ const timer=$("adminVoiceTimer"),duration=$("adminVoicePreviewDuration");
+ if(timer)timer.textContent=value;
+ if(duration)duration.textContent=value;
+}
+function stopAdminVoiceClock(){
+ if(dcdsAdminVoiceSegmentStartedAt){
+  dcdsAdminVoiceElapsedMs+=Date.now()-dcdsAdminVoiceSegmentStartedAt;
+  dcdsAdminVoiceSegmentStartedAt=0;
+ }
+ if(dcdsAdminVoiceClock){clearInterval(dcdsAdminVoiceClock);dcdsAdminVoiceClock=null;}
+ updateAdminVoiceClock();
+}
+let dcdsAdminChatFeedChannel=null,dcdsAdminConversationLoading=false;
+let dcdsAdminConversationReloadRequested=false;
+let dcdsAdminComposerSelectedFile=null,dcdsAdminComposerPreviewUrl=null;
+window.dcdsCommunityCallContext={
+ get db(){return db;},
+ get currentRoom(){return rooms.find(room=>room.id===$("adminPostRoom")?.value&&room.is_active!==false)||null;},
+ get isAdmin(){return !!admin;},
+ get userId(){return admin?.id||null;},
+ get isProduction(){return IS_DCDS_PRODUCTION;}
+};
+function currentAdminSelectedRoom(){
+ return rooms.find(room=>room.id===$("adminPostRoom")?.value&&room.is_active!==false)||null;
+}
+function syncAdminGroupHeader(){
+ const room=currentAdminSelectedRoom();
+ const title=$("dcdsAdminGroupTitle"),subtitle=$("dcdsAdminGroupSubtitle"),avatar=$("dcdsAdminGroupAvatar");
+ const infoTitle=$("dcdsAdminGroupInfoTitle"),infoMeta=$("dcdsAdminGroupInfoMeta"),infoAvatar=$("dcdsAdminGroupInfoAvatar"),description=$("dcdsAdminGroupDescription");
+ const name=room?.title||"Choose a group";
+ const initial=String(name).trim().charAt(0).toUpperCase()||"D";
+ const cohort=room?.cohort==="teen_13_17"?"Teen-only room · ages 13–17":room?"Adult room · ages 18+":"No group selected";
+ const posting=room?.posting_mode==="admin_only"?"Administrator posting only":"Member posting enabled";
+ if(title)title.textContent=name;
+ if(subtitle)subtitle.textContent=room?cohort+" · "+posting:"Tap to choose a group and open its settings";
+ if(avatar)avatar.textContent=initial;
+ if(infoTitle)infoTitle.textContent=name;
+ if(infoMeta)infoMeta.textContent=room?cohort+" · "+(room.room_type||"community").replaceAll("_"," ")+" · "+posting:"Room details will appear here.";
+ if(infoAvatar)infoAvatar.textContent=initial;
+ if(description)description.textContent=room?.description||"A supervised DCDS community room for learning, collaboration and safe group discussion.";
+}
+function openAdminSettingsTab(tab){
+ const dialog=$("dcdsGroupSettingsDialog");
+ if(dialog?.open)dialog.close();
+ const nav=document.querySelector('[data-tab="'+tab+'"]');
+ if(nav)nav.click();
+}
+$("dcdsAdminGroupHeader")?.addEventListener("click",()=>{
+ syncAdminGroupHeader();
+ const dialog=$("dcdsGroupSettingsDialog");
+ if(dialog?.showModal)dialog.showModal();
+ else if(dialog)dialog.setAttribute("open","");
+ $("dcdsAdminGroupHeader").setAttribute("aria-expanded","true");
+});
+$("dcdsCloseGroupSettings")?.addEventListener("click",()=>{
+ const dialog=$("dcdsGroupSettingsDialog");
+ if(dialog?.open)dialog.close();
+ $("dcdsAdminGroupHeader")?.setAttribute("aria-expanded","false");
+});
+$("dcdsGroupSettingsDialog")?.addEventListener("close",()=>{
+ $("dcdsAdminGroupHeader")?.setAttribute("aria-expanded","false");
+});
+$("dcdsGroupSettingsDialog")?.addEventListener("click",event=>{
+ const dialog=$("dcdsGroupSettingsDialog");
+ if(event.target===dialog){dialog.close();$("dcdsAdminGroupHeader")?.setAttribute("aria-expanded","false");}
+});
+document.querySelectorAll("[data-open-admin-tab]").forEach(button=>{
+ button.addEventListener("click",()=>openAdminSettingsTab(button.dataset.openAdminTab));
+});
+$("dcdsOpenRoomModeration")?.addEventListener("click",()=>{
+ const dialog=$("dcdsGroupSettingsDialog");
+ if(dialog?.open)dialog.close();
+ const tools=document.querySelector(".dcds-admin-tools");
+ if(tools){tools.open=true;tools.scrollIntoView({behavior:"smooth",block:"start"});}
+});
 function setTab(tab){
  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
  document.querySelectorAll("[id^=tab-]").forEach(s=>s.hidden=s.id!=="tab-"+tab);
@@ -513,15 +991,107 @@ async function migrateOwnAdminAvatarToR2(){
   button.textContent=original;
  }
 }
+function renderRoomControls(){
+ const root=$("roomControlList");if(!root)return;root.replaceChildren();
+ if(!rooms.length){showNotice(root,"No active community rooms are configured.");return;}
+ rooms.forEach(room=>{
+  const closed=room.posting_mode==="admin_only";
+  const card=make("article",undefined,"card");
+  const meta=make("div",undefined,"meta");
+  meta.append(cardStatus(closed?"admin_only":"members"),make("span",room.cohort.replaceAll("_"," ")),make("span",room.room_type.replaceAll("_"," ")));
+  card.append(meta,make("h3",room.title));
+  card.append(make("p",closed
+   ?"Member posting and reactions are paused. Members can read the group only; only authorised DCDS administrators can post and react."
+   :"Member posting is open. Active members can send messages, voice notes and reactions in this room."));
+  const toggle=actionButton(closed?"Reopen member posting":"Close member posting",closed?"good":"danger",async()=>{
+   if(!closed&&!confirm("Close member posting in "+room.title+"? Members will only be able to read. Posting and reactions will be paused; DCDS administrators can still post and react."))return;
+   const nextMode=closed?"members":"admin_only";
+   const update=await db.from("dcds_community_rooms").update({posting_mode:nextMode}).eq("id",room.id).select("id").single();
+   if(update.error)throw update.error;
+   const audit=await db.from("dcds_community_moderation_actions").insert({
+    moderator_user_id:admin.id,target_user_id:null,object_type:"room",object_id:room.id,
+    action:closed?"reopen_room_posting":"close_room_posting",
+    note:(closed?"Reopened member posting in ":"Closed member posting in ")+room.title
+   });
+   if(audit.error)console.warn("Room mode changed, but its audit record could not be saved:",audit.error.message);
+   setMsg("roomControlStatus",closed?"✓ Member posting reopened for "+room.title+".":"✓ "+room.title+" is now admin-only. Members can now read only; posting and reactions are paused.");
+   await loadRoomsAndAdmins();
+   await loadAdminConversation();
+   await loadMessages();
+  });
+  const actions=make("div",undefined,"actions");actions.append(toggle);card.append(actions);root.append(card);
+ });
+}
 async function loadMessages(){
+ if(!rooms.length)await loadRoomsAndAdmins();
+ renderRoomControls();
  const root=$("messageList"),r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").order("created_at",{ascending:false}).limit(150);
  if(r.error)throw r.error;root.replaceChildren();if(!r.data?.length){showNotice(root,"No community chat messages yet.");return;}
- const roomsRes=await db.from("dcds_community_rooms").select("id,title,cohort");if(roomsRes.error)throw roomsRes.error;
- const roomMap=new Map((roomsRes.data||[]).map(x=>[x.id,x]));
+ const roomMap=new Map(rooms.map(x=>[x.id,x]));
+ const ids=r.data.map(x=>x.id);
+ const [attachmentResult,pinResult]=ids.length?await Promise.all([
+  db.from("dcds_community_message_attachments").select("message_id,object_key,media_kind,file_name,content_type,file_size_bytes").in("message_id",ids),
+  db.from("dcds_community_message_pins").select("message_id,duration,expires_at").in("message_id",ids).is("removed_at",null).or("expires_at.is.null,expires_at.gt."+new Date().toISOString())
+ ]):[{data:[],error:null},{data:[],error:null}];
+ if(attachmentResult.error)throw attachmentResult.error;
+ const attachmentMap=new Map();(attachmentResult.data||[]).forEach(x=>{if(!attachmentMap.has(x.message_id))attachmentMap.set(x.message_id,[]);attachmentMap.get(x.message_id).push(x);});
+ const pinMap=new Map((pinResult.data||[]).map(x=>[x.message_id,x]));
  for(const m of r.data){
   const card=make("article",undefined,"card");const room=roomMap.get(m.room_id);
   const meta=make("div",undefined,"meta");meta.append(cardStatus(m.status),make("span",room?.title||"Community room"),make("span",room?.cohort||""));
-  card.append(meta,make("h3","Student "+m.author_id.slice(0,8)),make("p",m.body),make("div","Created "+safeDate(m.created_at),"small"));
+  if(pinMap.has(m.id))meta.append(make("span","📌 Pinned","pill warn"));
+  if(m.status==="visible"){
+   const pinControls=make("div",undefined,"actions");
+   const duration=make("select");duration.setAttribute("aria-label","Pin duration");
+   [["24h","Pin for 24 hours"],["48h","Pin for 48 hours"],["7d","Pin for 7 days"],["forever","Pin until manually removed"]].forEach(([value,label])=>{
+    const option=make("option",label);option.value=value;duration.append(option);
+   });
+   if(pinMap.has(m.id))duration.value=pinMap.get(m.id).duration;
+   const pinButton=actionButton(pinMap.has(m.id)?"Unpin message":"Pin message",pinMap.has(m.id)?"secondary":"good",async()=>{
+    if(pinMap.has(m.id)){
+     const result=await db.from("dcds_community_message_pins").update({removed_at:new Date().toISOString()}).eq("message_id",m.id);
+     if(result.error)throw result.error;
+    }else{
+     const existing=await db.from("dcds_community_message_pins").select("id").eq("message_id",m.id).maybeSingle();
+     if(existing.error)throw existing.error;
+     const payload={pinned_by:admin.id,duration:duration.value,removed_at:null,created_at:new Date().toISOString()};
+     const result=existing.data
+      ?await db.from("dcds_community_message_pins").update(payload).eq("id",existing.data.id)
+      :await db.from("dcds_community_message_pins").insert({message_id:m.id,room_id:m.room_id,...payload});
+     if(result.error)throw result.error;
+    }
+    await loadMessages();
+   });
+   pinControls.append(duration,pinButton);card.append(pinControls);
+  }
+  const files=attachmentMap.get(m.id)||[];
+  const isVoicePlaceholder=files.some(file=>file.media_kind==="voice")&&m.body.startsWith("[Voice note · ")&&m.body.endsWith("]");
+  card.append(meta,make("h3","Student "+m.author_id.slice(0,8)),make("p",isVoicePlaceholder?"Voice note":m.body),make("div","Created "+safeDate(m.created_at),"small"));
+  files.forEach(file=>{
+   const fileCard=make("div",undefined,"card");
+   fileCard.append(make("p","Attachment: "+file.media_kind+" · "+file.file_name+" · "+(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB — private Cloudflare R2","small"));
+   const preview=actionButton("Preview attachment","secondary",async()=>{
+    const session=await db.auth.getSession();if(session.error)throw session.error;
+    const token=session.data?.session?.access_token;if(!token)throw new Error("Your administrator session has expired.");
+    let url=dcdsAdminChatMediaUrls.get(file.object_key);
+    if(!url){
+     const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(file.object_key),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+     if(!response.ok){let payload={};try{payload=await response.json();}catch(_){}throw new Error(payload.error||"Attachment could not be loaded from Cloudflare R2.");}
+     url=URL.createObjectURL(await response.blob());dcdsAdminChatMediaUrls.set(file.object_key,url);
+    }
+    if(file.media_kind==="voice"){
+     const audio=make("audio");audio.controls=true;audio.preload="none";audio.src=url;fileCard.append(audio);
+    }else if(file.media_kind==="image"){
+     const img=make("img");img.alt=file.file_name;img.loading="lazy";img.src=url;img.style.maxWidth="100%";img.style.borderRadius="10px";fileCard.append(img);
+    }else if(file.media_kind==="video"){
+     const video=make("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=url;video.style.width="100%";fileCard.append(video);
+    }else{
+     const link=make("a","Open PDF in a new tab","btn secondary");link.href=url;link.target="_blank";link.rel="noopener noreferrer";fileCard.append(link);
+    }
+    preview.textContent="Attachment loaded";
+   });
+   fileCard.append(preview);card.append(fileCard);
+  });
   if(["pending","visible"].includes(m.status)){
    addActions(card,[
     actionButton(m.status==="visible"?"Hide message":"Publish message",m.status==="visible"?"secondary":"good",async()=>{const u=await db.from("dcds_community_messages").update({status:m.status==="visible"?"hidden":"visible"}).eq("id",m.id);if(u.error)throw u.error;await loadMessages();await refreshMetrics();}),
@@ -730,14 +1300,586 @@ $("communityAwardForm").addEventListener("submit",async event=>{
 });
 async function loadRoomsAndAdmins(){
  const [r,a]=await Promise.all([
-  db.from("dcds_community_rooms").select("id,slug,title,cohort,room_type,is_active").eq("is_active",true).order("sort_order"),
+  db.from("dcds_community_rooms").select("id,slug,title,description,cohort,room_type,is_active,posting_mode").eq("is_active",true).order("sort_order"),
   db.from("dcds_admins").select("user_id")
  ]);
  if(r.error)throw r.error;if(a.error)throw a.error;rooms=r.data||[];admins=a.data||[];
+ renderRoomControls();
  $("eventRoom").replaceChildren();rooms.forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title+" · "+room.cohort.replaceAll("_"," ");$("eventRoom").append(o);});
+ if($("adminPostRoom")){
+  const selectedRoom=$("adminPostRoom").value;
+  $("adminPostRoom").replaceChildren();
+  rooms.forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title+" · "+room.cohort.replaceAll("_"," ")+(room.posting_mode==="admin_only"?" · ADMIN ONLY":"");$("adminPostRoom").append(o);});
+  if(rooms.some(room=>room.id===selectedRoom))$("adminPostRoom").value=selectedRoom;
+ }
+ syncAdminGroupHeader();
  $("eventCohost").replaceChildren();const none=document.createElement("option");none.value="";none.textContent="No co-host";$("eventCohost").append(none);
  admins.filter(a=>a.user_id!==admin.id).forEach(a=>{const o=document.createElement("option");o.value=a.user_id;o.textContent="Admin "+a.user_id.slice(0,8);$("eventCohost").append(o);});
 }
+function adminChatTime(value){
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?"":date.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+}
+function adminChatDay(value){
+ const date=new Date(value);
+ return Number.isNaN(date.getTime())?"":date.toLocaleDateString([],{weekday:"short",month:"short",day:"numeric",year:"numeric"});
+}
+async function renderAdminAttachment(message,file,card){
+ const block=make("div",undefined,"dcds-admin-message-file");
+ const label=make("strong",(file.media_kind==="voice"?"Voice note":file.media_kind==="image"?"Photo":file.media_kind==="video"?"Video":"Document")+" · "+file.file_name);
+ const info=make("span",(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB · Private Cloudflare R2","small");
+ const open=make("button",file.media_kind==="voice"?"Load voice note":file.media_kind==="video"?"Load video":file.media_kind==="image"?"View photo":"Open document","dcds-admin-file-open");
+ open.type="button";
+ open.addEventListener("click",async()=>{
+  open.disabled=true;
+  try{
+   let url=dcdsAdminChatMediaUrls.get(file.object_key);
+   if(!url){
+    const session=await db.auth.getSession();if(session.error)throw session.error;
+    const token=session.data?.session?.access_token;if(!token)throw new Error("Your administrator session has expired.");
+    const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(file.object_key),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+    if(!response.ok){let payload={};try{payload=await response.json();}catch(_){}throw new Error(payload.error||"This private attachment could not be loaded.");}
+    url=URL.createObjectURL(await response.blob());dcdsAdminChatMediaUrls.set(file.object_key,url);
+   }
+   if(block.dataset.loaded==="true")return;
+   if(file.media_kind==="voice"){
+    const audio=make("audio");audio.controls=true;audio.preload="metadata";audio.src=url;block.append(audio);
+    const speed=make("select",undefined,"dcds-admin-voice-speed");speed.setAttribute("aria-label","Voice-note playback speed");
+    [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{
+     const option=make("option",label);option.value=value;if(value==="1")option.selected=true;speed.append(option);
+    });
+    speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value);});
+    block.append(speed);
+   }else if(file.media_kind==="image"){
+    const image=make("img");image.loading="lazy";image.alt=file.file_name;image.src=url;block.append(image);
+   }else if(file.media_kind==="video"){
+    const video=make("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=url;block.append(video);
+   }else{
+    const link=make("a","Download "+file.file_name,"dcds-admin-file-open");link.href=url;link.download=file.file_name;link.target="_blank";link.rel="noopener noreferrer";block.append(link);
+   }
+   block.dataset.loaded="true";open.hidden=true;
+  }catch(error){$("adminConversationStatus").textContent="Attachment could not be opened: "+error.message;}
+  finally{open.disabled=false;}
+ });
+ block.append(label,info,open);card.append(block);
+}
+async function adminMessageAction(messageId,action,duration){
+ const message=window.__dcdsAdminMessages?.get(messageId);
+ if(!message)throw new Error("This message is no longer in the current room.");
+ if(action==="publish"||action==="hide"||action==="remove"){
+  const status=action==="publish"?"visible":action==="hide"?"hidden":"removed";
+  const result=await db.from("dcds_community_messages").update({status}).eq("id",messageId);
+  if(result.error)throw result.error;
+  const audit=await db.from("dcds_community_moderation_actions").insert({
+   moderator_user_id:admin.id,target_user_id:message.author_id,object_type:"message",object_id:messageId,
+   action:action==="publish"?"publish_message":action==="hide"?"hide_message":"remove_message",
+   note:"Message moderation in "+(rooms.find(x=>x.id===message.room_id)?.title||"DCDS group")
+  });
+  if(audit.error)console.warn("Message updated but moderation audit could not be saved:",audit.error.message);
+ }else if(action==="pin"||action==="unpin"){
+  const existing=await db.from("dcds_community_message_pins").select("id").eq("message_id",messageId).is("removed_at",null).maybeSingle();
+  if(existing.error)throw existing.error;
+  if(action==="unpin"){
+   if(existing.data){const result=await db.from("dcds_community_message_pins").update({removed_at:new Date().toISOString()}).eq("id",existing.data.id);if(result.error)throw result.error;}
+  }else{
+   const payload={pinned_by:admin.id,duration:duration||"24h",removed_at:null,created_at:new Date().toISOString()};
+   const result=existing.data
+    ?await db.from("dcds_community_message_pins").update(payload).eq("id",existing.data.id)
+    :await db.from("dcds_community_message_pins").insert({message_id:messageId,room_id:message.room_id,...payload});
+   if(result.error)throw result.error;
+  }
+ }
+ await loadAdminConversation();
+ await loadMessages();
+ await refreshMetrics();
+}
+async function getAdminProfileAvatarUrl(path){
+ const key="avatar:"+path;
+ const cached=dcdsAdminChatMediaUrls.get(key);
+ if(cached)return cached;
+ const url=await dcdsAdminPrivateMediaUrl(path,"dcds-community-avatars");
+ dcdsAdminChatMediaUrls.set(key,url);
+ return url;
+}
+async function getAdminBadgeRoles(ids){
+ const values=[...new Set((ids||[]).filter(Boolean))];
+ if(!values.length)return new Map();
+ const r=await db.rpc("dcds_community_admin_badge_roles",{p_user_ids:values});
+ if(r.error){console.warn("DCDS protected admin identity lookup unavailable:",r.error);return new Map();}
+ return new Map((r.data||[]).map(row=>[row.user_id,row.badge_code]));
+}
+function appendAdminIdentityBadge(parent,role){
+ const superAdmin=role==="super_admin";
+ const badge=make("span",undefined,"dcds-admin-identity-badge "+(superAdmin?"super-admin":"admin"));
+ badge.title=superAdmin?"Protected DCDS Superintendent Admin identity":"Protected DCDS administrator identity";
+ badge.setAttribute("aria-label",superAdmin?"Verified DCDS Superintendent Admin":"Verified DCDS administrator");
+ badge.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 20 5.5v5.8c0 5.2-3.3 8.6-8 10.2-4.7-1.6-8-5-8-10.2V5.5z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m8 12.2 2.5 2.5 5.5-5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ badge.append(make("span",superAdmin?"SUPERINTENDENT ADMIN":"DCDS ADMIN"));
+ parent.appendChild(badge);
+}
+const DCDS_ADMIN_CHAT_REACTIONS=["👍","❤️","😂","👏","🙏","🎉","💡","🔥"];
+async function toggleAdminChatReaction(messageId,emoji){
+ const room=rooms.find(x=>x.id===$("adminPostRoom")?.value);
+ if(!room)throw new Error("Choose a group first.");
+ const existing=await db.from("dcds_community_message_reactions")
+  .select("message_id").eq("message_id",messageId).eq("user_id",admin.id).eq("emoji",emoji).maybeSingle();
+ if(existing.error)throw existing.error;
+ const result=existing.data
+  ?await db.from("dcds_community_message_reactions").delete().eq("message_id",messageId).eq("user_id",admin.id).eq("emoji",emoji)
+  :await db.from("dcds_community_message_reactions").insert({message_id:messageId,room_id:room.id,user_id:admin.id,emoji});
+ if(result.error)throw result.error;
+ await loadAdminConversation();
+}
+function applyAdminMessageSearch(){
+ const root=$("adminConversationMessages"),field=$("adminMessageSearch");
+ if(!root||!field)return;
+ const query=field.value.trim().toLocaleLowerCase();
+ const bubbles=[...root.querySelectorAll(".dcds-admin-message")];
+ let shown=0;
+ bubbles.forEach(bubble=>{
+  const visible=!query||String(bubble.dataset.searchText||"").toLocaleLowerCase().includes(query);
+  bubble.hidden=!visible;
+  if(visible)shown++;
+ });
+ $("adminMessageSearchCount").textContent=query
+  ?(shown?shown+" match"+(shown===1?"":"es"):"No matches in the latest "+bubbles.length+" messages")
+  :"Latest "+bubbles.length+" messages";
+}
+$("adminMessageSearch").addEventListener("input",applyAdminMessageSearch);
+async function loadAdminConversation(){
+ if(dcdsAdminConversationLoading){dcdsAdminConversationReloadRequested=true;return;}
+ const room=rooms.find(x=>x.id===$("adminPostRoom")?.value&&x.is_active!==false);
+ const root=$("adminConversationMessages"),status=$("adminConversationStatus");
+ if(!root||!status)return;
+ const keepAtBottom=root.scrollHeight-root.scrollTop-root.clientHeight<90;
+ const previousScrollTop=root.scrollTop;
+ if(!room){root.replaceChildren();showNotice(root,"No active group is available.");status.textContent="Choose an active group.";return;}
+ dcdsAdminConversationLoading=true;
+ status.textContent="Loading "+room.title+"…";
+ try{
+  const result=await db.from("dcds_community_messages")
+   .select("id,room_id,author_id,body,status,created_at,reply_to_message_id,edited_at")
+   .eq("room_id",room.id).order("created_at",{ascending:true}).limit(100);
+  if(result.error)throw result.error;
+  const messages=result.data||[];
+  const ids=messages.map(x=>x.id);
+  const parentIds=[...new Set(messages.map(x=>x.reply_to_message_id).filter(Boolean))];
+  const parentResult=parentIds.length?await db.from("dcds_community_messages")
+   .select("id,room_id,author_id,body,status,created_at").in("id",parentIds):{data:[],error:null};
+  if(parentResult.error)console.warn("Reply previews unavailable:",parentResult.error.message);
+  const [attachmentsResult,pinsResult,reactionsResult]=ids.length?await Promise.all([
+   db.from("dcds_community_message_attachments")
+    .select("message_id,object_key,media_kind,file_name,content_type,file_size_bytes").eq("room_id",room.id).in("message_id",ids),
+   db.from("dcds_community_message_pins")
+    .select("message_id,duration,expires_at").in("message_id",ids).is("removed_at",null)
+    .or("expires_at.is.null,expires_at.gt."+new Date().toISOString()),
+   db.from("dcds_community_message_reactions")
+    .select("message_id,user_id,emoji").eq("room_id",room.id).in("message_id",ids)
+  ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null}];
+  if(attachmentsResult.error)throw attachmentsResult.error;
+  if(pinsResult.error)throw pinsResult.error;
+  if(reactionsResult.error)throw reactionsResult.error;
+  const allMessages=[...messages,...(parentResult.data||[])];
+  const authors=[...new Set(allMessages.map(x=>x.author_id))];
+  const profiles=authors.length?await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",authors):{data:[],error:null};
+  const profileMap=new Map((!profiles.error&&profiles.data||[]).map(x=>[x.user_id,x]));
+  const names=new Map((!profiles.error&&profiles.data||[]).map(x=>[x.user_id,x.display_name]));
+  const badgeRoles=await getAdminBadgeRoles(authors);
+  const attachments=new Map(),pins=new Set((pinsResult.data||[]).map(x=>x.message_id)),reactions=new Map();
+  (attachmentsResult.data||[]).forEach(file=>{if(!attachments.has(file.message_id))attachments.set(file.message_id,[]);attachments.get(file.message_id).push(file);});
+  (reactionsResult.data||[]).forEach(item=>{if(!reactions.has(item.message_id))reactions.set(item.message_id,[]);reactions.get(item.message_id).push(item);});
+  window.__dcdsAdminMessages=new Map(messages.map(x=>[x.id,x]));
+  root.replaceChildren();
+  if(!messages.length){
+   showNotice(root,"No messages in this group yet. Start the conversation below.");
+   status.textContent=room.title+" · "+(room.cohort||"").replaceAll("_"," ")+" · No messages yet";
+   return;
+  }
+  let lastDay="";
+  const parentMap=new Map((parentResult.data||[]).map(x=>[x.id,x]));
+  for(const message of messages){
+   const day=adminChatDay(message.created_at);
+   if(day!==lastDay){const divider=make("div",day,"dcds-admin-day-divider");root.append(divider);lastDay=day;}
+   const mine=message.author_id===admin.id;
+   const bubble=make("article",undefined,"dcds-admin-message"+(mine?" mine":""));
+   const name=mine?"You":(names.get(message.author_id)||"DCDS member");
+   const head=make("div",undefined,"dcds-admin-message-head");
+   const avatar=make("span",name.trim().charAt(0).toUpperCase()||"D","dcds-admin-message-avatar");
+   avatar.setAttribute("aria-hidden","true");
+   head.append(avatar,make("span",name));
+   const authorProfile=profileMap.get(message.author_id);
+   if(authorProfile?.avatar_path){
+    void getAdminProfileAvatarUrl(authorProfile.avatar_path).then(url=>{
+     if(!avatar.isConnected)return;
+     const image=document.createElement("img");image.className="dcds-admin-message-avatar-img";image.alt="";image.src=url;image.loading="lazy";
+     avatar.replaceWith(image);
+    }).catch(error=>console.warn("DCDS chat avatar unavailable:",error));
+   }
+   if(badgeRoles.has(message.author_id))appendAdminIdentityBadge(head,badgeRoles.get(message.author_id));
+   if(message.status!=="visible")head.append(make("span",message.status==="pending"?"Awaiting review":message.status==="hidden"?"Hidden":"Removed","dcds-admin-message-state "+(message.status==="pending"?"pending":message.status==="removed"||message.status==="hidden"?"removed":"")));
+   if(pins.has(message.id))head.append(make("span","Pinned","dcds-admin-message-role"));
+   bubble.append(head);
+   if(message.reply_to_message_id){
+    const parent=parentMap.get(message.reply_to_message_id);
+    if(parent){
+     const quote=make("div",undefined,"chat-reply-quote");
+     quote.textContent=(names.get(parent.author_id)||"DCDS member")+": "+String(parent.body||"").slice(0,150);
+     bubble.append(quote);
+    }
+   }
+   const files=attachments.get(message.id)||[];
+   const voicePlaceholder=files.some(file=>file.media_kind==="voice")&&String(message.body||"").startsWith("[Voice note · ");
+   const body=make("div",message.status==="removed"?"Message removed by DCDS":(voicePlaceholder?"Voice note":message.body),"dcds-admin-message-body");
+   bubble.append(body);
+   for(const file of files)await renderAdminAttachment(message,file,bubble);
+   const reactionRows=reactions.get(message.id)||[];
+   if(reactionRows.length||message.status==="visible"){
+    const reactionBar=make("div",undefined,"dcds-admin-reaction-row");
+    const grouped=new Map();
+    reactionRows.forEach(item=>{
+     if(!grouped.has(item.emoji))grouped.set(item.emoji,{count:0,mine:false});
+     const state=grouped.get(item.emoji);state.count++;if(item.user_id===admin.id)state.mine=true;
+    });
+    grouped.forEach((state,emoji)=>{
+     const chip=make("button",emoji+" "+state.count,"dcds-admin-reaction-chip"+(state.mine?" mine":""));
+     chip.type="button";chip.setAttribute("aria-label",emoji+" reaction, "+state.count+" members");
+     if(message.status==="visible")chip.addEventListener("click",()=>toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message)));
+     else chip.disabled=true;
+     reactionBar.append(chip);
+    });
+    if(message.status==="visible"){
+     const picker=make("details",undefined,"dcds-admin-reaction-picker");
+     picker.append(make("summary","＋ React"));
+     const choices=make("div",undefined,"dcds-admin-reaction-options");
+     DCDS_ADMIN_CHAT_REACTIONS.forEach(emoji=>{
+      const choice=make("button",emoji);choice.type="button";
+      choice.setAttribute("aria-label","React with "+emoji);
+      choice.addEventListener("click",()=>{
+       picker.open=false;
+       toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message));
+      });
+      choices.append(choice);
+     });
+     picker.append(choices);reactionBar.append(picker);
+    }
+    bubble.append(reactionBar);
+   }
+   bubble.dataset.searchText=[
+    name,message.body,...files.map(file=>file.file_name||file.media_kind||"")
+   ].join(" ");
+   const foot=make("div",undefined,"dcds-admin-message-foot");
+   foot.append(make("span",adminChatTime(message.created_at)),make("span",message.edited_at?"Edited":""));
+   bubble.append(foot);
+   const tools=make("details",undefined,"dcds-admin-message-manage-wrap");
+   const summary=make("summary","Manage message","dcds-admin-message-manage");tools.append(summary);
+   const actionRow=make("div",undefined,"dcds-admin-message-tools");
+   const duration=make("select");duration.setAttribute("aria-label","Pin message duration");
+   [["24h","24 hours"],["48h","48 hours"],["7d","7 days"],["forever","Until removed"]].forEach(([value,label])=>{const opt=make("option",label);opt.value=value;duration.append(opt);});
+   duration.value="24h";
+   if(message.status==="pending"||message.status==="hidden"){
+    const publish=actionButton("Publish","good",()=>adminMessageAction(message.id,"publish"));
+    actionRow.append(publish);
+   }
+   if(message.status==="visible"){
+    const pin=actionButton(pins.has(message.id)?"Unpin":"Pin","secondary",()=>adminMessageAction(message.id,pins.has(message.id)?"unpin":"pin",duration.value));
+    if(!pins.has(message.id))actionRow.append(duration);
+    actionRow.append(pin);
+    actionRow.append(actionButton("Hide","secondary",()=>adminMessageAction(message.id,"hide")));
+   }
+   if(message.status!=="removed")actionRow.append(actionButton("Remove","danger",()=>adminMessageAction(message.id,"remove")));
+   tools.append(actionRow);bubble.append(tools);
+   root.append(bubble);
+  }
+  status.textContent=room.title+" · "+(room.cohort||"").replaceAll("_"," ")+" · "+messages.length+" recent messages";
+  applyAdminMessageSearch();
+  if(keepAtBottom)root.scrollTop=root.scrollHeight;
+  else root.scrollTop=previousScrollTop;
+ }catch(error){
+  console.error("DCDS admin conversation failed:",error);
+  showNotice(root,"The group conversation could not be loaded: "+(error.message||"Unknown error"));
+  status.textContent="Conversation temporarily unavailable.";
+ }finally{
+  const latestRoomId=$("adminPostRoom")?.value;
+  const reloadAgain=dcdsAdminConversationReloadRequested||(latestRoomId&&latestRoomId!==room.id);
+  dcdsAdminConversationReloadRequested=false;
+  dcdsAdminConversationLoading=false;
+  if(reloadAgain)void loadAdminConversation();
+ }
+}
+function subscribeAdminConversation(){
+ const room=rooms.find(x=>x.id===$("adminPostRoom")?.value);
+ if(!room)return;
+ if(dcdsAdminChatFeedChannel){void db.removeChannel(dcdsAdminChatFeedChannel);dcdsAdminChatFeedChannel=null;}
+ dcdsAdminChatFeedChannel=db.channel("dcds-admin-chat-feed-"+room.id)
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_messages",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_attachments",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_pins",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
+  .subscribe();
+}
+
+function dcdsAdminMediaPolicy(file,forcedKind){
+ const mime=String(file.type||"").split(";")[0].toLowerCase();
+ let kind=forcedKind||"";
+ if(!kind){if(mime.startsWith("image/"))kind="image";else if(mime.startsWith("video/"))kind="video";else if(mime==="application/pdf")kind="document";}
+ const rules={
+  voice:{max:15*1024*1024,types:{"audio/webm":"webm","audio/ogg":"ogg","audio/mp4":"m4a","audio/mpeg":"mp3"}},
+  image:{max:20*1024*1024,types:{"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}},
+  video:{max:100_000_000,types:{"video/mp4":"mp4","video/webm":"webm"}},
+  document:{max:100_000_000,types:{"application/pdf":"pdf"}}
+ };
+ const rule=rules[kind];if(!rule||!rule.types[mime])throw new Error("Choose a supported JPEG, PNG, WebP, MP4, WebM or PDF file.");
+ if(!file.size||file.size>rule.max)throw new Error("This "+kind+" file exceeds the "+Math.round(rule.max/1048576)+" MB limit.");
+ return {kind,mime,extension:rule.types[mime]};
+}
+async function sendAdminChatMedia(file,forcedKind,bodyText){
+ const messageBody=String(bodyText??$("adminMessageBody").value??"").trim();
+ const room=rooms.find(x=>x.id===$("adminPostRoom").value);
+ if(!room)throw new Error("Choose an active group first.");
+ const policy=dcdsAdminMediaPolicy(file,forcedKind);
+ const session=await db.auth.getSession();
+ if(session.error)throw session.error;
+ const token=session.data?.session?.access_token;
+ if(!token)throw new Error("Your administrator session has expired. Sign in again.");
+ const key=admin.id+"/chat-"+crypto.randomUUID()+"."+policy.extension;
+ const button=$("adminSendMessage");button.disabled=true;
+ setMsg("adminMessageStatus","Uploading "+policy.kind+" to Cloudflare R2…");
+ try{
+  const upload=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/upload",{
+   method:"POST",
+   headers:{
+    Authorization:"Bearer "+token,"Content-Type":policy.mime,"X-Object-Key":key,
+    "X-File-Size":String(file.size),"X-Community-Room":room.id,"X-Media-Kind":policy.kind
+   },
+   body:file
+  });
+  let saved={};try{saved=await upload.json();}catch(_){}
+  if(!upload.ok||saved.success!==true||Number(saved.size)!==file.size)throw new Error(saved.error||"Cloudflare did not confirm the complete file upload.");
+  setMsg("adminMessageStatus","File stored in Cloudflare R2. Saving group message…");
+  const result=await db.rpc("dcds_community_send_media_message",{
+   p_room_id:room.id,p_body:messageBody,p_object_key:key,
+   p_media_kind:policy.kind,p_file_name:String(file.name||"DCDS-"+policy.kind+"."+policy.extension).replace(/[\\r\\n\\\\/:*?"<>|]/g,"_").slice(0,180),
+   p_content_type:policy.mime,p_file_size_bytes:file.size
+  });
+  if(result.error)throw result.error;
+  const audit=await db.from("dcds_community_moderation_actions").insert({
+   moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data,
+   action:"admin_post",note:"Official administrator "+policy.kind+" upload to "+room.title
+  });
+  if(audit.error)console.warn("Administrator media announcement posted, but its audit note needs review:",audit.error.message);
+  $("adminMessageBody").value="";
+  if(policy.kind!=="voice")clearAdminComposerFile();
+  setMsg("adminMessageStatus","✓ "+policy.kind+" posted to "+room.title+".");
+  await loadAdminConversation();await loadMessages();await refreshMetrics();
+ }catch(error){
+  try{await fetch(DCDS_PRIVATE_MEDIA_API+"/private/object",{method:"DELETE",headers:{Authorization:"Bearer "+token,"X-Object-Key":key}});}catch(_){}
+  throw error;
+ }finally{button.disabled=false;}
+}
+function clearAdminVoicePreview(){
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive"){
+  dcdsAdminVoiceDiscardRequested=true;
+  try{dcdsAdminVoiceRecorder.stop();}catch(_){}
+  return;
+ }
+ stopAdminVoiceClock();
+ dcdsAdminVoiceElapsedMs=0;
+ if(dcdsAdminVoiceStream){dcdsAdminVoiceStream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;}
+ if(dcdsAdminVoicePreviewUrl){URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);dcdsAdminVoicePreviewUrl=null;}
+ dcdsAdminVoicePreviewBlob=null;dcdsAdminVoiceChunks=[];dcdsAdminVoiceRecorder=null;dcdsAdminVoiceDiscardRequested=false;
+ if($("adminVoiceTimer"))$("adminVoiceTimer").hidden=true;
+ if($("adminVoicePreviewDuration"))$("adminVoicePreviewDuration").textContent="00:00";
+ if($("adminVoicePreviewSpeed"))$("adminVoicePreviewSpeed").value="1";
+ const audio=$("adminVoicePreviewAudio");if(audio){audio.pause();audio.removeAttribute("src");audio.load();}
+ $("adminVoicePreviewWrap").hidden=true;
+ $("adminSendVoice").hidden=true;$("adminSendVoice").disabled=false;
+ $("adminDiscardVoice").hidden=true;
+ $("adminPauseVoice").hidden=true;$("adminPauseVoice").textContent="Pause";
+ $("adminStopVoice").hidden=true;$("adminStopVoice").disabled=false;
+ $("adminCancelVoice").hidden=true;$("adminCancelVoice").disabled=false;
+ $("recordAdminVoice").disabled=false;$("recordAdminVoice").setAttribute("aria-label","Record voice note");
+ $("recordAdminVoice").title="Record voice note";$("recordAdminVoice").classList.remove("is-recording");
+ updateAdminComposerActions();
+}
+function dcdsFitAdminMessageComposer(){
+ const field=$("adminMessageBody");if(!field)return;
+ const fit=()=>{field.style.height="auto";field.style.height=Math.min(field.scrollHeight,120)+"px";};
+ field.addEventListener("input",()=>{fit();updateAdminComposerActions();});
+ fit();updateAdminComposerActions();
+}
+dcdsFitAdminMessageComposer();
+$("adminAttachButton").addEventListener("click",()=>$("adminChatMedia").click());
+$("adminCameraButton").addEventListener("click",()=>$("adminChatCamera").click());
+function updateAdminComposerActions(){
+ const hasDraft=!!String($("adminMessageBody")?.value||"").trim()||!!dcdsAdminComposerSelectedFile;
+ const voiceBusy=!!dcdsAdminVoiceRecorder||!!dcdsAdminVoicePreviewBlob;
+ $("adminSendMessage").hidden=!hasDraft;
+ $("recordAdminVoice").hidden=hasDraft||voiceBusy;
+}
+function clearAdminComposerFile(){
+ dcdsAdminComposerSelectedFile=null;
+ $("adminChatMedia").value="";$("adminChatCamera").value="";
+ if(dcdsAdminComposerPreviewUrl){URL.revokeObjectURL(dcdsAdminComposerPreviewUrl);dcdsAdminComposerPreviewUrl=null;}
+ const preview=$("adminChatAttachmentPreview");
+ preview.replaceChildren();preview.hidden=true;
+ $("adminChatFileHint").textContent="Attach media with the paperclip or camera. Record voice notes with the microphone.";
+ updateAdminComposerActions();
+}
+function stageAdminComposerFile(inputId){
+ const file=$(inputId).files?.[0]||null;
+ if(!file)return;
+ dcdsAdminComposerSelectedFile=file;
+ if(dcdsAdminComposerPreviewUrl){URL.revokeObjectURL(dcdsAdminComposerPreviewUrl);dcdsAdminComposerPreviewUrl=null;}
+ const preview=$("adminChatAttachmentPreview");preview.replaceChildren();preview.hidden=false;
+ const type=file.type.startsWith("image/")?"Image":file.type.startsWith("video/")?"Video":"PDF";
+ if(file.type.startsWith("image/")){
+  dcdsAdminComposerPreviewUrl=URL.createObjectURL(file);
+  const thumbnail=document.createElement("img");thumbnail.className="dcds-admin-attachment-thumb";thumbnail.src=dcdsAdminComposerPreviewUrl;thumbnail.alt="Selected image preview";preview.append(thumbnail);
+ }else{
+  const mark=make("span",type==="Video"?"▣":"PDF","dcds-admin-attachment-filemark");preview.append(mark);
+ }
+ preview.append(make("span",type+" · "+file.name+" · "+(file.size/1048576).toFixed(1)+" MB","dcds-admin-attachment-preview-name"));
+ const remove=make("button","Remove","dcds-admin-attachment-preview-remove");
+ remove.type="button";remove.addEventListener("click",clearAdminComposerFile);
+ preview.appendChild(remove);
+ $("adminChatFileHint").textContent="Ready to send with your message. Nothing is uploaded until you press Send.";
+ updateAdminComposerActions();
+}
+$("adminChatMedia").addEventListener("change",()=>stageAdminComposerFile("adminChatMedia"));
+$("adminChatCamera").addEventListener("change",()=>stageAdminComposerFile("adminChatCamera"));
+$("adminMessageForm").addEventListener("submit",async event=>{
+ event.preventDefault();
+ const room=rooms.find(x=>x.id===$("adminPostRoom").value);
+ const body=$("adminMessageBody").value.trim();
+ const file=dcdsAdminComposerSelectedFile||$("adminChatMedia").files?.[0]||$("adminChatCamera").files?.[0];
+ if(!room){setMsg("adminMessageStatus","Choose a group room first.");return;}
+ if(!body&&!file){setMsg("adminMessageStatus","Write a group message or attach a file before sending.");$("adminMessageBody").focus();return;}
+ if(/https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com/i.test(body)){
+  setMsg("adminMessageStatus","External links are not allowed in DCDS group chat.");return;
+ }
+ const button=$("adminSendMessage");button.disabled=true;
+ try{
+  if(file){await sendAdminChatMedia(file,undefined,body);return;}
+  setMsg("adminMessageStatus","Sending to "+room.title+"…");
+  const result=await db.from("dcds_community_messages").insert({room_id:room.id,author_id:admin.id,body}).select("id").single();
+  if(result.error)throw result.error;
+  const audit=await db.from("dcds_community_moderation_actions").insert({
+   moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data.id,
+   action:"admin_post",note:"Administrator group message to "+room.title
+  });
+  if(audit.error)console.warn("Message sent; additional audit note was not saved:",audit.error.message);
+  $("adminMessageBody").value="";updateAdminComposerActions();
+  setMsg("adminMessageStatus","✓ Message sent to "+room.title+".");
+  await loadAdminConversation();await loadMessages();await refreshMetrics();
+ }catch(error){
+  setMsg("adminMessageStatus","Message could not be sent: "+error.message);
+ }finally{
+  button.disabled=false;
+ }
+});
+$("recordAdminVoice").addEventListener("click",async()=>{
+ const button=$("recordAdminVoice");
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive"){
+  if(dcdsAdminVoiceRecorder.state==="recording"){dcdsAdminVoiceRecorder.stop();button.setAttribute("aria-label","Preparing voice preview");}
+  return;
+ }
+ if(dcdsAdminVoicePreviewBlob)return;
+ if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){
+  setMsg("adminMessageStatus","Voice recording is not supported by this browser.");return;
+ }
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  const types=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/ogg"];
+  const chosen=types.find(x=>MediaRecorder.isTypeSupported(x))||"";
+  dcdsAdminVoiceStream=stream;dcdsAdminVoiceChunks=[];dcdsAdminVoiceDiscardRequested=false;
+  dcdsAdminVoiceRecorder=chosen?new MediaRecorder(stream,{mimeType:chosen}):new MediaRecorder(stream);
+  dcdsAdminVoiceRecorder.ondataavailable=event=>{
+   if(event.data?.size)dcdsAdminVoiceChunks.push(event.data);
+   const size=dcdsAdminVoiceChunks.reduce((total,chunk)=>total+chunk.size,0);
+   if(size>15*1024*1024){
+    dcdsAdminVoiceDiscardRequested=true;
+    setMsg("adminMessageStatus","This voice note exceeded 15 MB and has been cancelled.");
+    if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive")dcdsAdminVoiceRecorder.stop();
+   }
+  };
+  dcdsAdminVoiceRecorder.onerror=()=>{
+   dcdsAdminVoiceDiscardRequested=true;setMsg("adminMessageStatus","The voice recorder encountered an error.");clearAdminVoicePreview();
+  };
+  dcdsAdminVoiceRecorder.onstop=()=>{
+   stopAdminVoiceClock();
+   stream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;
+   const mime=(dcdsAdminVoiceRecorder?.mimeType||dcdsAdminVoiceChunks.find(chunk=>chunk.type)?.type||"audio/webm").split(";")[0];
+   const blob=new Blob(dcdsAdminVoiceChunks,{type:mime});
+   dcdsAdminVoiceRecorder=null;dcdsAdminVoiceChunks=[];
+   if(dcdsAdminVoiceDiscardRequested||!blob.size){
+    dcdsAdminVoiceDiscardRequested=false;
+    clearAdminVoicePreview();
+    if(!blob.size)setMsg("adminMessageStatus","No audio was recorded.");
+    else setMsg("adminMessageStatus","Voice recording discarded.");
+    return;
+   }
+   if(dcdsAdminVoicePreviewUrl)URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);
+   dcdsAdminVoicePreviewBlob=blob;dcdsAdminVoicePreviewUrl=URL.createObjectURL(blob);
+   $("adminVoicePreviewAudio").src=dcdsAdminVoicePreviewUrl;
+   $("adminVoicePreviewAudio").playbackRate=Number($("adminVoicePreviewSpeed").value||1);
+   $("adminVoicePreviewAudio").load();
+   $("adminVoiceTimer").hidden=true;
+   $("adminVoicePreviewWrap").hidden=false;$("adminSendVoice").hidden=false;$("adminDiscardVoice").hidden=false;
+   $("adminPauseVoice").hidden=true;$("adminStopVoice").hidden=true;$("adminCancelVoice").hidden=true;
+   $("adminStopVoice").disabled=false;$("adminCancelVoice").disabled=false;
+   button.disabled=false;button.classList.remove("is-recording");updateAdminComposerActions();button.setAttribute("aria-label","Record voice note");
+   button.title="Record voice note";
+   setMsg("adminMessageStatus","Preview your voice note. Send it when ready or discard it.");
+  };
+  dcdsAdminVoiceElapsedMs=0;dcdsAdminVoiceSegmentStartedAt=Date.now();
+  $("adminVoiceTimer").hidden=false;updateAdminVoiceClock();
+  if(dcdsAdminVoiceClock)clearInterval(dcdsAdminVoiceClock);
+  dcdsAdminVoiceClock=setInterval(updateAdminVoiceClock,250);
+  dcdsAdminVoiceRecorder.start(500);
+  button.classList.add("is-recording");button.setAttribute("aria-label","Stop recording");button.title="Stop recording";updateAdminComposerActions();
+  $("adminPauseVoice").hidden=false;$("adminStopVoice").hidden=false;$("adminCancelVoice").hidden=false;
+  setMsg("adminMessageStatus","Recording voice note… pause, stop to preview, or cancel.");
+ }catch(error){
+  if(dcdsAdminVoiceStream){dcdsAdminVoiceStream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;}
+  dcdsAdminVoiceRecorder=null;dcdsAdminVoiceChunks=[];button.disabled=false;button.classList.remove("is-recording");
+  setMsg("adminMessageStatus","Microphone access was not granted: "+error.message);
+ }
+});
+$("adminPauseVoice").addEventListener("click",()=>{
+ if(!dcdsAdminVoiceRecorder)return;
+ if(dcdsAdminVoiceRecorder.state==="recording"){
+  dcdsAdminVoiceElapsedMs+=Date.now()-dcdsAdminVoiceSegmentStartedAt;dcdsAdminVoiceSegmentStartedAt=0;
+  dcdsAdminVoiceRecorder.pause();$("adminPauseVoice").textContent="Resume";updateAdminVoiceClock();setMsg("adminMessageStatus","Recording paused. Resume when ready, or stop to preview.");
+ }
+ else if(dcdsAdminVoiceRecorder.state==="paused"){
+  dcdsAdminVoiceSegmentStartedAt=Date.now();dcdsAdminVoiceRecorder.resume();$("adminPauseVoice").textContent="Pause";updateAdminVoiceClock();setMsg("adminMessageStatus","Recording resumed.");
+ }
+});
+$("adminStopVoice").addEventListener("click",()=>{
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive"){$("adminStopVoice").disabled=true;dcdsAdminVoiceRecorder.stop();}
+});
+$("adminCancelVoice").addEventListener("click",()=>{
+ dcdsAdminVoiceDiscardRequested=true;
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive")dcdsAdminVoiceRecorder.stop();
+ else{clearAdminVoicePreview();setMsg("adminMessageStatus","Voice recording cancelled.");}
+});
+$("adminDiscardVoice").addEventListener("click",()=>{
+ clearAdminVoicePreview();setMsg("adminMessageStatus","Voice note discarded.");
+});
+$("adminVoicePreviewSpeed").addEventListener("change",()=>{
+ const audio=$("adminVoicePreviewAudio");
+ if(audio)audio.playbackRate=Number($("adminVoicePreviewSpeed").value||1);
+});
+$("adminSendVoice").addEventListener("click",async()=>{
+ if(!dcdsAdminVoicePreviewBlob)return;
+ const blob=dcdsAdminVoicePreviewBlob,mime=blob.type||"audio/webm";
+ const ext=mime==="audio/mp4"?"m4a":mime==="audio/ogg"?"ogg":mime==="audio/mpeg"?"mp3":"webm";
+ const file=new File([blob],"DCDS-voice-note-"+Date.now()+"."+ext,{type:mime});
+ $("adminSendVoice").disabled=true;$("adminDiscardVoice").disabled=true;
+ try{await sendAdminChatMedia(file,"voice",$("adminMessageBody").value.trim());clearAdminVoicePreview();}
+ catch(error){setMsg("adminMessageStatus","Voice note was not sent: "+error.message);}
+ finally{$("adminSendVoice").disabled=false;$("adminDiscardVoice").disabled=false;}
+});
 $("eventRoom").addEventListener("change",()=>{const room=rooms.find(x=>x.id===$("eventRoom").value);$("eventCohost").required=room?.cohort==="teen_13_17";});
 async function loadEvents(){
  const root=$("eventList"),r=await db.from("dcds_community_live_sessions").select("id,room_id,title,description,starts_at,ends_at,timezone,host_user_id,cohost_user_id,status").order("starts_at",{ascending:false}).limit(100);
@@ -859,7 +2001,7 @@ async function loadTab(tab){
  if(tab==="access")await loadAccess();
  if(tab==="profiles")await loadProfiles();
   if(tab==="milestones")await loadMilestones();
- if(tab==="messages")await loadMessages();
+ if(tab==="messages"){await loadMessages();await loadAdminConversation();subscribeAdminConversation();}
  if(tab==="posts")await loadPosts();
  if(tab==="replies")await loadReplies();
  if(tab==="reports")await loadReports();
@@ -876,10 +2018,34 @@ async function init(){
  $("migrateOwnAvatarBtn")?.addEventListener("click",migrateOwnAdminAvatarToR2);
  $("refreshProfilesBtn")?.addEventListener("click",()=>loadProfiles());
  await Promise.all([loadRoomsAndAdmins(),refreshMetrics(),loadAge()]);
+ $("adminPostRoom")?.addEventListener("change",()=>{
+  syncAdminGroupHeader();
+  const settingsDialog=$("dcdsGroupSettingsDialog");
+  if(settingsDialog?.open)settingsDialog.close();
+  $("adminMessageSearch").value="";
+  clearAdminVoicePreview();
+  clearAdminComposerFile();
+  applyAdminMessageSearch();
+  if(window.dcdsCommunityCallRefresh)void window.dcdsCommunityCallRefresh();
+  void loadAdminConversation().then(subscribeAdminConversation);
+ });
+ await loadAdminConversation();
+ subscribeAdminConversation();
+ if(window.dcdsCommunityCallRefresh)await window.dcdsCommunityCallRefresh();
  const requestedTab=new URLSearchParams(window.location.search).get("tab");
  const allowedTabs=new Set(["age","access","profiles","milestones","messages","posts","replies","reports","credentials","members","events","audit"]);
  if(requestedTab&&allowedTabs.has(requestedTab)){setTab(requestedTab);await loadTab(requestedTab);}
 }
+window.dcdsCommunityCallRefresh = window.dcdsCommunityCallRefresh || null;
 init().catch(e=>{console.error("DCDS Community Admin",e);$("status").hidden=false;$("status").textContent="Community administration could not load: "+e.message;});
+window.addEventListener("pagehide",()=>{
+ if(dcdsAdminChatFeedChannel)void db.removeChannel(dcdsAdminChatFeedChannel);
+ if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive")try{dcdsAdminVoiceRecorder.stop();}catch(_){}
+ if(dcdsAdminVoiceStream)dcdsAdminVoiceStream.getTracks().forEach(track=>track.stop());
+ dcdsAdminChatMediaUrls.forEach(url=>URL.revokeObjectURL(url));
+ dcdsAdminChatMediaUrls.clear();
+ if(dcdsAdminVoicePreviewUrl)URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);
+});
 </script>
+<script type="module" src="assets/dcds-community-calls.js"></script>
 </body></html>
