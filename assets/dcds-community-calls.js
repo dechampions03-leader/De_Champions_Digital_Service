@@ -79,94 +79,20 @@ let refreshing = false;
 let speakerRefreshTimer = null;
 let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
-let callParticipantTiles = new Map();
-let callParticipantProfiles = new Map();
-let callParticipantProfileMisses = new Set();
-let callParticipantUserByProviderId = new Map();
-let callParticipantMapCallId = null;
-let callParticipantMapLoadedAt = 0;
-let callAvatarUrlPromises = new Map();
-let callAvatarObjectUrls = new Set();
-let callElapsedTimer = null;
-let callElapsedCallId = null;
-
-function formatElapsedCallTime(totalSeconds) {
-  const total = Math.max(0, Math.floor(Number(totalSeconds) || 0));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  const pad = value => String(value).padStart(2, "0");
-  return hours
-    ? pad(hours) + ":" + pad(minutes) + ":" + pad(seconds)
-    : pad(minutes) + ":" + pad(seconds);
-}
-function positionCallElapsedClock(inCall) {
-  const node = $call("dcdsCallElapsedClock");
-  if (!node) return;
-  node.classList.remove("is-floating");
-  if (inCall) {
-    const heading = $call("dcdsCallStage")?.querySelector(".dcds-call-stage-heading");
-    if (heading && node.parentNode !== heading) heading.appendChild(node);
-  } else {
-    const panel = $call("dcdsCommunityCallPanel");
-    const history = panel && panel.querySelector(".dcds-call-history-details");
-    if (panel && history && node.parentNode !== panel) panel.insertBefore(node, history);
-  }
-}
-function stopCallElapsedClock() {
-  if (callElapsedTimer) clearInterval(callElapsedTimer);
-  callElapsedTimer = null;
-  callElapsedCallId = null;
-  const node = $call("dcdsCallElapsedClock");
-  if (node) {
-    node.hidden = true;
-    node.textContent = "00:00";
-    node.removeAttribute("aria-label");
-  }
-}
-function updateCallElapsedClock(call) {
-  const node = $call("dcdsCallElapsedClock");
-  if (!node || !call || !call.started_at) return;
-  const startedAt = Date.parse(call.started_at);
-  if (!Number.isFinite(startedAt)) return;
-  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
-  const value = formatElapsedCallTime(elapsedSeconds);
-  node.hidden = false;
-  node.textContent = value;
-  node.setAttribute("aria-label", "DCDS call duration " + value);
-}
-function syncCallElapsedClock(call) {
-  if (!call || !call.id || !call.started_at) {
-    stopCallElapsedClock();
-    return;
-  }
-  if (callElapsedCallId !== call.id) {
-    if (callElapsedTimer) clearInterval(callElapsedTimer);
-    callElapsedTimer = null;
-    callElapsedCallId = call.id;
-  }
-  updateCallElapsedClock(call);
-  if (!callElapsedTimer) {
-    callElapsedTimer = setInterval(() => updateCallElapsedClock(activeCall), 1000);
-  }
-}
-
+let callStatusClearTimer = null;
 function callMessage(message, error, state) {
   const node = $call("dcdsCallStatus");
   if (!node) return;
-  node.hidden = false;
+  if (callStatusClearTimer) clearTimeout(callStatusClearTimer);
   node.textContent = message || "";
   node.dataset.state = error ? "error" : (state || "info");
+  node.hidden = !message;
   node.setAttribute("aria-live", error ? "assertive" : "polite");
-}
-function callOutputMessage(message, error) {
-  const notice = $call("dcdsCallOutputNotice");
-  if (notice) {
-    notice.hidden = false;
-    notice.textContent = message || "";
-    notice.dataset.state = error ? "error" : "info";
+  if (message && !error) {
+    callStatusClearTimer = setTimeout(() => {
+      if (node.textContent === message) { node.textContent = ""; node.hidden = true; }
+    }, 3600);
   }
-  callMessage(message, error);
 }
 function setHidden(id, hidden) {
   const node = $call(id);
@@ -179,42 +105,6 @@ function setDisabled(id, disabled) {
   if (disabled) node.setAttribute("aria-busy", "true");
   else node.removeAttribute("aria-busy");
 }
-function canCurrentUserSpeak() {
-  return isAdmin() || !!(activeCall && (activeCall.speaking_mode === "all" ||
-    (localCallAccess && localCallAccess.speaker_approved)));
-}
-function updateLocalMediaIndicators() {
-  const self = meeting && meeting.self ? meeting.self : null;
-  const micEnabled = !!(self && self.audioEnabled === true);
-  const cameraEnabled = !!(self && self.videoEnabled === true);
-  const micNode = $call("dcdsCallMicState");
-  const cameraNode = $call("dcdsCallCameraState");
-  const micToggle = $call("dcdsCallMicToggle");
-  const cameraToggle = $call("dcdsCallCameraToggle");
-  if (micNode) {
-    micNode.dataset.state = micEnabled ? "on" : "off";
-    micNode.textContent = micEnabled ? "🎙 MICROPHONE ON" : "🎙 MICROPHONE OFF";
-  }
-  if (cameraNode) {
-    cameraNode.dataset.state = cameraEnabled ? "on" : "off";
-    cameraNode.textContent = cameraEnabled ? "▣ CAMERA ON" : "▣ CAMERA OFF";
-  }
-  if (micToggle) {
-    micToggle.hidden = !meeting;
-    micToggle.disabled = !!meeting && !canCurrentUserSpeak();
-    micToggle.textContent = micEnabled ? "🔇 Mute mic" : "🎙 Mic on";
-    micToggle.setAttribute("aria-pressed", micEnabled ? "true" : "false");
-    micToggle.title = canCurrentUserSpeak()
-      ? (micEnabled ? "Mute your microphone" : "Turn on your microphone")
-      : "Request permission from the group administrator before speaking";
-  }
-  if (cameraToggle) {
-    const videoCall = !!(activeCall && activeCall.call_type === "video");
-    cameraToggle.hidden = !meeting || !videoCall;
-    cameraToggle.textContent = cameraEnabled ? "▣ Camera off" : "▣ Camera on";
-    cameraToggle.setAttribute("aria-pressed", cameraEnabled ? "true" : "false");
-  }
-}
 function clearLocalMediaListeners() {
   if (selfMediaHandlers && selfMediaHandlers.self && typeof selfMediaHandlers.self.off === "function") {
     selfMediaHandlers.self.off("audioUpdate", selfMediaHandlers.onAudio);
@@ -226,13 +116,13 @@ function attachLocalMediaListeners() {
   const self = meeting && meeting.self ? meeting.self : null;
   clearLocalMediaListeners();
   if (self && typeof self.on === "function") {
-    const onAudio = () => updateLocalMediaIndicators();
-    const onVideo = () => updateLocalMediaIndicators();
+    const onAudio = () => {
+      if (self.audioEnabled) startLocalSpeakingDetector();
+      else { stopLocalSpeakingDetector(); applySpeakingGlow(); }
+    };
     self.on("audioUpdate", onAudio);
-    self.on("videoUpdate", onVideo);
-    selfMediaHandlers = { self, onAudio, onVideo };
+    selfMediaHandlers = { self, onAudio };
   }
-  updateLocalMediaIndicators();
 }
 async function callApi(path, payload) {
   const context = ctx();
@@ -346,11 +236,8 @@ async function updatePanel() {
   const context = ctx();
   if (!context) return;
   if (context.isProduction || !context.currentRoom) {
-    positionCallElapsedClock(false);
-    stopCallElapsedClock();
     setHidden("dcdsCommunityCallPanel", true);
     setHidden("dcdsCallStage", true);
-    setHidden("dcdsCallOutputSwitch", true);
     return;
   }
   const room = context.currentRoom;
@@ -379,8 +266,7 @@ async function updatePanel() {
   }
   const latest = await loadActiveCall(room);
   activeCall = latest;
-  syncCallElapsedClock(latest);
-  if (meeting) updateLocalMediaIndicators();
+  if (meeting)
   if (latest && latest.id !== participantCallId) {
     if (participantChannel) {
       try { await context.db.removeChannel(participantChannel); } catch (_) {}
@@ -410,11 +296,6 @@ async function updatePanel() {
   setHidden("dcdsCallActiveControls", !latest);
   if (!latest) {
     lastAnnouncedCallId = null;
-    positionCallElapsedClock(false);
-    setHidden("dcdsCallOutputSwitch", true);
-    setHidden("dcdsCallOutputNotice", true);
-    setHidden("dcdsCallMicToggle", true);
-    setHidden("dcdsCallCameraToggle", true);
     setDisabled("dcdsStartAudioCall", !isAdmin() || !callUiReady);
     setDisabled("dcdsStartVideoCall", !isAdmin() || !callUiReady);
     const joinLabel = $call("dcdsJoinCallLabel");
@@ -435,7 +316,6 @@ async function updatePanel() {
   if (joinButton) joinButton.title = "Join the live group " + callName.toLowerCase();
   const started = latest.started_at ? new Date(latest.started_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
   const joined = !!meeting;
-  positionCallElapsedClock(joined);
   const newlyObserved = latest.id !== lastAnnouncedCallId;
   if (newlyObserved) lastAnnouncedCallId = latest.id;
   if (newlyObserved && !joined && document.hidden && "Notification" in window && Notification.permission === "granted") {
@@ -449,17 +329,13 @@ async function updatePanel() {
   setHidden("dcdsJoinCall", joined);
   setDisabled("dcdsJoinCall", !callUiReady);
   setHidden("dcdsLeaveCall", !joined);
-  setHidden("dcdsCallOutputSwitch", !joined);
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
+  setHidden("dcdsAdminCallTools", !joined || !isAdmin());
   setHidden("dcdsAdminCallControls", !joined || !isAdmin());
   setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
-  setHidden("dcdsCallMicToggle", !joined);
-  setHidden("dcdsCallCameraToggle", !joined || latest.call_type !== "video");
-  if (joined) {
-    updateLocalMediaIndicators();
-    void renderCallParticipants();
-    void renderSpeakerChoices();
-  }
+  setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" ||
+    !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
+  if (joined) void renderSpeakerChoices();
 }
 async function refreshCallPanel() {
   if (refreshing) return;
@@ -472,374 +348,148 @@ function remoteParticipants() {
   if (!meeting || !meeting.participants) return [];
   const joined = meeting.participants.joined && typeof meeting.participants.joined.toArray === "function"
     ? meeting.participants.joined.toArray()
-    : typeof meeting.participants.toArray === "function"
-      ? meeting.participants.toArray()
-      : [];
-  const selfId = meeting.self && (meeting.self.customParticipantId || meeting.self.userId);
+    : typeof meeting.participants.toArray === "function" ? meeting.participants.toArray() : [];
+  const selfIds = new Set([meeting.self && meeting.self.id, meeting.self && meeting.self.userId,
+    meeting.self && meeting.self.customParticipantId].filter(Boolean).map(String));
   return joined.filter(person => {
-    if (!person) return false;
-    const ids = callParticipantIdentifiers(person);
-    return ids.length > 0 && !ids.includes(String(selfId || ""));
+    const ids = [person && person.id, person && person.userId, person && person.customParticipantId]
+      .filter(Boolean).map(String);
+    return ids.length && !ids.some(id => selfIds.has(id));
   });
 }
-function callInitials(name) {
-  const words = String(name || "DCDS member").trim().split(/\s+/).filter(Boolean);
-  return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || "D").slice(0, 2)).toUpperCase();
+let activeSpeakerPeerId = null;
+let activeSpeakerHandler = null;
+let localRoomLeftHandler = null;
+let localSpeakingAudioContext = null;
+let localSpeakingAnalyser = null;
+let localSpeakingSource = null;
+let localSpeakingFrame = 0;
+let localSpeakingActive = false;
+let callSpeakingObserver = null;
+function lockCallViewport(locked) {
+  document.documentElement.classList.toggle("dcds-call-room-open", !!locked);
+  document.body.classList.toggle("dcds-call-room-open", !!locked);
 }
-function callParticipantIdentifiers(person) {
-  return [...new Set([
-    person && person.customParticipantId,
-    person && person.custom_participant_id,
-    person && person.userId,
-    person && person.user_id,
-    person && person.id,
-    person && person.participantId,
-    person && person.participant_id
-  ].filter(Boolean).map(String))];
-}
-function callParticipantUserId(person, isLocal) {
-  const context = ctx();
-  if (isLocal) return String(context && context.userId || "local-self");
-  const candidates = callParticipantIdentifiers(person);
-  for (const candidate of candidates) {
-    if (callParticipantUserByProviderId.has(candidate)) {
-      return callParticipantUserByProviderId.get(candidate);
-    }
-  }
-  for (const candidate of candidates) {
-    if (callParticipantProfiles.has(candidate)) return candidate;
-  }
-  return candidates[0] || "";
-}
-async function refreshCallParticipantProfiles(participantRecords) {
-  const context = ctx();
-  if (!context || !context.db || !activeCall) return;
-  if (callParticipantMapCallId !== activeCall.id) {
-    callParticipantUserByProviderId.clear();
-    callParticipantMapCallId = activeCall.id;
-    callParticipantMapLoadedAt = 0;
-  }
-  if (Date.now() - callParticipantMapLoadedAt > 10000) {
-    const lookup = await context.db.from("dcds_community_call_participants")
-      .select("user_id,provider_participant_id")
-      .eq("call_id", activeCall.id);
-    if (!lookup.error) {
-      (lookup.data || []).forEach(row => {
-        if (row.user_id) callParticipantUserByProviderId.set(String(row.user_id), String(row.user_id));
-        if (row.provider_participant_id && row.user_id) {
-          callParticipantUserByProviderId.set(String(row.provider_participant_id), String(row.user_id));
-        }
-      });
-      callParticipantMapLoadedAt = Date.now();
-    }
-  }
-
-  const userIds = [...new Set(participantRecords.map(record =>
-    callParticipantUserId(record.person, record.isLocal)
-  ).filter(Boolean))];
-  const missing = userIds.filter(id => !callParticipantProfiles.has(id) && !callParticipantProfileMisses.has(id));
-  if (!missing.length) return;
-  const result = await context.db.from("dcds_community_profiles")
-    .select("user_id,display_name,avatar_path")
-    .in("user_id", missing);
-  if (result.error) {
-    missing.forEach(id => callParticipantProfileMisses.add(id));
-    console.warn("DCDS call profile photos could not be loaded:", result.error.message);
-    return;
-  }
-  (result.data || []).forEach(profile => callParticipantProfiles.set(String(profile.user_id), profile));
-  missing.forEach(id => {
-    if (!callParticipantProfiles.has(id)) callParticipantProfileMisses.add(id);
-  });
-}
-async function getCallAvatarUrl(path) {
-  if (!path) return null;
-  if (!callAvatarUrlPromises.has(path)) {
-    const context = ctx();
-    const promise = context && typeof context.getAvatarUrl === "function"
-      ? context.getAvatarUrl(path).then(url => {
-          if (typeof url === "string" && url.startsWith("blob:")) callAvatarObjectUrls.add(url);
-          return url || null;
-        }).catch(error => {
-          console.warn("DCDS call avatar unavailable:", error);
-          return null;
-        })
-      : Promise.resolve(null);
-    callAvatarUrlPromises.set(path, promise);
-  }
-  return callAvatarUrlPromises.get(path);
-}
-function createCallParticipantTile(key) {
-  const tile = document.createElement("article");
-  tile.className = "dcds-call-person";
-  tile.dataset.participantKey = key;
-  const avatar = document.createElement("div");
-  avatar.className = "dcds-call-avatar-wrap";
-  avatar.setAttribute("aria-hidden", "true");
-  const content = document.createElement("div");
-  content.className = "dcds-call-avatar-content";
-  const fallback = document.createElement("span");
-  fallback.className = "dcds-call-avatar-initials";
-  fallback.textContent = "D";
-  content.append(fallback);
-  avatar.append(content);
-  const muted = document.createElement("span");
-  muted.className = "dcds-call-person-muted";
-  muted.textContent = "🎙";
-  muted.hidden = true;
-  avatar.append(muted);
-  const name = document.createElement("div");
-  name.className = "dcds-call-person-name";
-  name.textContent = "DCDS member";
-  tile.append(avatar, name);
-  return { tile, avatar, content, fallback, muted, name, image: null, video: null, videoParticipant: null };
-}
-function setCallTileAvatar(tile, url, name) {
-  if (!url || !tile || !tile.content) return;
-  if (tile.image && tile.image.src === url) return;
-  const image = document.createElement("img");
-  image.className = "dcds-call-avatar-img";
-  image.alt = "";
-  image.loading = "lazy";
-  image.decoding = "async";
-  image.src = url;
-  image.addEventListener("error", () => {
-    if (tile.image === image) {
-      tile.image = null;
-      if (!tile.video) {
-        tile.content.replaceChildren(tile.fallback);
-        tile.fallback.textContent = callInitials(name);
-      }
-    }
-  }, { once: true });
-  tile.image = image;
-  if (!tile.video) tile.content.replaceChildren(image);
-}
-function detachCallTileVideo(tile) {
-  if (!tile || !tile.video) return;
+function deepFindAll(root, selector, found) {
+  const output = found || new Set();
+  if (!root) return output;
   try {
-    if (tile.videoParticipant && typeof tile.videoParticipant.deregisterVideoElement === "function") {
-      tile.videoParticipant.deregisterVideoElement(tile.video);
-    }
-  } catch (error) {
-    console.info("DCDS participant video cleanup:", error);
-  }
-  tile.video = null;
-  tile.videoParticipant = null;
-  if (tile.image && tile.image.src) tile.content.replaceChildren(tile.image);
-  else {
-    tile.fallback.textContent = callInitials(tile.name.textContent);
-    tile.content.replaceChildren(tile.fallback);
-  }
-}
-function syncCallTileMedia(tile, person, isLocal) {
-  const videoEnabled = !!(activeCall && activeCall.call_type === "video" &&
-    person && person.videoEnabled === true && typeof person.registerVideoElement === "function");
-  const audioEnabled = !!(person && person.audioEnabled === true);
-  tile.muted.hidden = audioEnabled;
-  tile.muted.textContent = "🎙";
-  if (!videoEnabled) {
-    if (tile.video) detachCallTileVideo(tile);
-    return;
-  }
-  if (tile.video && tile.videoParticipant === person) return;
-  if (tile.video) detachCallTileVideo(tile);
-  const video = document.createElement("video");
-  video.className = "dcds-call-avatar-video";
-  video.autoplay = true;
-  video.playsInline = true;
-  video.muted = !!isLocal;
-  video.setAttribute("aria-label", "Live video for " + (tile.name.textContent || "group member"));
-  tile.content.replaceChildren(video);
-  tile.video = video;
-  tile.videoParticipant = person;
-  try {
-    const result = person.registerVideoElement(video);
-    if (result && typeof result.catch === "function") {
-      result.catch(error => console.warn("DCDS participant video did not attach:", error));
-    }
-  } catch (error) {
-    console.warn("DCDS participant video did not attach:", error);
-  }
-}
-async function renderCallParticipants() {
-  const root = $call("dcdsCallParticipants");
-  const context = ctx();
-  if (!root) return;
-  if (!meeting || !context) {
-    root.replaceChildren();
-    const note = document.createElement("div");
-    note.className = "dcds-call-participants-empty";
-    note.textContent = "Waiting for participants…";
-    root.append(note);
-    return;
-  }
-  const participants = remoteParticipants();
-  const records = [{ person: meeting.self, isLocal: true }];
-  participants.forEach(person => records.push({ person, isLocal: false }));
-  await refreshCallParticipantProfiles(records);
-  const activeKeys = new Set();
-  records.forEach(record => {
-    const person = record.person;
-    if (!person) return;
-    const userId = callParticipantUserId(person, record.isLocal);
-    const key = String(userId || person.id || person.userId || (record.isLocal ? "self" : "participant"));
-    activeKeys.add(key);
-    let tile = callParticipantTiles.get(key);
-    if (!tile) {
-      tile = createCallParticipantTile(key);
-      callParticipantTiles.set(key, tile);
-    }
-    const profile = callParticipantProfiles.get(String(userId));
-    const displayName = String(profile && profile.display_name || person.name || person.displayName ||
-      (record.isLocal ? "You" : "DCDS member"));
-    tile.name.textContent = displayName + (record.isLocal ? " (You)" : "");
-    tile.fallback.textContent = callInitials(displayName);
-    const mediaUserId = profile && profile.avatar_path ? profile.avatar_path : null;
-    if (mediaUserId && !tile.image) {
-      void getCallAvatarUrl(mediaUserId).then(url => {
-        if (!url) return;
-        if (!meeting || !tile.tile.isConnected) {
-          if (url.startsWith("blob:")) {
-            try { URL.revokeObjectURL(url); } catch (_) {}
-            callAvatarObjectUrls.delete(url);
-            callAvatarUrlPromises.delete(mediaUserId);
-          }
-          return;
-        }
-        setCallTileAvatar(tile, url, displayName);
+    if (root.matches && root.matches(selector)) output.add(root);
+    if (root.querySelectorAll) {
+      root.querySelectorAll(selector).forEach(node => output.add(node));
+      root.querySelectorAll("*").forEach(node => {
+        if (node.shadowRoot) deepFindAll(node.shadowRoot, selector, output);
       });
     }
-    syncCallTileMedia(tile, person, record.isLocal);
-    root.append(tile.tile);
-  });
-  for (const [key, tile] of callParticipantTiles) {
-    if (!activeKeys.has(key)) {
-      detachCallTileVideo(tile);
-      tile.tile.remove();
-      callParticipantTiles.delete(key);
-    }
-  }
-  if (!records.length || !activeKeys.size) {
-    const note = document.createElement("div");
-    note.className = "dcds-call-participants-empty";
-    note.textContent = "No participants have joined yet.";
-    root.append(note);
-  }
+  } catch (_) {}
+  return output;
 }
-function clearCallParticipantTiles(revokeUrls) {
-  for (const tile of callParticipantTiles.values()) detachCallTileVideo(tile);
-  callParticipantTiles.clear();
-  callParticipantUserByProviderId.clear();
-  const root = $call("dcdsCallParticipants");
-  if (root) root.replaceChildren();
-  if (revokeUrls) {
-    callAvatarObjectUrls.forEach(url => {
-      try { URL.revokeObjectURL(url); } catch (_) {}
+function participantIdentityValues(person) {
+  return [person && person.id, person && person.peerId, person && person.userId,
+    person && person.customParticipantId].filter(Boolean).map(String);
+}
+function applySpeakingGlow() {
+  if (!meetingElement || !meeting) return;
+  const activeIds = new Set();
+  if (activeSpeakerPeerId) activeIds.add(String(activeSpeakerPeerId));
+  try {
+    const lastId = meeting.participants && meeting.participants.lastActiveSpeaker;
+    if (lastId) activeIds.add(String(lastId));
+  } catch (_) {}
+  if (localSpeakingActive && meeting.self) participantIdentityValues(meeting.self).forEach(id => activeIds.add(id));
+  const tiles = new Set([
+    ...deepFindAll(meetingElement, "rtk-participant-tile"),
+    ...deepFindAll(meetingElement, "rtk-audio-tile")
+  ]);
+  tiles.forEach(tile => {
+    const participant = tile.participant || tile.peer || null;
+    const speaking = participantIdentityValues(participant).some(id => activeIds.has(id));
+    deepFindAll(tile, "rtk-avatar").forEach(avatar => {
+      avatar.classList.toggle("dcds-active-speaker-avatar", speaking);
+      avatar.style.borderRadius = "50%";
+      avatar.style.boxShadow = speaking ? "0 0 0 4px #70e0ac, 0 0 18px 7px #70e0acb8" : "";
+      avatar.style.animation = speaking ? "dcds-avatar-speaking-glow 1.15s ease-in-out infinite" : "";
     });
-    callAvatarObjectUrls.clear();
-    callAvatarUrlPromises.clear();
-    callParticipantProfiles.clear();
-    callParticipantProfileMisses.clear();
-    callParticipantMapCallId = null;
-    callParticipantMapLoadedAt = 0;
+  });
+}
+function stopLocalSpeakingDetector() {
+  if (localSpeakingFrame) cancelAnimationFrame(localSpeakingFrame);
+  localSpeakingFrame = 0;
+  localSpeakingActive = false;
+  localSpeakingAnalyser = null;
+  localSpeakingSource = null;
+  if (localSpeakingAudioContext) {
+    const audioContext = localSpeakingAudioContext;
+    localSpeakingAudioContext = null;
+    audioContext.close().catch(() => {});
   }
 }
-async function switchSpeakerOutput() {
-  const self = meeting && meeting.self ? meeting.self : null;
-  if (!self || typeof self.setDevice !== "function" || typeof self.getSpeakerDevices !== "function") {
-    callOutputMessage("Audio output controls are not available until you are connected to the call.", true);
-    return;
-  }
-
-  // Ask the browser to expose an alternate output while this click still has
-  // user activation. On browsers without this API, rotate through SDK devices.
-  let outputPicker = null;
-  if (navigator.mediaDevices && typeof navigator.mediaDevices.selectAudioOutput === "function") {
-    try {
-      outputPicker = navigator.mediaDevices.selectAudioOutput();
-    } catch (error) {
-      console.info("DCDS browser audio-output picker unavailable:", error);
-    }
-  }
-
+function startLocalSpeakingDetector() {
+  stopLocalSpeakingDetector();
+  const candidate = meeting && meeting.self && meeting.self.audioTrack;
+  const track = candidate && candidate.kind === "audio" ? candidate :
+    candidate && candidate.mediaStreamTrack && candidate.mediaStreamTrack.kind === "audio" ? candidate.mediaStreamTrack :
+    candidate && candidate.track && candidate.track.kind === "audio" ? candidate.track : null;
+  if (!track || !window.MediaStream || !(window.AudioContext || window.webkitAudioContext)) return;
   try {
-    if (outputPicker) {
-      try {
-        const selected = await outputPicker;
-        if (selected && selected.deviceId) {
-          await self.setDevice(selected);
-          callOutputMessage("Audio output changed to " + (selected.label || "the selected device") + ".");
-          return;
-        }
-      } catch (pickerError) {
-        // Dismissed/unsupported pickers fall through to the devices already
-        // exposed by RealtimeKit. The user is not told that a switch occurred.
-        if (pickerError && pickerError.name !== "AbortError" && pickerError.name !== "NotAllowedError") {
-          console.info("DCDS audio-output picker did not complete:", pickerError);
-        }
-      }
-    }
-
-    const outputs = await self.getSpeakerDevices();
-    const devices = Array.isArray(outputs) ? outputs : [];
-    if (devices.length > 1) {
-      let currentDevices = null;
-      try { currentDevices = await self.getCurrentDevices(); } catch (_) {}
-      const currentSpeaker = currentDevices && (currentDevices.speaker || currentDevices.audioOutput);
-      const currentId = currentSpeaker && (currentSpeaker.deviceId || currentSpeaker.id);
-      const currentIndex = devices.findIndex(device => device && device.deviceId === currentId);
-      const next = devices[(currentIndex + 1 + devices.length) % devices.length];
-      if (!next) throw new Error("No alternate audio output is available.");
-      await self.setDevice(next);
-      callOutputMessage("Audio output changed to " + (next.label || "the next available device") + ".");
-      return;
-    }
-
-    callOutputMessage(
-      "Only one audio output is available to this browser. Use your Android audio-output controls to switch the phone speaker/headset, or connect a Bluetooth headset. A webpage cannot force the phone's earpiece/loudspeaker route when Android exposes only one output.",
-      false
-    );
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    localSpeakingAudioContext = new AudioContextClass();
+    localSpeakingAnalyser = localSpeakingAudioContext.createAnalyser();
+    localSpeakingAnalyser.fftSize = 512;
+    localSpeakingSource = localSpeakingAudioContext.createMediaStreamSource(new MediaStream([track]));
+    localSpeakingSource.connect(localSpeakingAnalyser);
+    const samples = new Float32Array(localSpeakingAnalyser.fftSize);
+    let activeFrames = 0;
+    const draw = () => {
+      if (!localSpeakingAnalyser || !meeting) return;
+      localSpeakingAnalyser.getFloatTimeDomainData(samples);
+      let energy = 0;
+      for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
+      const rms = Math.sqrt(energy / samples.length);
+      activeFrames = rms > 0.045 ? Math.min(5, activeFrames + 1) : Math.max(0, activeFrames - 1);
+      localSpeakingActive = activeFrames >= 2;
+      applySpeakingGlow();
+      localSpeakingFrame = requestAnimationFrame(draw);
+    };
+    localSpeakingAudioContext.resume().catch(() => {});
+    draw();
   } catch (error) {
-    callOutputMessage("Audio output could not be changed: " + (error && error.message ? error.message : "Please check your phone's audio settings."), true);
+    console.info("DCDS local speaking glow unavailable:", error);
+    stopLocalSpeakingDetector();
   }
 }
-
-async function toggleCallMicrophone() {
-  const self = meeting && meeting.self ? meeting.self : null;
-  if (!self) return;
-  if (!canCurrentUserSpeak()) {
-    callMessage("Your microphone is locked until the administrator approves your speaking request.", true);
-    return;
+function clearActiveSpeakerGlow() {
+  if (callSpeakingObserver) { callSpeakingObserver.disconnect(); callSpeakingObserver = null; }
+  if (activeSpeakerHandler && meeting && meeting.participants) {
+    try { meeting.participants.off("activeSpeaker", activeSpeakerHandler); } catch (_) {}
   }
-  setDisabled("dcdsCallMicToggle", true);
-  try {
-    if (self.audioEnabled === true) await self.disableAudio();
-    else await self.enableAudio();
-    updateLocalMediaIndicators();
-    await renderCallParticipants();
-  } catch (error) {
-    callMessage("Your microphone could not be changed: " + (error && error.message ? error.message : "Please check microphone permission."), true);
-  } finally {
-    setDisabled("dcdsCallMicToggle", false);
-    updateLocalMediaIndicators();
+  if (localRoomLeftHandler && meeting && meeting.self) {
+    try { meeting.self.off("roomLeft", localRoomLeftHandler); } catch (_) {}
   }
+  activeSpeakerHandler = null;
+  localRoomLeftHandler = null;
+  stopLocalSpeakingDetector();
+  activeSpeakerPeerId = null;
 }
-async function toggleCallCamera() {
-  const self = meeting && meeting.self ? meeting.self : null;
-  if (!self || !activeCall || activeCall.call_type !== "video") return;
-  setDisabled("dcdsCallCameraToggle", true);
-  try {
-    if (self.videoEnabled === true) await self.disableVideo();
-    else await self.enableVideo();
-    updateLocalMediaIndicators();
-    await renderCallParticipants();
-  } catch (error) {
-    callMessage("Your camera could not be changed: " + (error && error.message ? error.message : "Please check camera permission."), true);
-  } finally {
-    setDisabled("dcdsCallCameraToggle", false);
-    updateLocalMediaIndicators();
+function attachActiveSpeakerGlow() {
+  clearActiveSpeakerGlow();
+  if (!meeting || !meetingElement) return;
+  activeSpeakerHandler = payload => {
+    const person = payload && (payload.participant || payload);
+    activeSpeakerPeerId = person && (person.peerId || person.id || person.userId) ||
+      payload && payload.peerId || null;
+    applySpeakingGlow();
+  };
+  try { meeting.participants.on("activeSpeaker", activeSpeakerHandler); } catch (_) {}
+  localRoomLeftHandler = () => { void handleNativeRoomLeft(); };
+  try { meeting.self.on("roomLeft", localRoomLeftHandler); } catch (_) {}
+  if (meeting.self && meeting.self.audioEnabled) startLocalSpeakingDetector();
+  if (window.MutationObserver) {
+    callSpeakingObserver = new MutationObserver(() => applySpeakingGlow());
+    callSpeakingObserver.observe(meetingElement, { childList: true, subtree: true });
   }
+  if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
+  speakerRefreshTimer = setInterval(applySpeakingGlow, 500);
 }
 async function renderSpeakerChoices() {
   const root = $call("dcdsCallSpeakerChoices");
@@ -849,7 +499,7 @@ async function renderSpeakerChoices() {
   const people = remoteParticipants();
   const statusResult = await context.db.from("dcds_community_call_participants")
     .select("user_id,speaker_approved,speaker_requested_at").eq("call_id", activeCall.id);
-  const statusByUser = new Map((!statusResult.error && statusResult.data || []).map(item => [item.user_id, item]));
+  const statusByUser = new Map((!statusResult.error && statusResult.data || []).map(item => [String(item.user_id), item]));
   if (!people.length) {
     const empty = document.createElement("p");
     empty.className = "small";
@@ -858,15 +508,18 @@ async function renderSpeakerChoices() {
     return;
   }
   for (const person of people) {
+    const userId = String(person.customParticipantId || person.userId || person.id || "");
     const label = document.createElement("label");
     label.className = "dcds-call-speaker-choice";
     const box = document.createElement("input");
     box.type = "checkbox";
-    box.value = person.userId;
-    box.dataset.speakerId = person.userId;
+    box.value = userId;
+    box.dataset.speakerId = userId;
     const name = document.createElement("span");
-    const status = statusByUser.get(person.userId);
-    const statusText = status?.speaker_approved ? "Approved to speak" : status?.speaker_requested_at ? "Requested to speak" : person.stageStatus === "REQUESTED_TO_JOIN_STAGE" ? "Requested to speak" : "Waiting for approval";
+    const status = statusByUser.get(userId);
+    const statusText = status && status.speaker_approved ? "Approved to speak" :
+      status && status.speaker_requested_at ? "Requested to speak" :
+      person.stageStatus === "REQUESTED_TO_JOIN_STAGE" ? "Requested to speak" : "Waiting for approval";
     name.textContent = String(person.name || person.displayName || "Group member") + " · " + statusText;
     label.append(box, name);
     root.append(label);
@@ -878,81 +531,59 @@ function selectedSpeakerIds() {
   return Array.from(root.querySelectorAll("input[type=checkbox]:checked")).map(input => input.value);
 }
 async function initMeeting(authToken, callInfo) {
-  if (!window.customElements || !customElements.get("rtk-ui-provider")) {
-    await customElements.whenDefined("rtk-ui-provider");
+  if (!window.customElements || !customElements.get("rtk-meeting")) {
+    await customElements.whenDefined("rtk-meeting");
   }
   if (meeting) {
     clearLocalMediaListeners();
+    clearActiveSpeakerGlow();
     try { await meeting.leave(); } catch (_) {}
     meeting = null;
-    clearCallParticipantTiles(false);
   }
   meetingElement = $call("dcdsRealtimeKitMeeting");
-  if (!meetingElement) throw new Error("The compact call interface is not available on this page.");
+  if (!meetingElement) throw new Error("The full-screen DCDS call room is not available.");
   if (callInfo && callInfo.call) activeCall = callInfo.call;
-  if (callInfo && !callInfo.is_admin) {
-    localCallAccess = {
-      speaker_approved: !!callInfo.speaker_approved,
-      speaker_requested_at: callInfo.speaker_requested_at || null
-    };
-  } else {
-    localCallAccess = null;
-  }
-  meeting = await RealtimeKitClient.init({
-    authToken,
-    defaults: { audio: false, video: false }
-  });
+  localCallAccess = callInfo && !callInfo.is_admin ? {
+    speaker_approved: !!callInfo.speaker_approved,
+    speaker_requested_at: callInfo.speaker_requested_at || null
+  } : null;
+  meeting = await RealtimeKitClient.init({ authToken, defaults: { audio: false, video: false } });
   attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
-  setHidden("dcdsLeaveCall", true);
-  setHidden("dcdsCallMicToggle", true);
-  setHidden("dcdsCallCameraToggle", true);
-  const heading = $call("dcdsCallStageTitle");
-  if (heading) heading.textContent = (callInfo.call_type === "video" ? "Video call" : "Audio call") +
-    (currentRoom() ? " · " + currentRoom().title : "");
-  const stage = $call("dcdsCallStage");
-  if (stage) window.requestAnimationFrame(() => stage.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  lockCallViewport(true);
+  setHidden("dcdsJoinCall", true);
+  setHidden("dcdsAdminCallTools", !callInfo.is_admin);
+  setHidden("dcdsAdminCallControls", !callInfo.is_admin);
+  setHidden("dcdsManualSpeakerBox", !callInfo.is_admin);
   callMessage("Connecting to the group call…");
 
   try {
     await meeting.join();
   } catch (error) {
     clearLocalMediaListeners();
+    clearActiveSpeakerGlow();
     try { await meeting.leave(); } catch (_) {}
     meeting = null;
     if (meetingElement) meetingElement.meeting = null;
     setHidden("dcdsCallStage", true);
+    lockCallViewport(false);
     setHidden("dcdsJoinCall", false);
-    setHidden("dcdsLeaveCall", true);
     setHidden("dcdsRequestSpeak", true);
-    setHidden("dcdsCallMicToggle", true);
-    setHidden("dcdsCallCameraToggle", true);
-    setHidden("dcdsAdminCallControls", true);
-    setHidden("dcdsManualSpeakerBox", true);
-    clearCallParticipantTiles(false);
-    const detail = error && error.message ? error.message : "RealtimeKit did not complete the room join.";
-    throw new Error("The group call could not connect: " + detail);
+    setHidden("dcdsAdminCallTools", true);
+    throw new Error("The group call could not connect: " +
+      (error && error.message ? error.message : "RealtimeKit did not complete the room join."));
   }
 
-  // The provider is intentionally headless. It supplies remote audio,
-  // accessible dialogs and notifications without its default full-screen tile UI.
+  // RealtimeKit owns its native full-screen participants, live clock, speaker/device menu and control bar.
   meetingElement.meeting = meeting;
-  setHidden("dcdsLeaveCall", false);
-  setHidden("dcdsJoinCall", true);
-  setHidden("dcdsRequestSpeak", !callInfo.is_admin && !(activeCall && activeCall.speaking_mode === "all") &&
+  setHidden("dcdsRequestSpeak", !callInfo.is_admin &&
+    !(activeCall && activeCall.speaking_mode === "all") &&
     !(localCallAccess && localCallAccess.speaker_approved));
-  setHidden("dcdsCallMicToggle", false);
-  setHidden("dcdsCallCameraToggle", callInfo.call_type !== "video");
+  setHidden("dcdsAdminCallTools", !callInfo.is_admin);
   setHidden("dcdsAdminCallControls", !callInfo.is_admin);
   setHidden("dcdsManualSpeakerBox", !callInfo.is_admin);
-  callMessage("Connected. Your microphone and camera are off. Turn them on only when you are ready and permitted.");
-  updateLocalMediaIndicators();
-  await renderCallParticipants();
-  if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
-  speakerRefreshTimer = setInterval(() => {
-    void renderSpeakerChoices();
-    void renderCallParticipants();
-  }, 2500);
+  attachActiveSpeakerGlow();
+  callMessage("Connected to the group call.");
   await refreshCallPanel();
 }
 async function startCall(type) {
@@ -1063,30 +694,32 @@ async function muteEveryone() {
     callMessage(error.message || "The group could not be muted.", true);
   } finally { setDisabled("dcdsMuteAll", false); }
 }
-async function leaveCall() {
-  if (!meeting) return;
-  setDisabled("dcdsLeaveCall", true);
-  clearLocalMediaListeners();
-  try { await meeting.leave(); } catch (_) {}
-  meeting = null;
-  localCallAccess = null;
-  positionCallElapsedClock(false);
+function finishLeavingCall(message) {
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = null;
-  if (meetingElement) meetingElement.meeting = null;
-  clearCallParticipantTiles(true);
+  clearLocalMediaListeners();
+  clearActiveSpeakerGlow();
+  meeting = null;
+  localCallAccess = null;
+  if (meetingElement) { try { meetingElement.meeting = null; } catch (_) {} }
   setHidden("dcdsCallStage", true);
+  lockCallViewport(false);
   setHidden("dcdsJoinCall", false);
-  setHidden("dcdsLeaveCall", true);
-  setHidden("dcdsCallOutputSwitch", true);
-  setHidden("dcdsCallOutputNotice", true);
-  setHidden("dcdsCallMicToggle", true);
-  setHidden("dcdsCallCameraToggle", true);
   setHidden("dcdsRequestSpeak", true);
+  setHidden("dcdsAdminCallTools", true);
   setHidden("dcdsAdminCallControls", true);
   setHidden("dcdsManualSpeakerBox", true);
-  callMessage("You left the call. The group call may still be active.");
-  await refreshCallPanel();
+  callMessage(message || "You left the group call.");
+  void refreshCallPanel();
+}
+async function handleNativeRoomLeft() {
+  if (meeting) finishLeavingCall("You left the group call.");
+}
+async function leaveCall() {
+  if (!meeting) return;
+  const current = meeting;
+  try { await current.leave(); } catch (_) {}
+  finishLeavingCall("You left the call. The room may still be live for other members.");
 }
 async function endCall() {
   if (!activeCall) return;
@@ -1123,10 +756,6 @@ async function init() {
   bind("dcdsApproveSelected", () => updateSelectedSpeakers(true));
   bind("dcdsRevokeSelected", () => updateSelectedSpeakers(false));
   bind("dcdsMuteAll", muteEveryone);
-  bind("dcdsLeaveCall", leaveCall);
-  bind("dcdsCallMicToggle", toggleCallMicrophone);
-  bind("dcdsCallCameraToggle", toggleCallCamera);
-  bind("dcdsCallOutputSwitch", switchSpeakerOutput);
   bind("dcdsEndCall", endCall);
 
   try {
@@ -1148,14 +777,14 @@ async function init() {
       defineCustomElements(),
       new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting UI initialisation timed out.")), 12000))
     ]);
-    if (!window.customElements || !customElements.get("rtk-ui-provider")) {
+    if (!window.customElements || !customElements.get("rtk-meeting")) {
       await Promise.race([
-        customElements.whenDefined("rtk-ui-provider"),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit UI provider was not registered.")), 8000))
+        customElements.whenDefined("rtk-meeting"),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting component was not registered.")), 8000))
       ]);
     }
     callUiReady = !!(RealtimeKitClient && typeof RealtimeKitClient.init === "function" &&
-      window.customElements && customElements.get("rtk-ui-provider"));
+      window.customElements && customElements.get("rtk-meeting"));
   } catch (error) {
     callUiReady = false;
     uiKitLoadError = error;
@@ -1172,11 +801,10 @@ async function init() {
 window.dcdsCommunityCallRefresh = refreshCallPanel;
 void init();
 window.addEventListener("pagehide", () => {
-  stopCallElapsedClock();
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   if (meeting) {
     clearLocalMediaListeners();
-    clearCallParticipantTiles(true);
+    clearActiveSpeakerGlow();
     if (meetingElement) meetingElement.meeting = null;
     void meeting.leave();
   }
