@@ -1716,7 +1716,7 @@ async function permanentlyDeleteOwnAdminMessage(messageId,triggerButton){
   $("adminConversationStatus").textContent="You can permanently delete only your own messages here.";
   return;
  }
- if(!["visible","pending"].includes(message.status)){
+ if(!["visible","pending","hidden","removed"].includes(message.status)){
   $("adminConversationStatus").textContent="Only active text messages can be permanently deleted.";
   return;
  }
@@ -1746,7 +1746,7 @@ function openAdminMessageActionMenu(event,bubble,message,files){
  closeAdminMessageActionMenu();
  const mine=!!(admin&&message.author_id===admin.id);
  const hasMedia=!!(files&&files.length);
- const canDelete=mine&&!hasMedia&&["visible","pending"].includes(message.status);
+ const canDelete=mine&&!hasMedia&&["visible","pending","hidden","removed"].includes(message.status);
  const overlay=document.createElement("div");
  overlay.id="dcdsAdminMessageActionOverlay";
  overlay.className="dcds-admin-message-action-overlay";
@@ -2009,7 +2009,7 @@ async function loadAdminConversation(){
     actionRow.append(actionButton("Hide","secondary",()=>adminMessageAction(message.id,"hide")));
    }
    if(message.status!=="removed")actionRow.append(actionButton("Remove","danger",()=>adminMessageAction(message.id,"remove")));
-   if(mine&&(message.status==="visible"||message.status==="pending")&&files.length===0){
+   if(mine&&["visible","pending","hidden","removed"].includes(message.status)&&files.length===0){
     actionRow.append(actionButton("Delete permanently","danger",()=>permanentlyDeleteOwnAdminMessage(message.id)));
    }
    tools.append(actionRow);bubble.append(tools);
