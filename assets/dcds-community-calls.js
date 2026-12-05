@@ -107,6 +107,7 @@ let callApiCheckCompleted = false;
 let callApiLoadError = "";
 let callUiReady = false;
 let callRetryBusy = false;
+let callSetupBusy = false;
 let refreshing = false;
 let refreshQueued = false;
 let speakerRefreshTimer = null;
@@ -1883,15 +1884,16 @@ async function loadCallMeetingInterface(){
 function updateCallRetryControl(){
   const button=$call("dcdsCallRetry");
   if(!button)return;
-  const failed=callApiCheckCompleted&&(!callApiReady||!callUiReady);
+  const failed=callApiCheckCompleted&&(!callApiReady||!callUiReady)&&!callSetupBusy;
   button.hidden=!failed;
   button.disabled=callRetryBusy;
   button.textContent=callRetryBusy?"Checking call service…":"Retry call setup";
   button.setAttribute("aria-busy",callRetryBusy?"true":"false");
 }
 async function retryCallSetup(){
-  if(callRetryBusy)return;
+  if(callRetryBusy||callSetupBusy)return;
   callRetryBusy=true;
+  callSetupBusy=true;
   updateCallRetryControl();
   callMessage("Rechecking the DCDS call service and meeting controls…",false);
   ["dcdsStartAudioCall","dcdsStartVideoCall","dcdsJoinCall"].forEach(id=>setDisabled(id,true));
@@ -1908,6 +1910,7 @@ async function retryCallSetup(){
     }
   }finally{
     callRetryBusy=false;
+    callSetupBusy=false;
     updateCallRetryControl();
     await refreshCallPanel();
   }
@@ -1955,6 +1958,8 @@ async function init() {
   if(speakerSelect)speakerSelect.addEventListener("change",()=>{void changeCallSpeakerDevice();});
 
   // Show a useful call status first, even when the network or SDK cannot initialise.
+  callSetupBusy=true;
+  try{
   await refreshCallPanel();
   await checkCallServiceHealth();
   await refreshCallPanel();
@@ -1964,6 +1969,11 @@ async function init() {
     callMessage("The room loaded, but the call service is unavailable: "+(callApiLoadError||"RealtimeKit authentication was not confirmed.")+" Use Retry call setup.", true);
   } else if (!callUiReady) {
     callMessage("The call service is connected, but the meeting interface failed to load: "+(uiKitLoadError&&uiKitLoadError.message?uiKitLoadError.message:"RealtimeKit UI could not initialise.")+" Use Retry call setup.", true);
+  }
+  }finally{
+    callSetupBusy=false;
+    updateCallRetryControl();
+    await refreshCallPanel();
   }
 }
 window.dcdsCommunityCallRefresh = refreshCallPanel;
