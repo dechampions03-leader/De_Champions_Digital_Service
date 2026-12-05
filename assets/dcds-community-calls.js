@@ -68,6 +68,9 @@ const ctx = () => window.dcdsCommunityCallContext || null;
 let activeCall = null;
 let activeRoomId = null;
 let localCallAccess = null;
+let activeSpeakerMapHandlers = null;
+let signatureSoundControlOriginalStyle = null;
+const callReminderLastSent = new Map();
 let meeting = null;
 let meetingElement = null;
 let callChannel = null;
@@ -92,12 +95,37 @@ let callDurationTimer = null;
 
 function callMessage(message, error, state) {
   const stage=$call("dcdsCallStage");
-  const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
+  const inStage=!!(stage&&!stage.hidden);
+  const node=inStage?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
   if(!node)return;
+  if(inStage&&!error&&state==="live"){
+    node.hidden=true;
+    node.textContent="";
+    return;
+  }
   node.hidden=!message;
   node.textContent=message||"";
   node.dataset.state=error?"error":(state||"info");
   node.setAttribute("aria-live",error?"assertive":"polite");
+}
+function setTopLevelSignatureSoundHidden(hidden){
+  try{
+    const topDocument=window.top&&window.top.document;
+    const control=topDocument&&topDocument.getElementById("dcds-signature-sound-control");
+    if(!control)return;
+    if(hidden){
+      if(signatureSoundControlOriginalStyle===null)signatureSoundControlOriginalStyle=control.getAttribute("style");
+      control.style.setProperty("display","none","important");
+      control.setAttribute("aria-hidden","true");
+      control.setAttribute("tabindex","-1");
+    }else if(signatureSoundControlOriginalStyle!==null){
+      if(signatureSoundControlOriginalStyle)control.setAttribute("style",signatureSoundControlOriginalStyle);
+      else control.removeAttribute("style");
+      control.removeAttribute("aria-hidden");
+      control.removeAttribute("tabindex");
+      signatureSoundControlOriginalStyle=null;
+    }
+  }catch(error){console.warn("DCDS could not adjust the floating anthem control during a call:",error);}
 }
 function setCallNetworkHelpVisible(visible){
   const link=$call("dcdsCallNetworkHelp");
@@ -513,6 +541,7 @@ function clearCallParticipantStrip(){
   callParticipantRenderQueued=false;
   if(callDurationTimer){clearInterval(callDurationTimer);callDurationTimer=null;}
   document.body.classList.remove("dcds-call-open");
+  setTopLevelSignatureSoundHidden(false);
 }
 async function loadCallParticipantAvatar(path,context){
   if(!path||!context)return null;
@@ -552,6 +581,64 @@ async function loadCallParticipantAvatar(path,context){
   callParticipantAvatarUrls.set(path,entry);
   return entry.promise;
 }
+function setParticipantAvatarAccent(tile){
+  if(!tile||!tile.image||!tile.image.complete||!tile.image.naturalWidth)return;
+  try{
+    const canvas=document.createElement("canvas");
+    canvas.width=20;canvas.height=20;
+    const context=canvas.getContext("2d",{willReadFrequently:true});
+    if(!context)return;
+    context.drawImage(tile.image,0,0,20,20);
+    const pixels=context.getImageData(0,0,20,20).data;
+    let red=0,green=0,blue=0,total=0;
+    for(let i=0;i<pixels.length;i+=4){
+      const a=pixels[i+3]/255;
+      const r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+      const max=Math.max(r,g,b),min=Math.min(r,g,b);
+      const saturation=max===0?0:(max-min)/max;
+      if(a<.5||max<45||min>242||saturation<.16)continue;
+      const weight=(.35+saturation)*a;
+      red+=r*weight;green+=g*weight;blue+=b*weight;total+=weight;
+    }
+    if(total>0){
+      const color="rgb("+Math.round(red/total)+", "+Math.round(green/total)+", "+Math.round(blue/total)+")";
+      tile.visual.style.setProperty("--dcds-speaker-color",color);
+    }
+  }catch(_){}
+}
+function updateActiveSpeakerTiles(){
+  const activeMap=meeting&&meeting.participants&&meeting.participants.active;
+  const active=activeMap&&typeof activeMap.toArray==="function"?activeMap.toArray():[];
+  const activeIds=new Set(active.map(person=>String(person&&(person.id||person.customParticipantId||person.userId)||"")).filter(Boolean));
+  for(const tile of callParticipantTiles.values()){
+    const peers=[tile.person,callParticipantMediaPeer(tile.person)].filter(Boolean);
+    const speaking=peers.some(person=>activeIds.has(String(person.id||""))||
+      (callParticipantAppId(person)&&activeIds.has(callParticipantAppId(person))));
+    tile.visual.classList.toggle("is-speaking",speaking);
+    tile.card.classList.toggle("is-speaking",speaking);
+    tile.stateText.textContent=tile.stateText.textContent.replace(/^Speaking · /,"");
+    if(speaking)tile.stateText.textContent="Speaking · "+tile.stateText.textContent;
+  }
+}
+function attachActiveSpeakerListeners(){
+  detachActiveSpeakerListeners();
+  const activeMap=meeting&&meeting.participants&&meeting.participants.active;
+  if(!activeMap||typeof activeMap.on!=="function")return;
+  const onUpdate=()=>updateActiveSpeakerTiles();
+  activeMap.on("participantsUpdate",onUpdate);
+  activeSpeakerMapHandlers={activeMap,onUpdate};
+  updateActiveSpeakerTiles();
+}
+function detachActiveSpeakerListeners(){
+  if(activeSpeakerMapHandlers){
+    try{activeSpeakerMapHandlers.activeMap.off("participantsUpdate",activeSpeakerMapHandlers.onUpdate);}catch(_){}
+    activeSpeakerMapHandlers=null;
+  }
+  for(const tile of callParticipantTiles.values()){
+    tile.visual.classList.remove("is-speaking");
+    tile.card.classList.remove("is-speaking");
+  }
+}
 function ensureCallParticipantTile(person,profile,context){
   const appId=callParticipantAppId(person);
   const key=appId||String(person.id||"");
@@ -572,6 +659,7 @@ function ensureCallParticipantTile(person,profile,context){
     image.hidden=true;
     image.decoding="async";
     image.referrerPolicy="no-referrer";
+    image.addEventListener("load",()=>setParticipantAvatarAccent({image,visual}));
     const initial=document.createElement("span");
     initial.className="dcds-call-participant-initial";
     const video=document.createElement("video");
@@ -607,6 +695,7 @@ function ensureCallParticipantTile(person,profile,context){
         tile.image.src=pictureUrl;
         tile.image.hidden=false;
         tile.initial.hidden=true;
+        if(tile.image.complete)setParticipantAvatarAccent(tile);
       }else{
         tile.image.hidden=true;
         tile.initial.hidden=false;
@@ -617,6 +706,7 @@ function ensureCallParticipantTile(person,profile,context){
     tile.image.src=person.picture;
     tile.image.hidden=false;
     tile.initial.hidden=true;
+    if(tile.image.complete)setParticipantAvatarAccent(tile);
   }else if(!currentAvatarPath&&!person.picture&&!tile.avatarPath){
     tile.initial.textContent=(displayName.charAt(0)||"D").toUpperCase();
     tile.initial.hidden=false;
@@ -703,6 +793,7 @@ async function renderCallParticipants(){
           callParticipantProfileFetchedAt=now;
         }
       }
+      root.querySelectorAll(".dcds-call-grid-loading").forEach(node=>node.remove());
       const activeKeys=new Set();
       for(const person of people){
         const appId=callParticipantAppId(person)||String(person.id||"");
@@ -720,6 +811,7 @@ async function renderCallParticipants(){
       }
       if(count)count.textContent=people.length+" participant"+(people.length===1?"":"s");
       updateCallHeader();
+      updateActiveSpeakerTiles();
       if(!people.length){
         const empty=document.createElement("div");
         empty.className="dcds-call-grid-loading";
@@ -850,6 +942,7 @@ async function initMeeting(authToken, callInfo) {
   attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
   document.body.classList.add("dcds-call-open");
+  setTopLevelSignatureSoundHidden(true);
   setHidden("dcdsLeaveCall", true);
   updateCallHeader();
   const stage = $call("dcdsCallStage");
@@ -884,6 +977,7 @@ async function initMeeting(authToken, callInfo) {
   }catch(error){console.warn("DCDS participant active-grid mode could not be selected:",error);}
   setCallNetworkHelpVisible(false);
   meetingElement.meeting = meeting;
+  attachActiveSpeakerListeners();
   const notificationElement=$call("dcdsCallNotifications");
   if(notificationElement)notificationElement.meeting=meeting;
   const dialogManager=$call("dcdsCallDialogManager");
@@ -1021,6 +1115,7 @@ async function leaveCall() {
   if (!meeting) return;
   setDisabled("dcdsLeaveCall", true);
   clearLocalMediaListeners();
+  detachActiveSpeakerListeners();
   try { await meeting.leave(); } catch (_) {}
   meeting = null;
   localCallAccess = null;
@@ -1121,6 +1216,8 @@ async function init() {
 window.dcdsCommunityCallRefresh = refreshCallPanel;
 void init();
 window.addEventListener("pagehide", () => {
+  setTopLevelSignatureSoundHidden(false);
+  detachActiveSpeakerListeners();
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   if (callDurationTimer) clearInterval(callDurationTimer);
   if (meetingElement) meetingElement.meeting = null;
