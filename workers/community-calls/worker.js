@@ -94,8 +94,19 @@ async function rtkRequest(env, path, method, body) {
   let payload = {};
   try { payload = await response.json(); } catch (_) {}
   if (!response.ok || payload.success === false) {
-    const message = payload.error && payload.error.message ? payload.error.message : "RealtimeKit could not complete this call action.";
-    throw fail(response.status >= 400 && response.status < 500 ? response.status : 502, message);
+    const providerError = payload.error && typeof payload.error === "object" ? payload.error : {};
+    const message = providerError.message || (typeof payload.error === "string" ? payload.error : "") ||
+      "RealtimeKit could not complete this call action.";
+    const error = fail(response.status >= 400 && response.status < 500 ? response.status : 502, message);
+    error.providerPath = path;
+    error.providerStatus = response.status;
+    error.providerDetails = Array.isArray(providerError.errors)
+      ? providerError.errors.slice(0, 4).map(item => ({
+          field: item && (item.field || item.path || item.parameter) || null,
+          message: item && item.message || null
+        }))
+      : [];
+    throw error;
   }
   return payload.data || {};
 }
@@ -192,7 +203,20 @@ async function loadCallParticipantProfile(env, auth) {
       try { result = await response.json(); } catch (_) {}
       const candidate = typeof result.url === "string" ? result.url : "";
       if (response.ok && result.success === true && candidate.startsWith("https://")) {
-        picture = candidate;
+        // Confirm that RealtimeKit can fetch the temporary URL as an image before
+        // including it in the participant-creation payload.
+        const urlCheck = await fetch(candidate, { method: "HEAD", cache: "no-store" });
+        const contentType = (urlCheck.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+        if (urlCheck.ok && ["image/jpeg", "image/png", "image/webp"].includes(contentType)) {
+          picture = candidate;
+        } else {
+          console.warn(JSON.stringify({
+            event: "community_call_avatar_url_not_fetchable",
+            user_id: auth.user.id,
+            status: urlCheck.status,
+            content_type: contentType || null
+          }));
+        }
       } else {
         console.warn(JSON.stringify({
           event: "community_call_avatar_unavailable",
@@ -219,25 +243,48 @@ async function issueParticipant(env, meetingId, auth, presetName, previousId) {
   const expiresOn = new Date(Date.now() + 8 * 60 * 60 * 1000).toISOString();
   const base = "/meetings/" + meetingId + "/participants";
   const profile = await loadCallParticipantProfile(env, auth);
-  const participantDetails = {
-    name: profile.displayName,
-    picture: profile.picture || null
+  const participantDetails = { name: profile.displayName };
+  if (profile.picture) participantDetails.picture = profile.picture;
+
+  const retryWithoutPicture = async (operation) => {
+    try {
+      return await operation({ ...participantDetails });
+    } catch (error) {
+      const isValidationFailure = error && (
+        error.providerStatus === 400 ||
+        error.providerStatus === 422 ||
+        /request validation failed/i.test(String(error.message || ""))
+      );
+      if (!profile.picture || !isValidationFailure) throw error;
+
+      console.warn(JSON.stringify({
+        event: "community_call_avatar_payload_rejected_retrying_without_picture",
+        user_id: auth.user.id,
+        provider_path: error.providerPath || base,
+        provider_status: error.providerStatus || null,
+        provider_details: error.providerDetails || []
+      }));
+      // Photo metadata must never block an otherwise-authorised audio/video call.
+      return await operation({ name: profile.displayName });
+    }
   };
+
   if (previousId) {
-    await rtkRequest(env, base + "/" + previousId, "PATCH", {
-      ...participantDetails,
+    await retryWithoutPicture(details => rtkRequest(env, base + "/" + previousId, "PATCH", {
+      ...details,
       preset_name: presetName
-    });
+    }));
     const refreshed = await rtkRequest(env, base + "/" + previousId + "/token", "POST", { expires_on: expiresOn });
     if (!refreshed.token) throw fail(502, "RealtimeKit did not issue a participant token.");
     return { id: previousId, token: refreshed.token, picture: profile.picture };
   }
-  const created = await rtkRequest(env, base, "POST", {
-    ...participantDetails,
+
+  const created = await retryWithoutPicture(details => rtkRequest(env, base, "POST", {
+    ...details,
     custom_participant_id: auth.user.id,
     preset_name: presetName,
     token: { expires_on: expiresOn }
-  });
+  }));
   if (!created.id || !created.token) throw fail(502, "RealtimeKit did not issue a participant token.");
   return { id: created.id, token: created.token, picture: profile.picture };
 }
@@ -494,7 +541,15 @@ export default {
     } catch (error) {
       const status = error && error.status ? error.status : 500;
       const message = status === 500 ? "The call service encountered an unexpected error. Please try again." : error.message;
-      console.error(JSON.stringify({ event: "community_call_request_failed", path: url.pathname, status, error: error instanceof Error ? error.message : String(error) }));
+      console.error(JSON.stringify({
+        event: "community_call_request_failed",
+        path: url.pathname,
+        status,
+        error: error instanceof Error ? error.message : String(error),
+        provider_path: error && error.providerPath || null,
+        provider_status: error && error.providerStatus || null,
+        provider_details: error && error.providerDetails || []
+      }));
       return reply(request, { error: message }, status);
     }
   }
