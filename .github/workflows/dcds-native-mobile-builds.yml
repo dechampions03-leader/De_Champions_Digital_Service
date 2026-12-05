@@ -115,6 +115,9 @@ jobs:
       - name: Apply official DCDS app icons and splash artwork
         run: python scripts/apply-branding.py android
 
+      - name: Register DCDS native call speaker routing in the splash-enabled MainActivity
+        run: node scripts/install-android-call-audio-router.mjs
+
       - name: Compile Android debug APK
         working-directory: mobile-app/android
         run: ./gradlew assembleDebug --no-daemon

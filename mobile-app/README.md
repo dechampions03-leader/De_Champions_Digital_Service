@@ -86,6 +86,16 @@ npm run ios:open
 
 Do not commit signing keys, passwords, provisioning credentials, local SDK paths, or build output.
 
+## Native Android group-call audio routing
+
+The Android build installs the local `CallAudioRouter` Capacitor plugin and includes the DCDS student/admin community call pages in the packaged web bundle. During a native Android call, the DCDS Speaker control can select the built-in phone loudspeaker and restore the previous communication route when the user turns Speaker off or leaves/ends the call.
+
+The browser-based Pages preview cannot access Android's communication-device routing API. In a normal browser, the Speaker control can only use audio outputs exposed by that browser; the native route requires the installed DCDS Android app.
+
+This is a **speaker-route switch**, not a digital volume booster. The device's media/call volume keys still control loudness. The plugin uses Android's communication-device API on Android 12+ and the legacy speakerphone switch on earlier supported versions. It restores the audio route when the call ends or the native activity is destroyed.
+
+The Android workflow compiles a debug APK and packages the generated native project for testing. It is not a signed release build.
+
 ## Windows / Microsoft Store
 
 Windows is a separate distribution track; Capacitor's native targets here are Android and iOS. Use the HTTPS production PWA URL with [PWABuilder](https://www.pwabuilder.com/) to run readiness checks and generate the Windows Store package, then submit it through [Microsoft Partner Center](https://partner.microsoft.com/dashboard).

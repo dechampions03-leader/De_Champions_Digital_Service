@@ -5,16 +5,24 @@ import { fileURLToPath } from "node:url";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const mobileDirectory = path.resolve(scriptDirectory, "..");
+const repositoryRoot = path.resolve(mobileDirectory, "..");
 const outputDirectory = path.join(mobileDirectory, "www");
 
 const requiredPages = [
   "index.html",
+  "app-shell.html",
   "student-dashboard.html",
+  "student-community.html",
+  "admin-community.html",
   "student-career-centre.html",
   "admin-career-centre.html",
   "creator-studio.html",
   "admin-creator-commerce.html",
   "student-skill-passport.html",
+  "student-learning-hub.html",
+  "airtime-data.html",
+  "affiliate-dashboard.html",
+  "founder.html",
   "admin-career-centre.html",
   "student-career-centre.html",
   "reality-lab.html",
@@ -35,6 +43,15 @@ const requiredPages = [
   "payment-return.html",
   "offline.html"
 ];
+
+const requiredAssets = [
+  "dcds-celebration-calendar.css",
+  "dcds-celebration-calendar.js",
+  "ai-config/captcha-public-config.js"
+];
+for (const asset of requiredAssets) {
+  await access(path.join(outputDirectory, asset));
+}
 
 const config = JSON.parse(
   await readFile(path.join(mobileDirectory, "capacitor.config.json"), "utf8")
@@ -65,11 +82,44 @@ for (const page of requiredPages) {
   }
 }
 
+const mobileShell = await readFile(path.join(outputDirectory, "app-shell.html"), "utf8");
+assert.match(mobileShell, /id="dcdsAppFrame"/, "Native app shell must contain its persistent DCDS route frame");
+assert.ok(
+  mobileShell.includes('frame.src=decodeRoute().href'),
+  "Native app shell must open the selected DCDS page inside its persistent frame"
+);
+assert.ok(
+  mobileShell.includes('new URL("index.html",base)'),
+  "Native app shell must fall back to the DCDS homepage when no valid route is provided"
+);
+
 const mobileHome = await readFile(path.join(outputDirectory, "index.html"), "utf8");
+assert.ok(
+  mobileHome.includes('window.__DCDS_NATIVE_APP__ = true;'),
+  "Native homepage must identify the Capacitor app before startup routing runs"
+);
+assert.ok(
+  mobileHome.indexOf('id="dcds-native-app-marker"') < mobileHome.indexOf('id="dcds-persistent-shell-guard"'),
+  "Native app marker must run before the website persistent-shell redirect"
+);
+assert.ok(
+  mobileHome.includes('if(window.top!==window.self||window.__DCDS_NATIVE_APP__===true)return;'),
+  "Native app must bypass the website iframe shell and render directly in the Capacitor WebView"
+);
+assert.ok(mobileHome.includes("dcds-celebration-calendar.css"), "Native homepage must load the DCDS celebration styles");
+assert.ok(mobileHome.includes("dcds-celebration-calendar.js"), "Native homepage must load the DCDS live celebration calendar");
+assert.ok(mobileHome.includes("ai-config/captcha-public-config.js"), "Native homepage must load the public CAPTCHA configuration");
+const captchaConfigSource = await readFile(path.join(outputDirectory, "ai-config", "captcha-public-config.js"), "utf8");
+assert.ok(captchaConfigSource.includes('provider: "turnstile"'), "Native authentication must retain Turnstile protection");
+assert.ok(captchaConfigSource.includes("authProtectionEnabled: true"), "Native authentication CAPTCHA must remain enabled");
+assert.ok(captchaConfigSource.includes("siteKey:"), "Native authentication must have its public Turnstile site key");
+const mobilePolishStyles = await readFile(path.join(outputDirectory, "assets", "dcds-public-mobile-polish.css"), "utf8");
+assert.ok(mobilePolishStyles.includes("#dcds-fixed-bottom-nav"), "Native homepage must include the refined compact mobile navigation styles");
+
 assert.match(mobileHome, /id="dcds-launch-screen"/, "Native homepage must reuse the existing DCDS launch screen");
 assert.match(mobileHome, /id="dcds-launch-bootstrap"/, "DCDS launch bootstrap must be present");
 assert.ok(
-  mobileHome.includes("window.Capacitor?.isNativePlatform?.() === true"),
+  mobileHome.includes("window.__DCDS_NATIVE_APP__ === true") && mobileHome.includes("window.Capacitor?.isNativePlatform?.() === true"),
   "Capacitor native launches must activate the existing DCDS brand intro"
 );
 assert.match(mobileHome, /DE CHAMPIONS/);
@@ -109,6 +159,99 @@ assert.doesNotMatch(
   /dcds-install-invitation|beforeinstallprompt|Install DCDS|Maybe later/i,
   "The student dashboard must not reintroduce the removed install invitation"
 );
+
+
+const studentCommunity = await readFile(path.join(outputDirectory, "student-community.html"), "utf8");
+const adminCommunity = await readFile(path.join(outputDirectory, "admin-community.html"), "utf8");
+for (const [name, html] of [["student-community.html", studentCommunity], ["admin-community.html", adminCommunity]]) {
+  assert.ok(html.includes('const IS_DCDS_PRODUCTION = !DCDS_DEV_PREVIEW_HOST;'),
+    name + " must match the homepage's production/development Supabase environment selection");
+  assert.ok(html.includes("withDcdsCommunityTimeout"),
+    name + " must bound the secure authentication check instead of leaving the startup status indefinitely");
+  assert.ok(html.includes("dcds-community-calls.js"),
+    name + " must load the DCDS community call controller");
+  assert.ok(html.includes('id="dcdsCallSpeakerToggle"'),
+    name + " must include the DCDS speaker control");
+  assert.ok(html.includes('id="dcdsCallElapsed"'),
+    name + " must display the server-anchored call timer");
+  assert.ok(html.includes('id="dcdsCallQuickReactions"') &&
+    ["speak","question","love","laugh","agree"].every(code => html.includes('data-call-reaction="' + code + '"')),
+    name + " must include all five DCDS live call quick reactions");
+  assert.ok(html.includes(".dcds-call-quick-reaction>span{font-size:25px") &&
+    html.includes("min-height:54px"),
+    name + " must keep the call reaction emojis prominent and touch-friendly on mobile");
+  assert.ok(html.includes(".dcds-call-participant-visual{position:relative;overflow:visible!important;isolation:isolate}") &&
+    html.includes("right:-10px") && html.includes("width:46px") &&
+    html.includes("background:radial-gradient(circle at 32% 25%"),
+    name + " must render the reaction badge outside the avatar clip with high contrast");
+  assert.ok(html.includes('id="dcdsCallPanelStatus"') && html.includes('id="dcdsCallRetry"'),
+    name + " must expose call readiness feedback and a retry control on mobile");
+  assert.ok(html.includes('id="dcds-community-call-status-retry-20261205"'),
+    name + " must keep call setup feedback visible on narrow screens");
+  assert.ok(html.includes('id="dcdsCallVolumeBoost"'),
+    name + " must include the incoming-call software volume control");
+  assert.ok(html.includes('id="dcdsEndCall"') && html.includes('aria-label="End call"'),
+    name + " must include the accessible red End call control");
+  assert.ok(html.includes('id="dcds-community-signature-wallpaper-20261205"') &&
+    html.includes('./assets/dcds-community-doodle-pattern.svg'),
+    name + " must include the DCDS learning and communication wallpaper");
+}
+const communityWallpaper = await readFile(
+  path.join(outputDirectory, "assets", "dcds-community-doodle-pattern.svg"),
+  "utf8"
+);
+assert.ok(communityWallpaper.includes("<svg") && communityWallpaper.includes("CREATE • LEARN • INNOVATE • EARN"),
+  "The DCDS community wallpaper asset must be copied into the mobile web bundle");
+const communityCallWorker = await readFile(path.join(repositoryRoot, "workers", "community-calls", "worker.js"), "utf8");
+const startCallWorker = communityCallWorker.slice(
+  communityCallWorker.indexOf("async function startCall"),
+  communityCallWorker.indexOf("async function joinCall")
+);
+const endCallWorker = communityCallWorker.slice(
+  communityCallWorker.indexOf("async function endCall"),
+  communityCallWorker.indexOf("export default")
+);
+assert.ok(startCallWorker.includes("const startedAt = new Date().toISOString();") &&
+  startCallWorker.includes("started_at: startedAt"),
+  "The server must timestamp a call at the start request boundary.");
+assert.ok(endCallWorker.includes("const endedAt = new Date().toISOString();") &&
+  endCallWorker.indexOf("const endedAt") < endCallWorker.indexOf("await sbRequest"),
+  "The server must capture the end time before database/provider latency.");
+const callController = await readFile(path.join(outputDirectory, "assets", "dcds-community-calls.js"), "utf8");
+assert.ok(callController.includes('($call("dcdsCallPanelStatus")||$call("dcdsCallStatus"))'),
+  "Call startup messages must resolve the real Community panel status element");
+assert.ok(callController.includes('bind("dcdsCallRetry", retryCallSetup)'),
+  "The visible call setup retry control must be wired to its retry handler");
+assert.ok(callController.includes("rememberEndedCall") &&
+  callController.includes('select("id,room_id,call_type,status,started_at,ended_at")'),
+  "The call timer must use persisted start and end timestamps");
+assert.ok(callController.includes('const display=[hours,minutes,remaining].map(pad).join(":")'),
+  "The call timer must display zero-padded HH:MM:SS continuously");
+assert.ok(callController.includes("dcds_community_call_reactions") &&
+  callController.includes('onConflict:"call_id,user_id"') &&
+  callController.includes('subscribe()'),
+  "Live call quick reactions must be persisted and synchronised through Supabase Realtime");
+assert.ok(
+  callController.includes('capacitor.registerPlugin("CallAudioRouter")'),
+  "The DCDS call controller must register the native Android speaker router"
+);
+for (const requiredAudioFeature of [
+  "createMediaElementSource",
+  "createDynamicsCompressor",
+  "meetingElement.preloadedAudioElem=callOutputAudioElement",
+  "applyCallOutputGain",
+  "setTargetAtTime"
+]) {
+  assert.ok(callController.includes(requiredAudioFeature),
+    "The DCDS call audio pipeline is missing " + requiredAudioFeature);
+}
+const nativeRouterSource = await readFile(
+  path.join(mobileDirectory, "native-plugins", "android", "CallAudioRouterPlugin.java"),
+  "utf8"
+);
+for (const requiredMethod of ["getState", "setSpeakerphone", "reset"]) {
+  assert.ok(nativeRouterSource.includes("void " + requiredMethod + "("), "Android call audio plugin is missing " + requiredMethod);
+}
 
 const manifest = JSON.parse(
   await readFile(path.join(outputDirectory, "manifest-v4.webmanifest"), "utf8")
