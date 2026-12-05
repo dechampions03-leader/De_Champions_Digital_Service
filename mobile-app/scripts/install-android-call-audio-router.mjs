@@ -56,20 +56,36 @@ await writeFile(
 );
 
 let mainActivity = await readFile(mainActivityPath, "utf8");
-const importLine = "import " + pluginPackage + ".CallAudioRouterPlugin;";
-if (!mainActivity.includes(importLine)) {
+const requiredImports = [
+  "import android.os.Bundle;",
+  "import " + pluginPackage + ".CallAudioRouterPlugin;"
+];
+const missingImports = requiredImports.filter(line => !mainActivity.includes(line));
+if (missingImports.length) {
   const packageEnd = mainActivity.indexOf(";");
   assert.ok(packageEnd >= 0, "MainActivity.java is missing its package declaration");
-  mainActivity = mainActivity.slice(0, packageEnd + 1) + "\n\n" + importLine + mainActivity.slice(packageEnd + 1);
+  mainActivity = mainActivity.slice(0, packageEnd + 1)
+    + "\\n\\n" + missingImports.join("\\n") + mainActivity.slice(packageEnd + 1);
 }
 
 if (!mainActivity.includes("registerPlugin(CallAudioRouterPlugin.class);")) {
   const superOnCreate = "super.onCreate(savedInstanceState);";
-  assert.ok(mainActivity.includes(superOnCreate), "MainActivity.java does not contain the expected onCreate method");
-  mainActivity = mainActivity.replace(
-    superOnCreate,
-    "registerPlugin(CallAudioRouterPlugin.class);\n        " + superOnCreate
-  );
+  if (mainActivity.includes(superOnCreate)) {
+    mainActivity = mainActivity.replace(
+      superOnCreate,
+      "registerPlugin(CallAudioRouterPlugin.class);\\n        " + superOnCreate
+    );
+  } else {
+    const classDeclaration = /public\\s+class\\s+MainActivity\\s+extends\\s+BridgeActivity\\s*\\{/;
+    assert.ok(classDeclaration.test(mainActivity), "MainActivity.java does not extend Capacitor BridgeActivity");
+    mainActivity = mainActivity.replace(
+      classDeclaration,
+      match => match + "\\n    @Override\\n    public void onCreate(Bundle savedInstanceState) {\\n"
+        + "        registerPlugin(CallAudioRouterPlugin.class);\\n"
+        + "        super.onCreate(savedInstanceState);\\n"
+        + "    }\\n"
+    );
+  }
 }
 await writeFile(mainActivityPath, mainActivity, "utf8");
 
