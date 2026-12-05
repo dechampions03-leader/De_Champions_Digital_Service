@@ -113,10 +113,26 @@ function callMessage(message, error, state) {
     node.textContent="";
     return;
   }
-  node.hidden=!message;
-  node.textContent=message||"";
+  const rawMessage=String(message||"");
+  const safeMessage=/(?:TypeError:\\s*)?Failed to fetch/i.test(rawMessage)
+    ?"A call request could not reach the service. Your current call may remain connected; check your internet connection and retry the action."
+    :rawMessage;
+  node.hidden=!safeMessage;
+  node.textContent=safeMessage;
   node.dataset.state=error?"error":(state||"info");
   node.setAttribute("aria-live",error?"assertive":"polite");
+}
+function showTemporaryCallMessage(message,duration=6500){
+  callMessage(message,false,"info");
+  const stage=$call("dcdsCallStage");
+  const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
+  if(!node)return;
+  window.setTimeout(()=>{
+    if(node.isConnected&&node.textContent===message){
+      node.textContent="";
+      node.hidden=true;
+    }
+  },duration);
 }
 function setTopLevelSignatureSoundHidden(hidden){
   try{window.top&&window.top.postMessage({type:"dcds-call-screen-visibility",hidden:!!hidden},"*");}catch(_){}
@@ -891,7 +907,12 @@ function updateCallHeader(){
   const started=activeCall?.started_at?new Date(activeCall.started_at).getTime():Date.now();
   const seconds=Math.max(0,Math.floor((Date.now()-started)/1000));
   const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60,remaining=seconds%60;
-  if(elapsed)elapsed.textContent=hours>0?[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":"):String(minutes).padStart(2,"0")+":"+String(remaining).padStart(2,"0");
+  const display=hours>0?[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":"):String(minutes).padStart(2,"0")+":"+String(remaining).padStart(2,"0");
+  if(elapsed){
+    elapsed.textContent=display;
+    elapsed.title="Elapsed since this group call started";
+    elapsed.setAttribute("aria-label","Group call duration: "+display);
+  }
 }
 async function renderCallParticipants(){
   if(callParticipantRenderBusy){callParticipantRenderQueued=true;return;}
@@ -1092,9 +1113,14 @@ async function refreshCallSpeakerDevices(){
       button.setAttribute("aria-label",button.title);
     }
     const note=$call("dcdsCallSpeakerHelp");
+    const androidHelp="On Android Chrome, DCDS cannot force speakerphone from a webpage. Swipe down from the top, open Media output / Audio output, then choose This device or Phone speaker. Choose Bluetooth there to use a headset.";
     if(note)note.textContent=callSpeakerDevices.length
-      ?"Choose where you hear the group. Device choices depend on browser and phone support."
-      :"Your browser does not expose separate speaker outputs here. Use your phone's media-output or Bluetooth controls.";
+      ?"Choose a listed audio output here. If no phone speaker is listed, use Android's Media output controls."
+      :androidHelp;
+    if(button&&!callSpeakerDevices.length){
+      button.title="Open Android Media output controls to switch to the phone speaker";
+      button.setAttribute("aria-label",button.title);
+    }
   }catch(error){
     console.warn("DCDS speaker devices could not be listed:",error);
     if(button)button.title="Use your phone's media-output controls";
@@ -1131,7 +1157,10 @@ async function toggleCallSpeaker(){
     const target=callSpeakerDevices.find(device=>patterns.test(device.label||"")&&device.deviceId!==currentId)
       ||callSpeakerDevices.find(device=>device.deviceId!==currentId);
     if(!target){
-      callMessage("This browser does not expose a second audio output. Use your phone's speaker or Bluetooth control instead.",true);
+      const help="On Android Chrome, swipe down from the top, open Media output / Audio output, then choose This device or Phone speaker. Choose Bluetooth there to use a headset.";
+      const note=$call("dcdsCallSpeakerHelp");
+      if(note)note.textContent=help;
+      showTemporaryCallMessage("Speakerphone is controlled by Android on this browser. Open Quick Settings → Media output → This device / Phone speaker.");
       return;
     }
     await meeting.self.setDevice(target);
@@ -1298,7 +1327,9 @@ async function initMeeting(authToken, callInfo) {
   callMessage("Connected. Your microphone and camera start off. Use the DCDS controls below when you are ready.");
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = setInterval(()=>{
-    void renderSpeakerChoices().catch(error=>{console.warn("DCDS speaker list refresh failed:",error);callMessage(friendlyCallError(error),true);});
+    void renderSpeakerChoices().catch(error=>{
+      console.warn("DCDS speaker permission list refresh failed:",error);
+    });
     void renderCallParticipants();
   },1500);
   if (callDurationTimer) clearInterval(callDurationTimer);
