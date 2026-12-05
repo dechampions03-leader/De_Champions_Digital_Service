@@ -501,6 +501,13 @@ async function startLocalVoiceActivityMonitor(){
     analyser.smoothingTimeConstant=.35;
     source.connect(analyser);
     const samples=new Uint8Array(analyser.fftSize);
+    // Detect ordinary conversational speech, not only high-volume shouting.
+    // A lower start threshold plus a quieter release threshold avoids flicker
+    // between syllables while still ignoring very low-level room noise.
+    const SPEECH_START_RMS=0.012;
+    const SPEECH_RELEASE_RMS=0.0075;
+    const SPEECH_START_FRAMES=2;
+    const SPEECH_RELEASE_FRAMES=12;
     let activeFrames=0,quietFrames=0;
     const monitor={context,source,analyser,samples,frame:0};
     localVoiceMonitor=monitor;
@@ -510,10 +517,24 @@ async function startLocalVoiceActivityMonitor(){
       let energy=0;
       for(let i=0;i<samples.length;i++){const value=(samples[i]-128)/128;energy+=value*value;}
       const rms=Math.sqrt(energy/samples.length);
-      if(rms>.035){activeFrames++;quietFrames=0;}
-      else{quietFrames++;activeFrames=0;}
-      const next=localVoiceSpeaking?quietFrames<7:activeFrames>=2;
-      if(next!==localVoiceSpeaking){localVoiceSpeaking=next;updateActiveSpeakerTiles();}
+      if(!localVoiceSpeaking){
+        if(rms>=SPEECH_START_RMS)activeFrames++;
+        else activeFrames=0;
+        quietFrames=0;
+        if(activeFrames>=SPEECH_START_FRAMES){
+          localVoiceSpeaking=true;
+          activeFrames=0;
+          updateActiveSpeakerTiles();
+        }
+      }else{
+        if(rms<SPEECH_RELEASE_RMS)quietFrames++;
+        else quietFrames=0;
+        if(quietFrames>=SPEECH_RELEASE_FRAMES){
+          localVoiceSpeaking=false;
+          quietFrames=0;
+          updateActiveSpeakerTiles();
+        }
+      }
       monitor.frame=requestAnimationFrame(tick);
     };
     tick();
@@ -556,6 +577,10 @@ function attachLocalMediaListeners() {
   }
   updateLocalMediaIndicators();
   updateCallControlButtons();
+  // Start immediately when the microphone is already enabled on join; do not
+  // wait for a later audioUpdate event before detecting the user's voice.
+  if(self&&self.audioEnabled===true)void startLocalVoiceActivityMonitor();
+  else stopLocalVoiceActivityMonitor();
 }
 async function callApi(path, payload) {
   const context = ctx();
