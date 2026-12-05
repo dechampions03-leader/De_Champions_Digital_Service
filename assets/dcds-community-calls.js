@@ -3,15 +3,24 @@ let uiKitLoadError = null;
 let RealtimeKitClient = null;
 
 function loadScriptOnce(id, src, timeoutMs) {
-  const existing = document.getElementById(id);
+  let existing = document.getElementById(id);
   if (existing && existing.dataset.loaded === "1") return Promise.resolve();
+  if (existing && existing.dataset.failed === "1") {
+    existing.remove();
+    existing = null;
+  }
   if (existing && existing.dataset.loading === "1") {
     return new Promise((resolve, reject) => {
       const started = Date.now();
       const poll = () => {
         if (existing.dataset.loaded === "1") return resolve();
         if (existing.dataset.failed === "1") return reject(new Error("The RealtimeKit client script failed to load."));
-        if (Date.now() - started >= timeoutMs) return reject(new Error("The RealtimeKit client script timed out."));
+        if (Date.now() - started >= timeoutMs) {
+          existing.dataset.loading = "0";
+          existing.dataset.failed = "1";
+          existing.remove();
+          return reject(new Error("The RealtimeKit client script timed out."));
+        }
         setTimeout(poll, 150);
       };
       poll();
@@ -41,7 +50,7 @@ function loadScriptOnce(id, src, timeoutMs) {
   ]);
 }
 
-async function loadRealtimeKitSdk() {
+async function loadRealtimeKitSdk(forceRetry = false) {
   await loadScriptOnce(
     "dcds-realtimekit-client-sdk",
     "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit@2.2.0/dist/browser.js",
@@ -51,8 +60,10 @@ async function loadRealtimeKitSdk() {
   if (!RealtimeKitClient || typeof RealtimeKitClient.init !== "function") {
     throw new Error("RealtimeKit client SDK loaded, but its browser API was not found.");
   }
+  const uiKitUrl = "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-ui@2.2.0/loader/index.es2017.js";
+  const uiKitModuleUrl = forceRetry ? uiKitUrl + "?dcds_retry=" + Date.now() : uiKitUrl;
   const uiKitModule = await Promise.race([
-    import("https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-ui@2.2.0/loader/index.es2017.js"),
+    import(uiKitModuleUrl),
     new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit UI Kit download timed out.")), 12000))
   ]);
   defineCustomElements = uiKitModule.defineCustomElements || null;
@@ -1857,11 +1868,11 @@ async function checkCallServiceHealth(){
   }
   return callApiReady;
 }
-async function loadCallMeetingInterface(){
+async function loadCallMeetingInterface(forceRetry = false){
   callUiReady=false;
   uiKitLoadError=null;
   try{
-    await loadRealtimeKitSdk();
+    await loadRealtimeKitSdk(forceRetry);
     await Promise.race([
       defineCustomElements(),
       new Promise((_,reject)=>setTimeout(()=>reject(new Error("RealtimeKit meeting UI initialisation timed out.")),12000))
@@ -1899,7 +1910,7 @@ async function retryCallSetup(){
   ["dcdsStartAudioCall","dcdsStartVideoCall","dcdsJoinCall"].forEach(id=>setDisabled(id,true));
   try{
     await checkCallServiceHealth();
-    await loadCallMeetingInterface();
+    await loadCallMeetingInterface(true);
     await refreshCallPanel();
     if(!callApiReady){
       callMessage("Call service is still unavailable: "+(callApiLoadError||"RealtimeKit authentication was not confirmed."),true);
