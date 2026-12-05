@@ -615,6 +615,19 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
   }
 }
 </style>
+<style id="dcds-community-call-status-retry-20261205">
+.dcds-call-status{display:block!important;flex:1 0 100%;width:100%;max-width:none!important;min-width:0;padding:7px 9px;border:1px solid #e7dcef;border-radius:10px;background:#faf7fd;color:#59466d;font:650 10px/1.45 'DM Sans',sans-serif}
+.dcds-call-status:empty{display:none!important}
+.dcds-call-status[data-state="error"]{border-color:#edc3c3;background:#fff5f5;color:#982d35}
+.dcds-call-status[data-state="live"]{border-color:#e7d59d;background:#fff9e7;color:#634d19}
+.dcds-call-retry{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:7px 11px;border:1px solid #d8c1e8;border-radius:999px;background:#f2e8fa;color:#4e1e72;font:850 10px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-call-retry[hidden]{display:none!important}
+.dcds-call-retry:disabled{opacity:.55;cursor:wait}
+@media(max-width:600px){
+ .dcds-call-status{display:block!important;order:5;flex:1 0 100%;width:100%;max-width:none!important}
+ .dcds-call-retry{order:6;max-width:max-content}
+}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -766,6 +779,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <button id="dcdsJoinCall" class="dcds-call-join" type="button">Join live call</button>
     </div>
     <div id="dcdsCallPanelStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
+    <button id="dcdsCallRetry" class="dcds-call-retry" type="button" hidden>Retry call setup</button>
     <details class="dcds-call-history-details">
       <summary aria-label="Recent calls in this group">History</summary>
       <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent calls will appear here.</div></div>
