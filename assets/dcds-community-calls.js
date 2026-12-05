@@ -81,6 +81,12 @@ let refreshQueued = false;
 let speakerRefreshTimer = null;
 let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
+let callParticipantRenderBusy = false;
+let callParticipantRenderQueued = false;
+let callParticipantProfileUserSignature = "";
+let callParticipantProfileFetchedAt = 0;
+let callParticipantProfiles = new Map();
+let callParticipantAvatarUrls = new Map();
 
 function callMessage(message, error, state) {
   const node = $call("dcdsCallStatus");
@@ -373,6 +379,176 @@ function remoteParticipants() {
   const selfId = meeting.self && meeting.self.userId;
   return meeting.participants.toArray().filter(person => person && person.userId && person.userId !== selfId);
 }
+function callParticipantPeople(){
+  if(!meeting)return [];
+  const people=[];
+  const self=meeting.self;
+  if(self&&self.userId)people.push(self);
+  return [...people,...remoteParticipants()].filter((person,index,array)=>
+    person&&person.userId&&array.findIndex(item=>item&&item.userId===person.userId)===index
+  );
+}
+function clearCallParticipantStrip(){
+  const root=$call("dcdsCallParticipantList");
+  const panel=$call("dcdsCallParticipantStrip");
+  const count=$call("dcdsCallParticipantCount");
+  if(root)root.replaceChildren();
+  if(panel)panel.hidden=true;
+  if(count)count.textContent="0 participants";
+  callParticipantAvatarUrls.forEach(item=>{
+    if(item&&item.url&&item.isObjectUrl)URL.revokeObjectURL(item.url);
+  });
+  callParticipantAvatarUrls.clear();
+  callParticipantProfiles.clear();
+  callParticipantProfileUserSignature="";
+  callParticipantProfileFetchedAt=0;
+  callParticipantRenderQueued=false;
+}
+async function loadCallParticipantAvatar(path,context){
+  if(!path||!context)return null;
+  const cached=callParticipantAvatarUrls.get(path);
+  if(cached)return cached.promise;
+  const entry={url:null,isObjectUrl:false,promise:null};
+  entry.promise=(async()=>{
+    try{
+      const session=await context.db.auth.getSession();
+      if(session.error)throw session.error;
+      const token=session.data?.session?.access_token;
+      if(!token)return null;
+      const api=window.location.hostname.toLowerCase().endsWith(".pages.dev")
+        ?"https://dcds-dev-private-media.dechampions03.workers.dev"
+        :"https://dcds-public-media.dechampions03.workers.dev";
+      const response=await fetch(api+"/private/media?key="+encodeURIComponent(path),{
+        headers:{Authorization:"Bearer "+token},cache:"no-store"
+      });
+      if(response.ok){
+        entry.url=URL.createObjectURL(await response.blob());
+        entry.isObjectUrl=true;
+        return entry.url;
+      }
+      if(response.status===404){
+        const legacy=await context.db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+        if(!legacy.error&&legacy.data?.signedUrl){
+          entry.url=legacy.data.signedUrl;
+          return entry.url;
+        }
+      }
+    }catch(error){
+      console.warn("DCDS call participant profile photo could not be loaded:",error);
+    }
+    return null;
+  })();
+  callParticipantAvatarUrls.set(path,entry);
+  return entry.promise;
+}
+function buildCallParticipantCard(person,profile,context){
+  const userId=String(person.userId);
+  const isSelf=userId===String(context.userId||"");
+  const displayName=String(profile?.display_name||person.name||person.displayName||person.display_name||(isSelf?"You":"DCDS member")).trim()||(isSelf?"You":"DCDS member");
+  const card=document.createElement("div");
+  card.className="dcds-call-participant-card";
+  card.setAttribute("role","listitem");
+  card.dataset.participantId=userId;
+  card.title=displayName;
+  const avatar=document.createElement("div");
+  avatar.className="dcds-call-participant-avatar";
+  avatar.setAttribute("aria-hidden","true");
+  avatar.textContent=(displayName.charAt(0)||"D").toUpperCase();
+  const copy=document.createElement("div");
+  copy.className="dcds-call-participant-copy";
+  const name=document.createElement("span");
+  name.className="dcds-call-participant-name";
+  name.textContent=displayName;
+  const meta=document.createElement("span");
+  meta.className="dcds-call-participant-meta";
+  const dot=document.createElement("span");
+  const micOn=person.audioEnabled===true;
+  dot.className="dcds-call-participant-dot"+(micOn?"":" muted");
+  const state=document.createElement("span");
+  state.textContent=micOn?"Mic on":"Muted";
+  meta.append(dot,state);
+  if(isSelf){
+    const you=document.createElement("span");
+    you.className="dcds-call-participant-you";
+    you.textContent="You";
+    meta.append(you);
+  }
+  copy.append(name,meta);
+  card.append(avatar,copy);
+  if(profile?.avatar_path){
+    void loadCallParticipantAvatar(profile.avatar_path,context).then(url=>{
+      if(!url||!avatar.isConnected)return;
+      const image=document.createElement("img");
+      image.src=url;
+      image.alt="";
+      image.decoding="async";
+      image.referrerPolicy="no-referrer";
+      image.addEventListener("error",()=>{image.remove();avatar.textContent=(displayName.charAt(0)||"D").toUpperCase();},{once:true});
+      avatar.textContent="";
+      avatar.append(image);
+    });
+  }
+  return card;
+}
+async function renderCallParticipants(){
+  if(callParticipantRenderBusy){
+    callParticipantRenderQueued=true;
+    return;
+  }
+  callParticipantRenderBusy=true;
+  try{
+    do{
+      callParticipantRenderQueued=false;
+      const context=ctx();
+      const panel=$call("dcdsCallParticipantStrip");
+      const root=$call("dcdsCallParticipantList");
+      const count=$call("dcdsCallParticipantCount");
+      if(!context||!panel||!root||!meeting){
+        if(panel)panel.hidden=true;
+        continue;
+      }
+      const people=callParticipantPeople();
+      if(!people.length){
+        root.replaceChildren();
+        const empty=document.createElement("div");
+        empty.className="dcds-call-participant-empty";
+        empty.textContent="Waiting for group members to join…";
+        root.append(empty);
+        if(count)count.textContent="0 participants";
+        panel.hidden=false;
+        continue;
+      }
+      const userIds=people.map(person=>String(person.userId));
+      const signature=[...userIds].sort().join("|");
+      const now=Date.now();
+      const shouldFetch=signature!==callParticipantProfileUserSignature||now-callParticipantProfileFetchedAt>20000;
+      if(shouldFetch){
+        const result=await context.db.from("dcds_community_profiles")
+          .select("user_id,display_name,avatar_path")
+          .in("user_id",userIds);
+        if(!result.error){
+          callParticipantProfiles=new Map((result.data||[]).map(profile=>[String(profile.user_id),profile]));
+          callParticipantProfileUserSignature=signature;
+          callParticipantProfileFetchedAt=now;
+        }else if(signature!==callParticipantProfileUserSignature){
+          console.warn("DCDS group-call participant names could not be refreshed:",result.error.message);
+          callParticipantProfiles=new Map();
+          callParticipantProfileUserSignature=signature;
+          callParticipantProfileFetchedAt=now;
+        }
+      }
+      root.replaceChildren();
+      for(const person of people){
+        const profile=callParticipantProfiles.get(String(person.userId))||null;
+        root.append(buildCallParticipantCard(person,profile,context));
+      }
+      if(count)count.textContent=people.length+" participant"+(people.length===1?"":"s");
+      panel.hidden=false;
+    }while(callParticipantRenderQueued);
+  }finally{
+    callParticipantRenderBusy=false;
+  }
+}
 async function renderSpeakerChoices() {
   const root = $call("dcdsCallSpeakerChoices");
   const context = ctx();
@@ -415,6 +591,9 @@ async function initMeeting(authToken, callInfo) {
   }
   if (meeting) {
     clearLocalMediaListeners();
+    if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
+    speakerRefreshTimer = null;
+    clearCallParticipantStrip();
     try { await meeting.leave(); } catch (_) {}
     meeting = null;
   }
@@ -441,6 +620,7 @@ async function initMeeting(authToken, callInfo) {
     try { await meeting.leave(); } catch (_) {}
     meeting = null;
     if (meetingElement) meetingElement.meeting = null;
+    clearCallParticipantStrip();
     setHidden("dcdsCallStage", true);
     setHidden("dcdsJoinCall", false);
     setHidden("dcdsLeaveCall", true);
@@ -453,6 +633,7 @@ async function initMeeting(authToken, callInfo) {
 
   // Attach the UI after the core client has confirmed the room join.
   meetingElement.meeting = meeting;
+  void renderCallParticipants();
   setHidden("dcdsLeaveCall", false);
   setHidden("dcdsJoinCall", true);
   setHidden("dcdsRequestSpeak", !callInfo.is_admin);
@@ -460,7 +641,11 @@ async function initMeeting(authToken, callInfo) {
   setHidden("dcdsManualSpeakerBox", !callInfo.is_admin);
   callMessage("Connected. Your microphone and camera are off. Turn them on yourself only when you are ready and permitted.");
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
-  speakerRefreshTimer = setInterval(renderSpeakerChoices, 2500);
+  speakerRefreshTimer = setInterval(()=>{
+    void renderSpeakerChoices();
+    void renderCallParticipants();
+  },2500);
+  await renderCallParticipants();
   await refreshCallPanel();
 }
 async function startCall(type) {
@@ -581,6 +766,7 @@ async function leaveCall() {
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = null;
   if (meetingElement) meetingElement.meeting = null;
+  clearCallParticipantStrip();
   setHidden("dcdsCallStage", true);
   setHidden("dcdsJoinCall", false);
   setHidden("dcdsLeaveCall", true);
