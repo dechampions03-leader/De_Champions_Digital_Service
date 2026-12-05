@@ -44,32 +44,93 @@ function loadScriptOnce(id, src, timeoutMs) {
     }, { once: true });
   });
   if (!existing) document.head.appendChild(script);
-  return Promise.race([
-    loaded,
-    new Promise((_, reject) => setTimeout(() => reject(new Error("The RealtimeKit client script timed out.")), timeoutMs))
-  ]);
+  let timeoutId = null;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = window.setTimeout(() => {
+      if (script.dataset.loaded !== "1") {
+        script.dataset.loading = "0";
+        script.dataset.failed = "1";
+        script.remove();
+        reject(new Error("The RealtimeKit client script timed out."));
+      }
+    }, timeoutMs);
+  });
+  return Promise.race([loaded, timeout]).finally(() => {
+    if (timeoutId !== null) window.clearTimeout(timeoutId);
+  });
 }
 
 async function loadRealtimeKitSdk(forceRetry = false) {
-  await loadScriptOnce(
-    "dcds-realtimekit-client-sdk",
-    "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit@2.2.0/dist/browser.js",
-    12000
-  );
-  RealtimeKitClient = window.RealtimeKitClient || null;
-  if (!RealtimeKitClient || typeof RealtimeKitClient.init !== "function") {
-    throw new Error("RealtimeKit client SDK loaded, but its browser API was not found.");
+  const coreSources = [
+    {
+      label: "jsDelivr",
+      id: "dcds-realtimekit-client-sdk",
+      url: "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit@2.2.0/dist/browser.js"
+    },
+    {
+      label: "unpkg",
+      id: "dcds-realtimekit-client-sdk-unpkg",
+      url: "https://unpkg.com/@cloudflare/realtimekit@2.2.0/dist/browser.js"
+    }
+  ];
+  let coreLoaded = false;
+  let lastCoreError = null;
+  for (const source of coreSources) {
+    try {
+      await loadScriptOnce(source.id, source.url, 12000);
+      RealtimeKitClient = window.RealtimeKitClient || null;
+      if (!RealtimeKitClient || typeof RealtimeKitClient.init !== "function") {
+        throw new Error("The RealtimeKit browser API was not exposed by " + source.label + ".");
+      }
+      coreLoaded = true;
+      break;
+    } catch (error) {
+      lastCoreError = error;
+      console.warn("DCDS RealtimeKit core SDK source failed (" + source.label + "):", error);
+    }
   }
-  const uiKitUrl = "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-ui@2.2.0/loader/index.es2017.js";
-  const uiKitModuleUrl = forceRetry ? uiKitUrl + "?dcds_retry=" + Date.now() : uiKitUrl;
-  const uiKitModule = await Promise.race([
-    import(uiKitModuleUrl),
-    new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit UI Kit download timed out.")), 12000))
-  ]);
-  defineCustomElements = uiKitModule.defineCustomElements || null;
-  if (typeof defineCustomElements !== "function") {
-    throw new Error("RealtimeKit UI Kit did not expose defineCustomElements.");
+  if (!coreLoaded) {
+    throw new Error("The RealtimeKit browser SDK could not load from either CDN. " +
+      (lastCoreError && lastCoreError.message ? lastCoreError.message : "Check your connection and retry call setup."));
   }
+
+  const uiKitSources = [
+    {
+      label: "jsDelivr",
+      url: "https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-ui@2.2.0/loader/index.es2017.js"
+    },
+    {
+      label: "unpkg",
+      url: "https://unpkg.com/@cloudflare/realtimekit-ui@2.2.0/loader/index.es2017.js"
+    }
+  ];
+  let uiKitModule = null;
+  let lastUiKitError = null;
+  for (const source of uiKitSources) {
+    const moduleUrl = forceRetry
+      ? source.url + (source.url.includes("?") ? "&" : "?") + "dcds_retry=" + Date.now()
+      : source.url;
+    try {
+      uiKitModule = await Promise.race([
+        import(moduleUrl),
+        new Promise((_, reject) => setTimeout(
+          () => reject(new Error("RealtimeKit UI Kit download timed out from " + source.label + ".")),
+          12000
+        ))
+      ]);
+      if (uiKitModule && typeof uiKitModule.defineCustomElements === "function") break;
+      throw new Error("RealtimeKit UI Kit did not expose defineCustomElements from " + source.label + ".");
+    } catch (error) {
+      uiKitModule = null;
+      lastUiKitError = error;
+      console.warn("DCDS RealtimeKit UI Kit source failed (" + source.label + "):", error);
+    }
+  }
+  if (!uiKitModule) {
+    throw new Error("The RealtimeKit meeting interface could not load from either CDN. " +
+      (lastUiKitError && lastUiKitError.message ? lastUiKitError.message : "Check your connection and retry call setup."));
+  }
+  defineCustomElements = uiKitModule.defineCustomElements;
 }
 
 const DCDS_DEV_CALLS_PREVIEW = window.location.hostname.toLowerCase() === "dcds-dev-auth-preview.pages.dev"
@@ -163,8 +224,8 @@ function callMessage(message, error, state) {
     return;
   }
   const rawMessage=String(message||"");
-  const safeMessage=/Failed to fetch/i.test(rawMessage)
-    ?"A call request could not reach the service. Your current call may remain connected; check your internet connection and retry the action."
+  const safeMessage=/Failed to fetch|networkerror|load failed|network request failed/i.test(rawMessage)
+    ?"A required call connection could not be reached. Check your internet connection and tap Retry call setup. Your group messages remain available."
     :rawMessage;
   node.hidden=!safeMessage;
   node.textContent=safeMessage;
