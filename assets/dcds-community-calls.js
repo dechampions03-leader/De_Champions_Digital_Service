@@ -83,6 +83,8 @@ let callParticipantTiles = new Map();
 let callParticipantProfiles = new Map();
 let callParticipantProfileMisses = new Set();
 let callParticipantUserByProviderId = new Map();
+let callParticipantMapCallId = null;
+let callParticipantMapLoadedAt = 0;
 let callAvatarUrlPromises = new Map();
 let callAvatarObjectUrls = new Set();
 let callElapsedTimer = null;
@@ -473,8 +475,9 @@ function remoteParticipants() {
     : typeof meeting.participants.toArray === "function"
       ? meeting.participants.toArray()
       : [];
-  const selfId = meeting.self && meeting.self.userId;
-  return joined.filter(person => person && person.userId && person.userId !== selfId);
+  const selfId = meeting.self && (meeting.self.customParticipantId || meeting.self.userId);
+  return joined.filter(person => person && (person.userId || person.customParticipantId || person.id) &&
+    (person.customParticipantId || person.userId || person.id) !== selfId);
 }
 function callInitials(name) {
   const words = String(name || "DCDS member").trim().split(/\s+/).filter(Boolean);
@@ -489,16 +492,24 @@ function callParticipantKey(person, isLocal) {
 async function refreshCallParticipantProfiles(participantRecords) {
   const context = ctx();
   if (!context || !context.db || !activeCall) return;
-  const lookup = await context.db.from("dcds_community_call_participants")
-    .select("user_id,provider_participant_id")
-    .eq("call_id", activeCall.id);
-  if (!lookup.error) {
-    (lookup.data || []).forEach(row => {
-      if (row.user_id) callParticipantUserByProviderId.set(String(row.user_id), String(row.user_id));
-      if (row.provider_participant_id && row.user_id) {
-        callParticipantUserByProviderId.set(String(row.provider_participant_id), String(row.user_id));
-      }
-    });
+  if (callParticipantMapCallId !== activeCall.id) {
+    callParticipantUserByProviderId.clear();
+    callParticipantMapCallId = activeCall.id;
+    callParticipantMapLoadedAt = 0;
+  }
+  if (Date.now() - callParticipantMapLoadedAt > 10000) {
+    const lookup = await context.db.from("dcds_community_call_participants")
+      .select("user_id,provider_participant_id")
+      .eq("call_id", activeCall.id);
+    if (!lookup.error) {
+      (lookup.data || []).forEach(row => {
+        if (row.user_id) callParticipantUserByProviderId.set(String(row.user_id), String(row.user_id));
+        if (row.provider_participant_id && row.user_id) {
+          callParticipantUserByProviderId.set(String(row.provider_participant_id), String(row.user_id));
+        }
+      });
+      callParticipantMapLoadedAt = Date.now();
+    }
   }
 
   const userIds = [...new Set(participantRecords.map(record => {
@@ -668,7 +679,16 @@ async function renderCallParticipants() {
     const mediaUserId = profile && profile.avatar_path ? profile.avatar_path : null;
     if (mediaUserId && !tile.image) {
       void getCallAvatarUrl(mediaUserId).then(url => {
-        if (url && tile.tile.isConnected) setCallTileAvatar(tile, url, displayName);
+        if (!url) return;
+        if (!meeting || !tile.tile.isConnected) {
+          if (url.startsWith("blob:")) {
+            try { URL.revokeObjectURL(url); } catch (_) {}
+            callAvatarObjectUrls.delete(url);
+            callAvatarUrlPromises.delete(mediaUserId);
+          }
+          return;
+        }
+        setCallTileAvatar(tile, url, displayName);
       });
     }
     syncCallTileMedia(tile, person, record.isLocal);
@@ -702,6 +722,8 @@ function clearCallParticipantTiles(revokeUrls) {
     callAvatarUrlPromises.clear();
     callParticipantProfiles.clear();
     callParticipantProfileMisses.clear();
+    callParticipantMapCallId = null;
+    callParticipantMapLoadedAt = 0;
   }
 }
 async function switchSpeakerOutput() {
@@ -1133,5 +1155,10 @@ void init();
 window.addEventListener("pagehide", () => {
   stopCallElapsedClock();
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
-  if (meeting) { clearLocalMediaListeners(); void meeting.leave(); }
+  if (meeting) {
+    clearLocalMediaListeners();
+    clearCallParticipantTiles(true);
+    if (meetingElement) meetingElement.meeting = null;
+    void meeting.leave();
+  }
 });
