@@ -574,6 +574,27 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
  .dcds-call-retry{order:6;max-width:max-content}
 }
 </style>
+<style id="dcds-call-quick-reactions-20261205">
+.dcds-call-quick-reactions{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;gap:6px;width:min(100%,360px);margin:0 auto}
+.dcds-call-quick-reaction{display:grid;place-items:center;align-content:center;gap:2px;min-width:0;min-height:42px;padding:4px 2px;border:1px solid rgba(255,255,255,.16);border-radius:12px;background:rgba(255,255,255,.07);color:#fff;cursor:pointer;transition:transform .14s ease,background .14s ease,border-color .14s ease}
+.dcds-call-quick-reaction>span{font-size:19px;line-height:1.05}
+.dcds-call-quick-reaction>small{font:800 8px 'DM Sans',sans-serif;line-height:1.1;color:#d9cfe2}
+.dcds-call-quick-reaction.is-selected{border-color:#e8d18d;background:linear-gradient(145deg,#f8e9b8,#eacb76);box-shadow:0 0 0 2px rgba(230,199,124,.18);transform:translateY(-1px)}
+.dcds-call-quick-reaction.is-selected>small{color:#402653}
+.dcds-call-quick-reaction:active{transform:scale(.95)}
+.dcds-call-quick-reaction:disabled{opacity:.45;cursor:wait}
+.dcds-call-participant-visual{position:relative}
+.dcds-call-reaction-badge{position:absolute;right:1px;bottom:3px;z-index:5;display:grid;place-items:center;min-width:31px;height:31px;padding:2px;border:1.5px solid #f1dfaa;border-radius:50%;background:#fff;color:#321c48;font:700 17px 'DM Sans',sans-serif;line-height:1;box-shadow:0 3px 10px rgba(0,0,0,.32)}
+.dcds-call-reaction-badge[hidden]{display:none!important}
+@media(max-width:600px){
+ .dcds-call-footer{gap:7px}
+ .dcds-call-quick-reactions{gap:5px;width:min(100%,330px)}
+ .dcds-call-quick-reaction{min-height:39px;border-radius:11px}
+ .dcds-call-quick-reaction>span{font-size:18px}
+ .dcds-call-quick-reaction>small{font-size:7.5px}
+ .dcds-call-reaction-badge{min-width:28px;height:28px;font-size:16px;right:0;bottom:2px}
+}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -728,6 +749,13 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
     <rtk-notifications id="dcdsCallNotifications" class="dcds-call-ui-support"></rtk-notifications>
     <rtk-dialog-manager id="dcdsCallDialogManager" class="dcds-call-ui-support"></rtk-dialog-manager>
     <footer class="dcds-call-footer">
+      <div id="dcdsCallQuickReactions" class="dcds-call-quick-reactions" role="group" aria-label="Quick responses for this call">
+      <button class="dcds-call-quick-reaction" type="button" data-call-reaction="speak" aria-label="I want to speak" title="I want to speak" aria-pressed="false"><span aria-hidden="true">✋</span><small>Speak</small></button>
+      <button class="dcds-call-quick-reaction" type="button" data-call-reaction="question" aria-label="I have a question" title="I have a question" aria-pressed="false"><span aria-hidden="true">🙋</span><small>Question</small></button>
+      <button class="dcds-call-quick-reaction" type="button" data-call-reaction="love" aria-label="Love and support" title="Love and support" aria-pressed="false"><span aria-hidden="true">❤️</span><small>Love</small></button>
+      <button class="dcds-call-quick-reaction" type="button" data-call-reaction="laugh" aria-label="Laugh" title="Laugh" aria-pressed="false"><span aria-hidden="true">😂</span><small>Laugh</small></button>
+      <button class="dcds-call-quick-reaction" type="button" data-call-reaction="agree" aria-label="Agree or understood" title="Agree or understood" aria-pressed="false"><span aria-hidden="true">👍</span><small>Agree</small></button>
+    </div>
       <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
         <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
         <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
