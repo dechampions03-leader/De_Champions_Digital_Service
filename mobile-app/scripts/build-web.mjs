@@ -13,6 +13,9 @@ const outputDirectory = path.join(mobileDirectory, "www");
 const publicFiles = [
   "index.html",
   "app-shell.html",
+  "dcds-celebration-calendar.css",
+  "dcds-celebration-calendar.js",
+  "ai-config/captcha-public-config.js",
   "student-dashboard.html",
   "student-community.html",
   "admin-community.html",
