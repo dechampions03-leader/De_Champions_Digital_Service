@@ -89,7 +89,6 @@ let callParticipantProfiles = new Map();
 let callParticipantAvatarUrls = new Map();
 let callParticipantTiles = new Map();
 let callDurationTimer = null;
-let localCallAccess = null;
 
 function callMessage(message, error, state) {
   const stage=$call("dcdsCallStage");
@@ -959,11 +958,11 @@ async function renderSpeakerChoices() {
   for (const person of people) {
     const label = document.createElement("label");
     label.className = "dcds-call-speaker-choice";
+    const appUserId = callParticipantAppId(person);
     const box = document.createElement("input");
     box.type = "checkbox";
     box.value = appUserId;
     box.dataset.speakerId = appUserId;
-    const appUserId = callParticipantAppId(person);
     const name = document.createElement("span");
     const status = statusByUser.get(appUserId);
     const statusText = status?.speaker_approved ? "Approved to speak" : status?.speaker_requested_at ? "Requested to speak" : person.stageStatus === "REQUESTED_TO_JOIN_STAGE" ? "Requested to speak" : "Waiting for approval";
