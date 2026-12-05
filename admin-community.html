@@ -332,6 +332,74 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-call-network-help[hidden]{display:none!important}
 .dcds-call-network-help a{color:#54217b;font-weight:900;text-decoration:underline;text-underline-offset:2px}
 </style>
+<style id="dcds-fullscreen-call-screen">
+.dcds-call-fullscreen[hidden]{display:none!important}
+.dcds-call-fullscreen{position:fixed!important;inset:0!important;z-index:2147483000!important;display:grid!important;grid-template-rows:auto minmax(0,1fr) auto;gap:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:100vh!important;margin:0!important;padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom))!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:radial-gradient(ellipse at 50% 32%,#261a31 0%,#141018 55%,#0c0b10 100%)!important;color:#fff!important;box-shadow:none!important;font-family:'DM Sans',sans-serif!important}
+body.dcds-call-open{overflow:hidden!important;overscroll-behavior:none!important}
+.dcds-call-header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:5px 3px 14px;border-bottom:1px solid rgba(255,255,255,.12)}
+.dcds-call-heading{display:grid;gap:3px;min-width:0}
+.dcds-call-header-kicker{color:#e6cb81;font-size:9px;font-weight:900;letter-spacing:.17em}
+.dcds-call-heading h2{overflow:hidden;max-width:58vw;margin:0;color:#fff;font:700 18px 'Playfair Display',serif;text-overflow:ellipsis;white-space:nowrap}
+.dcds-call-header-meta{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.dcds-call-header-count{display:flex;align-items:center;gap:5px;color:#f5e7bc;font-size:10px;font-weight:800;white-space:nowrap}
+.dcds-call-header-count>span:first-child{color:#79d5a6;font-size:9px}
+.dcds-call-elapsed{padding:6px 9px;border:1px solid rgba(255,255,255,.14);border-radius:99px;background:rgba(255,255,255,.06);color:#eee5f5;font:700 10px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
+.dcds-call-participant-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,190px));align-content:center;justify-content:center;align-items:center;gap:26px 20px;width:100%;min-height:0;overflow:auto;padding:20px 4px;overscroll-behavior:contain}
+.dcds-call-participant-tile{display:grid;justify-items:center;align-content:center;gap:10px;min-width:0;text-align:center}
+.dcds-call-participant-visual{position:relative;display:grid;place-items:center;width:clamp(92px,24vw,126px);height:clamp(92px,24vw,126px);overflow:hidden;border:3px solid #dfc477;border-radius:50%;background:linear-gradient(145deg,#542b76,#28153b);box-shadow:0 8px 25px rgba(0,0,0,.35),0 0 0 5px rgba(219,190,113,.10)}
+.dcds-call-participant-avatar-img{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#25152f}
+.dcds-call-participant-initial{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:linear-gradient(145deg,#7443a0,#3d1c5a);color:#fff;font:700 36px 'Playfair Display',serif}
+.dcds-call-participant-video{display:none;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#17131c}
+.dcds-call-participant-visual.has-video{border-color:#e6d197;box-shadow:0 0 0 4px rgba(128,74,175,.30),0 10px 30px #0008}
+.dcds-call-participant-visual.has-video .dcds-call-participant-video{display:block}
+.dcds-call-participant-visual.has-video .dcds-call-participant-avatar-img,.dcds-call-participant-visual.has-video .dcds-call-participant-initial{display:none}
+.dcds-call-participant-name{max-width:190px;overflow:hidden;color:#fff;font-size:13px;font-weight:850;text-overflow:ellipsis;white-space:nowrap}
+.dcds-call-participant-state{display:flex;align-items:center;justify-content:center;gap:6px;color:#c9bbd4;font-size:10px;font-weight:650}
+.dcds-call-participant-state-dot{width:6px;height:6px;border-radius:50%;background:#70d6a1}
+.dcds-call-participant-state-dot.muted{background:#c3b8ca}
+.dcds-call-grid-loading{grid-column:1/-1;justify-self:center;color:#cfc3d8;font-size:12px}
+.dcds-call-stage-status{justify-self:center;align-self:end;max-width:min(94vw,500px);margin:0 0 10px;padding:8px 12px;border:1px solid rgba(230,199,124,.2);border-radius:12px;background:rgba(33,20,47,.9);color:#f2e7fa;font-size:10px;text-align:center}
+.dcds-call-stage-status[hidden]{display:none!important}
+.dcds-call-audio-output{position:absolute!important;left:-10000px!important;top:0!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
+.dcds-call-footer{display:grid;gap:9px;align-items:center;padding:11px 3px calc(2px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.12)}
+.dcds-call-media-state{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.dcds-call-media-state .dcds-media-indicator{padding:5px 8px;border:1px solid rgba(255,255,255,.13);border-radius:99px;background:rgba(255,255,255,.055);color:#dfd5e7;font-size:8px;font-weight:850;letter-spacing:.07em}
+.dcds-call-controls{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.dcds-call-control{display:grid;justify-items:center;align-content:center;gap:5px;min-width:58px;min-height:64px;padding:7px 9px;border:1px solid rgba(255,255,255,.16);border-radius:17px;background:rgba(255,255,255,.08);color:#fff;font:750 9px 'DM Sans',sans-serif;cursor:pointer;transition:transform .15s ease,background .15s ease,border-color .15s ease}
+.dcds-call-control:active{transform:scale(.96)}
+.dcds-call-control:disabled{opacity:.42;cursor:not-allowed}
+.dcds-call-control svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dcds-call-control.is-on{border-color:#e6d197;background:#f0d67f;color:#321c48}
+.dcds-call-control.is-off{background:rgba(255,255,255,.09)}
+.dcds-call-control.dcds-call-request{border-color:#e6d197;background:linear-gradient(135deg,#8d53be,#52257d)}
+.dcds-call-control.dcds-call-leave{border-color:#77658a;background:#33243f}
+.dcds-call-control.dcds-call-end{border-color:#a73750;background:#a72e49}
+.dcds-call-host-tools{position:relative;flex:0 0 auto}
+.dcds-call-host-tools>summary{display:grid;place-items:center;width:52px;height:56px;border:1px solid rgba(255,255,255,.16);border-radius:17px;background:rgba(255,255,255,.08);color:#fff;font-size:19px;font-weight:900;cursor:pointer;list-style:none}
+.dcds-call-host-tools>summary::-webkit-details-marker{display:none}
+.dcds-call-host-tools-panel{position:absolute;right:0;bottom:calc(100% + 10px);z-index:3;display:grid;gap:9px;width:min(340px,calc(100vw - 28px));max-height:55dvh;overflow:auto;padding:12px;border:1px solid #e4d7ef;border-radius:16px;background:#fff;color:#3d2054;box-shadow:0 15px 38px #0006}
+.dcds-call-host-tools-panel .dcds-call-admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.dcds-call-host-tools-panel .dcds-call-admin-actions .btn{min-height:37px;padding:8px;font-size:10px}
+.dcds-call-host-tools-panel .dcds-call-speakers{margin:0;padding:8px;border:1px solid #eee4f5;border-radius:12px;background:#fff;color:#3f205a}
+.dcds-call-host-tools-panel .dcds-call-speakers p{font-size:10px}
+.dcds-call-host-tools-panel .dcds-call-speaker-choice{font-size:10px}
+.dcds-call-host-tools-panel .dcds-call-actions{display:flex;gap:6px;flex-wrap:wrap}
+@media(max-width:600px){
+ .dcds-call-fullscreen{padding-left:11px!important;padding-right:11px!important}
+ .dcds-call-header{padding-bottom:11px}
+ .dcds-call-heading h2{font-size:16px;max-width:52vw}
+ .dcds-call-header-meta{gap:6px}
+ .dcds-call-header-count{font-size:9px}
+ .dcds-call-elapsed{padding:6px 7px;font-size:9px}
+ .dcds-call-participant-grid{grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:24px 9px;padding:16px 4px}
+ .dcds-call-participant-visual{width:clamp(88px,25vw,112px);height:clamp(88px,25vw,112px)}
+ .dcds-call-participant-name{max-width:140px;font-size:11px}
+ .dcds-call-controls{gap:8px}
+ .dcds-call-control{min-width:53px;min-height:60px;padding:6px 7px;border-radius:15px}
+ .dcds-call-host-tools>summary{width:48px;height:54px}
+}
+</style>
+
 </head>
 <body>
 <main class="wrap">
@@ -472,37 +540,70 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
       </details>
     </section>
   </div>
-  <section id="dcdsCallStage" class="dcds-call-stage dcds-admin-call-stage" hidden aria-label="Live group call">
-    <div class="dcds-call-stage-top">
+  <section id="dcdsCallStage" class="dcds-call-stage dcds-call-fullscreen" hidden aria-label="DCDS live group call">
+    <header class="dcds-call-header">
+      <div class="dcds-call-heading">
+        <span id="dcdsCallHeaderType" class="dcds-call-header-kicker">DCDS AUDIO CALL</span>
+        <h2 id="dcdsCallHeaderRoom">Community call</h2>
+      </div>
+      <div class="dcds-call-header-meta">
+        <span class="dcds-call-header-count"><span aria-hidden="true">●</span><span id="dcdsCallParticipantCount">1 participant</span></span>
+        <span id="dcdsCallElapsed" class="dcds-call-elapsed">00:00</span>
+      </div>
+    </header>
+    <main id="dcdsCallParticipantGrid" class="dcds-call-participant-grid" role="list" aria-label="Call participants">
+      <div class="dcds-call-grid-loading">Connecting participants…</div>
+    </main>
+    <div id="dcdsCallStageStatus" class="dcds-call-stage-status" role="status" aria-live="polite" hidden></div>
+    <rtk-participants-audio id="dcdsCallAudioOutput" class="dcds-call-audio-output" aria-hidden="true"></rtk-participants-audio>
+    <footer class="dcds-call-footer">
       <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
         <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
         <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
       </div>
-      <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
-        <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
-        <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
-        <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button>
-        <button id="dcdsEndCall" class="btn danger" type="button">End call</button>
+      <div class="dcds-call-controls">
+        <button id="dcdsCallMicToggle" class="dcds-call-control" type="button" aria-label="Turn microphone on" title="Turn microphone on">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
+          <span>Mic off</span>
+        </button>
+        <button id="dcdsCallCameraToggle" class="dcds-call-control" type="button" aria-label="Turn camera on" title="Turn camera on" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3z"/></svg>
+          <span>Camera off</span>
+        </button>
+        <button id="dcdsRequestSpeak" class="dcds-call-control dcds-call-request" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 10l7-7 7 7"/></svg>
+          <span>Request to speak</span>
+        </button>
+        <button id="dcdsLeaveCall" class="dcds-call-control dcds-call-leave" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14.5a12 12 0 0 1 16 0M7.5 18l-3 3M16.5 18l3 3"/></svg>
+          <span>Leave</span>
+        </button>
+        <button id="dcdsEndCall" class="dcds-call-control dcds-call-end" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 14.5 3.2-3.2a1.5 1.5 0 0 1 1.6-.3l2.1 1a3 3 0 0 0 2.2 0l2.1-1a1.5 1.5 0 0 1 1.6.3l3.2 3.2a1.5 1.5 0 0 1 0 2.1l-1.8 1.8a1.5 1.5 0 0 1-1.9.2l-3.4-2.2a1.5 1.5 0 0 0-1.6 0l-3.4 2.2a1.5 1.5 0 0 1-1.9-.2L4 16.6a1.5 1.5 0 0 1 0-2.1z"/></svg>
+          <span>End call</span>
+        </button>
+        <details id="dcdsCallHostTools" class="dcds-call-host-tools" hidden>
+          <summary aria-label="Open call host tools" title="Call host tools">•••</summary>
+          <div class="dcds-call-host-tools-panel">
+            <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
+              <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
+              <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
+              <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button>
+            </div>
+            <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
+              <strong>Manage speakers</strong>
+              <p class="small">Approval never unmutes a member. Each member controls their own microphone.</p>
+              <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
+              <div class="dcds-call-actions">
+                <button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button>
+                <button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
-    </div>
-    <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
-    <div id="dcdsCallParticipantStrip" class="dcds-call-participant-strip" hidden aria-label="People in this call">
-      <div class="dcds-call-participant-strip-head">
-        <span>In this call</span>
-        <span id="dcdsCallParticipantCount" class="dcds-call-participant-strip-count">0 participants</span>
-      </div>
-      <div id="dcdsCallParticipantList" class="dcds-call-participant-list" role="list"></div>
-    </div>
-    <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
-      <strong>Manage speakers</strong>
-      <p class="small">Approval never unmutes a member. Each member controls their own microphone.</p>
-      <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
-      <div class="dcds-call-actions">
-        <button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button>
-        <button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button>
-      </div>
-    </div>
-  </section>
+    </footer>
+    </section>
   <div class="dcds-admin-chat-feed-wrap">
   <div class="dcds-admin-chat-search-row">
     <label class="sr-only" for="adminMessageSearch">Search recent messages in this group</label>
