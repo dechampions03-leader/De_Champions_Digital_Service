@@ -1181,16 +1181,21 @@ function updateCommunityAlertButton(){
   settingsButton.querySelector("small").textContent=state==="granted"?"This device can receive group message and call alerts.":state==="denied"?"Allow notifications for this site in your browser settings.":"Get alerts when new messages or group calls arrive.";
  }
 }
-$("enableCommunityAlerts").addEventListener("click",async()=>{
- const button=$("enableCommunityAlerts");
+async function requestCommunityAlerts(){
+ const button=$("enableCommunityAlerts"),settingsButton=$("dcdsGroupEnableAlerts");
  if(!("Notification" in window)){setMsg("chatStatus","This browser does not support desktop notifications.");updateCommunityAlertButton();return;}
- button.disabled=true;
+ button.disabled=true;if(settingsButton)settingsButton.disabled=true;
  try{
   const permission=await Notification.requestPermission();
   updateCommunityAlertButton();
   setMsg("chatStatus",permission==="granted"?"✓ Group message and call alerts enabled on this device.":permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission was not granted.");
- }catch(error){button.disabled=false;setMsg("chatStatus","Notification permission could not be requested: "+error.message);}
-});
+ }catch(error){
+  button.disabled=false;if(settingsButton)settingsButton.disabled=false;
+  setMsg("chatStatus","Notification permission could not be requested: "+error.message);
+ }
+}
+$("enableCommunityAlerts").addEventListener("click",requestCommunityAlerts);
+$("dcdsGroupEnableAlerts")?.addEventListener("click",requestCommunityAlerts);
 function setChatComposerState(){
  updateCommunityAlertButton();
  const locked=!!currentRoom&&currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin;
@@ -1275,7 +1280,7 @@ $("dcdsStudentGroupSettingsDialog")?.addEventListener("close",()=>{
 $("dcdsStudentGroupSettingsDialog")?.addEventListener("click",event=>{
  const dialog=$("dcdsStudentGroupSettingsDialog");if(event.target===dialog)dialog.close();
 });
-$("dcdsGroupEnableAlerts")?.addEventListener("click",()=>{$("enableCommunityAlerts")?.click();});
+
 window.dcdsCommunitySelectRoom = id => selectRoom(id);
 function timeText(v){const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
 function clearChatReply(){
