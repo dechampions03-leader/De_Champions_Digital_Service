@@ -1460,6 +1460,7 @@ $("ageRequestForm").addEventListener("submit",async e=>{
  btn.disabled=true;if(fields)fields.disabled=true;
  setMsg("ageMessage","Submitting your community age-band request…");
  const payload={user_id:user.id,age_band:band,guardian_invite_code:band==="13_17"?guardianCode:null,guardian_user_id:null,guardian_consent_status:band==="13_17"?"pending":"not_required"};
+ let submitted=false;
  try{
   const r=await withDcdsCommunityTimeout(
    ()=>db.from("dcds_community_age_requests").insert(payload).select("id").single(),
@@ -1467,16 +1468,25 @@ $("ageRequestForm").addEventListener("submit",async e=>{
    12000
   );
   if(r.error)throw r.error;
+  submitted=true;
   $("ageRequestForm").reset();
   $("guardianField").hidden=true;
+  $("ageRequestArea").hidden=true;
   setMsg("ageMessage","✓ Age-band request submitted. DCDS will review it; teen requests also require confirmation from the verified adult guardian.");
-  await loadAgeState();
-  void loadGuardianInbox().catch(error=>console.warn("DCDS guardian inbox refresh failed:",error));
  }catch(error){
   setMsg("ageMessage","Your age-band request could not be saved: "+String(error?.message||"Check your connection and try again."));
   if(fields)fields.disabled=false;
  }finally{
   btn.disabled=false;
+ }
+ if(submitted){
+  try{await loadAgeState();}
+  catch(error){
+   console.warn("DCDS age request was saved but its status could not be refreshed:",error);
+   showNotice($("ageState"),"Your age-band request was submitted successfully. We could not refresh its review status yet; reload this page to check the administrator's decision.");
+   $("ageRequestArea").hidden=true;
+  }
+  void loadGuardianInbox().catch(error=>console.warn("DCDS guardian inbox refresh failed:",error));
  }
 });
 async function loadGuardianInbox(){
