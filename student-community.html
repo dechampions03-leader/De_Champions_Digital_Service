@@ -869,6 +869,21 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 }
 #profileAvatar{background:#eee4fb}
 </style>
+<style id="dcds-community-photo-viewer-20261206">
+.dcds-call-network-help{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin:4px 0;padding:7px 10px;border:1px solid #d9c5eb;border-radius:999px;background:#f6effc;color:#4e1e72;font:800 10px/1.35 'DM Sans',sans-serif;text-decoration:none}
+.dcds-call-network-help[hidden]{display:none!important}
+.dcds-call-network-help:focus-visible{outline:3px solid #b98bd8;outline-offset:2px}
+.chat-photo-attachment{display:grid;gap:5px;margin-top:9px;padding:0;border:0;background:transparent}
+.chat-photo-open{display:block;width:min(100%,520px);padding:0;border:0;border-radius:13px;background:#f5f0f8;cursor:zoom-in;overflow:hidden}
+.chat-photo-image{display:block;width:100%;max-height:520px;min-height:90px;object-fit:contain;border:1px solid #eadff3;border-radius:13px;background:#f5f0f8}
+.chat-photo-open:focus-visible{outline:3px solid #b78bd7;outline-offset:3px}
+.chat-photo-status{display:block;margin:2px 2px 0;color:#776a82;font:600 10px 'DM Sans',sans-serif}
+.dcds-group-photo-viewer{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:rgba(13,8,20,.97);color:#fff;overflow:hidden}
+.dcds-group-photo-viewer::backdrop{background:rgba(13,8,20,.94);backdrop-filter:blur(4px)}
+.dcds-group-photo-viewer[open]{display:grid;grid-template-rows:54px minmax(0,1fr);align-items:center;justify-items:center}
+.dcds-group-photo-viewer-close{justify-self:end;margin:10px 12px 0;width:38px;height:38px;border:1px solid #ffffff66;border-radius:50%;background:#ffffff1c;color:#fff;font:500 26px/1 'DM Sans',sans-serif;cursor:pointer}
+.dcds-group-photo-viewer img{display:block;max-width:100%;max-height:calc(100dvh - 66px);width:auto;height:auto;object-fit:contain}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -1024,6 +1039,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
     </div>
     <div id="dcdsCallPanelStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
     <button id="dcdsCallRetry" class="dcds-call-retry" type="button" hidden>Retry call setup</button>
+     <a id="dcdsCallNetworkHelp" class="dcds-call-network-help" href="https://test.realtime.cloudflare.com/" target="_blank" rel="noopener noreferrer" hidden>Test this device's call connection</a>
     <details class="dcds-call-history-details">
       <summary aria-label="Recent calls in this group">History</summary>
       <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent calls will appear here.</div></div>
@@ -2172,11 +2188,13 @@ async function loadMessages(){
   if(pins.has(m.id)){const pin=document.createElement("span");pin.className="chat-pin-label";pin.textContent="📌 Pinned";who.appendChild(pin);}
   const messageAttachments=attachments.get(m.id)||[];
   const isVoicePlaceholder=messageAttachments.some(a=>a.media_kind==="voice")&&m.body.startsWith("[Voice note · ")&&m.body.endsWith("]");
+  const isImagePlaceholder=messageAttachments.some(a=>a.media_kind==="image")&&String(m.body||"").trim()==="[Media attachment]";
   box.dataset.searchText=[
    displayName,m.body,...messageAttachments.map(item=>item.file_name||item.media_kind||"")
   ].join(" ");
   const body=document.createElement("div");body.className="body";
   body.textContent=m.status==="removed"?(m.author_id===user.id?"You deleted this message":"Message removed by DCDS"):(isVoicePlaceholder?"Voice note":m.body);
+  body.hidden=m.status==="visible"&&isImagePlaceholder;
   const when=document.createElement("div");when.className="when";when.textContent=timeText(m.created_at)+(m.edited_at?" · edited":"");
   box.append(who);
   if(m.reply_to_message_id){
@@ -2336,10 +2354,56 @@ function attachCommunityAdminLongPressDelete(card,message){
   event.preventDefault();openMenu();
  });
 }
+function dcdsOpenGroupPhotoViewer(url,alt){
+ let dialog=document.getElementById("dcdsGroupPhotoViewer");
+ if(!dialog){
+  dialog=document.createElement("dialog");dialog.id="dcdsGroupPhotoViewer";dialog.className="dcds-group-photo-viewer";dialog.setAttribute("aria-label","Full-size group photo");
+  const close=document.createElement("button");close.type="button";close.className="dcds-group-photo-viewer-close";close.textContent="×";close.setAttribute("aria-label","Close photo");
+  const image=document.createElement("img");image.alt="";
+  close.addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
+  dialog.append(close,image);document.body.append(dialog);
+ }
+ const image=dialog.querySelector("img");image.src=url;image.alt=alt||"Photo shared in DCDS Community";
+ if(typeof dialog.showModal==="function"){if(!dialog.open)dialog.showModal();}else dialog.setAttribute("open","");
+}
+function dcdsRenderChatPhoto(card,item){
+ const block=document.createElement("div");block.className="chat-attachment chat-photo-attachment";
+ const open=document.createElement("button");open.type="button";open.className="chat-photo-open";open.setAttribute("aria-label","Open photo in full screen");
+ const image=document.createElement("img");image.className="chat-photo-image";image.alt="Photo shared in this group";image.loading="lazy";image.decoding="async";
+ const status=document.createElement("span");status.className="chat-photo-status";status.textContent="Loading photo…";
+ let pending=null;
+ const loadPhoto=()=>{
+  if(image.dataset.loaded==="true")return Promise.resolve(dcdsChatMediaUrls.get(item.object_key)||null);
+  if(pending)return pending;
+  status.hidden=false;status.textContent="Loading photo…";
+  pending=(async()=>{
+   let url=dcdsChatMediaUrls.get(item.object_key);
+   if(!url){
+    const token=await dcdsPrivateSessionToken();
+    const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(item.object_key),{headers:{Authorization:"Bearer "+token},cache:"no-store"});
+    if(!response.ok){let payload={};try{payload=await response.json();}catch(_){}throw new Error(payload.error||"This photo is not available to your account.");}
+    const blob=await response.blob();if(!blob.size)throw new Error("The photo file is empty.");
+    url=URL.createObjectURL(blob);dcdsChatMediaUrls.set(item.object_key,url);
+   }
+   if(image.isConnected){image.src=url;image.dataset.loaded="true";status.hidden=true;}
+   return url;
+  })().catch(error=>{pending=null;status.hidden=false;status.textContent="Photo unavailable. Tap the image to retry.";console.warn("DCDS group photo could not be loaded:",error);return null;});
+  return pending;
+ };
+ const showPhoto=async()=>{const url=await loadPhoto();if(url)dcdsOpenGroupPhotoViewer(url,"Photo shared in this group");};
+ open.addEventListener("click",()=>{void showPhoto();});
+ open.append(image);block.append(open,status);card.append(block);
+ if("IntersectionObserver" in window){
+  const observer=new IntersectionObserver(entries=>{if(entries.some(entry=>entry.isIntersecting)){observer.disconnect();void loadPhoto();}},{rootMargin:"260px"});
+  observer.observe(open);
+ }else void loadPhoto();
+}
 function renderChatAttachment(card,item){
+ if(item.media_kind==="image"){dcdsRenderChatPhoto(card,item);return;}
  const block=document.createElement("div");block.className="chat-attachment";
- const label=document.createElement("strong");label.textContent=item.media_kind==="voice"?"🎙 Voice note":item.media_kind==="image"?"🖼 "+item.file_name:item.media_kind==="video"?"🎬 "+item.file_name:"📄 "+item.file_name;
- const details=document.createElement("small");details.textContent=(Number(item.file_size_bytes)/1048576).toFixed(1)+" MB · Stored privately in Cloudflare R2";
+ const label=document.createElement("strong");label.textContent=item.media_kind==="voice"?"🎙 Voice note":item.media_kind==="video"?"🎬 "+item.file_name:"📄 "+item.file_name;
+ const details=document.createElement("small");details.textContent=(Number(item.file_size_bytes)/1048576).toFixed(1)+" MB";
  const open=document.createElement("button");open.type="button";open.className="btn secondary";open.textContent=item.media_kind==="voice"?"Load voice note":item.media_kind==="video"?"Load video":"Open attachment";
  open.addEventListener("click",async()=>{
   open.disabled=true;
@@ -2357,20 +2421,18 @@ function renderChatAttachment(card,item){
     const speed=document.createElement("select");speed.className="form";speed.style.width="auto";speed.style.margin="0";speed.style.padding="7px";
     speed.setAttribute("aria-label","Voice note playback speed");
     [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="1")option.selected=true;speed.append(option);});
-    speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value);});
-    block.append(speed);
-   }else if(item.media_kind==="image"){
-    const img=document.createElement("img");img.loading="lazy";img.alt=item.file_name;img.src=url;block.append(img);
+    speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value);});block.append(speed);
    }else if(item.media_kind==="video"){
     const video=document.createElement("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=url;block.append(video);
    }else{
-    const link=document.createElement("a");link.href=url;link.download=item.file_name;link.target="_blank";link.rel="noopener";link.className="btn secondary";link.textContent="Download "+item.file_name;block.append(link);
+    const link=document.createElement("a");link.href=url;link.download=item.file_name;link.target="_blank";link.rel="noopener";link.className="btn secondary";link.textContent="Download file";block.append(link);
    }
    block.dataset.loaded="true";open.hidden=true;
   }catch(error){setMsg("chatStatus","Attachment could not be opened: "+error.message);}finally{open.disabled=false;}
  });
  block.append(label,details,open);card.append(block);
 }
+
 async function toggleChatReaction(messageId,emoji){
  const existing=await db.from("dcds_community_message_reactions").select("message_id").eq("message_id",messageId).eq("user_id",user.id).eq("emoji",emoji).maybeSingle();
  if(existing.error){setMsg("chatStatus","Reaction could not be checked: "+existing.error.message);return;}
