@@ -1164,7 +1164,7 @@ memberSettings?.addEventListener("close",()=>memberSettingsButton?.setAttribute(
 memberSettings?.addEventListener("click",event=>{if(event.target===memberSettings)memberSettings.close();});
 $("dcdsMemberRoomSwitch")?.addEventListener("change",async event=>{const id=event.target.value;memberSettings.close();await selectRoom(id);});
 $("dcdsMemberGroupAlerts")?.addEventListener("click",()=>$("enableCommunityAlerts")?.click());
-$("dcdsMemberViewRules")?.addEventListener("click",()=>{memberSettings.close();$("communityTerms")?.scrollIntoView({behavior:"smooth",block:"start"});});
+
 function timeText(v){const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
 function clearChatReply(){
  dcdsReplyTarget=null;
@@ -2354,7 +2354,7 @@ window.addEventListener("pagehide",clearRealtime);
 <section class="dcds-member-group-card"><strong id="dcdsMemberGroupName">Your group</strong><p id="dcdsMemberGroupDescription">Group information will appear here.</p><p id="dcdsMemberGroupMeta"></p></section>
 <section class="dcds-member-group-card"><strong>Switch group</strong><p>Move directly to another group you are approved to access.</p><select id="dcdsMemberRoomSwitch" aria-label="Switch community group"></select></section>
 <section class="dcds-member-group-card"><strong>Group notifications</strong><p>Allow this device to alert you when new group messages or calls arrive.</p><button id="dcdsMemberGroupAlerts" class="btn secondary" type="button">Enable group alerts</button></section>
-<section class="dcds-member-group-card"><strong>Community rules &amp; safety</strong><p>Keep discussions respectful. Do not share passwords, OTPs, private contact details, payment requests or unsafe links. Teen groups remain age-restricted and moderated.</p><button id="dcdsMemberViewRules" class="btn secondary" type="button">Review community rules</button></section>
+<section class="dcds-member-group-card"><strong>Community rules &amp; safety</strong><p>Keep discussions respectful. Do not share passwords, OTPs, private contact details, payment requests or unsafe links. Teen groups remain age-restricted and moderated. Your full DCDS community rules acceptance remains recorded on your account.</p></section>
 </div></dialog>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 </body></html>
