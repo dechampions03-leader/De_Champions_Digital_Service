@@ -520,6 +520,27 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 @keyframes dcds-speaker-pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.23)}}
 @media(prefers-reduced-motion:reduce){.dcds-call-participant-visual.is-speaking{animation:none}}
 </style>
+<style id="dcds-call-professional-controls">
+.dcds-call-participant-visual{border-color:var(--dcds-profile-ring-color,#dfc477)!important;box-shadow:0 8px 25px rgba(0,0,0,.35),0 0 0 5px color-mix(in srgb,var(--dcds-profile-ring-color,#dfc477) 18%,transparent)}
+.dcds-call-participant-visual.has-video{border-color:var(--dcds-profile-ring-color,#dfc477)!important}
+.dcds-call-participant-visual.is-speaking{border-color:var(--dcds-profile-ring-color,#dfc477)!important;box-shadow:0 0 0 5px color-mix(in srgb,var(--dcds-profile-ring-color,#dfc477) 24%,transparent),0 0 27px 9px color-mix(in srgb,var(--dcds-profile-ring-color,#dfc477) 75%,transparent),0 8px 25px rgba(0,0,0,.35)!important;animation:dcds-speaker-pulse 1s ease-in-out infinite}
+.dcds-call-participant-visual.is-speaking .dcds-call-participant-name{color:var(--dcds-profile-ring-color,#f4d88c)}
+.dcds-call-raised-hand{position:absolute;right:0;top:0;z-index:4;display:grid;place-items:center;width:31px;height:31px;border:2px solid #fff;border-radius:50%;background:#f7e8b4;color:#4b2467;font-size:17px;box-shadow:0 3px 12px #0005}
+.dcds-call-raised-hand[hidden]{display:none!important}
+.dcds-call-hand-icon{font-size:23px;line-height:1}
+.dcds-call-speaker{border-color:#d9c17a}
+.dcds-call-speaker.is-on{background:#f0d67f;color:#321c48;border-color:#f2dc91}
+.dcds-call-host-tools{position:relative;z-index:90}
+.dcds-call-host-tools[open] .dcds-call-host-tools-panel{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(88px + env(safe-area-inset-bottom));left:auto;top:auto;z-index:10050;width:min(420px,calc(100vw - 24px));max-height:min(72dvh,620px);overflow-y:auto;overscroll-behavior:contain}
+.dcds-call-audio-settings{display:grid;gap:8px;padding:10px;border:1px solid #eee4f5;border-radius:12px;background:#fbf8ff}
+.dcds-call-audio-settings strong{font-size:13px;color:#482065}
+.dcds-call-audio-settings label,.dcds-call-audio-settings p{font-size:10px;line-height:1.5;color:#786b85}
+.dcds-call-audio-settings select{width:100%;min-height:42px;padding:9px;border:1px solid #e3d6ef;border-radius:10px;background:#fff;color:#3c2052;font:650 12px 'DM Sans',sans-serif}
+.dcds-call-stage-status{top:calc(66px + env(safe-area-inset-top));bottom:auto!important;left:50%;transform:translateX(-50%);max-width:min(92vw,460px)}
+.dcds-call-stage-status[hidden]{display:none!important}
+@media(max-width:600px){.dcds-call-host-tools[open] .dcds-call-host-tools-panel{right:10px;bottom:calc(86px + env(safe-area-inset-bottom));width:calc(100vw - 20px);max-height:min(72dvh,600px)}.dcds-call-controls{gap:7px}.dcds-call-control{min-width:55px;min-height:62px}}
+@media(prefers-reduced-motion:reduce){.dcds-call-participant-visual.is-speaking{animation:none}}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -676,7 +697,6 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
         <button id="dcdsRemindEveryone" class="dcds-call-remind" type="button" hidden aria-label="Remind everyone to join this live call">
           <span aria-hidden="true">🔔</span><span>Remind everyone</span>
         </button>
-        <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
         <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
       </div>
       <div id="dcdsCallActiveTypeNotice" class="dcds-call-active-type-notice" hidden></div>
@@ -724,6 +744,10 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
     </div>
     <div class="dcds-call-controls">
+      <button id="dcdsCallSpeakerToggle" class="dcds-call-control dcds-call-speaker" type="button" aria-label="Switch call audio to speaker" title="Switch call audio to speaker">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></svg>
+        <span>Speaker</span>
+      </button>
       <button id="dcdsCallMicToggle" class="dcds-call-control" type="button" aria-label="Turn microphone on" title="Turn microphone on">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
         <span>Mic off</span>
@@ -732,9 +756,9 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3z"/></svg>
         <span>Camera off</span>
       </button>
-      <button id="dcdsRequestSpeak" class="dcds-call-control dcds-call-request" type="button" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 10l7-7 7 7"/></svg>
-        <span>Request to speak</span>
+      <button id="dcdsRequestSpeak" class="dcds-call-control dcds-call-request" type="button" hidden aria-label="Raise hand to request speaking permission" title="Raise your hand">
+        <span aria-hidden="true" class="dcds-call-hand-icon">✋</span>
+        <span>Raise hand</span>
       </button>
       <button id="dcdsLeaveCall" class="dcds-call-control dcds-call-leave" type="button" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14.5a12 12 0 0 1 16 0M7.5 18l-3 3M16.5 18l3 3"/></svg>
@@ -744,9 +768,15 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 14.5 3.2-3.2a1.5 1.5 0 0 1 1.6-.3l2.1 1a3 3 0 0 0 2.2 0l2.1-1a1.5 1.5 0 0 1 1.6.3l3.2 3.2a1.5 1.5 0 0 1 0 2.1l-1.8 1.8a1.5 1.5 0 0 1-1.9.2l-3.4-2.2a1.5 1.5 0 0 0-1.6 0l-3.4 2.2a1.5 1.5 0 0 1-1.9-.2L4 16.6a1.5 1.5 0 0 1 0-2.1z"/></svg>
         <span>End call</span>
       </button>
-      <details id="dcdsCallHostTools" class="dcds-call-host-tools" hidden>
+      <details id="dcdsCallHostTools" class="dcds-call-host-tools">
         <summary aria-label="Open call host tools" title="Call host tools">•••</summary>
         <div class="dcds-call-host-tools-panel">
+            <section class="dcds-call-audio-settings">
+              <strong>Audio output</strong>
+              <label for="dcdsCallSpeakerSelect">Choose speaker or connected audio device</label>
+              <select id="dcdsCallSpeakerSelect" aria-label="Select call audio output"><option value="">System default</option></select>
+              <p id="dcdsCallSpeakerHelp">Your phone may control speaker routing through its media-output controls.</p>
+            </section>
           <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
             <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
             <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
