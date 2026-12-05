@@ -410,7 +410,9 @@ function friendlyCallError(error){
   const detail=error&&error.message?String(error.message):String(error||"");
   if(/failed to fetch|networkerror|load failed|network request failed/i.test(detail)){
     setCallNetworkHelpVisible(true);
-    return "The call connection was interrupted while loading call data. Your internet or the meeting network may be unstable. Please retry; if it continues, run the RealtimeKit network test below.";
+    const offline=typeof navigator!=="undefined"&&navigator.onLine===false;
+    if(offline)return "Your device reports that it is offline. Reconnect mobile data or Wi-Fi, then tap the call button again.";
+    return "The browser did not receive a response from the DCDS call service. This can happen when mobile data/Wi-Fi drops or a network request is blocked. Check your connection and tap the call button again. Your group messages remain available.";
   }
   return detail||"The call could not complete that action. Please try again.";
 }
