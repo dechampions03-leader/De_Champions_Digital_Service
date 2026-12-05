@@ -2556,7 +2556,7 @@ $("messageForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!currentRoom)return;
  if(currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin){setMsg("chatStatus","This group is in admin-only posting mode.");return;}
  const body=$("messageBody").value.trim();
- const file=isCommunityAdmin?(dcdsChatSelectedFile||$("chatFile").files?.[0]||$("chatCameraFile").files?.[0]):null;
+ const file=dcdsChatSelectedFile||$("chatFile").files?.[0]||$("chatCameraFile").files?.[0]||null;
  if(!body&&!file){setMsg("chatStatus","Write a message to your group first.");$("messageBody").focus();return;}
  if(/https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com/i.test(body)){setMsg("chatStatus","Links are not permitted in community chat. Share learning resources through approved course channels.");return;}
  if(dcdsReplyTarget&&dcdsReplyTarget.roomId!==currentRoom.id)clearChatReply();
@@ -2574,10 +2574,14 @@ $("messageForm").addEventListener("submit",async e=>{
  finally{btn.disabled=false;}
 });
 $("chatAttachButton").addEventListener("click",()=>{
- if(isCommunityAdmin)$("chatFile").click();
+ if(!currentRoom){setMsg("chatStatus","Choose a group before attaching a file.");return;}
+ if(currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin){setMsg("chatStatus","The administrator has paused student uploads in this group.");return;}
+ $("chatFile").click();
 });
 $("chatCameraButton").addEventListener("click",()=>{
- if(isCommunityAdmin)$("chatCameraFile").click();
+ if(!currentRoom){setMsg("chatStatus","Choose a group before taking a photo.");return;}
+ if(currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin){setMsg("chatStatus","The administrator has paused student uploads in this group.");return;}
+ $("chatCameraFile").click();
 });
 $("sendAttachment").addEventListener("click",async()=>{
  const file=$("chatFile").files?.[0];if(!file){$("chatFile").click();return;}
@@ -2588,11 +2592,17 @@ function clearChatAttachmentDraft(){
  $("chatFile").value="";$("chatCameraFile").value="";
  if(dcdsChatPreviewUrl){URL.revokeObjectURL(dcdsChatPreviewUrl);dcdsChatPreviewUrl=null;}
  const preview=$("chatAttachmentPreview");preview.replaceChildren();preview.hidden=true;
- $("chatFileHint").textContent="Members can send voice notes. Group attachments are available to administrators.";
+ $("chatFileHint").textContent=currentRoom&&currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin
+  ?"Member posting and uploads are paused in this room."
+  :"Member uploads are available while posting is open: voice notes, JPEG/PNG/WebP images, MP4/WebM videos and PDF documents.";
  updateChatComposerActions();
 }
 function stageChatAttachment(inputId){
- if(!isCommunityAdmin){setMsg("chatStatus","Group attachments are available to authorised DCDS administrators.");return;}
+ if(!currentRoom||(currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin)){
+  $(inputId).value="";
+  setMsg("chatStatus","Student uploads are available only while member posting is open in this group.");
+  return;
+ }
  const file=$(inputId).files?.[0];if(!file)return;
  dcdsChatSelectedFile=file;
  if(dcdsChatPreviewUrl){URL.revokeObjectURL(dcdsChatPreviewUrl);dcdsChatPreviewUrl=null;}
