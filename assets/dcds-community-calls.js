@@ -74,8 +74,10 @@ let callChannel = null;
 let participantChannel = null;
 let participantCallId = null;
 let callApiReady = false;
+let callApiCheckCompleted = false;
 let callUiReady = false;
 let refreshing = false;
+let refreshQueued = false;
 let speakerRefreshTimer = null;
 let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
@@ -270,6 +272,12 @@ async function updatePanel() {
   // Keep the call icons visible in the room header for every member.
   // Non-admin members see them disabled until a DCDS administrator starts a call.
   setHidden("dcdsCallStartControls", false);
+  if (!callApiCheckCompleted) {
+    setHidden("dcdsCallActiveControls", true);
+    callMessage("Checking the group-call connection…");
+    ["dcdsStartAudioCall","dcdsStartVideoCall","dcdsJoinCall","dcdsRequestSpeak","dcdsApproveAll","dcdsRequireApproval","dcdsMuteAll","dcdsEndCall","dcdsLeaveCall","dcdsApproveSelected","dcdsRevokeSelected"].forEach(id=>setDisabled(id,true));
+    return;
+  }
   if (!callApiReady) {
     setHidden("dcdsCallActiveControls", true);
     callMessage("The call service could not verify its RealtimeKit connection. Refresh this page or contact DCDS support.", true);
@@ -345,11 +353,20 @@ async function updatePanel() {
   if (joined) renderSpeakerChoices();
 }
 async function refreshCallPanel() {
-  if (refreshing) return;
+  if (refreshing) {
+    refreshQueued = true;
+    return;
+  }
   refreshing = true;
-  try { await updatePanel(); }
-  catch (error) { callMessage(error.message || "Call status could not be loaded.", true); }
-  finally { refreshing = false; }
+  try {
+    do {
+      refreshQueued = false;
+      try { await updatePanel(); }
+      catch (error) { callMessage(error.message || "Call status could not be loaded.", true); }
+    } while (refreshQueued);
+  } finally {
+    refreshing = false;
+  }
 }
 function remoteParticipants() {
   if (!meeting || !meeting.participants || typeof meeting.participants.toArray !== "function") return [];
@@ -620,6 +637,7 @@ async function init() {
     callApiReady = false;
     console.warn("DCDS Community Calls health check failed:", error);
   }
+  callApiCheckCompleted = true;
 
   // Render room and service status before contacting the third-party SDK CDN.
   await refreshCallPanel();
