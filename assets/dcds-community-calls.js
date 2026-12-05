@@ -76,7 +76,13 @@ let callSpeakerCurrentId = "";
 let callSpeakerBusy = false;
 let callNoiseCanceller = null;
 let callNoiseModulePromise = null;
+let callNoiseInitPromise = null;
+let callNoiseLoading = false;
+let callNoiseBusy = false;
+let callNoiseLoadError = "";
 let callNoiseEnabled = false;
+let callSpeakerMode = "normal";
+let callAudioSessionOriginalType = null;
 let localVoiceMonitor = null;
 let localVoiceSpeaking = false;
 let signatureSoundControlOriginalStyle = null;
@@ -109,8 +115,10 @@ function callMessage(message, error, state) {
   const node=inStage?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
   if(!node)return;
   if(inStage&&!error&&state==="live"){
+    if(node.dataset.state==="action")return;
     node.hidden=true;
     node.textContent="";
+    node.dataset.state="live";
     return;
   }
   const rawMessage=String(message||"");
@@ -133,6 +141,61 @@ function showTemporaryCallMessage(message,duration=6500){
       node.hidden=true;
     }
   },duration);
+}
+function showCallActionNotice(message,error=false,duration=6500){
+  callMessage(message,!!error,"action");
+  const stage=$call("dcdsCallStage");
+  const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
+  if(!node)return;
+  window.setTimeout(()=>{
+    if(node.isConnected&&node.dataset.state==="action"&&node.textContent===message){
+      node.textContent="";
+      node.hidden=true;
+      node.dataset.state="";
+    }
+  },duration);
+}
+function getCallAudioSession(){
+  try{return typeof navigator!=="undefined"&&navigator.audioSession?navigator.audioSession:null;}
+  catch(_){return null;}
+}
+function setCallAudioSessionMode(type){
+  const session=getCallAudioSession();
+  if(!session||typeof session.type!=="string")return false;
+  try{
+    if(callAudioSessionOriginalType===null)callAudioSessionOriginalType=session.type;
+    session.type=type;
+    return session.type===type;
+  }catch(error){
+    console.warn("DCDS audio-session mode could not be changed:",error);
+    return false;
+  }
+}
+function restoreCallAudioSessionMode(){
+  const session=getCallAudioSession();
+  if(session&&callAudioSessionOriginalType!==null){
+    try{session.type=callAudioSessionOriginalType;}catch(error){console.warn("DCDS audio-session mode could not be restored:",error);}
+  }
+  callAudioSessionOriginalType=null;
+  callSpeakerMode="normal";
+  const button=$call("dcdsCallSpeakerToggle");
+  if(button){
+    button.classList.remove("is-on");
+    const label=button.querySelector("span");
+    if(label)label.textContent="Speaker";
+    button.setAttribute("aria-pressed","false");
+  }
+}
+function setSpeakerButtonState(isSpeaker){
+  callSpeakerMode=isSpeaker?"speaker":"normal";
+  const button=$call("dcdsCallSpeakerToggle");
+  if(!button)return;
+  button.classList.toggle("is-on",!!isSpeaker);
+  const label=button.querySelector("span");
+  if(label)label.textContent=isSpeaker?"Speaker on":"Speaker";
+  button.setAttribute("aria-pressed",isSpeaker?"true":"false");
+  button.title=isSpeaker?"Return to normal call audio":"Try loudspeaker mode";
+  button.setAttribute("aria-label",button.title);
 }
 function setTopLevelSignatureSoundHidden(hidden){
   try{window.top&&window.top.postMessage({type:"dcds-call-screen-visibility",hidden:!!hidden},"*");}catch(_){}
@@ -554,6 +617,10 @@ async function updatePanel() {
     } catch (_) {}
   }
   const requestPending = !!(localCallAccess && localCallAccess.speaker_requested_at && !localCallAccess.speaker_approved);
+  const policyStatus=$call("dcdsCallSpeakerPolicyStatus");
+  if(policyStatus)policyStatus.textContent=latest.speaking_mode==="all"
+    ?"Speaking policy: Open · members may unmute when ready"
+    :"Speaking policy: Approval required · administrator approval before speaking";
   callMessage("LIVE · " + callName + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · members may speak" : " · admin approval required") + (joined ? " · you are connected" : callUiReady ? " · tap Join to enter" : " · preparing the call interface"), false, "live");
   setHidden("dcdsJoinCall", joined);
   setHidden("dcdsRemindEveryone",joined);
@@ -571,20 +638,24 @@ async function updatePanel() {
     updateCallHeader();
   }
 }
+let refreshCallPanelWaiters=[];
 async function refreshCallPanel() {
-  if (refreshing) {
-    refreshQueued = true;
+  if(refreshing){
+    refreshQueued=true;
+    await new Promise(resolve=>refreshCallPanelWaiters.push(resolve));
     return;
   }
-  refreshing = true;
-  try {
-    do {
-      refreshQueued = false;
-      try { await updatePanel(); }
-      catch (error) { console.warn("DCDS call status refresh failed:",error); callMessage(friendlyCallError(error), true); }
-    } while (refreshQueued);
-  } finally {
-    refreshing = false;
+  refreshing=true;
+  try{
+    do{
+      refreshQueued=false;
+      try{await updatePanel();}
+      catch(error){console.warn("DCDS call status refresh failed:",error);callMessage(friendlyCallError(error),true);}
+    }while(refreshQueued);
+  }finally{
+    refreshing=false;
+    const waiters=refreshCallPanelWaiters.splice(0);
+    waiters.forEach(resolve=>resolve());
   }
 }
 function callParticipantAppId(person){
@@ -652,6 +723,7 @@ function clearCallParticipantStrip(){
   callParticipantRenderQueued=false;
   if(callDurationTimer){clearInterval(callDurationTimer);callDurationTimer=null;}
   document.body.classList.remove("dcds-call-open");
+  restoreCallAudioSessionMode();
   setTopLevelSignatureSoundHidden(false);
 }
 async function loadCallParticipantAvatar(path,context){
@@ -1023,55 +1095,90 @@ function updateCallControlButtons(){
 async function loadCallNoiseCancellation(){
   if(!meeting)return null;
   if(callNoiseCanceller)return callNoiseCanceller;
-  if(!callNoiseModulePromise){
-    callNoiseModulePromise=import("https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-noise-cancellation@0.1.0/dist/index.js");
-  }
-  try{
-    const module=await callNoiseModulePromise;
-    if(!meeting)return null;
-    if(!module||!module.RealtimeKitNoiseCancellation)throw new Error("The voice enhancement module is unavailable.");
-    callNoiseCanceller=await module.RealtimeKitNoiseCancellation.init({meeting,autoManage:false});
-    callNoiseEnabled=!!callNoiseCanceller.enabled;
-    updateCallNoiseButton();
-    return callNoiseCanceller;
-  }catch(error){
-    callNoiseModulePromise=null;
-    console.warn("DCDS enhanced voice could not be loaded:",error);
-    const button=$call("dcdsCallNoiseToggle");
-    if(button){button.disabled=true;button.querySelector("span").textContent="Voice filter unavailable";}
-    const note=$call("dcdsCallNoiseHelp");
-    if(note)note.textContent="Enhanced voice is unavailable in this browser session. Normal call audio is still available.";
-    return null;
-  }
+  if(callNoiseInitPromise)return callNoiseInitPromise;
+  const meetingAtStart=meeting;
+  callNoiseLoading=true;
+  callNoiseLoadError="";
+  updateCallNoiseButton();
+  callNoiseInitPromise=(async()=>{
+    try{
+      if(!callNoiseModulePromise){
+        callNoiseModulePromise=import("https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-noise-cancellation@0.1.0/dist/index.js");
+      }
+      const module=await callNoiseModulePromise;
+      if(!meeting||meeting!==meetingAtStart)return null;
+      if(!module||!module.RealtimeKitNoiseCancellation)throw new Error("The voice enhancement module is unavailable.");
+      const canceller=await module.RealtimeKitNoiseCancellation.init({meeting:meetingAtStart,autoManage:false});
+      if(!meeting||meeting!==meetingAtStart){
+        try{await canceller.dispose();}catch(_){}
+        return null;
+      }
+      callNoiseCanceller=canceller;
+      callNoiseEnabled=!!canceller.enabled;
+      const note=$call("dcdsCallNoiseHelp");
+      if(note)note.textContent="Optional background-noise reduction. Turn your microphone on before enabling it; it never unmutes you.";
+      return callNoiseCanceller;
+    }catch(error){
+      callNoiseModulePromise=null;
+      callNoiseLoadError=error&&error.message?String(error.message):"Noise filter could not be loaded.";
+      console.warn("DCDS enhanced voice could not be loaded:",error);
+      const note=$call("dcdsCallNoiseHelp");
+      if(note)note.textContent="Noise filtering could not initialise. Tap Retry noise filter to try again. Normal call audio is still available.";
+      return null;
+    }finally{
+      callNoiseLoading=false;
+      callNoiseInitPromise=null;
+      updateCallNoiseButton();
+    }
+  })();
+  return callNoiseInitPromise;
 }
 function updateCallNoiseButton(){
   const button=$call("dcdsCallNoiseToggle");
   if(!button)return;
-  button.disabled=!callNoiseCanceller;
+  button.disabled=!meeting||callNoiseLoading||callNoiseBusy;
   button.classList.toggle("is-on",callNoiseEnabled);
   const label=button.querySelector("span");
-  if(label)label.textContent=callNoiseEnabled?"Noise filter on":"Noise filter off";
+  if(label)label.textContent=callNoiseLoading
+    ?"Loading noise filter…"
+    :callNoiseEnabled
+      ?"Noise filter on"
+      :callNoiseLoadError
+        ?"Retry noise filter"
+        :"Noise filter off";
   button.setAttribute("aria-pressed",callNoiseEnabled?"true":"false");
+  button.title=callNoiseEnabled?"Turn background-noise filtering off":"Turn background-noise filtering on";
 }
 async function toggleCallNoiseCancellation(){
-  const canceller=await loadCallNoiseCancellation();
-  if(!canceller)return;
+  if(!meeting||callNoiseBusy)return;
+  callNoiseBusy=true;
+  updateCallNoiseButton();
   try{
+    const canceller=await loadCallNoiseCancellation();
+    if(!canceller){
+      showCallActionNotice(callNoiseLoadError||"The noise filter could not be loaded. Tap Retry noise filter to try again.",true);
+      return;
+    }
     if(callNoiseEnabled){
       await canceller.disable();
       callNoiseEnabled=false;
+      showCallActionNotice("Enhanced voice is off. Normal microphone processing has been restored.");
     }else{
       if(!meeting||!meeting.self||meeting.self.audioEnabled!==true){
-        callMessage("Turn your microphone on before enabling enhanced voice.",true);
+        showCallActionNotice("Turn your microphone on before enabling enhanced voice. Your microphone has not been switched on automatically.",true);
         return;
       }
       await canceller.enable();
       callNoiseEnabled=true;
+      showCallActionNotice("✓ Enhanced voice is on. Background noise is being filtered before your audio is sent to the group.");
     }
+    callNoiseLoadError="";
     updateCallNoiseButton();
-    callMessage(callNoiseEnabled?"Enhanced voice is on. Background noise will be filtered.":"Enhanced voice is off.");
   }catch(error){
-    callMessage(friendlyCallError(error),true);
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{
+    callNoiseBusy=false;
+    updateCallNoiseButton();
   }
 }
 async function disposeCallNoiseCancellation(){
@@ -1080,6 +1187,10 @@ async function disposeCallNoiseCancellation(){
   }
   callNoiseCanceller=null;
   callNoiseModulePromise=null;
+  callNoiseInitPromise=null;
+  callNoiseLoading=false;
+  callNoiseBusy=false;
+  callNoiseLoadError="";
   callNoiseEnabled=false;
   updateCallNoiseButton();
 }
@@ -1106,21 +1217,21 @@ async function refreshCallSpeakerDevices(){
     }
     const currentDevice=callSpeakerDevices.find(device=>device.deviceId===callSpeakerCurrentId);
     const isSpeaker=!!(currentDevice&&/speaker|loudspeaker/i.test(currentDevice.label||""));
-    if(button){
-      button.classList.toggle("is-on",isSpeaker);
-      button.querySelector("span").textContent=isSpeaker?"Speaker on":"Speaker";
-      button.title=callSpeakerDevices.length>1?"Switch speaker output":"Audio output is controlled by your device";
+    const audioSession=getCallAudioSession();
+    const sessionSpeaker=!!(audioSession&&audioSession.type==="playback");
+    const effectiveSpeaker=callSpeakerDevices.length?isSpeaker:sessionSpeaker;
+    if(callSpeakerDevices.length)setSpeakerButtonState(isSpeaker);
+    else setSpeakerButtonState(effectiveSpeaker);
+    if(button&&!callSpeakerDevices.length){
+      button.title="Try to switch between loudspeaker and normal call audio";
       button.setAttribute("aria-label",button.title);
     }
     const note=$call("dcdsCallSpeakerHelp");
-    const androidHelp="On Android Chrome, DCDS cannot force speakerphone from a webpage. Swipe down from the top, open Media output / Audio output, then choose This device or Phone speaker. Choose Bluetooth there to use a headset.";
     if(note)note.textContent=callSpeakerDevices.length
-      ?"Choose a listed audio output here. If no phone speaker is listed, use Android's Media output controls."
-      :androidHelp;
-    if(button&&!callSpeakerDevices.length){
-      button.title="Open Android Media output controls to switch to the phone speaker";
-      button.setAttribute("aria-label",button.title);
-    }
+      ?"Choose a listed audio output here, or tap Speaker to switch between available loudspeaker and handset devices."
+      :audioSession
+        ?"This browser exposes audio-session controls. Tap Speaker to request loudspeaker mode; tap again to return to normal call audio."
+        :"This Android browser does not expose speakerphone routing to webpages. Use your phone's Media output / Bluetooth controls. A native DCDS app can provide direct speakerphone switching.";
   }catch(error){
     console.warn("DCDS speaker devices could not be listed:",error);
     if(button)button.title="Use your phone's media-output controls";
@@ -1136,10 +1247,10 @@ async function changeCallSpeakerDevice(){
   try{
     await meeting.self.setDevice(device);
     callSpeakerCurrentId=device.deviceId||"";
-    callMessage("Audio output changed to "+(device.label||"the selected device")+".");
     await refreshCallSpeakerDevices();
+    showCallActionNotice("Audio output changed to "+(device.label||"the selected device")+".");
   }catch(error){
-    callMessage(friendlyCallError(error),true);
+    showCallActionNotice(friendlyCallError(error),true);
   }
 }
 async function toggleCallSpeaker(){
@@ -1154,21 +1265,41 @@ async function toggleCallSpeaker(){
     const currentDevice=callSpeakerDevices.find(device=>device.deviceId===currentId);
     const currentIsSpeaker=!!(currentDevice&&/speaker|loudspeaker/i.test(currentDevice.label||""));
     const patterns=currentIsSpeaker?/earpiece|receiver|phone|default/i:/speaker|loudspeaker/i;
-    const target=callSpeakerDevices.find(device=>patterns.test(device.label||"")&&device.deviceId!==currentId)
-      ||callSpeakerDevices.find(device=>device.deviceId!==currentId);
-    if(!target){
-      const help="On Android Chrome, swipe down from the top, open Media output / Audio output, then choose This device or Phone speaker. Choose Bluetooth there to use a headset.";
-      const note=$call("dcdsCallSpeakerHelp");
-      if(note)note.textContent=help;
-      showTemporaryCallMessage("Speakerphone is controlled by Android on this browser. Open Quick Settings → Media output → This device / Phone speaker.");
+    const target=callSpeakerDevices.find(device=>patterns.test(device.label||"")&&device.deviceId!==currentId);
+    if(target){
+      await meeting.self.setDevice(target);
+      callSpeakerCurrentId=target.deviceId||"";
+      await refreshCallSpeakerDevices();
+      showCallActionNotice("Audio output changed to "+(target.label||"the selected device")+".");
       return;
     }
-    await meeting.self.setDevice(target);
-    callSpeakerCurrentId=target.deviceId||"";
-    await refreshCallSpeakerDevices();
-    callMessage("Audio is now playing through "+(target.label||"the selected output")+".");
+    if(callSpeakerDevices.length&&callSpeakerDevices.every(device=>device.deviceId===currentId)){
+      showCallActionNotice("Only the current audio output is exposed by this browser. Connect a headset or choose another output in your phone settings.",true);
+      return;
+    }
+    if(!callSpeakerDevices.length&&navigator.mediaDevices&&typeof navigator.mediaDevices.selectAudioOutput==="function"){
+      const selected=await navigator.mediaDevices.selectAudioOutput();
+      if(selected){
+        await meeting.self.setDevice(selected);
+        await refreshCallSpeakerDevices();
+        showCallActionNotice("Audio output changed to "+(selected.label||"the selected output")+".");
+        return;
+      }
+    }
+    const session=getCallAudioSession();
+    if(session){
+      const next=callSpeakerMode==="speaker"?"play-and-record":"playback";
+      if(setCallAudioSessionMode(next)){
+        setSpeakerButtonState(next==="playback");
+        showCallActionNotice(next==="playback"
+          ?"Speaker mode requested. Your browser may route call audio to the loudspeaker."
+          :"Normal call audio mode requested. Your browser may return audio to its usual handset route.");
+        return;
+      }
+    }
+    showCallActionNotice("This Android browser does not expose a loudspeaker switch to webpages. Use the phone's Media output / Bluetooth control. Direct in-call speaker switching requires a native DCDS app.",true);
   }catch(error){
-    callMessage(friendlyCallError(error),true);
+    showCallActionNotice(friendlyCallError(error),true);
   }finally{
     callSpeakerBusy=false;
     if(button)button.disabled=false;
@@ -1212,13 +1343,17 @@ async function renderSpeakerChoices() {
   const statusResult = await context.db.from("dcds_community_call_participants")
     .select("user_id,speaker_approved,speaker_requested_at").eq("call_id", activeCall.id);
   const statusByUser = new Map((!statusResult.error && statusResult.data || []).map(item => [item.user_id, item]));
-  if (!people.length) {
-    const empty = document.createElement("p");
-    empty.className = "small";
-    empty.textContent = "Other group members will appear here when they join.";
+  if(!people.length){
+    const empty=document.createElement("p");
+    empty.className="small";
+    empty.textContent="No other members are connected yet. Their names and approval status will appear here when they join.";
     root.append(empty);
+    setDisabled("dcdsApproveSelected",true);
+    setDisabled("dcdsRevokeSelected",true);
     return;
   }
+  setDisabled("dcdsApproveSelected",false);
+  setDisabled("dcdsRevokeSelected",false);
   for (const person of people) {
     const label = document.createElement("label");
     label.className = "dcds-call-speaker-choice";
@@ -1269,6 +1404,8 @@ async function initMeeting(authToken, callInfo) {
   };
   setCallNetworkHelpVisible(false);
   meeting = await initializeRealtimeKitWithRetry(authToken);
+  callSpeakerMode="normal";
+  if(getCallAudioSession()&&callAudioSessionOriginalType===null)setCallAudioSessionMode("play-and-record");
   attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
   document.body.classList.add("dcds-call-open");
@@ -1321,7 +1458,7 @@ async function initMeeting(authToken, callInfo) {
   const hostTools = $call("dcdsCallHostTools");
   if (hostTools) hostTools.hidden = false;
   await refreshCallSpeakerDevices();
-  void loadCallNoiseCancellation();
+  updateCallNoiseButton();
   updateCallControlButtons();
   updateCallHeader();
   callMessage("Connected. Your microphone and camera start off. Use the DCDS controls below when you are ready.");
@@ -1398,54 +1535,63 @@ async function requestToSpeak() {
     callMessage(friendlyCallError(error),true);
   } finally { setDisabled("dcdsRequestSpeak", false); }
 }
-async function approveAll() {
-  if (!activeCall) return;
-  const ids = remoteParticipants().map(person => person.userId);
-  setDisabled("dcdsApproveAll", true);
-  try {
-    await callApi("/calls/speaking-mode", { call_id: activeCall.id, mode: "all" });
-    callMessage("Everyone is approved to speak. Every microphone stays OFF until its owner manually unmutes.");
+async function approveAll(){
+  if(!activeCall){showCallActionNotice("There is no active group call to approve.");return;}
+  setDisabled("dcdsApproveAll",true);
+  try{
+    const result=await callApi("/calls/speaking-mode",{call_id:activeCall.id,mode:"all"});
     await refreshCallPanel();
-  } catch (error) {
-    callMessage(friendlyCallError(error),true);
-  } finally { setDisabled("dcdsApproveAll", false); }
+    const connected=remoteParticipants().length;
+    showCallActionNotice(connected
+      ?"✓ Speaking permission granted to everyone in this group call. Their microphones remain off until each person unmutes."
+      :"✓ Open-speaking mode is now active. No other members are connected yet; new members can speak without waiting for approval.");
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{setDisabled("dcdsApproveAll",false);}
 }
-async function requireApproval() {
-  if (!activeCall) return;
-  const ids = remoteParticipants().map(person => person.userId);
-  setDisabled("dcdsRequireApproval", true);
-  try {
-    await callApi("/calls/speaking-mode", { call_id: activeCall.id, mode: "approval" });
-    callMessage("All members are back under admin approval. Their microphones must be muted and they must request permission again.");
+async function requireApproval(){
+  if(!activeCall){showCallActionNotice("There is no active group call to change.");return;}
+  setDisabled("dcdsRequireApproval",true);
+  try{
+    await callApi("/calls/speaking-mode",{call_id:activeCall.id,mode:"approval"});
     await refreshCallPanel();
-  } catch (error) {
-    callMessage(friendlyCallError(error),true);
-  } finally { setDisabled("dcdsRequireApproval", false); }
+    const connected=remoteParticipants().length;
+    showCallActionNotice(connected
+      ?"✓ Speaking permission is now controlled by the DCDS administrator. Members must request approval before unmuting."
+      :"✓ Approval-required mode is now active. Members joining this call will need administrator approval before speaking.");
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{setDisabled("dcdsRequireApproval",false);}
 }
-async function updateSelectedSpeakers(approved) {
-  if (!meeting || !activeCall) return;
-  const ids = selectedSpeakerIds();
-  if (!ids.length) { callMessage("Select at least one participant first.", true); return; }
-  const buttonId = approved ? "dcdsApproveSelected" : "dcdsRevokeSelected";
-  setDisabled(buttonId, true);
-  try {
-    await callApi("/calls/approvals", { call_id: activeCall.id, user_ids: ids, approved });
-    callMessage(approved ? "Selected members are approved to speak. Their microphones remain OFF until they unmute." : "Speaking permission has been revoked for the selected members, and they have been muted.");
+async function updateSelectedSpeakers(approved){
+  if(!meeting||!activeCall)return;
+  const ids=selectedSpeakerIds();
+  if(!ids.length){showCallActionNotice("Select one or more connected members first.",true);return;}
+  const buttonId=approved?"dcdsApproveSelected":"dcdsRevokeSelected";
+  setDisabled(buttonId,true);
+  try{
+    await callApi("/calls/approvals",{call_id:activeCall.id,user_ids:ids,approved});
     await renderSpeakerChoices();
-  } catch (error) {
-    callMessage(friendlyCallError(error),true);
-  } finally { setDisabled(buttonId, false); }
+    showCallActionNotice(approved
+      ?"✓ Speaking permission granted to the selected members. Their microphones remain off until they unmute."
+      :"✓ Speaking permission revoked for the selected members. They have been muted.");
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{setDisabled(buttonId,false);}
 }
-async function muteEveryone() {
-  if (!meeting || !activeCall) return;
-  setDisabled("dcdsMuteAll", true);
-  try {
-    await callApi("/calls/mute-all", { call_id: activeCall.id });
-    callMessage("All connected members have been muted. Members who already have speaking permission may manually unmute again.");
+async function muteEveryone(){
+  if(!meeting||!activeCall)return;
+  setDisabled("dcdsMuteAll",true);
+  try{
+    const result=await callApi("/calls/mute-all",{call_id:activeCall.id});
     await refreshCallPanel();
-  } catch (error) {
-    callMessage(friendlyCallError(error),true);
-  } finally { setDisabled("dcdsMuteAll", false); }
+    const count=Number(result&&result.muted_participants_count||0);
+    showCallActionNotice(count
+      ?"✓ Muted "+count+" connected group member"+(count===1?"":"s")+". Their speaking permission is unchanged."
+      :"You are the only participant connected right now. There is no other member to mute; your own microphone was not changed.");
+  }catch(error){
+    showCallActionNotice(friendlyCallError(error),true);
+  }finally{setDisabled("dcdsMuteAll",false);}
 }
 async function leaveCall() {
   if (!meeting) return;
@@ -1515,6 +1661,9 @@ async function init() {
   bind("dcdsCallCameraToggle", toggleCallCamera);
   bind("dcdsCallSpeakerToggle",toggleCallSpeaker);
   bind("dcdsCallNoiseToggle",toggleCallNoiseCancellation);
+  const closeHostTools=()=>{const details=$call("dcdsCallHostTools");if(details)details.open=false;};
+  bind("dcdsCallHostToolsClose",closeHostTools);
+  bind("dcdsCallHostToolsBackdrop",closeHostTools);
   const speakerSelect=$call("dcdsCallSpeakerSelect");
   if(speakerSelect)speakerSelect.addEventListener("change",()=>{void changeCallSpeakerDevice();});
 
