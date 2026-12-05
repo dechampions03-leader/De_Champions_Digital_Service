@@ -171,6 +171,11 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
     name + " must load the DCDS community call controller");
   assert.ok(html.includes('id="dcdsCallSpeakerToggle"'),
     name + " must include the DCDS speaker control");
+  assert.ok(html.includes('id="dcdsCallElapsed"'),
+    name + " must display the server-anchored call timer");
+  assert.ok(html.includes('id="dcdsCallQuickReactions"') &&
+    ["speak","question","love","laugh","agree"].every(code => html.includes('data-call-reaction="' + code + '"')),
+    name + " must include all five DCDS live call quick reactions");
   assert.ok(html.includes('id="dcdsCallPanelStatus"') && html.includes('id="dcdsCallRetry"'),
     name + " must expose call readiness feedback and a retry control on mobile");
   assert.ok(html.includes('id="dcds-community-call-status-retry-20261205"'),
@@ -194,6 +199,13 @@ assert.ok(callController.includes('($call("dcdsCallPanelStatus")||$call("dcdsCal
   "Call startup messages must resolve the real Community panel status element");
 assert.ok(callController.includes('bind("dcdsCallRetry", retryCallSetup)'),
   "The visible call setup retry control must be wired to its retry handler");
+assert.ok(callController.includes("rememberEndedCall") &&
+  callController.includes('select("id,room_id,call_type,status,started_at,ended_at")'),
+  "The call timer must use persisted start and end timestamps");
+assert.ok(callController.includes("dcds_community_call_reactions") &&
+  callController.includes('onConflict:"call_id,user_id"') &&
+  callController.includes('subscribe()'),
+  "Live call quick reactions must be persisted and synchronised through Supabase Realtime");
 assert.ok(
   callController.includes('capacitor.registerPlugin("CallAudioRouter")'),
   "The DCDS call controller must register the native Android speaker router"
