@@ -750,7 +750,7 @@ function stopAdminVoiceClock(){
  if(dcdsAdminVoiceClock){clearInterval(dcdsAdminVoiceClock);dcdsAdminVoiceClock=null;}updateAdminVoiceClock();
 }
 let dcdsAdminVoiceAudioContext=null,dcdsAdminVoiceAnalyser=null,dcdsAdminVoiceWaveFrame=0;
-function startAdminVoiceWaveform(stream){stopAdminVoiceWaveform();const root=$("adminVoiceWaveform");if(!root)return;root.replaceChildren();for(let i=0;i<34;i++)root.appendChild(document.createElement("i"));const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;try{dcdsAdminVoiceAudioContext=new AudioCtx();dcdsAdminVoiceAnalyser=dcdsAdminVoiceAudioContext.createAnalyser();dcdsAdminVoiceAnalyser.fftSize=128;dcdsAdminVoiceAudioContext.createMediaStreamSource(stream).connect(dcdsAdminVoiceAnalyser);const values=new Uint8Array(dcdsAdminVoiceAnalyser.frequencyBinCount),bars=[...root.children];const draw=()=>{if(!dcdsAdminVoiceAnalyser)return;dcdsAdminVoiceAnalyser.getByteFrequencyData(values);bars.forEach((bar,i)=>{const level=values[Math.min(values.length-1,Math.floor(i*values.length/bars.length))]/255;bar.style.transform="scaleY("+Math.max(.12,Math.min(1.8,.12+level*2.8))+")";});dcdsAdminVoiceWaveFrame=requestAnimationFrame(draw);};draw();}catch(error){console.warn("DCDS admin waveform unavailable:",error);}}
+function startAdminVoiceWaveform(stream){stopAdminVoiceWaveform();const root=$("adminVoiceWaveform");if(!root)return;root.replaceChildren();for(let i=0;i<34;i++)root.appendChild(document.createElement("i"));const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;try{dcdsAdminVoiceAudioContext=new AudioCtx();dcdsAdminVoiceAudioContext.resume().catch(()=>{});dcdsAdminVoiceAnalyser=dcdsAdminVoiceAudioContext.createAnalyser();dcdsAdminVoiceAnalyser.fftSize=128;dcdsAdminVoiceAudioContext.createMediaStreamSource(stream).connect(dcdsAdminVoiceAnalyser);const values=new Uint8Array(dcdsAdminVoiceAnalyser.frequencyBinCount),bars=[...root.children];const draw=()=>{if(!dcdsAdminVoiceAnalyser)return;dcdsAdminVoiceAnalyser.getByteFrequencyData(values);bars.forEach((bar,i)=>{const level=values[Math.min(values.length-1,Math.floor(i*values.length/bars.length))]/255;bar.style.transform="scaleY("+Math.max(.12,Math.min(1.8,.12+level*2.8))+")";});dcdsAdminVoiceWaveFrame=requestAnimationFrame(draw);};draw();}catch(error){console.warn("DCDS admin waveform unavailable:",error);}}
 function stopAdminVoiceWaveform(){if(dcdsAdminVoiceWaveFrame)cancelAnimationFrame(dcdsAdminVoiceWaveFrame);dcdsAdminVoiceWaveFrame=0;dcdsAdminVoiceAnalyser=null;if(dcdsAdminVoiceAudioContext){const ctx=dcdsAdminVoiceAudioContext;dcdsAdminVoiceAudioContext=null;ctx.close().catch(()=>{});}const root=$("adminVoiceWaveform");if(root)[...root.children].forEach(bar=>bar.style.transform="scaleY(.12)");}
 let dcdsAdminChatFeedChannel=null,dcdsAdminConversationLoading=false;
 let dcdsAdminConversationReloadRequested=false;
@@ -1708,7 +1708,7 @@ function clearAdminVoicePreview(){
   try{dcdsAdminVoiceRecorder.stop();}catch(_){}
   return;
  }
- stopAdminVoiceClock();
+ stopAdminVoiceClock();stopAdminVoiceWaveform();
  dcdsAdminVoiceElapsedMs=0;
  if(dcdsAdminVoiceStream){dcdsAdminVoiceStream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;}
  if(dcdsAdminVoicePreviewUrl){URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);dcdsAdminVoicePreviewUrl=null;}
