@@ -74,6 +74,9 @@ let callParticipantStatuses = new Map();
 let callSpeakerDevices = [];
 let callSpeakerCurrentId = "";
 let callSpeakerBusy = false;
+let callNoiseCanceller = null;
+let callNoiseModulePromise = null;
+let callNoiseEnabled = false;
 let signatureSoundControlOriginalStyle = null;
 const callReminderLastSent = new Map();
 let meeting = null;
@@ -939,6 +942,69 @@ function updateCallControlButtons(){
     if(label)label.textContent=enabled?"Camera on":"Camera off";
   }
 }
+async function loadCallNoiseCancellation(){
+  if(!meeting)return null;
+  if(callNoiseCanceller)return callNoiseCanceller;
+  if(!callNoiseModulePromise){
+    callNoiseModulePromise=import("https://cdn.jsdelivr.net/npm/@cloudflare/realtimekit-noise-cancellation@0.1.0/dist/index.js");
+  }
+  try{
+    const module=await callNoiseModulePromise;
+    if(!meeting)return null;
+    if(!module||!module.RealtimeKitNoiseCancellation)throw new Error("The voice enhancement module is unavailable.");
+    callNoiseCanceller=await module.RealtimeKitNoiseCancellation.init({meeting,autoManage:false});
+    callNoiseEnabled=!!callNoiseCanceller.enabled;
+    updateCallNoiseButton();
+    return callNoiseCanceller;
+  }catch(error){
+    callNoiseModulePromise=null;
+    console.warn("DCDS enhanced voice could not be loaded:",error);
+    const button=$call("dcdsCallNoiseToggle");
+    if(button){button.disabled=true;button.querySelector("span").textContent="Voice filter unavailable";}
+    const note=$call("dcdsCallNoiseHelp");
+    if(note)note.textContent="Enhanced voice is unavailable in this browser session. Normal call audio is still available.";
+    return null;
+  }
+}
+function updateCallNoiseButton(){
+  const button=$call("dcdsCallNoiseToggle");
+  if(!button)return;
+  button.disabled=!callNoiseCanceller;
+  button.classList.toggle("is-on",callNoiseEnabled);
+  const label=button.querySelector("span");
+  if(label)label.textContent=callNoiseEnabled?"Noise filter on":"Noise filter off";
+  button.setAttribute("aria-pressed",callNoiseEnabled?"true":"false");
+}
+async function toggleCallNoiseCancellation(){
+  const canceller=await loadCallNoiseCancellation();
+  if(!canceller)return;
+  try{
+    if(callNoiseEnabled){
+      await canceller.disable();
+      callNoiseEnabled=false;
+    }else{
+      if(!meeting||!meeting.self||meeting.self.audioEnabled!==true){
+        callMessage("Turn your microphone on before enabling enhanced voice.",true);
+        return;
+      }
+      await canceller.enable();
+      callNoiseEnabled=true;
+    }
+    updateCallNoiseButton();
+    callMessage(callNoiseEnabled?"Enhanced voice is on. Background noise will be filtered.":"Enhanced voice is off.");
+  }catch(error){
+    callMessage(error.message||"Enhanced voice could not be changed on this device.",true);
+  }
+}
+async function disposeCallNoiseCancellation(){
+  if(callNoiseCanceller){
+    try{await callNoiseCanceller.dispose();}catch(error){console.warn("DCDS voice filter cleanup failed:",error);}
+  }
+  callNoiseCanceller=null;
+  callNoiseModulePromise=null;
+  callNoiseEnabled=false;
+  updateCallNoiseButton();
+}
 async function refreshCallSpeakerDevices(){
   if(!meeting||!meeting.self)return;
   const select=$call("dcdsCallSpeakerSelect");
@@ -1163,6 +1229,7 @@ async function initMeeting(authToken, callInfo) {
   const hostTools = $call("dcdsCallHostTools");
   if (hostTools) hostTools.hidden = false;
   await refreshCallSpeakerDevices();
+  void loadCallNoiseCancellation();
   updateCallControlButtons();
   updateCallHeader();
   callMessage("Connected. Your microphone and camera start off. Use the DCDS controls below when you are ready.");
@@ -1289,6 +1356,7 @@ async function leaveCall() {
   setDisabled("dcdsLeaveCall", true);
   clearLocalMediaListeners();
   detachActiveSpeakerListeners();
+  await disposeCallNoiseCancellation();
   try { await meeting.leave(); } catch (_) {}
   meeting = null;
   localCallAccess = null;
@@ -1349,6 +1417,7 @@ async function init() {
   bind("dcdsCallMicToggle", toggleCallMicrophone);
   bind("dcdsCallCameraToggle", toggleCallCamera);
   bind("dcdsCallSpeakerToggle",toggleCallSpeaker);
+  bind("dcdsCallNoiseToggle",toggleCallNoiseCancellation);
   const speakerSelect=$call("dcdsCallSpeakerSelect");
   if(speakerSelect)speakerSelect.addEventListener("change",()=>{void changeCallSpeakerDevice();});
 
