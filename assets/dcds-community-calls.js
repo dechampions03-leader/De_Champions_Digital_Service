@@ -2007,16 +2007,24 @@ async function startCall(type) {
     setDisabled(type === "audio" ? "dcdsStartAudioCall" : "dcdsStartVideoCall", false);
   }
 }
-async function joinCall() {
+async function joinCall(expectedCallId) {
   const room = currentRoom();
   if (!room) {
     callMessage("Choose a group before joining a call.", true);
-    return;
+    throw new Error("Choose a group before joining the call.");
+  }
+  if (expectedCallId) {
+    const latest=await loadActiveCall(room);
+    if(!latest||String(latest.id)!==String(expectedCallId)){
+      await refreshCallPanel();
+      throw new Error("This group call has ended or is no longer available.");
+    }
+    activeCall=latest;
   }
   if (!activeCall) {
     callMessage("There is no live call in this group right now. The audio and video start buttons appear when no call is active.", true);
     await refreshCallPanel();
-    return;
+    throw new Error("There is no live call in this group right now.");
   }
   if (!callApiReady || !callUiReady) {
     callMessage(!callApiReady
@@ -2326,6 +2334,32 @@ async function init() {
   }
 }
 window.dcdsCommunityCallRefresh = refreshCallPanel;
+window.dcdsCommunityHasJoinedCall = callId => !!(meeting&&activeCall&&String(activeCall.id)===String(callId));
+window.dcdsCommunityJoinLiveCall = async (roomId,callId) => {
+  const room=currentRoom();
+  if(!room||String(room.id)!==String(roomId))throw new Error("Open the correct group before joining its call.");
+  // The call module may still be loading while the student has already received
+  // the room invitation. Wait for the first setup attempt instead of starting a
+  // second RealtimeKit initialisation alongside it.
+  if(callSetupBusy){
+    const deadline=Date.now()+20000;
+    while(callSetupBusy&&Date.now()<deadline){
+      await new Promise(resolve=>window.setTimeout(resolve,150));
+    }
+  }
+  if(callSetupBusy)throw new Error("The meeting controls are still starting. Tap Join again in a moment.");
+  if(!callApiCheckCompleted)await checkCallServiceHealth();
+  if(!callApiReady)throw new Error("The secure DCDS call service is not ready yet. Tap Retry call setup and try again.");
+  if(!callUiReady)await loadCallMeetingInterface();
+  if(!callUiReady)throw new Error("The meeting interface is still loading. Tap Retry call setup, then Join again.");
+  const latest=await loadActiveCall(room);
+  if(!latest||String(latest.id)!==String(callId))throw new Error("This group call has ended or is no longer available.");
+  activeCall=latest;
+  await refreshCallPanel();
+  await joinCall(callId);
+  if(!meeting)throw new Error("DCDS could not confirm that you entered the meeting. Please try Join again.");
+  return true;
+};
 void init();
 window.addEventListener("pagehide", () => {
   void resetNativeCallAudioRoute();
