@@ -9,6 +9,7 @@ const outputDirectory = path.join(mobileDirectory, "www");
 
 const requiredPages = [
   "index.html",
+  "app-shell.html",
   "student-dashboard.html",
   "student-community.html",
   "admin-community.html",
@@ -66,6 +67,17 @@ for (const page of requiredPages) {
     );
   }
 }
+
+const mobileShell = await readFile(path.join(outputDirectory, "app-shell.html"), "utf8");
+assert.match(mobileShell, /id="dcdsAppFrame"/, "Native app shell must contain its persistent DCDS route frame");
+assert.ok(
+  mobileShell.includes('frame.src=decodeRoute().href'),
+  "Native app shell must open the selected DCDS page inside its persistent frame"
+);
+assert.ok(
+  mobileShell.includes('new URL("index.html",base)'),
+  "Native app shell must fall back to the DCDS homepage when no valid route is provided"
+);
 
 const mobileHome = await readFile(path.join(outputDirectory, "index.html"), "utf8");
 assert.match(mobileHome, /id="dcds-launch-screen"/, "Native homepage must reuse the existing DCDS launch screen");
