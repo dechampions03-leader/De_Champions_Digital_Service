@@ -2014,6 +2014,7 @@ async function initializeCommunity(){
  const courseSelect=$("postCourseRoom");courseSelect.replaceChildren();
  const general=document.createElement("option");general.value="";general.textContent="General Study Help";courseSelect.append(general);
  rooms.filter(x=>x.room_type==="course_qna").forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title;courseSelect.append(o);});
+ updateStudentLoungePostControls();
  await Promise.all([loadProfile(),loadPosts(),loadCredentials(),loadEvents()]);
  if(requestedTab==="profile")requestAnimationFrame(()=>$("tab-profile").scrollIntoView({behavior:"smooth",block:"start"}));
  await subscribeCommunityFeed();
@@ -3438,7 +3439,8 @@ $("postForm").addEventListener("submit",async e=>{
  const r=await db.from("dcds_community_posts").insert({room_id:room.id,author_id:user.id,post_type:type,title,body,attachment_path:attachment,status:"pending"});
  btn.disabled=false;if(r.error){if(attachment)try{await dcdsPrivateDelete(attachment);}catch(cleanupError){console.warn("Unlinked community image needs cleanup:",cleanupError);}setMsg("postMessage","Post was not saved: "+r.error.message);return;}
  $("postForm").reset();$("postType").value="project";$("postType").dispatchEvent(new Event("change"));
- setMsg("postMessage","✓ Submitted. DCDS will review your post before it appears to classmates.");await loadPosts();
+ setMsg("postMessage","✓ Submitted. DCDS will review your post before it appears to classmates.");
+  updateStudentLoungePostControls();await loadPosts();
 });
 async function loadEvents(){
  const root=$("eventList");const r=await db.from("dcds_community_live_sessions").select("id,room_id,title,description,starts_at,ends_at,timezone,host_user_id,cohost_user_id,status").eq("status","scheduled").order("starts_at",{ascending:true}).limit(50);
