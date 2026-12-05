@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
+const mobileDirectory = path.resolve(scriptDirectory, "..");
+const androidDirectory = path.join(mobileDirectory, "android");
+const config = JSON.parse(
+  await readFile(path.join(mobileDirectory, "capacitor.config.json"), "utf8")
+);
+
+const appId = String(config.appId || "");
+assert.match(appId, /^[a-zA-Z][a-zA-Z0-9]*(\.[a-zA-Z][a-zA-Z0-9]*)+$/, "Invalid Capacitor application ID");
+
+async function findFiles(directory, filename, matches = []) {
+  let entries;
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch {
+    return matches;
+  }
+  for (const entry of entries) {
+    const fullPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await findFiles(fullPath, filename, matches);
+    } else if (entry.isFile() && entry.name === filename) {
+      matches.push(fullPath);
+    }
+  }
+  return matches;
+}
+
+const mainActivities = await findFiles(androidDirectory, "MainActivity.java");
+assert.equal(mainActivities.length, 1, "Expected exactly one generated Android MainActivity.java");
+
+const mainActivityPath = mainActivities[0];
+const appPackage = appId;
+const pluginPackage = appPackage + ".callaudio";
+const pluginSource = await readFile(
+  path.join(mobileDirectory, "native-plugins", "android", "CallAudioRouterPlugin.java"),
+  "utf8"
+);
+const generatedPluginSource = pluginSource.replace(
+  "package __APP_PACKAGE__.callaudio;",
+  "package " + pluginPackage + ";"
+);
+assert.ok(!generatedPluginSource.includes("__APP_PACKAGE__"), "Android plugin package placeholder was not replaced");
+
+const pluginDirectory = path.join(androidDirectory, "app", "src", "main", "java", ...pluginPackage.split("."));
+await mkdir(pluginDirectory, { recursive: true });
+await writeFile(
+  path.join(pluginDirectory, "CallAudioRouterPlugin.java"),
+  generatedPluginSource,
+  "utf8"
+);
+
+let mainActivity = await readFile(mainActivityPath, "utf8");
+const importLine = "import " + pluginPackage + ".CallAudioRouterPlugin;";
+if (!mainActivity.includes(importLine)) {
+  const packageEnd = mainActivity.indexOf(";");
+  assert.ok(packageEnd >= 0, "MainActivity.java is missing its package declaration");
+  mainActivity = mainActivity.slice(0, packageEnd + 1) + "\n\n" + importLine + mainActivity.slice(packageEnd + 1);
+}
+
+if (!mainActivity.includes("registerPlugin(CallAudioRouterPlugin.class);")) {
+  const superOnCreate = "super.onCreate(savedInstanceState);";
+  assert.ok(mainActivity.includes(superOnCreate), "MainActivity.java does not contain the expected onCreate method");
+  mainActivity = mainActivity.replace(
+    superOnCreate,
+    "registerPlugin(CallAudioRouterPlugin.class);\n        " + superOnCreate
+  );
+}
+await writeFile(mainActivityPath, mainActivity, "utf8");
+
+console.log("Installed the DCDS CallAudioRouter native plugin.");
+console.log("Registered Android package: " + pluginPackage);
+console.log("Updated: " + path.relative(androidDirectory, mainActivityPath));
