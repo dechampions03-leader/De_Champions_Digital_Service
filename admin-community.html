@@ -272,6 +272,17 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 }
 
 </style>
+<style id="dcds-admin-live-voice-waveform">
+.dcds-admin-voice-recording-strip{display:flex;align-items:center;gap:9px;flex:1 1 100%;min-height:38px;padding:6px 9px;border:1px solid #e8d9f2;border-radius:11px;background:linear-gradient(110deg,#fcf8ff,#f3eafa);color:#51247a}
+.dcds-admin-recording-pulse{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#d72d55;box-shadow:0 0 0 0 rgba(215,45,85,.35);animation:dcds-admin-recording-pulse 1.25s infinite}
+@keyframes dcds-admin-recording-pulse{0%{box-shadow:0 0 0 0 rgba(215,45,85,.35)}70%{box-shadow:0 0 0 7px rgba(215,45,85,0)}100%{box-shadow:0 0 0 0 rgba(215,45,85,0)}}
+.dcds-admin-voice-recording-strip strong{font-size:10px;font-weight:900}
+.dcds-admin-live-waveform{display:flex;align-items:center;justify-content:flex-end;gap:2px;flex:1;min-width:70px;height:30px;overflow:hidden}
+.dcds-admin-live-waveform span{display:block;width:3px;min-width:2px;height:4px;border-radius:99px;background:linear-gradient(180deg,#b78ad8,#612b8b);transition:height 70ms linear}
+.dcds-admin-voice-recording-strip[data-paused="true"] .dcds-admin-recording-pulse{animation:none;opacity:.55}
+.dcds-admin-voice-recording-strip[data-paused="true"] .dcds-admin-live-waveform span{height:3px!important;opacity:.45}
+@media(max-width:560px){.dcds-admin-voice-recording-strip{gap:7px;padding:6px 8px}.dcds-admin-live-waveform{min-width:55px}}
+</style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
 
@@ -478,6 +489,11 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
       <button class="btn" id="adminSendVoice" type="button" hidden>Send voice note</button>
       <button class="btn secondary" id="adminDiscardVoice" type="button" hidden>Discard preview</button>
       <span id="adminVoiceTimer" class="dcds-admin-voice-timer" hidden>00:00</span>
+      <div id="adminVoiceRecordingStrip" class="dcds-admin-voice-recording-strip" hidden aria-live="off">
+        <span class="dcds-admin-recording-pulse" aria-hidden="true"></span>
+        <strong id="adminVoiceRecordingLabel">Recording</strong>
+        <div id="adminVoiceWaveform" class="dcds-admin-live-waveform" role="img" aria-label="Live microphone waveform"></div>
+      </div>
       <span id="adminChatFileHint" class="small">Attach media with the paperclip or camera. Record voice notes with the microphone.</span>
       <div id="adminVoicePreviewWrap" class="dcds-admin-voice-preview" hidden>
         <div class="dcds-admin-voice-preview-head">
@@ -707,9 +723,12 @@ let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
 let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[],dcdsAdminChatMediaUrls=new Map();
 let dcdsAdminVoicePreviewBlob=null,dcdsAdminVoicePreviewUrl=null,dcdsAdminVoiceDiscardRequested=false;
 let dcdsAdminVoiceElapsedMs=0,dcdsAdminVoiceSegmentStartedAt=0,dcdsAdminVoiceClock=null;
+let dcdsAdminVoiceAudioContext=null,dcdsAdminVoiceAnalyser=null,dcdsAdminVoiceSource=null,dcdsAdminVoiceAnimationFrame=0;
 function formatAdminVoiceTime(milliseconds){
  const total=Math.max(0,Math.floor((Number(milliseconds)||0)/1000));
- return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");
+ const hours=Math.floor(total/3600),minutes=Math.floor(total/60)%60,seconds=total%60;
+ return hours>0?[hours,minutes,seconds].map(value=>String(value).padStart(2,"0")).join(":")
+  :String(Math.floor(total/60)).padStart(2,"0")+":"+String(seconds).padStart(2,"0");
 }
 function updateAdminVoiceClock(){
  const elapsed=dcdsAdminVoiceElapsedMs+(dcdsAdminVoiceSegmentStartedAt?Date.now()-dcdsAdminVoiceSegmentStartedAt:0);
@@ -725,6 +744,55 @@ function stopAdminVoiceClock(){
  }
  if(dcdsAdminVoiceClock){clearInterval(dcdsAdminVoiceClock);dcdsAdminVoiceClock=null;}
  updateAdminVoiceClock();
+}
+function buildAdminVoiceWaveform(){
+ const root=$("adminVoiceWaveform");if(!root)return [];
+ if(!root.childElementCount){for(let i=0;i<28;i++){const bar=document.createElement("span");bar.setAttribute("aria-hidden","true");root.appendChild(bar);}}
+ return [...root.children];
+}
+function animateAdminVoiceWaveform(){
+ if(!dcdsAdminVoiceAnalyser)return;
+ const bars=buildAdminVoiceWaveform(),samples=new Uint8Array(dcdsAdminVoiceAnalyser.fftSize);
+ const draw=()=>{
+  if(!dcdsAdminVoiceAnalyser)return;
+  dcdsAdminVoiceAnalyser.getByteTimeDomainData(samples);
+  const bucket=Math.max(1,Math.floor(samples.length/Math.max(1,bars.length)));
+  bars.forEach((bar,index)=>{
+   let peak=0;
+   for(let j=index*bucket;j<Math.min(samples.length,(index+1)*bucket);j++)peak=Math.max(peak,Math.abs(samples[j]-128)/128);
+   bar.style.height=Math.max(3,Math.min(30,3+peak*42)).toFixed(1)+"px";
+  });
+  dcdsAdminVoiceAnimationFrame=requestAnimationFrame(draw);
+ };
+ $("adminVoiceRecordingStrip")?.setAttribute("data-paused","false");
+ if(dcdsAdminVoiceAnimationFrame)cancelAnimationFrame(dcdsAdminVoiceAnimationFrame);
+ draw();
+}
+async function startAdminVoiceVisualizer(stream){
+ buildAdminVoiceWaveform();
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
+ try{
+  dcdsAdminVoiceAudioContext=new AudioContextClass();await dcdsAdminVoiceAudioContext.resume();
+  dcdsAdminVoiceAnalyser=dcdsAdminVoiceAudioContext.createAnalyser();dcdsAdminVoiceAnalyser.fftSize=256;dcdsAdminVoiceAnalyser.smoothingTimeConstant=.72;
+  dcdsAdminVoiceSource=dcdsAdminVoiceAudioContext.createMediaStreamSource(stream);dcdsAdminVoiceSource.connect(dcdsAdminVoiceAnalyser);
+  animateAdminVoiceWaveform();
+ }catch(error){console.warn("DCDS administrator live voice waveform unavailable:",error);}
+}
+function pauseAdminVoiceVisualizer(){
+ if(dcdsAdminVoiceAnimationFrame){cancelAnimationFrame(dcdsAdminVoiceAnimationFrame);dcdsAdminVoiceAnimationFrame=0;}
+ $("adminVoiceRecordingStrip")?.setAttribute("data-paused","true");
+}
+function resumeAdminVoiceVisualizer(){
+ if(dcdsAdminVoiceAudioContext?.state==="suspended")dcdsAdminVoiceAudioContext.resume().catch(()=>{});
+ animateAdminVoiceWaveform();
+}
+function stopAdminVoiceVisualizer(){
+ if(dcdsAdminVoiceAnimationFrame){cancelAnimationFrame(dcdsAdminVoiceAnimationFrame);dcdsAdminVoiceAnimationFrame=0;}
+ try{dcdsAdminVoiceSource?.disconnect();}catch(_){}
+ dcdsAdminVoiceSource=null;dcdsAdminVoiceAnalyser=null;
+ if(dcdsAdminVoiceAudioContext){dcdsAdminVoiceAudioContext.close().catch(()=>{});dcdsAdminVoiceAudioContext=null;}
+ const root=$("adminVoiceRecordingStrip");if(root){root.hidden=true;root.removeAttribute("data-paused");}
+ $("adminVoiceWaveform")?.querySelectorAll("span").forEach(bar=>bar.style.height="4px");
 }
 let dcdsAdminChatFeedChannel=null,dcdsAdminConversationLoading=false;
 let dcdsAdminConversationReloadRequested=false;
@@ -1682,7 +1750,7 @@ function clearAdminVoicePreview(){
   try{dcdsAdminVoiceRecorder.stop();}catch(_){}
   return;
  }
- stopAdminVoiceClock();
+ stopAdminVoiceClock();stopAdminVoiceVisualizer();
  dcdsAdminVoiceElapsedMs=0;
  if(dcdsAdminVoiceStream){dcdsAdminVoiceStream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;}
  if(dcdsAdminVoicePreviewUrl){URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);dcdsAdminVoicePreviewUrl=null;}
@@ -1806,7 +1874,7 @@ $("recordAdminVoice").addEventListener("click",async()=>{
    dcdsAdminVoiceDiscardRequested=true;setMsg("adminMessageStatus","The voice recorder encountered an error.");clearAdminVoicePreview();
   };
   dcdsAdminVoiceRecorder.onstop=()=>{
-   stopAdminVoiceClock();
+   stopAdminVoiceClock();stopAdminVoiceVisualizer();
    stream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;
    const mime=(dcdsAdminVoiceRecorder?.mimeType||dcdsAdminVoiceChunks.find(chunk=>chunk.type)?.type||"audio/webm").split(";")[0];
    const blob=new Blob(dcdsAdminVoiceChunks,{type:mime});
@@ -1833,9 +1901,10 @@ $("recordAdminVoice").addEventListener("click",async()=>{
   };
   dcdsAdminVoiceElapsedMs=0;dcdsAdminVoiceSegmentStartedAt=Date.now();
   $("adminVoiceTimer").hidden=false;updateAdminVoiceClock();
+  $("adminVoiceRecordingStrip").hidden=false;$("adminVoiceRecordingLabel").textContent="Recording";$("adminVoiceRecordingStrip").setAttribute("data-paused","false");
   if(dcdsAdminVoiceClock)clearInterval(dcdsAdminVoiceClock);
   dcdsAdminVoiceClock=setInterval(updateAdminVoiceClock,250);
-  dcdsAdminVoiceRecorder.start(500);
+  dcdsAdminVoiceRecorder.start(500);void startAdminVoiceVisualizer(stream);
   button.classList.add("is-recording");button.setAttribute("aria-label","Stop recording");button.title="Stop recording";updateAdminComposerActions();
   $("adminPauseVoice").hidden=false;$("adminStopVoice").hidden=false;$("adminCancelVoice").hidden=false;
   setMsg("adminMessageStatus","Recording voice note… pause, stop to preview, or cancel.");
@@ -1849,10 +1918,10 @@ $("adminPauseVoice").addEventListener("click",()=>{
  if(!dcdsAdminVoiceRecorder)return;
  if(dcdsAdminVoiceRecorder.state==="recording"){
   dcdsAdminVoiceElapsedMs+=Date.now()-dcdsAdminVoiceSegmentStartedAt;dcdsAdminVoiceSegmentStartedAt=0;
-  dcdsAdminVoiceRecorder.pause();$("adminPauseVoice").textContent="Resume";updateAdminVoiceClock();setMsg("adminMessageStatus","Recording paused. Resume when ready, or stop to preview.");
+  dcdsAdminVoiceRecorder.pause();$("adminPauseVoice").textContent="Resume";$("adminVoiceRecordingLabel").textContent="Paused";pauseAdminVoiceVisualizer();updateAdminVoiceClock();setMsg("adminMessageStatus","Recording paused. Resume when ready, or stop to preview.");
  }
  else if(dcdsAdminVoiceRecorder.state==="paused"){
-  dcdsAdminVoiceSegmentStartedAt=Date.now();dcdsAdminVoiceRecorder.resume();$("adminPauseVoice").textContent="Pause";updateAdminVoiceClock();setMsg("adminMessageStatus","Recording resumed.");
+  dcdsAdminVoiceSegmentStartedAt=Date.now();dcdsAdminVoiceRecorder.resume();$("adminPauseVoice").textContent="Pause";$("adminVoiceRecordingLabel").textContent="Recording";resumeAdminVoiceVisualizer();updateAdminVoiceClock();setMsg("adminMessageStatus","Recording resumed.");
  }
 });
 $("adminStopVoice").addEventListener("click",()=>{
