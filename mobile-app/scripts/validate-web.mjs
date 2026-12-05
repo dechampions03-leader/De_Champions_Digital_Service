@@ -18,6 +18,10 @@ const requiredPages = [
   "creator-studio.html",
   "admin-creator-commerce.html",
   "student-skill-passport.html",
+  "student-learning-hub.html",
+  "airtime-data.html",
+  "affiliate-dashboard.html",
+  "founder.html",
   "admin-career-centre.html",
   "student-career-centre.html",
   "reality-lab.html",
@@ -89,6 +93,18 @@ assert.ok(
 );
 
 const mobileHome = await readFile(path.join(outputDirectory, "index.html"), "utf8");
+assert.ok(
+  mobileHome.includes('window.__DCDS_NATIVE_APP__ = true;'),
+  "Native homepage must identify the Capacitor app before startup routing runs"
+);
+assert.ok(
+  mobileHome.indexOf('id="dcds-native-app-marker"') < mobileHome.indexOf('id="dcds-persistent-shell-guard"'),
+  "Native app marker must run before the website persistent-shell redirect"
+);
+assert.ok(
+  mobileHome.includes('if(window.top!==window.self||window.__DCDS_NATIVE_APP__===true)return;'),
+  "Native app must bypass the website iframe shell and render directly in the Capacitor WebView"
+);
 assert.ok(mobileHome.includes("dcds-celebration-calendar.css"), "Native homepage must load the DCDS celebration styles");
 assert.ok(mobileHome.includes("dcds-celebration-calendar.js"), "Native homepage must load the DCDS live celebration calendar");
 assert.ok(mobileHome.includes("ai-config/captcha-public-config.js"), "Native homepage must load the public CAPTCHA configuration");
@@ -102,7 +118,7 @@ assert.ok(mobilePolishStyles.includes("#dcds-fixed-bottom-nav"), "Native homepag
 assert.match(mobileHome, /id="dcds-launch-screen"/, "Native homepage must reuse the existing DCDS launch screen");
 assert.match(mobileHome, /id="dcds-launch-bootstrap"/, "DCDS launch bootstrap must be present");
 assert.ok(
-  mobileHome.includes("window.Capacitor?.isNativePlatform?.() === true"),
+  mobileHome.includes("window.__DCDS_NATIVE_APP__ === true") && mobileHome.includes("window.Capacitor?.isNativePlatform?.() === true"),
   "Capacitor native launches must activate the existing DCDS brand intro"
 );
 assert.match(mobileHome, /DE CHAMPIONS/);
