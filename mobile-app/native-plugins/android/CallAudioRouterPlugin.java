@@ -161,7 +161,7 @@ public class CallAudioRouterPlugin extends Plugin {
             }
 
             JSObject result = state(manager);
-            if (enabled && !result.getBool("speakerphoneEnabled", false)) {
+            if (enabled && !Boolean.TRUE.equals(result.getBool("speakerphoneEnabled"))) {
                 call.reject("Android did not confirm loudspeaker mode. The current audio route was left unchanged.");
                 return;
             }
