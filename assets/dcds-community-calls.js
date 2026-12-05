@@ -79,6 +79,56 @@ let refreshing = false;
 let speakerRefreshTimer = null;
 let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
+let callElapsedTimer = null;
+let callElapsedCallId = null;
+
+function formatElapsedCallTime(totalSeconds) {
+  const total = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = value => String(value).padStart(2, "0");
+  return hours
+    ? pad(hours) + ":" + pad(minutes) + ":" + pad(seconds)
+    : pad(minutes) + ":" + pad(seconds);
+}
+function stopCallElapsedClock() {
+  if (callElapsedTimer) clearInterval(callElapsedTimer);
+  callElapsedTimer = null;
+  callElapsedCallId = null;
+  const node = $call("dcdsCallElapsedClock");
+  if (node) {
+    node.hidden = true;
+    node.textContent = "00:00";
+    node.removeAttribute("aria-label");
+  }
+}
+function updateCallElapsedClock(call) {
+  const node = $call("dcdsCallElapsedClock");
+  if (!node || !call || !call.started_at) return;
+  const startedAt = Date.parse(call.started_at);
+  if (!Number.isFinite(startedAt)) return;
+  const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+  const value = formatElapsedCallTime(elapsedSeconds);
+  node.hidden = false;
+  node.textContent = value;
+  node.setAttribute("aria-label", "DCDS call duration " + value);
+}
+function syncCallElapsedClock(call) {
+  if (!call || !call.id || !call.started_at) {
+    stopCallElapsedClock();
+    return;
+  }
+  if (callElapsedCallId !== call.id) {
+    if (callElapsedTimer) clearInterval(callElapsedTimer);
+    callElapsedTimer = null;
+    callElapsedCallId = call.id;
+  }
+  updateCallElapsedClock(call);
+  if (!callElapsedTimer) {
+    callElapsedTimer = setInterval(() => updateCallElapsedClock(activeCall), 1000);
+  }
+}
 
 function callMessage(message, error, state) {
   const node = $call("dcdsCallStatus");
@@ -234,10 +284,7 @@ async function loadCallHistory(context, room) {
     if (call.ended_at && call.started_at) {
       const duration = Math.max(0, Math.floor((new Date(call.ended_at).getTime() - new Date(call.started_at).getTime()) / 1000));
       if (Number.isFinite(duration)) {
-        const durationText = duration >= 60
-          ? Math.floor(duration / 60) + " min" + (duration % 60 ? " " + (duration % 60) + " sec" : "")
-          : duration + " sec";
-        meta.textContent += " · " + durationText;
+        meta.textContent += " · " + formatElapsedCallTime(duration);
       }
     }
     card.append(heading, meta, status);
@@ -278,6 +325,7 @@ async function updatePanel() {
   }
   const latest = await loadActiveCall(room);
   activeCall = latest;
+  syncCallElapsedClock(latest);
   if (meeting) updateLocalMediaIndicators();
   if (latest && latest.id !== participantCallId) {
     if (participantChannel) {
@@ -339,6 +387,7 @@ async function updatePanel() {
   setHidden("dcdsJoinCall", joined);
   setDisabled("dcdsJoinCall", !callUiReady);
   setHidden("dcdsLeaveCall", !joined);
+  setHidden("dcdsCallOutputSwitch", !joined);
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
   setHidden("dcdsAdminCallControls", !joined || !isAdmin());
   setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
@@ -356,6 +405,66 @@ function remoteParticipants() {
   const selfId = meeting.self && meeting.self.userId;
   return meeting.participants.toArray().filter(person => person && person.userId && person.userId !== selfId);
 }
+async function switchSpeakerOutput() {
+  const self = meeting && meeting.self ? meeting.self : null;
+  if (!self || typeof self.setDevice !== "function" || typeof self.getSpeakerDevices !== "function") {
+    callMessage("Audio output controls are not available until you are connected to the call.", true);
+    return;
+  }
+
+  // Ask the browser to expose an alternate output while this click still has
+  // user activation. On browsers without this API, rotate through SDK devices.
+  let outputPicker = null;
+  if (navigator.mediaDevices && typeof navigator.mediaDevices.selectAudioOutput === "function") {
+    try {
+      outputPicker = navigator.mediaDevices.selectAudioOutput();
+    } catch (error) {
+      console.info("DCDS browser audio-output picker unavailable:", error);
+    }
+  }
+
+  try {
+    if (outputPicker) {
+      try {
+        const selected = await outputPicker;
+        if (selected && selected.deviceId) {
+          await self.setDevice(selected);
+          callMessage("Audio output changed to " + (selected.label || "the selected device") + ".");
+          return;
+        }
+      } catch (pickerError) {
+        // Dismissed/unsupported pickers fall through to the devices already
+        // exposed by RealtimeKit. The user is not told that a switch occurred.
+        if (pickerError && pickerError.name !== "AbortError" && pickerError.name !== "NotAllowedError") {
+          console.info("DCDS audio-output picker did not complete:", pickerError);
+        }
+      }
+    }
+
+    const outputs = await self.getSpeakerDevices();
+    const devices = Array.isArray(outputs) ? outputs : [];
+    if (devices.length > 1) {
+      let currentDevices = null;
+      try { currentDevices = await self.getCurrentDevices(); } catch (_) {}
+      const currentSpeaker = currentDevices && (currentDevices.speaker || currentDevices.audioOutput);
+      const currentId = currentSpeaker && (currentSpeaker.deviceId || currentSpeaker.id);
+      const currentIndex = devices.findIndex(device => device && device.deviceId === currentId);
+      const next = devices[(currentIndex + 1 + devices.length) % devices.length];
+      if (!next) throw new Error("No alternate audio output is available.");
+      await self.setDevice(next);
+      callMessage("Audio output changed to " + (next.label || "the next available device") + ".");
+      return;
+    }
+
+    callMessage(
+      "This browser exposes only one audio output, so DCDS cannot switch the phone between earpiece and loudspeaker here. Use Android's audio-output control, or connect a headset/Bluetooth speaker.",
+      false
+    );
+  } catch (error) {
+    callMessage("Audio output could not be changed: " + (error && error.message ? error.message : "Please check your phone's audio settings."), true);
+  }
+}
+
 async function renderSpeakerChoices() {
   const root = $call("dcdsCallSpeakerChoices");
   const context = ctx();
@@ -567,6 +676,7 @@ async function leaveCall() {
   setHidden("dcdsCallStage", true);
   setHidden("dcdsJoinCall", false);
   setHidden("dcdsLeaveCall", true);
+  setHidden("dcdsCallOutputSwitch", true);
   setHidden("dcdsRequestSpeak", true);
   setHidden("dcdsAdminCallControls", true);
   setHidden("dcdsManualSpeakerBox", true);
@@ -609,6 +719,7 @@ async function init() {
   bind("dcdsRevokeSelected", () => updateSelectedSpeakers(false));
   bind("dcdsMuteAll", muteEveryone);
   bind("dcdsLeaveCall", leaveCall);
+  bind("dcdsCallOutputSwitch", switchSpeakerOutput);
   bind("dcdsEndCall", endCall);
 
   try {
@@ -653,6 +764,7 @@ async function init() {
 window.dcdsCommunityCallRefresh = refreshCallPanel;
 void init();
 window.addEventListener("pagehide", () => {
+  stopCallElapsedClock();
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   if (meeting) { clearLocalMediaListeners(); void meeting.leave(); }
 });
