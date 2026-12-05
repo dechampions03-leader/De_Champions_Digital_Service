@@ -1771,6 +1771,7 @@ async function loadMessages(){
    pinButton.addEventListener("click",async()=>{pinButton.disabled=true;try{if(pins.has(m.id)){const q=await db.from("dcds_community_message_pins").update({removed_at:new Date().toISOString()}).eq("message_id",m.id);if(q.error)throw q.error;}else{const existing=await db.from("dcds_community_message_pins").select("id").eq("message_id",m.id).maybeSingle();if(existing.error)throw existing.error;const payload={pinned_by:user.id,duration:pinSelect.value,removed_at:null,created_at:new Date().toISOString()};const q=existing.data?await db.from("dcds_community_message_pins").update(payload).eq("id",existing.data.id):await db.from("dcds_community_message_pins").insert({message_id:m.id,room_id:currentRoom.id,...payload});if(q.error)throw q.error;}await loadMessages();}catch(error){setMsg("chatStatus","Pin action failed: "+error.message);}finally{pinButton.disabled=false;}});
    controls.append(pinSelect,pinButton);manage.append(controls);adminActions.append(manage);box.appendChild(adminActions);
   }
+  if(isCommunityAdmin)attachCommunityAdminLongPressDelete(box,m);
   root.appendChild(box);
  });
  applyChatMessageSearch();
@@ -1802,6 +1803,73 @@ async function deleteChatMessage(message){
  const result=await db.rpc("dcds_community_delete_message",{p_message_id:message.id});
  if(result.error){setMsg("chatStatus","Message could not be deleted: "+result.error.message);return;}
  setMsg("chatStatus","✓ Message deleted.");await loadMessages();
+}
+async function dcdsAdminPermanentlyDeleteChatMessage(messageId){
+ const token=await dcdsPrivateSessionToken();
+ const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/chat-message/delete",{
+  method:"POST",
+  headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+  body:JSON.stringify({message_id:messageId}),
+  cache:"no-store"
+ });
+ let payload={};try{payload=await response.json();}catch(_){}
+ if(!response.ok||payload.success!==true)throw new Error(payload.error||"The group message could not be permanently deleted.");
+ return payload;
+}
+function attachCommunityAdminLongPressDelete(card,message){
+ if(!isCommunityAdmin||!card||!message)return;
+ const menu=document.createElement("div");
+ menu.className="dcds-message-press-menu";
+ menu.hidden=true;
+ const remove=document.createElement("button");
+ remove.type="button";
+ remove.className="dcds-message-permanent-delete";
+ remove.textContent="Delete permanently";
+ remove.setAttribute("aria-label","Permanently delete this group message");
+ remove.addEventListener("click",async event=>{
+  event.preventDefault();event.stopPropagation();
+  menu.hidden=true;card.classList.remove("dcds-message-has-press-menu");
+  if(!confirm("Permanently delete this message from the group for everyone? This cannot be undone. Any private attachment will also be removed."))return;
+  remove.disabled=true;
+  try{
+   const result=await dcdsAdminPermanentlyDeleteChatMessage(message.id);
+   const pending=Number(result.attachment_cleanup_pending||0);
+   setMsg("chatStatus",pending
+    ?"Message permanently deleted. "+pending+" private attachment(s) still need storage cleanup."
+    :"✓ Message permanently deleted. It no longer exists in this group.");
+   await loadMessages();
+  }catch(error){
+   setMsg("chatStatus","Permanent delete failed: "+(error.message||"Please try again."));
+  }finally{remove.disabled=false;}
+ });
+ menu.append(remove);
+ card.append(menu);
+ let holdTimer=0,startX=0,startY=0;
+ const cancelHold=()=>{
+  if(holdTimer){clearTimeout(holdTimer);holdTimer=0;}
+ };
+ const openMenu=()=>{
+  holdTimer=0;
+  menu.hidden=false;
+  card.classList.add("dcds-message-has-press-menu");
+ };
+ card.addEventListener("pointerdown",event=>{
+  if(event.pointerType==="mouse"&&event.button!==0)return;
+  if(event.target.closest("button,a,input,textarea,select,summary,details,.chat-attachment,.dcds-message-press-menu"))return;
+  if(!menu.hidden){menu.hidden=true;card.classList.remove("dcds-message-has-press-menu");}
+  startX=event.clientX;startY=event.clientY;
+  cancelHold();
+  holdTimer=window.setTimeout(openMenu,560);
+ });
+ card.addEventListener("pointermove",event=>{
+  if(holdTimer&&Math.hypot(event.clientX-startX,event.clientY-startY)>12)cancelHold();
+ });
+ card.addEventListener("pointerup",cancelHold);
+ card.addEventListener("pointercancel",cancelHold);
+ card.addEventListener("contextmenu",event=>{
+  if(event.target.closest("button,a,input,textarea,select,summary,details,.chat-attachment,.dcds-message-press-menu"))return;
+  event.preventDefault();openMenu();
+ });
 }
 function renderChatAttachment(card,item){
  const block=document.createElement("div");block.className="chat-attachment";
@@ -2806,4 +2874,35 @@ window.addEventListener("pagehide",clearRealtime);
 <section class="dcds-member-group-card"><strong>Community rules &amp; safety</strong><p>Keep discussions respectful. Do not share passwords, OTPs, private contact details, payment requests or unsafe links. Teen groups remain age-restricted and moderated. Your full DCDS community rules acceptance remains recorded on your account.</p></section>
 </div></dialog>
 <script type="module" src="assets/dcds-community-calls.js"></script>
+<style id="dcds-community-room-size-and-admin-press-delete-20261205">
+/* Long-press menu for secure administrator-only permanent message deletion. */
+.chat-message{touch-action:pan-y;-webkit-touch-callout:none}
+.dcds-message-press-menu{
+  position:absolute;top:7px;right:7px;z-index:45;
+  display:flex;align-items:center;justify-content:flex-end;
+  max-width:calc(100% - 14px);padding:5px;
+  border:1px solid #efc4c4;border-radius:12px;
+  background:#fff;box-shadow:0 8px 24px rgba(40,12,20,.2)
+}
+.dcds-message-press-menu[hidden]{display:none!important}
+.dcds-message-permanent-delete{
+  min-height:36px;padding:8px 12px;border:1px solid #e0a6aa;
+  border-radius:9px;background:linear-gradient(135deg,#fff5f5,#ffe8e8);
+  color:#922d38;font:850 11px 'DM Sans',sans-serif;cursor:pointer
+}
+.dcds-message-permanent-delete:disabled{opacity:.55;cursor:wait}
+.chat-message.dcds-message-has-press-menu{outline:2px solid #a45bd0;outline-offset:2px}
+/* Use the marked mobile width and keep the conversation panel within a shorter viewport band. */
+@media(max-width:600px){
+ .wrap{width:calc(100% - 8px)!important}
+ #tab-chat.panel{padding:8px!important}
+ #chatComposer{
+  width:100%!important;box-sizing:border-box;
+  height:min(72dvh,640px)!important;
+  min-height:min(72dvh,460px)!important;
+  max-height:640px
+ }
+ #chatComposer .dcds-chat-feed{min-height:0}
+}
+</style>
 </body></html>
