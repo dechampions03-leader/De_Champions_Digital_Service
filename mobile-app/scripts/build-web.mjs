@@ -24,6 +24,10 @@ const publicFiles = [
   "creator-studio.html",
   "admin-creator-commerce.html",
   "student-skill-passport.html",
+  "student-learning-hub.html",
+  "airtime-data.html",
+  "affiliate-dashboard.html",
+  "founder.html",
   "student-career-centre.html",
   "admin-career-centre.html",
   "reality-lab.html",
@@ -72,13 +76,35 @@ for (const relativePath of publicFiles) {
     // Capacitor app receives the same intro as an installed standalone PWA.
     // No second splash layer is added and the public website source is untouched.
     if (relativePath === "index.html") {
+      // Capacitor's JavaScript bridge belongs to the WebView's main page.
+      // Avoid wrapping the native app in the website's iframe-based shell.
+      const shellGuardPattern = /<script id="dcds-persistent-shell-guard">[\s\S]*?<\/script>/;
+      if (!shellGuardPattern.test(html)) {
+        throw new Error("index.html is missing the persistent-shell guard required for native routing.");
+      }
+      html = html.replace(shellGuardPattern, shellGuard => {
+        const nativeGuard = shellGuard.replace(
+          "if(window.top!==window.self)return;",
+          "if(window.top!==window.self||window.__DCDS_NATIVE_APP__===true)return;"
+        );
+        if (nativeGuard === shellGuard) {
+          throw new Error("Could not add the native bypass to the persistent-shell guard.");
+        }
+        return nativeGuard;
+      });
+      html = html.replace(
+        '<script id="dcds-persistent-shell-guard">',
+        '<script id="dcds-native-app-marker">window.__DCDS_NATIVE_APP__ = true;</script>\n<script id="dcds-persistent-shell-guard">'
+      );
+
       const bootstrapPattern = /<script id="dcds-launch-bootstrap">[\s\S]*?<\/script>/;
       const bootstrapMarkup = `<script id="dcds-launch-bootstrap">
 (() => {
   try {
     const standalone = window.matchMedia("(display-mode: standalone)").matches
       || window.navigator.standalone === true;
-    const nativePlatform = window.Capacitor?.isNativePlatform?.() === true
+    const nativePlatform = window.__DCDS_NATIVE_APP__ === true
+      || window.Capacitor?.isNativePlatform?.() === true
       || (location.hostname === "localhost" && location.protocol !== "https:");
     if (standalone || nativePlatform) {
       const sessionKey = "dcdsLaunchShownInAppSessionV1";
