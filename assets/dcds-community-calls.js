@@ -137,6 +137,14 @@ function setCallNetworkHelpVisible(visible){
   const link=$call("dcdsCallNetworkHelp");
   if(link)link.hidden=!visible;
 }
+function friendlyCallError(error){
+  const detail=error&&error.message?String(error.message):String(error||"");
+  if(/failed to fetch|networkerror|load failed|network request failed/i.test(detail)){
+    setCallNetworkHelpVisible(true);
+    return "The call connection was interrupted while loading call data. Your internet or the meeting network may be unstable. Please retry; if it continues, run the RealtimeKit network test below.";
+  }
+  return detail||"The call could not complete that action. Please try again.";
+}
 function realtimeKitErrorDetails(error){
   const items=[];
   let current=error;
@@ -507,7 +515,7 @@ async function refreshCallPanel() {
     do {
       refreshQueued = false;
       try { await updatePanel(); }
-      catch (error) { callMessage(error.message || "Call status could not be loaded.", true); }
+      catch (error) { console.warn("DCDS call status refresh failed:",error); callMessage(friendlyCallError(error), true); }
     } while (refreshQueued);
   } finally {
     refreshing = false;
@@ -853,16 +861,9 @@ async function renderCallParticipants(){
       const now=Date.now();
       const shouldFetch=signature!==callParticipantProfileUserSignature||now-callParticipantProfileFetchedAt>20000;
       if(shouldFetch&&userIds.length){
-        const [result,statusResult]=await Promise.all([
-          context.db.from("dcds_community_profiles")
-            .select("user_id,display_name,avatar_path,visibility")
-            .in("user_id",userIds),
-          activeCall?context.db.from("dcds_community_call_participants")
-            .select("user_id,speaker_approved,speaker_requested_at")
-            .eq("call_id",activeCall.id)
-            .in("user_id",userIds):Promise.resolve({data:[],error:null})
-        ]);
-        if(!statusResult.error)callParticipantStatuses=new Map((statusResult.data||[]).map(row=>[String(row.user_id),row]));
+        const result=await context.db.from("dcds_community_profiles")
+          .select("user_id,display_name,avatar_path,visibility")
+          .in("user_id",userIds);
         if(!result.error){
           callParticipantProfiles=new Map((result.data||[]).map(profile=>[String(profile.user_id),profile]));
           callParticipantProfileUserSignature=signature;
@@ -873,6 +874,13 @@ async function renderCallParticipants(){
           callParticipantProfileUserSignature=signature;
           callParticipantProfileFetchedAt=now;
         }
+      }
+      if(activeCall&&userIds.length){
+        const statusResult=await context.db.from("dcds_community_call_participants")
+          .select("user_id,speaker_approved,speaker_requested_at")
+          .eq("call_id",activeCall.id)
+          .in("user_id",userIds);
+        if(!statusResult.error)callParticipantStatuses=new Map((statusResult.data||[]).map(row=>[String(row.user_id),row]));
       }
       root.querySelectorAll(".dcds-call-grid-loading").forEach(node=>node.remove());
       const activeKeys=new Set();
