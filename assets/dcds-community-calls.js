@@ -44,10 +44,20 @@ function loadScriptOnce(id, src, timeoutMs) {
     }, { once: true });
   });
   if (!existing) document.head.appendChild(script);
-  return Promise.race([
-    loaded,
-    new Promise((_, reject) => setTimeout(() => reject(new Error("The RealtimeKit client script timed out.")), timeoutMs))
-  ]);
+  let timeoutId = null;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = window.setTimeout(() => {
+      if (script.dataset.loaded !== "1") {
+        script.dataset.loading = "0";
+        script.dataset.failed = "1";
+        script.remove();
+        reject(new Error("The RealtimeKit client script timed out."));
+      }
+    }, timeoutMs);
+  });
+  return Promise.race([loaded, timeout]).finally(() => {
+    if (timeoutId !== null) window.clearTimeout(timeoutId);
+  });
 }
 
 async function loadRealtimeKitSdk(forceRetry = false) {
