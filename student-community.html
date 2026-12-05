@@ -1589,7 +1589,7 @@ function closeDcdsMessageMenu(){
 function openDcdsMessageMenu(event,box,message,attachments){
  closeDcdsMessageMenu();
  const isMine=message.author_id===user.id;
- const canDelete=(isMine||isCommunityAdmin)&&attachments.length===0&&["visible","pending"].includes(message.status);
+ const canDelete=(isMine||isCommunityAdmin)&&attachments.length===0&&["visible","pending","hidden","removed"].includes(message.status);
  const canEdit=isMine&&attachments.length===0&&message.status==="visible"&&Date.now()-new Date(message.created_at).getTime()<=15*60*1000;
  const overlay=document.createElement("div");
  overlay.id="dcdsMessageActionOverlay";
