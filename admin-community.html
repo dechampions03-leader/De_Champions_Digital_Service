@@ -413,6 +413,20 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 .dcds-call-active-type-notice[hidden]{display:none!important}
 @media(max-width:560px){.dcds-call-start-actions{gap:7px}.dcds-call-start-choice{min-height:42px;padding:9px 12px;font-size:10px}}
 </style>
+<style id="dcds-call-obstruction-and-reminder-fix">
+/* Keep call feedback out of the bottom media-control area. */
+.dcds-call-stage-status{top:calc(68px + env(safe-area-inset-top));bottom:auto!important;left:50%;transform:translateX(-50%);width:max-content;max-width:min(92vw,460px);margin:0;pointer-events:none}
+.dcds-call-stage-status[hidden]{display:none!important}
+.dcds-call-media-state{position:relative;z-index:2;flex-shrink:0}
+.dcds-call-footer{position:relative;z-index:3;background:linear-gradient(180deg,rgba(15,12,19,0),rgba(15,12,19,.28))}
+.dcds-call-remind{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:8px 12px;border:1px solid #e7d28c;border-radius:12px;background:#f8edc9;color:#432052;font:850 10px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-call-remind:disabled{opacity:.5;cursor:wait}
+.dcds-call-participant-visual{--dcds-speaker-color:#dfc477;transition:box-shadow .22s ease,border-color .22s ease,filter .22s ease}
+.dcds-call-participant-visual.is-speaking{border-color:var(--dcds-speaker-color)!important;box-shadow:0 0 0 5px color-mix(in srgb,var(--dcds-speaker-color) 25%,transparent),0 0 24px 8px color-mix(in srgb,var(--dcds-speaker-color) 70%,transparent),0 8px 25px rgba(0,0,0,.35)!important;animation:dcds-speaker-pulse 1.05s ease-in-out infinite}
+.dcds-call-participant-tile.is-speaking .dcds-call-participant-name{color:var(--dcds-speaker-color,#f4d88c);text-shadow:0 0 12px color-mix(in srgb,var(--dcds-speaker-color,#dfc477) 55%,transparent)}
+@keyframes dcds-speaker-pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.23)}}
+@media(prefers-reduced-motion:reduce){.dcds-call-participant-visual.is-speaking{animation:none}}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -540,6 +554,9 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
           <button id="dcdsJoinCall" class="dcds-call-join" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.2.2 2.4.6 3.6a1 1 0 0 1-.3 1z"/></svg>
             <span id="dcdsJoinCallLabel">Join live call</span>
+          </button>
+          <button id="dcdsRemindEveryone" class="dcds-call-remind" type="button" hidden aria-label="Remind everyone to join this live call">
+            <span aria-hidden="true">🔔</span><span>Remind everyone</span>
           </button>
           <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
           <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
