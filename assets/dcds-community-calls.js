@@ -931,7 +931,13 @@ async function renderCallParticipants(){
           .select("user_id,speaker_approved,speaker_requested_at")
           .eq("call_id",activeCall.id)
           .in("user_id",userIds);
-        if(!statusResult.error)callParticipantStatuses=new Map((statusResult.data||[]).map(row=>[String(row.user_id),row]));
+        if(!statusResult.error){
+          callParticipantStatuses=new Map((statusResult.data||[]).map(row=>[String(row.user_id),row]));
+          const ownStatus=callParticipantStatuses.get(String(context.userId||""));
+          if(ownStatus&&localCallAccess){
+            localCallAccess={...localCallAccess,speaker_requested_at:ownStatus.speaker_requested_at||null,speaker_approved:!!ownStatus.speaker_approved};
+          }
+        }
       }
       root.querySelectorAll(".dcds-call-grid-loading").forEach(node=>node.remove());
       const activeKeys=new Set();
