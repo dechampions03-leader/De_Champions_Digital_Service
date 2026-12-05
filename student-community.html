@@ -567,7 +567,11 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
  .dcds-message-action-item{min-height:46px;font-size:13px}
 }
 </style>
-</head>
+<style id="dcds-message-quick-reactions">
+.dcds-message-quick-reactions{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:7px 5px 9px;border-bottom:1px solid #f0e8f5}
+.dcds-message-quick-reactions button{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:50%;background:#f6effb;font-size:19px;cursor:pointer}
+.dcds-message-quick-reactions button:active{transform:scale(.92);background:#e9daf5}
+</style></head>
 <body>
 <main class="wrap">
 <header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav><a class="toplink" href="student-dashboard.html">← Student Dashboard</a><a class="toplink" href="student-learning-hub.html">Learning Hub</a></nav></header>
@@ -1585,9 +1589,18 @@ function openDcdsMessageMenu(event,box,message,attachments){
  menu.appendChild(heading);
  const actions=[
   ["↩","Reply",()=>beginChatReply(message,isMine?"your message":"group member")],
-  ["⧉","Copy text",()=>{void navigator.clipboard?.writeText(String(message.body||"")).then(()=>setMsg("chatStatus","Message copied."),()=>setMsg("chatStatus","Copy is unavailable in this browser."));}],
-  ["😊","React",()=>{void toggleChatReaction(message.id,"❤️");}],
+  ["⧉","Copy text",()=>{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(String(message.body||"")).then(()=>setMsg("chatStatus","Message copied."),()=>setMsg("chatStatus","Copy is unavailable in this browser."));}else setMsg("chatStatus","Copy is unavailable in this browser.");}],
  ];
+ const quickReactions=document.createElement("div");
+ quickReactions.className="dcds-message-quick-reactions";
+ quickReactions.setAttribute("aria-label","Quick reactions");
+ ["❤️","👍","😂","🔥","👏","🎉"].forEach(emoji=>{
+  const reaction=document.createElement("button");reaction.type="button";reaction.textContent=emoji;
+  reaction.setAttribute("aria-label","React with "+emoji);
+  reaction.addEventListener("click",()=>{closeDcdsMessageMenu();void toggleChatReaction(message.id,emoji);});
+  quickReactions.appendChild(reaction);
+ });
+ menu.appendChild(quickReactions);
  if(canEdit)actions.push(["✎","Edit",()=>openChatMessageEditor(box,message)]);
  if(!isMine&&message.status==="visible")actions.push(["⚑","Report",()=>reportContent({type:"message",id:message.id,user:message.author_id})]);
  if(canDelete)actions.push(["⌫","Delete permanently",()=>deleteChatMessage(message)]);
@@ -1629,6 +1642,12 @@ function attachDcdsMessageLongPress(box,message,attachments){
   event.preventDefault();
   openDcdsMessageMenu(event,box,message,attachments);
  });
+}
+function dcdsCommunityProfileRingColor(userId){
+ const palette=["#dfc477","#e45b69","#43bf8b","#efc34f","#58a7df","#a77be5","#35b9b1","#e58d4f"];
+ const value=String(userId||"DCDS");let hash=2166136261;
+ for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+ return palette[(hash>>>0)%palette.length];
 }
 function applyChatMessageSearch(){
  const root=$("chatMessages"),field=$("chatMessageSearch");
@@ -1685,6 +1704,9 @@ async function loadMessages(){
   const displayName=m.author_id===user.id?"You":(names.get(m.author_id)||"DCDS learner");
   const who=document.createElement("div");who.className="who";
   const avatar=document.createElement("span");avatar.className="chat-avatar";avatar.textContent=(displayName.trim().charAt(0)||"D").toUpperCase();avatar.setAttribute("aria-hidden","true");
+  const profileRingColor=dcdsCommunityProfileRingColor(m.author_id);
+  avatar.style.borderColor=profileRingColor;
+  avatar.style.boxShadow="0 0 0 2px "+profileRingColor+"22";
   const nameLabel=document.createElement("span");nameLabel.className="chat-sender-name";nameLabel.textContent=displayName;
   who.append(avatar,nameLabel);
   const authorProfile=m.author_id===user.id?profile:messageProfiles.get(m.author_id);
@@ -1697,6 +1719,8 @@ async function loadMessages(){
    avatarPromise.then(url=>{
     if(!url||!avatar.isConnected)return;
     const image=document.createElement("img");image.className="chat-avatar-img";image.alt="";image.src=url;image.loading="lazy";
+    image.style.borderColor=profileRingColor;
+    image.style.boxShadow="0 0 0 2px "+profileRingColor+"22";
     avatar.replaceWith(image);
    });
   }
