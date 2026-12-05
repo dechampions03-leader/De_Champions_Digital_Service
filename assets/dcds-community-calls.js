@@ -400,9 +400,10 @@ function applySpeakingGlow() {
     if (lastId) activeIds.add(String(lastId));
   } catch (_) {}
   if (localSpeakingActive && meeting.self) participantIdentityValues(meeting.self).forEach(id => activeIds.add(id));
+  const nativeMeetingRoot = meetingElement.shadowRoot || meetingElement;
   const tiles = new Set([
-    ...deepFindAll(meetingElement, "rtk-participant-tile"),
-    ...deepFindAll(meetingElement, "rtk-audio-tile")
+    ...deepFindAll(nativeMeetingRoot, "rtk-participant-tile"),
+    ...deepFindAll(nativeMeetingRoot, "rtk-audio-tile")
   ]);
   tiles.forEach(tile => {
     const participant = tile.participant || tile.peer || null;
