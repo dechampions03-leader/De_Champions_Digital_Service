@@ -846,6 +846,29 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
  .dcds-live-call-pulse,.dcds-live-call-join{animation:none!important}
 }
 </style>
+<style id="dcds-chat-search-avatar-reliability">
+.dcds-chat-search-row{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;
+ width:100%;min-width:0;margin:0 0 9px;padding:8px 10px;
+ border:1px solid #e6d9f0;border-radius:13px;background:#fff;
+ box-shadow:0 3px 12px rgba(60,23,95,.045);box-sizing:border-box;
+}
+.dcds-chat-search-field{
+ display:flex;align-items:center;gap:8px;flex:1;min-width:0;
+ color:#76578f;font-size:18px;
+}
+.dcds-chat-search-field input{
+ width:100%;min-width:0;border:0;outline:0;background:transparent;
+ color:#30134c;font:500 13px 'DM Sans',sans-serif;
+}
+.dcds-chat-search-field input::placeholder{color:#95889f}
+.dcds-chat-search-count{flex:0 0 auto;color:#877991;font-size:10px;font-weight:800;white-space:nowrap}
+.chat-avatar-img{
+ display:block;width:36px;height:36px;flex:0 0 36px;border-radius:50%;
+ object-fit:cover;border:1px solid #e5d7ef;background:#eee4fb;
+}
+#profileAvatar{background:#eee4fb}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -1107,6 +1130,13 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
   </footer>
   </section>
 <div id="chatComposer" class="dcds-chat-workspace">
+<div class="dcds-chat-search-row" role="search" aria-label="Search messages in this group">
+  <label class="dcds-chat-search-field">
+    <span aria-hidden="true">⌕</span>
+    <input id="chatMessageSearch" type="search" maxlength="120" placeholder="Search messages in this group…" aria-label="Search messages in this group">
+  </label>
+  <span id="chatMessageSearchCount" class="dcds-chat-search-count" aria-live="polite">Latest messages</span>
+</div>
 <div id="chatMessages" class="chatbox dcds-chat-feed" role="log" aria-live="polite"><div class="notice">Choose a group room to begin.</div></div>
 <form id="messageForm" class="form dcds-chat-composer-form">
 <div id="replyContext" class="chat-reply-context" hidden aria-live="polite">
@@ -1283,33 +1313,53 @@ async function dcdsCommunityImageSha256(blob){
 async function dcdsPrivateMediaUrl(path,legacyBucket){
  const token=await dcdsPrivateSessionToken();
  const url=DCDS_PRIVATE_MEDIA_API+"/private/media?key="+encodeURIComponent(path);
- const response=await fetch(url,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
- if(response.ok)return URL.createObjectURL(await response.blob());
- if(response.status!==404) {
-  let payload={};try{payload=await response.json();}catch(_){}
-  throw new Error(payload.error||"You are not authorised to open this private file.");
+ let response=null,workerFailure=null;
+ try{
+  response=await fetch(url,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+  if(response.ok){
+   const blob=await response.blob();
+   if(blob.size>0)return URL.createObjectURL(blob);
+   workerFailure=new Error("Cloudflare returned an empty private image.");
+  }else{
+   let payload={};try{payload=await response.clone().json();}catch(_){}
+   workerFailure=new Error(payload.error||"Cloudflare could not open this private file (HTTP "+response.status+").");
+  }
+ }catch(error){
+  workerFailure=error instanceof Error?error:new Error("Cloudflare private media could not be reached.");
  }
- // Legacy fallback is retained during migration for older files still in Supabase Storage.
- const legacy=await db.storage.from(legacyBucket).createSignedUrl(path,300);
- if(legacy.error)throw legacy.error;
- const legacyResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
- if(!legacyResponse.ok)throw new Error("The older private file could not be downloaded from Supabase.");
- const blob=await legacyResponse.blob();
- // Migrate only the signed-in user's own files. Files belonging to another
- // approved cohort member are read-only and remain under their owner's control.
- if(user?.id&&path.startsWith(user.id+"/")){
-  const uploaded=await dcdsPrivateUpload(path,blob);
-  if(Number(uploaded.size)!==blob.size)throw new Error("Cloudflare upload size did not match the legacy image. The Supabase original is safe.");
-  const verifyResponse=await fetch(url,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
-  if(!verifyResponse.ok)throw new Error("Cloudflare saved the image but its read-back check failed. The Supabase original is safe.");
-  const verified=await verifyResponse.blob();
-  if(verified.size!==blob.size||await dcdsCommunityImageSha256(verified)!==await dcdsCommunityImageSha256(blob))
-   throw new Error("The Cloudflare image did not match the original. The Supabase original is safe.");
-  const {error:removeError}=await db.storage.from(legacyBucket).remove([path]);
-  if(removeError)console.warn("Cloudflare copy verified; the legacy Supabase object still needs cleanup:",removeError.message);
-  return URL.createObjectURL(verified);
+ // Supabase Storage is still private. Its signed-URL policy rechecks the
+ // current user's permission before any legacy image bytes are returned.
+ let legacyBlob;
+ try{
+  const legacy=await db.storage.from(legacyBucket).createSignedUrl(path,300);
+  if(legacy.error)throw legacy.error;
+  const legacyResponse=await fetch(legacy.data.signedUrl,{cache:"no-store"});
+  if(!legacyResponse.ok)throw new Error("The private Supabase fallback could not download this image.");
+  legacyBlob=await legacyResponse.blob();
+  if(!legacyBlob.size)throw new Error("The private Supabase fallback returned an empty image.");
+ }catch(legacyError){
+  throw new Error((workerFailure?.message||"Cloudflare image retrieval failed.")+" "+(legacyError?.message||"The private Supabase fallback was unavailable."));
  }
- return URL.createObjectURL(blob);
+ // Only migrate when R2 explicitly reports that the object is missing.
+ // Transient authorization/network failures never trigger a move or delete.
+ const isR2NotFound=response&&response.status===404;
+ if(isR2NotFound&&user?.id&&path.startsWith(user.id+"/")){
+  try{
+   const uploaded=await dcdsPrivateUpload(path,legacyBlob);
+   if(Number(uploaded.size)!==legacyBlob.size)throw new Error("Cloudflare upload size did not match the legacy image.");
+   const verifyResponse=await fetch(url,{headers:{"Authorization":"Bearer "+token},cache:"no-store"});
+   if(!verifyResponse.ok)throw new Error("Cloudflare saved the image but its read-back check failed.");
+   const verified=await verifyResponse.blob();
+   if(verified.size!==legacyBlob.size||await dcdsCommunityImageSha256(verified)!==await dcdsCommunityImageSha256(legacyBlob))
+    throw new Error("The Cloudflare image did not match the original.");
+   const {error:removeError}=await db.storage.from(legacyBucket).remove([path]);
+   if(removeError)console.warn("Cloudflare copy verified; the legacy Supabase object still needs cleanup:",removeError.message);
+   return URL.createObjectURL(verified);
+  }catch(migrationError){
+   console.warn("Private image is still available from Supabase; its Cloudflare migration was skipped:",migrationError);
+  }
+ }
+ return URL.createObjectURL(legacyBlob);
 }
 const tagArray=v=>[...new Set(String(v||"").split(",").map(x=>x.trim()).filter(Boolean))].slice(0,20);
 const setMsg=(id,v)=>$(id).textContent=v;
@@ -1985,7 +2035,7 @@ function clearChatMediaUrls(){
  dcdsChatMediaUrls.forEach(url=>URL.revokeObjectURL(url));dcdsChatMediaUrls.clear();
 }
 async function selectRoom(id){
- $("chatMessageSearch").value="";applyChatMessageSearch();
+ const messageSearch=$("chatMessageSearch");if(messageSearch)messageSearch.value="";applyChatMessageSearch();
  clearChatRealtime();clearChatMediaUrls();clearChatAttachmentDraft();cancelVoiceCapture(true);clearChatReply();currentRoom=rooms.find(r=>r.id===id);if(!currentRoom)return;
  unreadCommunityMessages.delete(id);refreshRoomButtons();setChatComposerState();
  $("roomTitle").textContent=currentRoom.title+" · "+(access.cohort==="teen_13_17"?"Teen-only group":"Adult group")+(currentRoom.posting_mode==="admin_only"?" · Admin-only posting":"");
@@ -2048,11 +2098,12 @@ function applyChatMessageSearch(){
   bubble.hidden=!visible;
   if(visible)shown++;
  });
- $("chatMessageSearchCount").textContent=query
+ const count=$("chatMessageSearchCount");
+ if(count)count.textContent=query
   ?(shown?shown+" match"+(shown===1?"":"es"):"No matches in the latest "+bubbles.length+" messages")
   :"Latest "+bubbles.length+" messages";
 }
-$("chatMessageSearch").addEventListener("input",applyChatMessageSearch);
+$("chatMessageSearch")?.addEventListener("input",applyChatMessageSearch);
 async function loadMessages(){
  if(!currentRoom)return;
  const root=$("chatMessages");
@@ -2097,12 +2148,19 @@ async function loadMessages(){
   if(authorProfile?.avatar_path){
    let avatarPromise=directoryAvatarCache.get(authorProfile.avatar_path);
    if(!avatarPromise){
-    avatarPromise=dcdsPrivateMediaUrl(authorProfile.avatar_path,"dcds-community-avatars").catch(error=>{console.warn("Message avatar unavailable:",error);return null;});
+    avatarPromise=dcdsPrivateMediaUrl(authorProfile.avatar_path,"dcds-community-avatars").catch(error=>{
+     console.warn("Message avatar unavailable:",error);
+     directoryAvatarCache.delete(authorProfile.avatar_path);
+     return null;
+    });
     directoryAvatarCache.set(authorProfile.avatar_path,avatarPromise);
    }
    avatarPromise.then(url=>{
     if(!url||!avatar.isConnected)return;
-    const image=document.createElement("img");image.className="chat-avatar-img";image.alt="";image.src=url;image.loading="lazy";
+    const image=document.createElement("img");
+    image.className="chat-avatar-img";image.alt="";image.loading="lazy";image.decoding="async";
+    image.onerror=()=>{image.onerror=null;if(image.isConnected)image.replaceWith(avatar);};
+    image.src=url;
     avatar.replaceWith(image);
    });
   }
@@ -2575,6 +2633,12 @@ async function dcdsProfileImageDelete(path){
  if(!path)return;
  await dcdsPrivateDelete(path);
 }
+function dcdsCommunityAvatarPlaceholder(name){
+ const initial=String(name||"DCDS").trim().charAt(0).toUpperCase()||"D";
+ const safeInitial=initial.replace(/[<>&"']/g,"");
+ const svg='<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f3eafb"/><stop offset="1" stop-color="#d9c2ee"/></linearGradient></defs><circle cx="90" cy="90" r="90" fill="url(#g)"/><text x="90" y="118" font-size="78" font-family="Arial,sans-serif" font-weight="700" text-anchor="middle" fill="#542080">'+safeInitial+'</text></svg>';
+ return "data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg);
+}
 async function dcdsProfileImageUrl(path){
  return dcdsPrivateMediaUrl(path,"dcds-community-avatars");
 }
@@ -2591,8 +2655,15 @@ async function loadProfile(){
  $("profileVisibility").textContent=(profile?.visibility==="cohort"||profile?.visibility==="public")?"Public inside DCDS · age-restricted":profile?.visibility==="pending_review"?"Public profile awaiting DCDS review":"Private profile";
  $("profileShareLinkWrap").hidden=!(["cohort","public"].includes(profile?.visibility)&&profile?.username);
  if(["cohort","public"].includes(profile?.visibility)&&profile?.username)$("profileShareLink").href="./student-profile.html?username="+encodeURIComponent(profile.username);
- $("profileAvatar").src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=";
- if(profile?.avatar_path){try{$("profileAvatar").src=await dcdsProfileImageUrl(profile.avatar_path);}catch(error){console.warn("Community avatar could not be opened:",error);}}
+ const profileAvatar=$("profileAvatar");
+ const avatarFallback=dcdsCommunityAvatarPlaceholder(profile?.display_name||user.email?.split("@")[0]||"DCDS Student");
+ profileAvatar.decoding="async";profileAvatar.loading="eager";profileAvatar.fetchPriority="high";
+ profileAvatar.onerror=()=>{profileAvatar.onerror=null;profileAvatar.src=avatarFallback;};
+ profileAvatar.src=avatarFallback;
+ if(profile?.avatar_path){
+  try{const avatarUrl=await dcdsProfileImageUrl(profile.avatar_path);profileAvatar.src=avatarUrl;}
+  catch(error){console.warn("Community avatar could not be opened:",error);profileAvatar.src=avatarFallback;}
+ }
  $("profileCoverPreview").hidden=true;$("profileCoverFallback").hidden=false;
  if(profile?.cover_path){try{$("profileCoverPreview").src=await dcdsProfileImageUrl(profile.cover_path);$("profileCoverPreview").hidden=false;$("profileCoverFallback").hidden=true;}catch(error){console.warn("Community cover could not be opened:",error);}}
 }
