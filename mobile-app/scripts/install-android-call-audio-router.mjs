@@ -65,7 +65,7 @@ if (missingImports.length) {
   const packageEnd = mainActivity.indexOf(";");
   assert.ok(packageEnd >= 0, "MainActivity.java is missing its package declaration");
   mainActivity = mainActivity.slice(0, packageEnd + 1)
-    + "\\n\\n" + missingImports.join("\\n") + mainActivity.slice(packageEnd + 1);
+    + "\n\n" + missingImports.join("\n") + mainActivity.slice(packageEnd + 1);
 }
 
 if (!mainActivity.includes("registerPlugin(CallAudioRouterPlugin.class);")) {
@@ -73,17 +73,17 @@ if (!mainActivity.includes("registerPlugin(CallAudioRouterPlugin.class);")) {
   if (mainActivity.includes(superOnCreate)) {
     mainActivity = mainActivity.replace(
       superOnCreate,
-      "registerPlugin(CallAudioRouterPlugin.class);\\n        " + superOnCreate
+      "registerPlugin(CallAudioRouterPlugin.class);\n        " + superOnCreate
     );
   } else {
-    const classDeclaration = /public\\s+class\\s+MainActivity\\s+extends\\s+BridgeActivity\\s*\\{/;
+    const classDeclaration = /public\s+class\s+MainActivity\s+extends\s+BridgeActivity\s*\{/;
     assert.ok(classDeclaration.test(mainActivity), "MainActivity.java does not extend Capacitor BridgeActivity");
     mainActivity = mainActivity.replace(
       classDeclaration,
-      match => match + "\\n    @Override\\n    public void onCreate(Bundle savedInstanceState) {\\n"
-        + "        registerPlugin(CallAudioRouterPlugin.class);\\n"
-        + "        super.onCreate(savedInstanceState);\\n"
-        + "    }\\n"
+      match => match + "\n    @Override\n    public void onCreate(Bundle savedInstanceState) {\n"
+        + "        registerPlugin(CallAudioRouterPlugin.class);\n"
+        + "        super.onCreate(savedInstanceState);\n"
+        + "    }\n"
     );
   }
 }
