@@ -293,6 +293,8 @@ async function startCall(request, env, auth, body) {
   const roomId = requireUuid(body.room_id, "group");
   const callType = body.call_type === "audio" ? "audio" : body.call_type === "video" ? "video" : "";
   if (!callType) throw fail(400, "Choose an audio or video call.");
+  // Record the moment the administrator initiates Start, before provider setup work.
+  const startedAt = new Date().toISOString();
   const room = await getRoom(env, auth.jwt, roomId);
   const current = await getActiveCall(env, auth.jwt, roomId);
   if (current) throw fail(409, "A call is already active in this group.");
@@ -313,6 +315,7 @@ async function startCall(request, env, auth, body) {
       provider_meeting_id: providerMeeting.id,
       status: "active",
       speaking_mode: "approval",
+      started_at: startedAt,
       created_by: auth.user.id
     }, "return=representation");
     call = Array.isArray(rows) ? rows[0] : null;
@@ -487,10 +490,12 @@ async function endCall(request, env, auth, body) {
     "GET");
   const call = Array.isArray(calls) && calls.length ? calls[0] : null;
   if (!call) throw fail(404, "This call has already ended.");
+  // Freeze elapsed duration at the moment the End request reaches this service.
+  const endedAt = new Date().toISOString();
   await rtkRequest(env, "/meetings/" + call.provider_meeting_id, "PATCH", { status: "INACTIVE" });
   await sbRequest(env, auth.jwt, "dcds_community_calls?id=eq." + callId, "PATCH", {
     status: "ended",
-    ended_at: new Date().toISOString()
+    ended_at: endedAt
   }, "return=minimal");
   return reply(request, { success: true, ended: true });
 }
