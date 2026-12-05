@@ -10,9 +10,6 @@ const outputDirectory = path.join(mobileDirectory, "www");
 const requiredPages = [
   "index.html",
   "app-shell.html",
-  "dcds-celebration-calendar.css",
-  "dcds-celebration-calendar.js",
-  "ai-config/captcha-public-config.js",
   "student-dashboard.html",
   "student-community.html",
   "admin-community.html",
@@ -41,6 +38,15 @@ const requiredPages = [
   "payment-return.html",
   "offline.html"
 ];
+
+const requiredAssets = [
+  "dcds-celebration-calendar.css",
+  "dcds-celebration-calendar.js",
+  "ai-config/captcha-public-config.js"
+];
+for (const asset of requiredAssets) {
+  await access(path.join(outputDirectory, asset));
+}
 
 const config = JSON.parse(
   await readFile(path.join(mobileDirectory, "capacitor.config.json"), "utf8")
