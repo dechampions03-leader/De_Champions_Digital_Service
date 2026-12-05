@@ -133,9 +133,18 @@ let callParticipantAvatarUrls = new Map();
 let callParticipantTiles = new Map();
 let callDurationTimer = null;
 let callTimerSourceId = null;
-let callTimerElapsedBaseMs = 0;
-let callTimerPerformanceAnchor = 0;
-let callTimerStartedAtEpoch = 0;
+let callTimerFrozenRecord = null;
+let callReactionChannel = null;
+let callReactionCallId = null;
+let callReactionMap = new Map();
+let callReactionBusy = false;
+const CALL_QUICK_REACTIONS = {
+  speak: {emoji:"✋", label:"I want to speak", short:"Speak"},
+  question: {emoji:"🙋", label:"I have a question", short:"Question"},
+  love: {emoji:"❤️", label:"Love and support", short:"Love"},
+  laugh: {emoji:"😂", label:"Laugh", short:"Laugh"},
+  agree: {emoji:"👍", label:"Agree or understood", short:"Agree"}
+};
 
 function callMessage(message, error, state) {
   const stage=$call("dcdsCallStage");
@@ -571,7 +580,7 @@ function isAdmin() {
 async function loadActiveCall(room) {
   const context = ctx();
   const result = await context.db.from("dcds_community_calls")
-    .select("id,room_id,cohort,call_type,status,speaking_mode,started_at,created_by")
+    .select("id,room_id,cohort,call_type,status,speaking_mode,started_at,ended_at,created_by")
     .eq("room_id", room.id)
     .eq("status", "active")
     .order("started_at", { ascending: false })
@@ -702,7 +711,15 @@ async function updatePanel() {
     callChannel = context.db.channel("dcds-community-calls-" + room.id)
       .on("postgres_changes", {
         event: "*", schema: "public", table: "dcds_community_calls", filter: "room_id=eq." + room.id
-      }, () => { void refreshCallPanel(); })
+      }, payload => {
+        const changed=payload&&payload.new;
+        if(changed&&changed.status==="ended"&&activeCall&&String(changed.id)===String(activeCall.id)){
+          activeCall={...activeCall,...changed};
+          rememberEndedCall(activeCall);
+          updateCallHeader();
+        }
+        void refreshCallPanel();
+      })
       .subscribe();
   }
   // Keep the call icons visible in the room header for every member.
@@ -721,7 +738,19 @@ async function updatePanel() {
     ["dcdsStartAudioCall","dcdsStartVideoCall","dcdsJoinCall","dcdsRequestSpeak","dcdsApproveAll","dcdsRequireApproval","dcdsMuteAll","dcdsEndCall","dcdsLeaveCall","dcdsApproveSelected","dcdsRevokeSelected"].forEach(id=>setDisabled(id,true));
     return;
   }
+  const previousCall=activeCall;
   const latest = await loadActiveCall(room);
+  if(!latest&&meeting&&previousCall&&previousCall.status==="active"&&String(previousCall.room_id)===String(room.id)){
+    const endedLookup=await context.db.from("dcds_community_calls")
+      .select("id,room_id,call_type,status,started_at,ended_at")
+      .eq("id",previousCall.id).maybeSingle();
+    if(!endedLookup.error&&endedLookup.data&&endedLookup.data.status==="ended"){
+      const endedRecord={...previousCall,...endedLookup.data};
+      rememberEndedCall(endedRecord);
+      activeCall=endedRecord;
+      await leaveCall({refresh:false,ended:true,message:"The administrator ended this group call."});
+    }
+  }
   activeCall = latest;
   if (meeting) updateLocalMediaIndicators();
   if (latest && latest.id !== participantCallId) {
@@ -739,6 +768,13 @@ async function updatePanel() {
     try { await context.db.removeChannel(participantChannel); } catch (_) {}
     participantChannel = null;
     participantCallId = null;
+  }
+  if(!latest&&callReactionChannel){
+    try{await context.db.removeChannel(callReactionChannel);}catch(_){}
+    callReactionChannel=null;
+    callReactionCallId=null;
+    callReactionMap=new Map();
+    updateCallReactionUI();
   }
   if (latest && meeting && !isAdmin() && context.userId) {
     const own = await context.db.from("dcds_community_call_participants")
@@ -1056,7 +1092,11 @@ function ensureCallParticipantTile(person,profile,context){
     raisedHand.textContent="✋";
     raisedHand.hidden=true;
     raisedHand.setAttribute("aria-label","Hand raised");
-    visual.appendChild(raisedHand);
+    const reactionBadge=document.createElement("span");
+    reactionBadge.className="dcds-call-reaction-badge";
+    reactionBadge.hidden=true;
+    reactionBadge.setAttribute("aria-live","polite");
+    visual.append(raisedHand,reactionBadge);
     const video=document.createElement("video");
     video.className="dcds-call-participant-video";
     video.autoplay=true;
@@ -1073,7 +1113,7 @@ function ensureCallParticipantTile(person,profile,context){
     const stateText=document.createElement("span");
     state.append(dot,stateText);
     card.append(visual,name,state);
-    tile={key,card,visual,image,initial,video,name,state,dot,stateText,raisedHand,person:null,videoOwner:null,videoRegistered:false,handlers:null,avatarPath:""};
+    tile={key,card,visual,image,initial,video,name,state,dot,stateText,raisedHand,reactionBadge,person:null,videoOwner:null,videoRegistered:false,handlers:null,avatarPath:""};
     callParticipantTiles.set(key,tile);
   }
   tile.person=person;
@@ -1082,6 +1122,12 @@ function ensureCallParticipantTile(person,profile,context){
   tile.visual.style.setProperty("--dcds-speaker-color",ringColor);
   const participantStatus=callParticipantStatuses.get(appId||key);
   tile.raisedHand.hidden=!(participantStatus&&participantStatus.speaker_requested_at&&!participantStatus.speaker_approved);
+  const reactionRecord=callReactionMap.get(String(appId||key));
+  const reactionDefinition=reactionRecord&&CALL_QUICK_REACTIONS[reactionRecord.reaction_code];
+  tile.reactionBadge.hidden=!reactionDefinition;
+  tile.reactionBadge.textContent=reactionDefinition?reactionDefinition.emoji:"";
+  tile.reactionBadge.title=reactionDefinition?reactionDefinition.label:"";
+  tile.reactionBadge.setAttribute("aria-label",reactionDefinition?reactionDefinition.label:"");
   const currentAvatarPath=profile?.avatar_path||"";
   if(currentAvatarPath&&tile.avatarPath!==currentAvatarPath){
     tile.avatarPath=currentAvatarPath;
@@ -1148,13 +1194,28 @@ function ensureCallParticipantTile(person,profile,context){
   return tile;
 }
 function syncCallTimerSource(){
-  const nextId=activeCall&&activeCall.id?String(activeCall.id):null;
+  const activeId=activeCall&&activeCall.id?String(activeCall.id):null;
+  const nextId=activeId||callTimerFrozenRecord?.id||null;
   if(nextId===callTimerSourceId)return;
   callTimerSourceId=nextId;
-  const parsed=activeCall&&activeCall.started_at?Date.parse(activeCall.started_at):NaN;
-  callTimerStartedAtEpoch=Number.isFinite(parsed)?parsed:Date.now();
-  callTimerElapsedBaseMs=Math.max(0,Date.now()-callTimerStartedAtEpoch);
-  callTimerPerformanceAnchor=performance.now();
+  if(activeId&&callTimerFrozenRecord&&String(callTimerFrozenRecord.id)!==activeId){
+    callTimerFrozenRecord=null;
+  }
+}
+function rememberEndedCall(callRecord){
+  if(!callRecord||!callRecord.id)return false;
+  const started=Date.parse(callRecord.started_at||activeCall?.started_at||"");
+  const ended=Date.parse(callRecord.ended_at||"");
+  if(!Number.isFinite(started)||!Number.isFinite(ended)||ended<started)return false;
+  callTimerFrozenRecord={
+    id:String(callRecord.id),
+    call_type:callRecord.call_type||activeCall?.call_type||"audio",
+    started_at:new Date(started).toISOString(),
+    ended_at:new Date(ended).toISOString()
+  };
+  callTimerSourceId=String(callRecord.id);
+  updateCallHeader();
+  return true;
 }
 function updateCallHeader(){
   const room=currentRoom();
@@ -1162,22 +1223,139 @@ function updateCallHeader(){
   const type=$call("dcdsCallHeaderType");
   const elapsed=$call("dcdsCallElapsed");
   if(title)title.textContent=room?.title||"DCDS Community Call";
-  const callType=activeCall?.call_type==="video"?"VIDEO CALL":"AUDIO CALL";
+  const timerCall=activeCall&&activeCall.id?activeCall:callTimerFrozenRecord;
+  const callType=timerCall?.call_type==="video"?"VIDEO CALL":"AUDIO CALL";
   if(type)type.textContent="DCDS "+callType;
   syncCallTimerSource();
-  const sinceSync=Math.max(0,performance.now()-callTimerPerformanceAnchor);
-  const elapsedMs=activeCall&&activeCall.id?callTimerElapsedBaseMs+sinceSync:0;
+  const started=timerCall&&timerCall.started_at?Date.parse(timerCall.started_at):NaN;
+  const ended=timerCall&&timerCall.ended_at?Date.parse(timerCall.ended_at):Date.now();
+  const elapsedMs=Number.isFinite(started)&&Number.isFinite(ended)
+    ?Math.max(0,ended-started)
+    :0;
   const seconds=Math.max(0,Math.floor(elapsedMs/1000));
   const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60,remaining=seconds%60;
-  const display=hours>0
-    ?[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":")
-    :[minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":");
+  const display=[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":");
   if(elapsed){
     elapsed.textContent=display;
-    elapsed.title="Elapsed time for this call session only. A newly started call begins at 00:00:00.";
+    elapsed.title=timerCall&&timerCall.ended_at
+      ?"Final duration from the saved call start to the saved call end."
+      :"Elapsed time from the server-recorded start of this group call.";
     elapsed.setAttribute("aria-label","Call session duration: "+hours+" hours, "+minutes+" minutes, "+remaining+" seconds");
   }
 }
+function updateCallReactionUI(){
+  const context=ctx();
+  const ownReaction=context&&context.userId?callReactionMap.get(String(context.userId))?.reaction_code:null;
+  document.querySelectorAll("#dcdsCallQuickReactions [data-call-reaction]").forEach(button=>{
+    const selected=button.dataset.callReaction===ownReaction;
+    button.classList.toggle("is-selected",selected);
+    button.setAttribute("aria-pressed",selected?"true":"false");
+  });
+  for(const [userId,tile] of callParticipantTiles){
+    const record=callReactionMap.get(String(userId));
+    const definition=record&&CALL_QUICK_REACTIONS[record.reaction_code];
+    if(tile.reactionBadge){
+      tile.reactionBadge.hidden=!definition;
+      tile.reactionBadge.textContent=definition?definition.emoji:"";
+      tile.reactionBadge.title=definition?definition.label:"";
+      tile.reactionBadge.setAttribute("aria-label",definition?definition.label:"");
+    }
+  }
+}
+function applyCallReactionRecord(record){
+  if(!record||!record.user_id)return;
+  const userId=String(record.user_id);
+  if(record.reaction_code&&CALL_QUICK_REACTIONS[record.reaction_code]){
+    callReactionMap.set(userId,record);
+  }else{
+    callReactionMap.delete(userId);
+  }
+  updateCallReactionUI();
+}
+async function loadCallQuickReactions(context,callId){
+  if(!context||!context.db||!context.userId||!callId)return;
+  if(callReactionCallId!==String(callId)){
+    if(callReactionChannel){try{await context.db.removeChannel(callReactionChannel);}catch(_){}}
+    callReactionChannel=null;
+    callReactionCallId=String(callId);
+    callReactionMap=new Map();
+  }
+  if(!callReactionChannel){
+    callReactionChannel=context.db.channel("dcds-call-reactions-"+callId)
+      .on("postgres_changes",{
+        event:"*",schema:"public",table:"dcds_community_call_reactions",filter:"call_id=eq."+callId
+      },payload=>{
+        const record=payload&&(payload.new||payload.old);
+        if(record)applyCallReactionRecord(record);
+      })
+      .subscribe();
+  }
+  const result=await context.db.from("dcds_community_call_reactions")
+    .select("call_id,user_id,reaction_code,updated_at")
+    .eq("call_id",callId);
+  if(result.error){
+    console.warn("DCDS live call reactions could not be loaded:",result.error.message);
+    return;
+  }
+  const rows=result.data||[];
+  const next=new Map(rows.filter(row=>row.reaction_code&&CALL_QUICK_REACTIONS[row.reaction_code])
+    .map(row=>[String(row.user_id),row]));
+  for(const [userId,current] of callReactionMap){
+    const loaded=next.get(userId);
+    if(!loaded||Date.parse(current.updated_at||0)>Date.parse(loaded.updated_at||0))next.set(userId,current);
+  }
+  callReactionMap=next;
+  updateCallReactionUI();
+}
+async function toggleCallQuickReaction(code){
+  const context=ctx();
+  if(!meeting||!activeCall||!context||!context.userId||!CALL_QUICK_REACTIONS[code]||callReactionBusy)return;
+  callReactionBusy=true;
+  const userId=String(context.userId),callId=String(activeCall.id);
+  const previous=callReactionMap.get(userId)||null;
+  const nextCode=previous&&previous.reaction_code===code?null:code;
+  const now=new Date().toISOString();
+  const optimistic={call_id:callId,user_id:userId,reaction_code:nextCode,updated_at:now};
+  applyCallReactionRecord(optimistic);
+  const buttons=[...document.querySelectorAll("#dcdsCallQuickReactions [data-call-reaction]")];
+  buttons.forEach(button=>button.disabled=true);
+  try{
+    let result;
+    if(nextCode){
+      result=await context.db.from("dcds_community_call_reactions").upsert(
+        {call_id:callId,user_id:userId,reaction_code:nextCode,updated_at:now},
+        {onConflict:"call_id,user_id"}
+      );
+    }else{
+      result=await context.db.from("dcds_community_call_reactions")
+        .update({reaction_code:null,updated_at:now})
+        .eq("call_id",callId).eq("user_id",userId);
+    }
+    if(result.error)throw result.error;
+    if(code==="speak"&&nextCode){
+      showCallActionNotice("Your hand signal is visible to the group. Your microphone stays off until you are approved or speaking is opened.");
+    }
+  }catch(error){
+    if(previous)applyCallReactionRecord(previous);
+    else applyCallReactionRecord({user_id:userId,reaction_code:null});
+    showCallActionNotice(error&&error.message?error.message:"Your quick response could not be shared. Please try again.",true);
+    console.warn("DCDS call quick reaction failed:",error);
+  }finally{
+    callReactionBusy=false;
+    buttons.forEach(button=>button.disabled=false);
+    updateCallReactionUI();
+  }
+}
+async function clearMyCallQuickReaction(){
+  const context=ctx();
+  if(!context||!context.db||!context.userId||!activeCall)return;
+  try{
+    await context.db.from("dcds_community_call_reactions")
+      .update({reaction_code:null,updated_at:new Date().toISOString()})
+      .eq("call_id",activeCall.id).eq("user_id",context.userId);
+  }catch(error){console.warn("DCDS call reaction cleanup skipped:",error);}
+}
+
 async function renderCallParticipants(){
   if(callParticipantRenderBusy){callParticipantRenderQueued=true;return;}
   callParticipantRenderBusy=true;
@@ -1597,6 +1775,11 @@ async function initMeeting(authToken, callInfo) {
   }
 
   activeCall = callInfo.call || activeCall;
+  if(activeCall&&activeCall.id){
+    syncCallTimerSource();
+    updateCallHeader();
+    await loadCallQuickReactions(ctx(),activeCall.id);
+  }
   localCallAccess = {
     is_admin: !!callInfo.is_admin,
     speaker_approved: !!callInfo.speaker_approved,
@@ -1697,6 +1880,12 @@ async function startCall(type) {
   callMessage("Starting the " + type + " call…");
   try {
     const result = await callApi("/calls/start", { room_id: room.id, call_type: type });
+    if(result&&result.call){
+      activeCall=result.call;
+      callTimerFrozenRecord=null;
+      syncCallTimerSource();
+      updateCallHeader();
+    }
     await initMeeting(result.auth_token, { ...result, is_admin: true, call_type: type });
     await refreshCallPanel();
   } catch (error) {
@@ -1805,8 +1994,17 @@ async function muteEveryone(){
     showCallActionNotice(friendlyCallError(error),true);
   }finally{setDisabled("dcdsMuteAll",false);}
 }
-async function leaveCall() {
+async function leaveCall(options={}) {
   if (!meeting) return;
+  const shouldRefresh=options.refresh!==false;
+  if(!options.ended)await clearMyCallQuickReaction();
+  if(callReactionChannel){
+    try{await ctx()?.db?.removeChannel(callReactionChannel);}catch(_){}
+    callReactionChannel=null;
+    callReactionCallId=null;
+    callReactionMap=new Map();
+  }
+  updateCallReactionUI();
   setDisabled("dcdsLeaveCall", true);
   clearLocalMediaListeners();
   stopLocalVoiceActivityMonitor();
@@ -1831,15 +2029,20 @@ async function leaveCall() {
   setHidden("dcdsAdminCallControls", true);
   setHidden("dcdsManualSpeakerBox", true);
   setHidden("dcdsEndCall", true);
-  callMessage("You left the call. The group call may still be active.");
-  await refreshCallPanel();
+  callMessage(options.message||"You left the call. The group call may still be active.");
+  if(shouldRefresh)await refreshCallPanel();
 }
 async function endCall() {
   if (!activeCall) return;
   setDisabled("dcdsEndCall", true);
   try {
+    const endingCall={...activeCall};
     await callApi("/calls/end", { call_id: activeCall.id });
-    await leaveCall();
+    const endedResult=await ctx().db.from("dcds_community_calls")
+      .select("id,room_id,call_type,status,started_at,ended_at")
+      .eq("id",endingCall.id).maybeSingle();
+    if(!endedResult.error&&endedResult.data)rememberEndedCall({...endingCall,...endedResult.data});
+    await leaveCall({refresh:false,ended:true,message:"The administrator ended the group call."});
     activeCall = null;
     callMessage("The administrator ended the group call.");
     await refreshCallPanel();
@@ -1970,6 +2173,9 @@ async function init() {
   bind("dcdsCallCameraToggle", toggleCallCamera);
   bind("dcdsCallSpeakerToggle",toggleCallSpeaker);
   bind("dcdsCallNoiseToggle",toggleCallNoiseCancellation);
+  document.querySelectorAll("#dcdsCallQuickReactions [data-call-reaction]").forEach(button=>{
+    button.addEventListener("click",()=>void toggleCallQuickReaction(button.dataset.callReaction));
+  });
   const closeHostTools=()=>{const details=$call("dcdsCallHostTools");if(details)details.open=false;};
   bind("dcdsCallHostToolsClose",closeHostTools);
   bind("dcdsCallHostToolsBackdrop",closeHostTools);
@@ -2005,6 +2211,10 @@ window.addEventListener("pagehide", () => {
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   if (callDurationTimer) clearInterval(callDurationTimer);
   if (meetingElement) meetingElement.meeting = null;
+  if (callReactionChannel) {
+    try{void ctx()?.db?.removeChannel(callReactionChannel);}catch(_){}
+    callReactionChannel=null;
+  }
   if (meeting) { clearLocalMediaListeners(); void meeting.leave(); }
   void disposeCallAudioAmplifier();
   clearCallParticipantStrip();
