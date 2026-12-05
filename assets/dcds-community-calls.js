@@ -108,8 +108,8 @@ function setDisabled(id, disabled) {
 }
 function clearLocalMediaListeners() {
   if (selfMediaHandlers && selfMediaHandlers.self && typeof selfMediaHandlers.self.off === "function") {
-    selfMediaHandlers.self.off("audioUpdate", selfMediaHandlers.onAudio);
-    selfMediaHandlers.self.off("videoUpdate", selfMediaHandlers.onVideo);
+    if (selfMediaHandlers.onAudio) selfMediaHandlers.self.off("audioUpdate", selfMediaHandlers.onAudio);
+    if (selfMediaHandlers.onVideo) selfMediaHandlers.self.off("videoUpdate", selfMediaHandlers.onVideo);
   }
   selfMediaHandlers = null;
 }
@@ -379,7 +379,7 @@ let remoteSpeakingScanTimer = null;
 let localSpeakingAudioContext = null;
 let localSpeakingAnalyser = null;
 let localSpeakingSource = null;
-let localSpeakingFrame = 0;
+let localSpeakingTimer = null;
 let localSpeakingActive = false;
 let callSpeakingObserver = null;
 function lockCallViewport(locked) {
@@ -483,7 +483,7 @@ function scanRemoteSpeakingLevels() {
       for (let i = 0; i < entry.samples.length; i++) energy += entry.samples[i] * entry.samples[i];
       const rms = Math.sqrt(energy / entry.samples.length);
       const wasSpeaking = entry.speaking;
-      entry.activeFrames = rms > 0.035
+      entry.activeFrames = rms > 0.025
         ? Math.min(5, entry.activeFrames + 1)
         : Math.max(0, entry.activeFrames - 1);
       entry.speaking = entry.activeFrames >= 2;
@@ -521,8 +521,8 @@ function applySpeakingGlow() {
   });
 }
 function stopLocalSpeakingDetector() {
-  if (localSpeakingFrame) cancelAnimationFrame(localSpeakingFrame);
-  localSpeakingFrame = 0;
+  if (localSpeakingTimer) clearInterval(localSpeakingTimer);
+  localSpeakingTimer = null;
   localSpeakingActive = false;
   localSpeakingAnalyser = null;
   localSpeakingSource = null;
@@ -554,17 +554,13 @@ function startLocalSpeakingDetector() {
       let energy = 0;
       for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
       const rms = Math.sqrt(energy / samples.length);
-      activeFrames = rms > 0.045 ? Math.min(5, activeFrames + 1) : Math.max(0, activeFrames - 1);
+      activeFrames = rms > 0.035 ? Math.min(5, activeFrames + 1) : Math.max(0, activeFrames - 1);
       localSpeakingActive = activeFrames >= 2;
-      const now = performance.now();
-      if (!draw.lastPaintAt || now - draw.lastPaintAt >= 120) {
-        draw.lastPaintAt = now;
-        applySpeakingGlow();
-      }
-      localSpeakingFrame = requestAnimationFrame(draw);
+      applySpeakingGlow();
     };
     localSpeakingAudioContext.resume().catch(() => {});
     draw();
+    localSpeakingTimer = setInterval(draw, 100);
   } catch (error) {
     console.info("DCDS local speaking glow unavailable:", error);
     stopLocalSpeakingDetector();
