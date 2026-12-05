@@ -205,6 +205,68 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
  .dcds-admin-mic-button,.dcds-admin-send-button{width:37px;height:37px;flex-basis:37px}
  .dcds-call-stage.dcds-admin-call-stage{margin:7px;min-height:360px;height:54dvh}
 }
+
+/* DCDS Telegram-style group workspace and group-settings entry point */
+.dcds-admin-conversation{height:clamp(620px,88dvh,980px);min-height:620px}
+.dcds-admin-group-trigger{display:flex;align-items:center;gap:11px;min-width:0;width:100%;padding:10px 12px;border:1px solid #e7ddef;border-radius:15px;background:linear-gradient(145deg,#fff,#faf6ff);color:#32134e;text-align:left;cursor:pointer;box-shadow:0 4px 12px rgba(48,17,78,.05)}
+.dcds-admin-group-trigger:focus-visible{outline:3px solid #b28ad4;outline-offset:2px}
+.dcds-admin-group-avatar{display:grid;place-items:center;width:45px;height:45px;flex:0 0 45px;border:1px solid #e8cf8c;border-radius:50%;background:linear-gradient(145deg,#8539ca,#4b147b);color:#fff;font:800 18px 'Playfair Display',serif;box-shadow:0 4px 10px #54168e20}
+.dcds-admin-group-copy{display:grid;gap:3px;min-width:0;flex:1}
+.dcds-admin-group-copy strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#32134e;font-size:13px;font-weight:900}
+.dcds-admin-group-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#786b85;font-size:9px;font-weight:700}
+.dcds-admin-group-chevron{width:19px;height:19px;flex:0 0 19px;fill:none;stroke:#6c4788;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dcds-call-join{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.dcds-call-join svg{width:17px;height:17px;flex:0 0 17px;fill:currentColor;stroke:none}
+.dcds-call-join:disabled{opacity:.48;filter:saturate(.55);cursor:not-allowed;box-shadow:none}
+.dcds-call-status{display:block!important;max-width:100%;min-width:0;line-height:1.45}
+.dcds-call-status[data-state="error"]{padding:7px 9px;border:1px solid #f1caca;border-radius:9px;background:#fff6f6;color:#9b2d2d}
+.dcds-call-status[data-state="live"]{padding:7px 9px;border:1px solid #ead89b;border-radius:9px;background:#fff8e4;color:#5b4214}
+.dcds-group-settings-dialog{width:min(560px,calc(100vw - 26px));max-width:none;max-height:min(88dvh,820px);margin:auto;padding:0;border:1px solid #e4d6ef;border-radius:22px;background:#fff;color:#28183a;box-shadow:0 24px 70px rgba(25,8,43,.32);overflow:hidden}
+.dcds-group-settings-dialog::backdrop{background:rgba(25,8,43,.58);backdrop-filter:blur(4px)}
+.dcds-group-settings-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:18px 18px 14px;background:linear-gradient(135deg,#2b1044,#552080 70%,#7433ad);color:#fff}
+.dcds-group-settings-head .kicker{color:#f4dc98;font-size:9px;font-weight:900;letter-spacing:.15em}
+.dcds-group-settings-head h3{margin:6px 0 5px;color:#fff;font:700 22px 'Playfair Display',serif}
+.dcds-group-settings-head p{margin:0;color:#eadcf8;font-size:11px;line-height:1.5}
+.dcds-group-settings-close{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border:1px solid #ffffff55;border-radius:50%;background:#ffffff18;color:#fff;font-size:25px;line-height:1;cursor:pointer}
+.dcds-group-settings-body{display:grid;gap:13px;max-height:calc(88dvh - 110px);overflow:auto;padding:14px}
+.dcds-group-info-card{display:grid;gap:10px;padding:13px;border:1px solid #e7ddef;border-radius:15px;background:#fcf9ff}
+.dcds-group-info-row{display:flex;align-items:center;gap:10px;min-width:0}
+.dcds-group-info-row strong{display:block;color:#35144f;font-size:13px;overflow-wrap:anywhere}
+.dcds-group-info-card p{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.dcds-group-settings-section{display:grid;gap:7px}
+.dcds-group-settings-section h4{margin:0 0 2px;color:#472065;font-size:12px;font-weight:900}
+.dcds-group-settings-action{display:grid;grid-template-columns:35px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:10px;border:1px solid #ebe2f2;border-radius:12px;background:#fff;color:#32134e;text-align:left;cursor:pointer}
+.dcds-group-settings-action:focus-visible{outline:3px solid #b28ad4;outline-offset:1px}
+.dcds-group-settings-icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#f2e9f9;color:#5a267f;font-size:17px}
+.dcds-group-settings-action strong,.dcds-group-settings-action small{display:block}
+.dcds-group-settings-action strong{font-size:11px;font-weight:900}
+.dcds-group-settings-action small{margin-top:3px;color:#80738c;font-size:9px;line-height:1.45}
+.dcds-group-settings-arrow{color:#7b5595;font-size:22px}
+.dcds-group-settings-note{margin:0;padding:10px;border-radius:10px;background:#f8f4fb;color:#7a6a87;font-size:9px;line-height:1.5}
+.dcds-admin-voice-timer{display:inline-flex;align-items:center;justify-content:center;min-width:54px;padding:6px 9px;border:1px solid #efc5c5;border-radius:999px;background:#fff5f5;color:#9d3030;font-size:10px;font-weight:900;font-variant-numeric:tabular-nums}
+.dcds-admin-voice-timer::before{content:"";width:7px;height:7px;margin-right:6px;border-radius:50%;background:#c13b3b;box-shadow:0 0 0 3px #f8dddd}
+.dcds-admin-voice-preview{display:grid;width:100%;gap:9px;padding:11px;border:1px solid #e1d3ed;border-radius:13px;background:linear-gradient(145deg,#fcf9ff,#fff)}
+.dcds-admin-voice-preview-head{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#4d236d;font-size:10px}
+.dcds-admin-voice-preview-head span{color:#83758f;font-variant-numeric:tabular-nums}
+.dcds-admin-voice-preview audio{display:block;width:100%;max-width:100%}
+.dcds-admin-preview-speed{display:flex;align-items:center;gap:8px;color:#766783;font-size:9px;font-weight:800}
+.dcds-admin-preview-speed select{border:1px solid #e4d8ee;border-radius:8px;padding:5px 8px;background:#fff;color:#4f2671;font:700 10px 'DM Sans',sans-serif}
+@media(max-width:600px){
+ .dcds-admin-conversation{height:clamp(620px,88dvh,920px);min-height:620px}
+ .dcds-admin-chat-top{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
+ .dcds-admin-group-trigger{min-height:62px}
+ .dcds-admin-call-inline{display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap}
+ .dcds-call-status{display:block!important;width:100%;max-width:none;order:3}
+ .dcds-admin-chat-feed{height:auto!important;min-height:0!important}
+ .dcds-admin-chat-feed-wrap{min-height:0}
+ .dcds-group-settings-dialog{width:calc(100vw - 18px);max-height:88dvh;border-radius:19px}
+ .dcds-group-settings-body{max-height:calc(88dvh - 105px);padding:11px}
+ .dcds-group-settings-head{padding:15px 14px 12px}
+ .dcds-group-settings-head h3{font-size:20px}
+ .dcds-admin-recording-actions{gap:7px}
+ .dcds-admin-voice-preview{padding:9px}
+}
+
 </style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
@@ -314,9 +376,14 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 <p class="sub">A room-first conversation space for DCDS groups. Keep the discussion visible; open moderation and room settings only when needed.</p>
 <section class="dcds-admin-conversation" aria-label="Live DCDS group conversation">
   <div class="dcds-admin-chat-top">
-    <label class="dcds-admin-room-select">Choose group
-      <select id="adminPostRoom" required></select>
-    </label>
+    <button id="dcdsAdminGroupHeader" class="dcds-admin-group-trigger" type="button" aria-haspopup="dialog" aria-controls="dcdsGroupSettingsDialog" aria-expanded="false">
+      <span id="dcdsAdminGroupAvatar" class="dcds-admin-group-avatar" aria-hidden="true">D</span>
+      <span class="dcds-admin-group-copy">
+        <strong id="dcdsAdminGroupTitle">Choose a group</strong>
+        <small id="dcdsAdminGroupSubtitle">Tap to open group details and settings</small>
+      </span>
+      <svg class="dcds-admin-group-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+    </button>
     <section id="dcdsCommunityCallPanel" class="dcds-admin-call-inline" hidden aria-label="Call controls for the selected group">
       <div class="dcds-admin-call-context"><span class="dcds-admin-call-live-dot" aria-hidden="true"></span><span>Group call</span></div>
       <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
@@ -328,7 +395,10 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
         </button>
       </div>
       <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
-        <button id="dcdsJoinCall" class="dcds-call-join" type="button">Join live call</button>
+        <button id="dcdsJoinCall" class="dcds-call-join" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.2.2 2.4.6 3.6a1 1 0 0 1-.3 1z"/></svg>
+          <span id="dcdsJoinCallLabel">Join live call</span>
+        </button>
         <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
         <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
       </div>
@@ -403,14 +473,74 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
       <button class="btn danger" id="adminCancelVoice" type="button" hidden>Cancel</button>
       <button class="btn" id="adminSendVoice" type="button" hidden>Send voice note</button>
       <button class="btn secondary" id="adminDiscardVoice" type="button" hidden>Discard preview</button>
+      <span id="adminVoiceTimer" class="dcds-admin-voice-timer" hidden>00:00</span>
       <span id="adminChatFileHint" class="small">Attach media with the paperclip or camera. Record voice notes with the microphone.</span>
       <div id="adminVoicePreviewWrap" class="dcds-admin-voice-preview" hidden>
+        <div class="dcds-admin-voice-preview-head">
+          <strong>Preview your voice note</strong>
+          <span id="adminVoicePreviewDuration">00:00</span>
+        </div>
         <audio id="adminVoicePreviewAudio" controls preload="metadata"></audio>
+        <label class="dcds-admin-preview-speed">Playback speed
+          <select id="adminVoicePreviewSpeed" aria-label="Voice preview playback speed">
+            <option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
+          </select>
+        </label>
       </div>
     </div>
     <div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
   </form>
 </section>
+<dialog id="dcdsGroupSettingsDialog" class="dcds-group-settings-dialog" aria-labelledby="dcdsGroupSettingsTitle">
+  <div class="dcds-group-settings-head">
+    <div>
+      <span class="kicker">DCDS GROUP CONTROL</span>
+      <h3 id="dcdsGroupSettingsTitle">Group details &amp; settings</h3>
+      <p>Manage this room and reach the right administration tools without leaving the conversation.</p>
+    </div>
+    <button id="dcdsCloseGroupSettings" class="dcds-group-settings-close" type="button" aria-label="Close group settings">×</button>
+  </div>
+  <div class="dcds-group-settings-body">
+    <section class="dcds-group-info-card">
+      <div class="dcds-group-info-row">
+        <span id="dcdsAdminGroupInfoAvatar" class="dcds-admin-group-avatar" aria-hidden="true">D</span>
+        <div>
+          <strong id="dcdsAdminGroupInfoTitle">Choose a group</strong>
+          <div id="dcdsAdminGroupInfoMeta" class="small">Room details will appear here.</div>
+        </div>
+      </div>
+      <p id="dcdsAdminGroupDescription" class="small">Select a group to view its description and controls.</p>
+      <label class="dcds-admin-room-select">Switch group
+        <select id="adminPostRoom" required></select>
+      </label>
+    </section>
+    <section class="dcds-group-settings-section">
+      <h4>Group settings</h4>
+      <button id="dcdsOpenRoomModeration" class="dcds-group-settings-action" type="button">
+        <span class="dcds-group-settings-icon">⚙</span><span><strong>Room posting &amp; message moderation</strong><small>Open posting permissions, message review, pinning and moderation tools</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="members">
+        <span class="dcds-group-settings-icon">👥</span><span><strong>Members &amp; community leaders</strong><small>Review member access, suspensions and leadership appointments</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="access">
+        <span class="dcds-group-settings-icon">✅</span><span><strong>Membership &amp; access approvals</strong><small>Review requests and approved community access</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="age">
+        <span class="dcds-group-settings-icon">🛡</span><span><strong>Age review &amp; guardian consent</strong><small>Open age-band and guardian review controls</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="reports">
+        <span class="dcds-group-settings-icon">🚩</span><span><strong>Safety reports</strong><small>Review and resolve private community reports</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="audit">
+        <span class="dcds-group-settings-icon">🧾</span><span><strong>Administration audit log</strong><small>Inspect recorded community administration actions</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+      <button class="dcds-group-settings-action" type="button" data-open-admin-tab="events">
+        <span class="dcds-group-settings-icon">🎥</span><span><strong>Group live events</strong><small>Schedule and manage supervised community sessions</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+    </section>
+    <p class="dcds-group-settings-note">Administrator tools remain protected by DCDS permissions and the database. Opening this panel does not change a room or grant new access.</p>
+  </div>
+</dialog>
 <details class="dcds-admin-tools">
   <summary>Room settings and message moderation</summary>
   <div class="dcds-admin-tools-body">
@@ -572,6 +702,26 @@ const validMeetingUrl=v=>{try{const u=new URL(v);const h=u.hostname.toLowerCase(
 let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
 let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[],dcdsAdminChatMediaUrls=new Map();
 let dcdsAdminVoicePreviewBlob=null,dcdsAdminVoicePreviewUrl=null,dcdsAdminVoiceDiscardRequested=false;
+let dcdsAdminVoiceElapsedMs=0,dcdsAdminVoiceSegmentStartedAt=0,dcdsAdminVoiceClock=null;
+function formatAdminVoiceTime(milliseconds){
+ const total=Math.max(0,Math.floor((Number(milliseconds)||0)/1000));
+ return String(Math.floor(total/60)).padStart(2,"0")+":"+String(total%60).padStart(2,"0");
+}
+function updateAdminVoiceClock(){
+ const elapsed=dcdsAdminVoiceElapsedMs+(dcdsAdminVoiceSegmentStartedAt?Date.now()-dcdsAdminVoiceSegmentStartedAt:0);
+ const value=formatAdminVoiceTime(elapsed);
+ const timer=$("adminVoiceTimer"),duration=$("adminVoicePreviewDuration");
+ if(timer)timer.textContent=value;
+ if(duration)duration.textContent=value;
+}
+function stopAdminVoiceClock(){
+ if(dcdsAdminVoiceSegmentStartedAt){
+  dcdsAdminVoiceElapsedMs+=Date.now()-dcdsAdminVoiceSegmentStartedAt;
+  dcdsAdminVoiceSegmentStartedAt=0;
+ }
+ if(dcdsAdminVoiceClock){clearInterval(dcdsAdminVoiceClock);dcdsAdminVoiceClock=null;}
+ updateAdminVoiceClock();
+}
 let dcdsAdminChatFeedChannel=null,dcdsAdminConversationLoading=false;
 let dcdsAdminConversationReloadRequested=false;
 let dcdsAdminComposerSelectedFile=null,dcdsAdminComposerPreviewUrl=null;
@@ -582,6 +732,59 @@ window.dcdsCommunityCallContext={
  get userId(){return admin?.id||null;},
  get isProduction(){return IS_DCDS_PRODUCTION;}
 };
+function currentAdminSelectedRoom(){
+ return rooms.find(room=>room.id===$("adminPostRoom")?.value&&room.is_active!==false)||null;
+}
+function syncAdminGroupHeader(){
+ const room=currentAdminSelectedRoom();
+ const title=$("dcdsAdminGroupTitle"),subtitle=$("dcdsAdminGroupSubtitle"),avatar=$("dcdsAdminGroupAvatar");
+ const infoTitle=$("dcdsAdminGroupInfoTitle"),infoMeta=$("dcdsAdminGroupInfoMeta"),infoAvatar=$("dcdsAdminGroupInfoAvatar"),description=$("dcdsAdminGroupDescription");
+ const name=room?.title||"Choose a group";
+ const initial=String(name).trim().charAt(0).toUpperCase()||"D";
+ const cohort=room?.cohort==="teen_13_17"?"Teen-only room · ages 13–17":room?"Adult room · ages 18+":"No group selected";
+ const posting=room?.posting_mode==="admin_only"?"Administrator posting only":"Member posting enabled";
+ if(title)title.textContent=name;
+ if(subtitle)subtitle.textContent=room?cohort+" · "+posting:"Tap to choose a group and open its settings";
+ if(avatar)avatar.textContent=initial;
+ if(infoTitle)infoTitle.textContent=name;
+ if(infoMeta)infoMeta.textContent=room?cohort+" · "+(room.room_type||"community").replaceAll("_"," ")+" · "+posting:"Room details will appear here.";
+ if(infoAvatar)infoAvatar.textContent=initial;
+ if(description)description.textContent=room?.description||"A supervised DCDS community room for learning, collaboration and safe group discussion.";
+}
+function openAdminSettingsTab(tab){
+ const dialog=$("dcdsGroupSettingsDialog");
+ if(dialog?.open)dialog.close();
+ const nav=document.querySelector('[data-tab="'+tab+'"]');
+ if(nav)nav.click();
+}
+$("dcdsAdminGroupHeader")?.addEventListener("click",()=>{
+ syncAdminGroupHeader();
+ const dialog=$("dcdsGroupSettingsDialog");
+ if(dialog?.showModal)dialog.showModal();
+ else if(dialog)dialog.setAttribute("open","");
+ $("dcdsAdminGroupHeader").setAttribute("aria-expanded","true");
+});
+$("dcdsCloseGroupSettings")?.addEventListener("click",()=>{
+ const dialog=$("dcdsGroupSettingsDialog");
+ if(dialog?.open)dialog.close();
+ $("dcdsAdminGroupHeader")?.setAttribute("aria-expanded","false");
+});
+$("dcdsGroupSettingsDialog")?.addEventListener("close",()=>{
+ $("dcdsAdminGroupHeader")?.setAttribute("aria-expanded","false");
+});
+$("dcdsGroupSettingsDialog")?.addEventListener("click",event=>{
+ const dialog=$("dcdsGroupSettingsDialog");
+ if(event.target===dialog){dialog.close();$("dcdsAdminGroupHeader")?.setAttribute("aria-expanded","false");}
+});
+document.querySelectorAll("[data-open-admin-tab]").forEach(button=>{
+ button.addEventListener("click",()=>openAdminSettingsTab(button.dataset.openAdminTab));
+});
+$("dcdsOpenRoomModeration")?.addEventListener("click",()=>{
+ const dialog=$("dcdsGroupSettingsDialog");
+ if(dialog?.open)dialog.close();
+ const tools=document.querySelector(".dcds-admin-tools");
+ if(tools){tools.open=true;tools.scrollIntoView({behavior:"smooth",block:"start"});}
+});
 function setTab(tab){
  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===tab)));
  document.querySelectorAll("[id^=tab-]").forEach(s=>s.hidden=s.id!=="tab-"+tab);
@@ -1093,7 +1296,7 @@ $("communityAwardForm").addEventListener("submit",async event=>{
 });
 async function loadRoomsAndAdmins(){
  const [r,a]=await Promise.all([
-  db.from("dcds_community_rooms").select("id,slug,title,cohort,room_type,is_active,posting_mode").eq("is_active",true).order("sort_order"),
+  db.from("dcds_community_rooms").select("id,slug,title,description,cohort,room_type,is_active,posting_mode").eq("is_active",true).order("sort_order"),
   db.from("dcds_admins").select("user_id")
  ]);
  if(r.error)throw r.error;if(a.error)throw a.error;rooms=r.data||[];admins=a.data||[];
@@ -1105,6 +1308,7 @@ async function loadRoomsAndAdmins(){
   rooms.forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title+" · "+room.cohort.replaceAll("_"," ")+(room.posting_mode==="admin_only"?" · ADMIN ONLY":"");$("adminPostRoom").append(o);});
   if(rooms.some(room=>room.id===selectedRoom))$("adminPostRoom").value=selectedRoom;
  }
+ syncAdminGroupHeader();
  $("eventCohost").replaceChildren();const none=document.createElement("option");none.value="";none.textContent="No co-host";$("eventCohost").append(none);
  admins.filter(a=>a.user_id!==admin.id).forEach(a=>{const o=document.createElement("option");o.value=a.user_id;o.textContent="Admin "+a.user_id.slice(0,8);$("eventCohost").append(o);});
 }
@@ -1474,9 +1678,14 @@ function clearAdminVoicePreview(){
   try{dcdsAdminVoiceRecorder.stop();}catch(_){}
   return;
  }
+ stopAdminVoiceClock();
+ dcdsAdminVoiceElapsedMs=0;
  if(dcdsAdminVoiceStream){dcdsAdminVoiceStream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;}
  if(dcdsAdminVoicePreviewUrl){URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);dcdsAdminVoicePreviewUrl=null;}
  dcdsAdminVoicePreviewBlob=null;dcdsAdminVoiceChunks=[];dcdsAdminVoiceRecorder=null;dcdsAdminVoiceDiscardRequested=false;
+ if($("adminVoiceTimer"))$("adminVoiceTimer").hidden=true;
+ if($("adminVoicePreviewDuration"))$("adminVoicePreviewDuration").textContent="00:00";
+ if($("adminVoicePreviewSpeed"))$("adminVoicePreviewSpeed").value="1";
  const audio=$("adminVoicePreviewAudio");if(audio){audio.pause();audio.removeAttribute("src");audio.load();}
  $("adminVoicePreviewWrap").hidden=true;
  $("adminSendVoice").hidden=true;$("adminSendVoice").disabled=false;
@@ -1593,8 +1802,9 @@ $("recordAdminVoice").addEventListener("click",async()=>{
    dcdsAdminVoiceDiscardRequested=true;setMsg("adminMessageStatus","The voice recorder encountered an error.");clearAdminVoicePreview();
   };
   dcdsAdminVoiceRecorder.onstop=()=>{
+   stopAdminVoiceClock();
    stream.getTracks().forEach(track=>track.stop());dcdsAdminVoiceStream=null;
-   const mime=(dcdsAdminVoiceRecorder?.mimeType||"audio/webm").split(";")[0];
+   const mime=(dcdsAdminVoiceRecorder?.mimeType||dcdsAdminVoiceChunks.find(chunk=>chunk.type)?.type||"audio/webm").split(";")[0];
    const blob=new Blob(dcdsAdminVoiceChunks,{type:mime});
    dcdsAdminVoiceRecorder=null;dcdsAdminVoiceChunks=[];
    if(dcdsAdminVoiceDiscardRequested||!blob.size){
@@ -1607,6 +1817,9 @@ $("recordAdminVoice").addEventListener("click",async()=>{
    if(dcdsAdminVoicePreviewUrl)URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);
    dcdsAdminVoicePreviewBlob=blob;dcdsAdminVoicePreviewUrl=URL.createObjectURL(blob);
    $("adminVoicePreviewAudio").src=dcdsAdminVoicePreviewUrl;
+   $("adminVoicePreviewAudio").playbackRate=Number($("adminVoicePreviewSpeed").value||1);
+   $("adminVoicePreviewAudio").load();
+   $("adminVoiceTimer").hidden=true;
    $("adminVoicePreviewWrap").hidden=false;$("adminSendVoice").hidden=false;$("adminDiscardVoice").hidden=false;
    $("adminPauseVoice").hidden=true;$("adminStopVoice").hidden=true;$("adminCancelVoice").hidden=true;
    $("adminStopVoice").disabled=false;$("adminCancelVoice").disabled=false;
@@ -1614,6 +1827,10 @@ $("recordAdminVoice").addEventListener("click",async()=>{
    button.title="Record voice note";
    setMsg("adminMessageStatus","Preview your voice note. Send it when ready or discard it.");
   };
+  dcdsAdminVoiceElapsedMs=0;dcdsAdminVoiceSegmentStartedAt=Date.now();
+  $("adminVoiceTimer").hidden=false;updateAdminVoiceClock();
+  if(dcdsAdminVoiceClock)clearInterval(dcdsAdminVoiceClock);
+  dcdsAdminVoiceClock=setInterval(updateAdminVoiceClock,250);
   dcdsAdminVoiceRecorder.start(500);
   button.classList.add("is-recording");button.setAttribute("aria-label","Stop recording");button.title="Stop recording";updateAdminComposerActions();
   $("adminPauseVoice").hidden=false;$("adminStopVoice").hidden=false;$("adminCancelVoice").hidden=false;
@@ -1626,8 +1843,13 @@ $("recordAdminVoice").addEventListener("click",async()=>{
 });
 $("adminPauseVoice").addEventListener("click",()=>{
  if(!dcdsAdminVoiceRecorder)return;
- if(dcdsAdminVoiceRecorder.state==="recording"){dcdsAdminVoiceRecorder.pause();$("adminPauseVoice").textContent="Resume";setMsg("adminMessageStatus","Recording paused.");}
- else if(dcdsAdminVoiceRecorder.state==="paused"){dcdsAdminVoiceRecorder.resume();$("adminPauseVoice").textContent="Pause";setMsg("adminMessageStatus","Recording resumed.");}
+ if(dcdsAdminVoiceRecorder.state==="recording"){
+  dcdsAdminVoiceElapsedMs+=Date.now()-dcdsAdminVoiceSegmentStartedAt;dcdsAdminVoiceSegmentStartedAt=0;
+  dcdsAdminVoiceRecorder.pause();$("adminPauseVoice").textContent="Resume";updateAdminVoiceClock();setMsg("adminMessageStatus","Recording paused. Resume when ready, or stop to preview.");
+ }
+ else if(dcdsAdminVoiceRecorder.state==="paused"){
+  dcdsAdminVoiceSegmentStartedAt=Date.now();dcdsAdminVoiceRecorder.resume();$("adminPauseVoice").textContent="Pause";updateAdminVoiceClock();setMsg("adminMessageStatus","Recording resumed.");
+ }
 });
 $("adminStopVoice").addEventListener("click",()=>{
  if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive"){$("adminStopVoice").disabled=true;dcdsAdminVoiceRecorder.stop();}
@@ -1639,6 +1861,10 @@ $("adminCancelVoice").addEventListener("click",()=>{
 });
 $("adminDiscardVoice").addEventListener("click",()=>{
  clearAdminVoicePreview();setMsg("adminMessageStatus","Voice note discarded.");
+});
+$("adminVoicePreviewSpeed").addEventListener("change",()=>{
+ const audio=$("adminVoicePreviewAudio");
+ if(audio)audio.playbackRate=Number($("adminVoicePreviewSpeed").value||1);
 });
 $("adminSendVoice").addEventListener("click",async()=>{
  if(!dcdsAdminVoicePreviewBlob)return;
@@ -1789,6 +2015,9 @@ async function init(){
  $("refreshProfilesBtn")?.addEventListener("click",()=>loadProfiles());
  await Promise.all([loadRoomsAndAdmins(),refreshMetrics(),loadAge()]);
  $("adminPostRoom")?.addEventListener("change",()=>{
+  syncAdminGroupHeader();
+  const settingsDialog=$("dcdsGroupSettingsDialog");
+  if(settingsDialog?.open)settingsDialog.close();
   $("adminMessageSearch").value="";
   clearAdminVoicePreview();
   clearAdminComposerFile();
