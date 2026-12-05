@@ -161,22 +161,16 @@ assert.doesNotMatch(
 
 
 const studentCommunity = await readFile(path.join(outputDirectory, "student-community.html"), "utf8");
+const adminCommunity = await readFile(path.join(outputDirectory, "admin-community.html"), "utf8");
 for (const [name, html] of [["student-community.html", studentCommunity], ["admin-community.html", adminCommunity]]) {
   assert.ok(html.includes('const IS_DCDS_PRODUCTION = !DCDS_DEV_PREVIEW_HOST;'),
     name + " must match the homepage's production/development Supabase environment selection");
   assert.ok(html.includes("withDcdsCommunityTimeout"),
     name + " must bound the secure authentication check instead of leaving the startup status indefinitely");
-}
-const adminCommunity = await readFile(path.join(outputDirectory, "admin-community.html"), "utf8");
-for (const [name, html] of [["student-community.html", studentCommunity], ["admin-community.html", adminCommunity]]) {
-  assert.ok(
-    html.includes("dcds-community-calls.js"),
-    name + " must load the DCDS community call controller"
-  );
-  assert.ok(
-    html.includes('id="dcdsCallSpeakerToggle"'),
-    name + " must include the DCDS speaker control"
-  );
+  assert.ok(html.includes("dcds-community-calls.js"),
+    name + " must load the DCDS community call controller");
+  assert.ok(html.includes('id="dcdsCallSpeakerToggle"'),
+    name + " must include the DCDS speaker control");
 }
 const callController = await readFile(path.join(outputDirectory, "assets", "dcds-community-calls.js"), "utf8");
 assert.ok(
