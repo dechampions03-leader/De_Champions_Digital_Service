@@ -1968,6 +1968,18 @@ async function subscribeCommunityFeed(){
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_replies"},()=>loadPosts())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_reactions"},()=>loadPosts())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_post_metrics"},payload=>updateDcdsLivePostViewCount(payload.new))
+   .on("postgres_changes",{event:"UPDATE",schema:"public",table:"dcds_community_rooms"},payload=>{
+     const updated=payload?.new;
+     const room=updated?.id?rooms.find(item=>item.id===updated.id):null;
+     if(!room||!["members","admin_only"].includes(updated.posting_mode))return;
+     room.posting_mode=updated.posting_mode;
+     if(currentRoom?.id===room.id){
+      currentRoom.posting_mode=updated.posting_mode;
+      setChatComposerState();
+     }
+     refreshRoomButtons();
+     updateStudentLoungePostControls();
+   })
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages"},payload=>{
      const message=payload.new;
      if(!message||message.author_id===user?.id||!rooms.some(room=>room.id===message.room_id))return;
@@ -2121,7 +2133,7 @@ async function selectRoom(id){
    if(!["members","admin_only"].includes(nextMode)||!currentRoom||currentRoom.id!==id)return;
    currentRoom.posting_mode=nextMode;
    const room=rooms.find(x=>x.id===id);if(room)room.posting_mode=nextMode;
-   refreshRoomButtons();setChatComposerState();
+   refreshRoomButtons();setChatComposerState();updateStudentLoungePostControls();
    $("roomTitle").textContent=currentRoom.title+" · "+(access.cohort==="teen_13_17"?"Teen-only group":"Adult group")+(nextMode==="admin_only"?" · Admin-only posting":"");
    setMsg("chatStatus",nextMode==="admin_only"&&!isCommunityAdmin?"The administrator has put this group into read-only mode.":nextMode==="members"?"Member posting and reactions have reopened.":"Admin-only posting is active.");
   })
