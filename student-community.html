@@ -3395,19 +3395,41 @@ async function loadPosts(){
  }
 }
 
-$("postType").addEventListener("change",()=>{
- const type=$("postType").value;$("postImageLabel").hidden=type!=="project";
+function getStudentLoungePostRoom(){
+ const type=$("postType").value;
+ const roomType=type==="question"?"study_help":type==="achievement"?"general":"project_showcase";
+ const courseRoom=type==="question"&&$("postCourseRoom").value?rooms.find(x=>x.id===$("postCourseRoom").value):null;
+ return courseRoom||rooms.find(x=>x.room_type===roomType)||null;
+}
+function updateStudentLoungePostControls(){
+ const type=$("postType").value;
+ const room=getStudentLoungePostRoom();
+ const closed=!!room&&room.posting_mode==="admin_only"&&!isCommunityAdmin;
+ $("postImageLabel").hidden=type!=="project";
  $("courseQuestionField").hidden=type!=="question";
+ $("postImage").disabled=!room||closed||type!=="project";
+ $("submitPost").disabled=!room||closed;
+ if(closed){
+  setMsg("postMessage","Student posts and project uploads are paused in this group by the DCDS administrator. You can still read the Lounge.");
+ }else if(!room){
+  setMsg("postMessage","No active membership room is available for this post type. Ask DCDS to confirm your group membership.");
+ }else{
+  setMsg("postMessage","Member contributions are open. Your post will be submitted for DCDS moderation before publication.");
+ }
  if(type!=="project")$("postImage").value="";
-});
+}
+$("postType").addEventListener("change",updateStudentLoungePostControls);
+$("postCourseRoom").addEventListener("change",updateStudentLoungePostControls);
 $("postType").dispatchEvent(new Event("change"));
 $("postForm").addEventListener("submit",async e=>{
  e.preventDefault();
  const type=$("postType").value;
- const roomType=type==="question"?"study_help":type==="achievement"?"general":"project_showcase";
- const courseRoom=type==="question"&&$("postCourseRoom").value?rooms.find(x=>x.id===$("postCourseRoom").value):null;
- const room=courseRoom||rooms.find(x=>x.room_type===roomType);
- if(!room){setMsg("postMessage","The matching Community Lounge room is not available.");return;}
+ const room=getStudentLoungePostRoom();
+ if(!room){setMsg("postMessage","The matching Community Lounge room is not available. Confirm that you have active membership in that room.");return;}
+ if(room.posting_mode==="admin_only"&&!isCommunityAdmin){
+  setMsg("postMessage","Student posting and uploads are paused in this group by the DCDS administrator.");
+  updateStudentLoungePostControls();return;
+ }
  const title=$("postTitle").value.trim(),body=$("postBody").value.trim(),file=$("postImage").files[0];
  if(/https?:\/\/|www\.|t\.me\/|wa\.me\/|bit\.ly\/|tinyurl\.com/i.test(body)){setMsg("postMessage","External links are not allowed in community posts.");return;}
  if(type!=="project"&&file){setMsg("postMessage","Only project showcase posts can include an image.");return;}
