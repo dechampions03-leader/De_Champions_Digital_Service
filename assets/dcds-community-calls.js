@@ -942,10 +942,11 @@ async function renderSpeakerChoices() {
     label.className = "dcds-call-speaker-choice";
     const box = document.createElement("input");
     box.type = "checkbox";
-    box.value = person.userId;
-    box.dataset.speakerId = person.userId;
+    box.value = appUserId;
+    box.dataset.speakerId = appUserId;
+    const appUserId = callParticipantAppId(person);
     const name = document.createElement("span");
-    const status = statusByUser.get(person.userId);
+    const status = statusByUser.get(appUserId);
     const statusText = status?.speaker_approved ? "Approved to speak" : status?.speaker_requested_at ? "Requested to speak" : person.stageStatus === "REQUESTED_TO_JOIN_STAGE" ? "Requested to speak" : "Waiting for approval";
     name.textContent = String(person.name || person.displayName || "Group member") + " · " + statusText;
     label.append(box, name);
@@ -958,8 +959,8 @@ function selectedSpeakerIds() {
   return Array.from(root.querySelectorAll("input[type=checkbox]:checked")).map(input => input.value);
 }
 async function initMeeting(authToken, callInfo) {
-  if (!window.customElements || !customElements.get("rtk-meeting")) {
-    await customElements.whenDefined("rtk-meeting");
+  if (!window.customElements || !customElements.get("rtk-participants-audio")) {
+    await customElements.whenDefined("rtk-participants-audio");
   }
   if (meeting) {
     clearLocalMediaListeners();
@@ -969,16 +970,22 @@ async function initMeeting(authToken, callInfo) {
     try { await meeting.leave(); } catch (_) {}
     meeting = null;
   }
-  meetingElement = $call("dcdsRealtimeKitMeeting");
-  if (!meetingElement) throw new Error("The call screen is not available on this page.");
+  meetingElement = $call("dcdsCallAudioOutput");
+  if (!meetingElement) throw new Error("The DCDS call audio output is not available on this page.");
 
-  // Initialising the client creates the local meeting object; join() is the
-  // explicit step that connects this participant to the RealtimeKit room.
+  activeCall = callInfo.call || activeCall;
+  localCallAccess = {
+    is_admin: !!callInfo.is_admin,
+    speaker_approved: !!callInfo.speaker_approved,
+    speaking_mode: callInfo.speaking_mode || activeCall?.speaking_mode || "approval"
+  };
   setCallNetworkHelpVisible(false);
   meeting = await initializeRealtimeKitWithRetry(authToken);
   attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
+  document.body.classList.add("dcds-call-open");
   setHidden("dcdsLeaveCall", true);
+  updateCallHeader();
   const stage = $call("dcdsCallStage");
   if (stage) window.requestAnimationFrame(() => stage.scrollIntoView({ behavior: "smooth", block: "nearest" }));
   callMessage("Connecting to the group call…");
@@ -1002,21 +1009,26 @@ async function initMeeting(authToken, callInfo) {
     throw new Error("The group call could not connect: " + detail);
   }
 
-  // Attach the UI after the core client has confirmed the room join.
+  // The audio-only UI Kit component supplies remote audio; DCDS owns the visible layout and controls.
   setCallNetworkHelpVisible(false);
   meetingElement.meeting = meeting;
-  void renderCallParticipants();
   setHidden("dcdsLeaveCall", false);
   setHidden("dcdsJoinCall", true);
-  setHidden("dcdsRequestSpeak", !callInfo.is_admin);
+  setHidden("dcdsRequestSpeak", !!callInfo.is_admin || callInfo.speaking_mode === "all" || !!callInfo.speaker_approved);
   setHidden("dcdsAdminCallControls", !callInfo.is_admin);
   setHidden("dcdsManualSpeakerBox", !callInfo.is_admin);
-  callMessage("Connected. Your microphone and camera are off. Turn them on yourself only when you are ready and permitted.");
+  const hostTools = $call("dcdsCallHostTools");
+  if (hostTools) hostTools.hidden = !callInfo.is_admin;
+  updateCallControlButtons();
+  updateCallHeader();
+  callMessage("Connected. Your microphone and camera start off. Use the DCDS controls below when you are ready.");
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = setInterval(()=>{
     void renderSpeakerChoices();
     void renderCallParticipants();
-  },2500);
+  },1500);
+  if (callDurationTimer) clearInterval(callDurationTimer);
+  callDurationTimer = setInterval(updateCallHeader,1000);
   await renderCallParticipants();
   await refreshCallPanel();
 }
@@ -1031,7 +1043,7 @@ async function startCall(type) {
   callMessage("Starting the " + type + " call…");
   try {
     const result = await callApi("/calls/start", { room_id: room.id, call_type: type });
-    await initMeeting(result.auth_token, { is_admin: true, call_type: type });
+    await initMeeting(result.auth_token, { ...result, is_admin: true, call_type: type });
     await refreshCallPanel();
   } catch (error) {
     callMessage(error.message, true);
@@ -1185,6 +1197,8 @@ async function init() {
   bind("dcdsMuteAll", muteEveryone);
   bind("dcdsLeaveCall", leaveCall);
   bind("dcdsEndCall", endCall);
+  bind("dcdsCallMicToggle", toggleCallMicrophone);
+  bind("dcdsCallCameraToggle", toggleCallCamera);
 
   try {
     const health = await fetch(COMMUNITY_CALLS_API + "/health", { cache: "no-store" });
@@ -1206,13 +1220,13 @@ async function init() {
       defineCustomElements(),
       new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting UI initialisation timed out.")), 12000))
     ]);
-    if (!window.customElements || !customElements.get("rtk-meeting")) {
+    if (!window.customElements || !customElements.get("rtk-participants-audio")) {
       await Promise.race([
-        customElements.whenDefined("rtk-meeting"),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting component was not registered.")), 8000))
+        customElements.whenDefined("rtk-participants-audio"),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit audio output component was not registered.")), 8000))
       ]);
     }
-    callUiReady = !!(RealtimeKitClient && typeof RealtimeKitClient.init === "function");
+    callUiReady = !!(RealtimeKitClient && typeof RealtimeKitClient.init === "function" && customElements.get("rtk-participants-audio"));
   } catch (error) {
     callUiReady = false;
     uiKitLoadError = error;
