@@ -2987,4 +2987,36 @@ window.addEventListener("pagehide",()=>{
   .dcds-admin-chat-feed-wrap{min-height:0;flex:1 1 auto}
 }
 </style>
+<style id="dcds-natural-speech-active-glow-20261205">
+/* Bright DCDS purple-and-gold ring while natural speech is detected. */
+.dcds-call-participant-visual{
+  transition:box-shadow .12s ease,border-color .12s ease,filter .12s ease;
+}
+.dcds-call-participant-visual.is-speaking{
+  border-color:#ffe28a!important;
+  box-shadow:
+    0 0 0 4px rgba(255,224,132,.62),
+    0 0 17px 8px rgba(255,211,103,.94),
+    0 0 38px 14px rgba(157,82,213,.82),
+    0 0 58px 20px rgba(119,52,179,.48),
+    0 8px 25px rgba(0,0,0,.35)!important;
+  filter:brightness(1.22) saturate(1.16);
+  animation:dcds-natural-speech-glow .78s ease-in-out infinite!important;
+}
+.dcds-call-participant-tile.is-speaking .dcds-call-participant-name{
+  color:#ffe69a!important;
+  text-shadow:0 0 9px rgba(255,218,120,.92),0 0 18px rgba(159,84,216,.72)!important;
+}
+.dcds-call-participant-tile.is-speaking .dcds-call-participant-state-dot{
+  background:#ffe28a!important;
+  box-shadow:0 0 0 3px rgba(255,224,132,.23),0 0 12px rgba(255,224,132,.95)!important;
+}
+@keyframes dcds-natural-speech-glow{
+  0%,100%{filter:brightness(1.12) saturate(1.12)}
+  50%{filter:brightness(1.48) saturate(1.28)}
+}
+@media(prefers-reduced-motion:reduce){
+  .dcds-call-participant-visual.is-speaking{animation:none!important;filter:brightness(1.32) saturate(1.2)}
+}
+</style>
 </body></html>
