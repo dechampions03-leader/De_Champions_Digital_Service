@@ -2338,6 +2338,16 @@ window.dcdsCommunityHasJoinedCall = callId => !!(meeting&&activeCall&&String(act
 window.dcdsCommunityJoinLiveCall = async (roomId,callId) => {
   const room=currentRoom();
   if(!room||String(room.id)!==String(roomId))throw new Error("Open the correct group before joining its call.");
+  // The call module may still be loading while the student has already received
+  // the room invitation. Wait for the first setup attempt instead of starting a
+  // second RealtimeKit initialisation alongside it.
+  if(callSetupBusy){
+    const deadline=Date.now()+20000;
+    while(callSetupBusy&&Date.now()<deadline){
+      await new Promise(resolve=>window.setTimeout(resolve,150));
+    }
+  }
+  if(callSetupBusy)throw new Error("The meeting controls are still starting. Tap Join again in a moment.");
   if(!callApiCheckCompleted)await checkCallServiceHealth();
   if(!callApiReady)throw new Error("The secure DCDS call service is not ready yet. Tap Retry call setup and try again.");
   if(!callUiReady)await loadCallMeetingInterface();
