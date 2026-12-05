@@ -940,11 +940,19 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 </main>
 <script>
 "use strict";
-const DCDS_PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
-const IS_DCDS_PRODUCTION=DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
+const DCDS_DEV_PREVIEW_HOST = window.location.hostname.toLowerCase() === "dcds-dev-auth-preview.pages.dev"
+ || window.location.hostname.toLowerCase().endsWith(".dcds-dev-auth-preview.pages.dev");
+const IS_DCDS_PRODUCTION = !DCDS_DEV_PREVIEW_HOST;
 const SUPABASE_URL=IS_DCDS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
 const SUPABASE_KEY=IS_DCDS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+function withDcdsCommunityTimeout(operation,label,timeoutMs=15000){
+ let timer=0;
+ return Promise.race([
+  Promise.resolve().then(operation),
+  new Promise((_,reject)=>{timer=window.setTimeout(()=>reject(new Error(label+" timed out. Check your internet connection and reload the page.")),timeoutMs);})
+ ]).finally(()=>window.clearTimeout(timer));
+}
 
 const DCDS_PRIVATE_MEDIA_API=window.location.hostname.toLowerCase().endsWith(".pages.dev")
  ?"https://dcds-dev-private-media.dechampions03.workers.dev"
@@ -2297,7 +2305,7 @@ async function loadTab(tab){
  await refreshMetrics();
 }
 async function init(){
- const {data:{user},error}=await db.auth.getUser();if(error||!user){$("status").textContent="Please sign in using an authorised DCDS administrator account.";return;}
+ const {data:{user},error}=await withDcdsCommunityTimeout(()=>db.auth.getUser(),"Secure administrator account check");if(error||!user){$("status").textContent="Please sign in using an authorised DCDS administrator account.";return;}
  const check=await db.from("dcds_admins").select("user_id").eq("user_id",user.id).maybeSingle();if(check.error)throw check.error;if(!check.data){$("status").textContent="Access denied. This workspace is restricted to authorised DCDS administrators.";return;}
  admin=user;$("status").hidden=true;$("app").hidden=false;
  $("migrateOwnAvatarBtn")?.addEventListener("click",migrateOwnAdminAvatarToR2);
