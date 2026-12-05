@@ -2044,14 +2044,21 @@ async function endCall() {
   setDisabled("dcdsEndCall", true);
   try {
     const endingCall={...activeCall};
-    await callApi("/calls/end", { call_id: activeCall.id });
+    const endResult=await callApi("/calls/end", { call_id: activeCall.id });
     const endedResult=await ctx().db.from("dcds_community_calls")
       .select("id,room_id,call_type,status,started_at,ended_at")
       .eq("id",endingCall.id).maybeSingle();
     if(!endedResult.error&&endedResult.data)rememberEndedCall({...endingCall,...endedResult.data});
     await leaveCall({refresh:false,ended:true,message:"The administrator ended the group call."});
     activeCall = null;
-    callMessage("The administrator ended the group call.");
+    if(endResult&&endResult.summary_posted===true){
+      const duration=endResult.duration_clock||"";
+      callMessage("The group call ended. " +(duration?"Final duration: "+duration+". ":"")+"The duration summary was posted in the group.");
+    }else if(endResult&&endResult.summary_posted===false){
+      callMessage("The group call ended, but its duration summary could not be posted. Please notify the group administrator.",true);
+    }else{
+      callMessage("The administrator ended the group call.");
+    }
     await refreshCallPanel();
   } catch (error) {
     callMessage(friendlyCallError(error),true);
