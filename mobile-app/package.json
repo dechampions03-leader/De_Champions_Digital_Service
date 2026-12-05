@@ -14,11 +14,12 @@
     "sync": "npm run build:web && cap sync",
     "platform:add:android": "cap add android",
     "platform:add:ios": "cap add ios",
-    "android:sync": "npm run build:web && cap sync android",
+    "android:sync": "npm run build:web && cap sync android && npm run native:install:android-call-audio",
     "ios:sync": "npm run build:web && cap sync ios",
     "android:open": "cap open android",
     "ios:open": "cap open ios",
-    "doctor": "cap doctor"
+    "doctor": "cap doctor",
+    "native:install:android-call-audio": "node scripts/install-call-audio-native.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
