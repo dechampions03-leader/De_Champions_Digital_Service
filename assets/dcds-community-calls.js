@@ -422,7 +422,7 @@ async function sendCallReminder(){
     callMessage("Reminder sent to the group chat. Members with group alerts enabled will be notified.",false,"success");
   }catch(error){
     console.warn("DCDS call reminder could not be sent:",error);
-    callMessage(error.message||"The reminder could not be sent. This group may currently be read-only for members.",true);
+    callMessage(friendlyCallError(error),true);
   }finally{
     if(button){button.disabled=false;}
   }
@@ -1041,7 +1041,7 @@ async function toggleCallNoiseCancellation(){
     updateCallNoiseButton();
     callMessage(callNoiseEnabled?"Enhanced voice is on. Background noise will be filtered.":"Enhanced voice is off.");
   }catch(error){
-    callMessage(error.message||"Enhanced voice could not be changed on this device.",true);
+    callMessage(friendlyCallError(error),true);
   }
 }
 async function disposeCallNoiseCancellation(){
@@ -1104,7 +1104,7 @@ async function changeCallSpeakerDevice(){
     callMessage("Audio output changed to "+(device.label||"the selected device")+".");
     await refreshCallSpeakerDevices();
   }catch(error){
-    callMessage(error.message||"The audio output could not be changed on this device.",true);
+    callMessage(friendlyCallError(error),true);
   }
 }
 async function toggleCallSpeaker(){
@@ -1130,7 +1130,7 @@ async function toggleCallSpeaker(){
     await refreshCallSpeakerDevices();
     callMessage("Audio is now playing through "+(target.label||"the selected output")+".");
   }catch(error){
-    callMessage(error.message||"The speaker output could not be changed.",true);
+    callMessage(friendlyCallError(error),true);
   }finally{
     callSpeakerBusy=false;
     if(button)button.disabled=false;
@@ -1152,7 +1152,7 @@ async function toggleCallMicrophone(){
   setDisabled("dcdsCallMicToggle",true);
   try{
     if(enabled)await self.disableAudio();else await self.enableAudio();
-  }catch(error){callMessage(error.message||"The microphone could not be changed.",true);}
+  }catch(error){callMessage(friendlyCallError(error),true);}
   finally{setDisabled("dcdsCallMicToggle",false);updateCallControlButtons();updateLocalMediaIndicators();}
 }
 async function toggleCallCamera(){
@@ -1161,7 +1161,7 @@ async function toggleCallCamera(){
   setDisabled("dcdsCallCameraToggle",true);
   try{
     if(self.videoEnabled===true)await self.disableVideo();else await self.enableVideo();
-  }catch(error){callMessage(error.message||"The camera could not be changed.",true);}
+  }catch(error){callMessage(friendlyCallError(error),true);}
   finally{setDisabled("dcdsCallCameraToggle",false);updateCallControlButtons();updateLocalMediaIndicators();}
 }
 
@@ -1221,6 +1221,7 @@ async function initMeeting(authToken, callInfo) {
   localCallAccess = {
     is_admin: !!callInfo.is_admin,
     speaker_approved: !!callInfo.speaker_approved,
+    speaker_requested_at: callInfo.speaker_requested_at || null,
     speaking_mode: callInfo.speaking_mode || activeCall?.speaking_mode || "approval"
   };
   setCallNetworkHelpVisible(false);
@@ -1305,7 +1306,7 @@ async function startCall(type) {
     await initMeeting(result.auth_token, { ...result, is_admin: true, call_type: type });
     await refreshCallPanel();
   } catch (error) {
-    callMessage(error.message, true);
+    callMessage(friendlyCallError(error),true);
   } finally {
     setDisabled(type === "audio" ? "dcdsStartAudioCall" : "dcdsStartVideoCall", false);
   }
@@ -1334,7 +1335,7 @@ async function joinCall() {
     await initMeeting(result.auth_token, result);
     await refreshCallPanel();
   } catch (error) {
-    callMessage(error.message, true);
+    callMessage(friendlyCallError(error),true);
   } finally {
     setDisabled("dcdsJoinCall", false);
   }
@@ -1349,7 +1350,7 @@ async function requestToSpeak() {
     await renderCallParticipants();
     callMessage("✋ Your hand is raised. The administrator can now see your request. Your microphone remains OFF until approval.");
   } catch (error) {
-    callMessage(error.message || "Your speaking request could not be sent.", true);
+    callMessage(friendlyCallError(error),true);
   } finally { setDisabled("dcdsRequestSpeak", false); }
 }
 async function approveAll() {
@@ -1361,7 +1362,7 @@ async function approveAll() {
     callMessage("Everyone is approved to speak. Every microphone stays OFF until its owner manually unmutes.");
     await refreshCallPanel();
   } catch (error) {
-    callMessage(error.message || "Speaking permissions could not be updated.", true);
+    callMessage(friendlyCallError(error),true);
   } finally { setDisabled("dcdsApproveAll", false); }
 }
 async function requireApproval() {
@@ -1373,7 +1374,7 @@ async function requireApproval() {
     callMessage("All members are back under admin approval. Their microphones must be muted and they must request permission again.");
     await refreshCallPanel();
   } catch (error) {
-    callMessage(error.message || "Speaking permissions could not be changed.", true);
+    callMessage(friendlyCallError(error),true);
   } finally { setDisabled("dcdsRequireApproval", false); }
 }
 async function updateSelectedSpeakers(approved) {
@@ -1387,7 +1388,7 @@ async function updateSelectedSpeakers(approved) {
     callMessage(approved ? "Selected members are approved to speak. Their microphones remain OFF until they unmute." : "Speaking permission has been revoked for the selected members, and they have been muted.");
     await renderSpeakerChoices();
   } catch (error) {
-    callMessage(error.message || "Selected speaker permissions could not be updated.", true);
+    callMessage(friendlyCallError(error),true);
   } finally { setDisabled(buttonId, false); }
 }
 async function muteEveryone() {
@@ -1398,7 +1399,7 @@ async function muteEveryone() {
     callMessage("All connected members have been muted. Members who already have speaking permission may manually unmute again.");
     await refreshCallPanel();
   } catch (error) {
-    callMessage(error.message || "The group could not be muted.", true);
+    callMessage(friendlyCallError(error),true);
   } finally { setDisabled("dcdsMuteAll", false); }
 }
 async function leaveCall() {
@@ -1437,7 +1438,7 @@ async function endCall() {
     callMessage("The administrator ended the group call.");
     await refreshCallPanel();
   } catch (error) {
-    callMessage(error.message || "The group call could not be ended.", true);
+    callMessage(friendlyCallError(error),true);
   } finally { setDisabled("dcdsEndCall", false); }
 }
 function bind(id, handler) {
