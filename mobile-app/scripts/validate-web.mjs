@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const scriptDirectory = path.dirname(fileURLToPath(import.meta.url));
 const mobileDirectory = path.resolve(scriptDirectory, "..");
+const repositoryRoot = path.resolve(mobileDirectory, "..");
 const outputDirectory = path.join(mobileDirectory, "www");
 
 const requiredPages = [
@@ -179,6 +180,10 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
   assert.ok(html.includes(".dcds-call-quick-reaction>span{font-size:25px") &&
     html.includes("min-height:54px"),
     name + " must keep the call reaction emojis prominent and touch-friendly on mobile");
+  assert.ok(html.includes(".dcds-call-participant-visual{position:relative;overflow:visible!important;isolation:isolate}") &&
+    html.includes("right:-10px") && html.includes("width:46px") &&
+    html.includes("background:radial-gradient(circle at 32% 25%"),
+    name + " must render the reaction badge outside the avatar clip with high contrast");
   assert.ok(html.includes('id="dcdsCallPanelStatus"') && html.includes('id="dcdsCallRetry"'),
     name + " must expose call readiness feedback and a retry control on mobile");
   assert.ok(html.includes('id="dcds-community-call-status-retry-20261205"'),
@@ -197,6 +202,21 @@ const communityWallpaper = await readFile(
 );
 assert.ok(communityWallpaper.includes("<svg") && communityWallpaper.includes("CREATE • LEARN • INNOVATE • EARN"),
   "The DCDS community wallpaper asset must be copied into the mobile web bundle");
+const communityCallWorker = await readFile(path.join(repositoryRoot, "workers", "community-calls", "worker.js"), "utf8");
+const startCallWorker = communityCallWorker.slice(
+  communityCallWorker.indexOf("async function startCall"),
+  communityCallWorker.indexOf("async function joinCall")
+);
+const endCallWorker = communityCallWorker.slice(
+  communityCallWorker.indexOf("async function endCall"),
+  communityCallWorker.indexOf("export default")
+);
+assert.ok(startCallWorker.includes("const startedAt = new Date().toISOString();") &&
+  startCallWorker.includes("started_at: startedAt"),
+  "The server must timestamp a call at the start request boundary.");
+assert.ok(endCallWorker.includes("const endedAt = new Date().toISOString();") &&
+  endCallWorker.indexOf("const endedAt") < endCallWorker.indexOf("await sbRequest"),
+  "The server must capture the end time before database/provider latency.");
 const callController = await readFile(path.join(outputDirectory, "assets", "dcds-community-calls.js"), "utf8");
 assert.ok(callController.includes('($call("dcdsCallPanelStatus")||$call("dcdsCallStatus"))'),
   "Call startup messages must resolve the real Community panel status element");
@@ -205,10 +225,8 @@ assert.ok(callController.includes('bind("dcdsCallRetry", retryCallSetup)'),
 assert.ok(callController.includes("rememberEndedCall") &&
   callController.includes('select("id,room_id,call_type,status,started_at,ended_at")'),
   "The call timer must use persisted start and end timestamps");
-assert.ok(callController.includes("const display=hours>0") &&
-  callController.includes('String(hours)+":"+pad(minutes)+":"+pad(remaining)') &&
-  callController.includes('pad(minutes)+":"+pad(remaining)'),
-  "The call timer must display MM:SS until one hour and H:MM:SS thereafter");
+assert.ok(callController.includes('const display=[hours,minutes,remaining].map(pad).join(":")'),
+  "The call timer must display zero-padded HH:MM:SS continuously");
 assert.ok(callController.includes("dcds_community_call_reactions") &&
   callController.includes('onConflict:"call_id,user_id"') &&
   callController.includes('subscribe()'),
