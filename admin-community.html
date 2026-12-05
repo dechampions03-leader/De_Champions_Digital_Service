@@ -1022,6 +1022,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <h3>Message moderation queue</h3>
       <p class="small">Review pending teen messages and adult messages flagged by server-side checks. Pin, hide or remove content here without interrupting the conversation.</p>
       <div id="messageList" class="stack"><div class="notice">Loading messages…</div></div>
+      <div id="messageModerationStatus" class="status-line" role="status" aria-live="polite"></div>
     </section>
   </div>
 </details>
@@ -1478,8 +1479,9 @@ function renderRoomControls(){
   const toggle=actionButton(closed?"Reopen member posting":"Close member posting",closed?"good":"danger",async()=>{
    if(!closed&&!confirm("Close member posting in "+room.title+"? Members will only be able to read. Posting and reactions will be paused; DCDS administrators can still post and react."))return;
    const nextMode=closed?"members":"admin_only";
-   const update=await db.from("dcds_community_rooms").update({posting_mode:nextMode}).eq("id",room.id).select("id").single();
+   const update=await db.from("dcds_community_rooms").update({posting_mode:nextMode}).eq("id",room.id).select("id,posting_mode").single();
    if(update.error)throw update.error;
+   if(update.data?.posting_mode!==nextMode)throw new Error("The server did not confirm the requested room posting mode.");
    const audit=await db.from("dcds_community_moderation_actions").insert({
     moderator_user_id:admin.id,target_user_id:null,object_type:"room",object_id:room.id,
     action:closed?"reopen_room_posting":"close_room_posting",
@@ -1494,6 +1496,52 @@ function renderRoomControls(){
   const actions=make("div",undefined,"actions");actions.append(toggle);card.append(actions);root.append(card);
  });
 }
+async function applyQueueMessageAction(message,action,duration,currentlyPinned){
+ const room=rooms.find(item=>item.id===message.room_id);
+ const roomName=room?.title||"DCDS group";
+ let auditAction="",successText="";
+ if(action==="pin"||action==="unpin"){
+  const existing=await db.from("dcds_community_message_pins")
+   .select("id,removed_at").eq("message_id",message.id).maybeSingle();
+  if(existing.error)throw existing.error;
+  if(action==="unpin"){
+   if(existing.data){
+    const changed=await db.from("dcds_community_message_pins")
+     .update({removed_at:new Date().toISOString()}).eq("id",existing.data.id).select("id").single();
+    if(changed.error)throw changed.error;
+   }
+   auditAction="unpin_message";successText="Message unpinned.";
+  }else{
+   const payload={pinned_by:admin.id,duration:duration||"24h",removed_at:null,created_at:new Date().toISOString()};
+   const changed=existing.data
+    ?await db.from("dcds_community_message_pins").update(payload).eq("id",existing.data.id).select("id").single()
+    :await db.from("dcds_community_message_pins").insert({message_id:message.id,room_id:message.room_id,...payload}).select("id").single();
+   if(changed.error)throw changed.error;
+   auditAction="pin_message";successText="Message pinned in "+roomName+".";
+  }
+ }else{
+  const nextStatus=action==="publish"?"visible":action==="hide"?"hidden":"removed";
+  const changed=await db.from("dcds_community_messages")
+   .update({status:nextStatus}).eq("id",message.id).select("id,status").single();
+  if(changed.error)throw changed.error;
+  auditAction=action==="publish"?"publish":action==="hide"?"hide":"remove";
+  successText=action==="publish"?"Message published to "+roomName+".":action==="hide"?"Message hidden from the group.":"Message removed from the group.";
+ }
+ const audit=await db.from("dcds_community_moderation_actions").insert({
+  moderator_user_id:admin.id,target_user_id:message.author_id||null,
+  object_type:"message",object_id:message.id,action:auditAction,
+  note:"Administrator "+auditAction.replaceAll("_"," ")+" in "+roomName
+ });
+ if(audit.error){
+  console.warn("Community moderation change applied but its audit row could not be saved:",audit.error.message);
+  setMsg("messageModerationStatus",successText+" The moderation log could not be saved; please flag this for review.");
+ }else{
+  setMsg("messageModerationStatus","✓ "+successText);
+ }
+ await loadMessages();
+ await refreshMetrics();
+}
+
 async function loadMessages(){
  if(!rooms.length)await loadRoomsAndAdmins();
  renderRoomControls();
@@ -1520,19 +1568,7 @@ async function loadMessages(){
    });
    if(pinMap.has(m.id))duration.value=pinMap.get(m.id).duration;
    const pinButton=actionButton(pinMap.has(m.id)?"Unpin message":"Pin message",pinMap.has(m.id)?"secondary":"good",async()=>{
-    if(pinMap.has(m.id)){
-     const result=await db.from("dcds_community_message_pins").update({removed_at:new Date().toISOString()}).eq("message_id",m.id);
-     if(result.error)throw result.error;
-    }else{
-     const existing=await db.from("dcds_community_message_pins").select("id").eq("message_id",m.id).maybeSingle();
-     if(existing.error)throw existing.error;
-     const payload={pinned_by:admin.id,duration:duration.value,removed_at:null,created_at:new Date().toISOString()};
-     const result=existing.data
-      ?await db.from("dcds_community_message_pins").update(payload).eq("id",existing.data.id)
-      :await db.from("dcds_community_message_pins").insert({message_id:m.id,room_id:m.room_id,...payload});
-     if(result.error)throw result.error;
-    }
-    await loadMessages();
+    await applyQueueMessageAction(m,pinMap.has(m.id)?"unpin":"pin",duration.value,pinMap.has(m.id));
    });
    pinControls.append(duration,pinButton);card.append(pinControls);
   }
@@ -1566,8 +1602,13 @@ async function loadMessages(){
   });
   if(["pending","visible"].includes(m.status)){
    addActions(card,[
-    actionButton(m.status==="visible"?"Hide message":"Publish message",m.status==="visible"?"secondary":"good",async()=>{const u=await db.from("dcds_community_messages").update({status:m.status==="visible"?"hidden":"visible"}).eq("id",m.id);if(u.error)throw u.error;await loadMessages();await refreshMetrics();}),
-    actionButton("Remove message","danger",async()=>{const u=await db.from("dcds_community_messages").update({status:"removed"}).eq("id",m.id);if(u.error)throw u.error;await loadMessages();await refreshMetrics();})
+    actionButton(m.status==="visible"?"Hide message":"Publish message",m.status==="visible"?"secondary":"good",async()=>{
+     await applyQueueMessageAction(m,m.status==="visible"?"hide":"publish");
+    }),
+    actionButton("Remove message","danger",async()=>{
+     if(!confirm("Remove this message from "+(room?.title||"the group")+"? It will no longer appear as a visible message."))return;
+     await applyQueueMessageAction(m,"remove");
+    })
    ]);
   }
   root.append(card);
@@ -1901,29 +1942,38 @@ function attachAdminPageLongPressDelete(bubble,message){
 async function adminMessageAction(messageId,action,duration){
  const message=window.__dcdsAdminMessages?.get(messageId);
  if(!message)throw new Error("This message is no longer in the current room.");
+ let auditAction="";
  if(action==="publish"||action==="hide"||action==="remove"){
   const status=action==="publish"?"visible":action==="hide"?"hidden":"removed";
-  const result=await db.from("dcds_community_messages").update({status}).eq("id",messageId);
+  const result=await db.from("dcds_community_messages").update({status}).eq("id",messageId).select("id,status").single();
   if(result.error)throw result.error;
-  const audit=await db.from("dcds_community_moderation_actions").insert({
-   moderator_user_id:admin.id,target_user_id:message.author_id,object_type:"message",object_id:messageId,
-   action:action==="publish"?"publish_message":action==="hide"?"hide_message":"remove_message",
-   note:"Message moderation in "+(rooms.find(x=>x.id===message.room_id)?.title||"DCDS group")
-  });
-  if(audit.error)console.warn("Message updated but moderation audit could not be saved:",audit.error.message);
+  auditAction=action;
  }else if(action==="pin"||action==="unpin"){
-  const existing=await db.from("dcds_community_message_pins").select("id").eq("message_id",messageId).is("removed_at",null).maybeSingle();
+  const existing=await db.from("dcds_community_message_pins").select("id,removed_at").eq("message_id",messageId).maybeSingle();
   if(existing.error)throw existing.error;
   if(action==="unpin"){
-   if(existing.data){const result=await db.from("dcds_community_message_pins").update({removed_at:new Date().toISOString()}).eq("id",existing.data.id);if(result.error)throw result.error;}
+   if(existing.data){
+    const result=await db.from("dcds_community_message_pins").update({removed_at:new Date().toISOString()}).eq("id",existing.data.id).select("id").single();
+    if(result.error)throw result.error;
+   }
+   auditAction="unpin_message";
   }else{
    const payload={pinned_by:admin.id,duration:duration||"24h",removed_at:null,created_at:new Date().toISOString()};
    const result=existing.data
-    ?await db.from("dcds_community_message_pins").update(payload).eq("id",existing.data.id)
-    :await db.from("dcds_community_message_pins").insert({message_id:messageId,room_id:message.room_id,...payload});
+    ?await db.from("dcds_community_message_pins").update(payload).eq("id",existing.data.id).select("id").single()
+    :await db.from("dcds_community_message_pins").insert({message_id:messageId,room_id:message.room_id,...payload}).select("id").single();
    if(result.error)throw result.error;
+   auditAction="pin_message";
   }
+ }else{
+  throw new Error("Unsupported message moderation action.");
  }
+ const audit=await db.from("dcds_community_moderation_actions").insert({
+  moderator_user_id:admin.id,target_user_id:message.author_id||null,
+  object_type:"message",object_id:messageId,action:auditAction,
+  note:"Message moderation in "+(rooms.find(x=>x.id===message.room_id)?.title||"DCDS group")
+ });
+ if(audit.error)console.warn("Moderation change applied but its audit record could not be saved:",audit.error.message);
  await loadAdminConversation();
  await loadMessages();
  await refreshMetrics();
