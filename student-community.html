@@ -365,6 +365,27 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 #dcdsRealtimeKitMeeting{display:block;width:100%;height:100%;min-height:410px;flex:1}
 #dcdsCallStatus[data-state="error"]{color:#b42318}
 @media(max-width:390px){.dcds-call-panel{padding:12px}.dcds-call-start-actions{gap:6px}.dcds-call-choice{padding:8px;gap:7px}.dcds-call-choice-icon{flex-basis:30px;height:30px}}
+
+/* Compact DCDS call stage: chat stays visible, participants use circular profile photos. */
+.dcds-call-stage{position:relative;display:flex;flex-direction:column;gap:10px;height:auto;min-height:0;max-height:none;margin:8px 0 10px;padding:11px;border:1px solid #4b315f;border-radius:16px;overflow:visible;background:linear-gradient(145deg,#21152d,#17111f);box-shadow:0 8px 22px rgba(31,12,48,.13)}
+.dcds-call-stage-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#fff}
+.dcds-call-stage-title{display:flex;align-items:center;gap:8px;min-width:0;font:800 12px 'DM Sans',sans-serif}
+.dcds-call-live-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#64d5a0;box-shadow:0 0 0 4px #64d5a01c}
+.dcds-call-participants{display:flex;align-items:flex-start;justify-content:center;gap:14px;flex-wrap:wrap;max-height:190px;min-height:92px;overflow:auto;padding:9px 4px;overscroll-behavior:contain}
+.dcds-call-participants-empty{align-self:center;color:#d7cce0;font:600 11px 'DM Sans',sans-serif}
+.dcds-call-person{display:flex;flex:0 0 82px;width:82px;min-width:0;flex-direction:column;align-items:center;gap:6px;text-align:center;color:#fff}
+.dcds-call-avatar-wrap{position:relative;display:grid;place-items:center;width:66px;height:66px;flex:0 0 66px;overflow:hidden;border:2px solid #8e67b3;border-radius:50%;background:linear-gradient(145deg,#6d36a2,#3e1e61);box-shadow:0 0 0 3px #ffffff10}
+.dcds-call-avatar-img,.dcds-call-avatar-video{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;background:#3b2a4b}
+.dcds-call-avatar-video{transform:scaleX(-1)}
+.dcds-call-avatar-initials{color:#fff;font:800 18px 'DM Sans',sans-serif}
+.dcds-call-person-muted{position:absolute;right:-1px;bottom:-1px;display:grid;place-items:center;width:23px;height:23px;border:2px solid #24172e;border-radius:50%;background:#34283d;color:#fff;font-size:11px}
+.dcds-call-person-name{width:100%;overflow:hidden;color:#f7f2fb;font:700 10px/1.3 'DM Sans',sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.dcds-call-controlbar{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.dcds-call-control{min-height:34px;padding:7px 11px;border:1px solid #755c8b;border-radius:999px;background:#32253d;color:#fff;font:800 10px 'DM Sans',sans-serif;cursor:pointer}
+.dcds-call-control.leave{border-color:#ac4965;background:#8f2947}
+.dcds-call-control:disabled{opacity:.5;cursor:wait}
+.dcds-call-ui-provider{position:absolute!important;left:0!important;top:0!important;width:1px!important;height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
+@media(max-width:560px){.dcds-call-stage{gap:8px;margin:7px 0 9px;padding:9px}.dcds-call-participants{max-height:174px;gap:11px}.dcds-call-person{flex-basis:74px;width:74px}.dcds-call-avatar-wrap{width:60px;height:60px;flex-basis:60px}.dcds-call-person-name{font-size:9px}}
 </style>
 </head>
 <body>
@@ -516,16 +537,24 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
     <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
       <button id="dcdsJoinCall" class="dcds-call-join" type="button">Join live call</button>
       <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
-      <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
     </div>
     <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
-    <span id="dcdsCallElapsedClock" class="dcds-call-elapsed" hidden aria-live="off">00:00</span>
     <details class="dcds-call-history-details">
       <summary aria-label="Recent calls in this group">History</summary>
       <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent calls will appear here.</div></div>
     </details>
   </section>
 </div>
+<section id="dcdsCallStage" class="dcds-call-stage" hidden aria-label="Live group call">
+  <div class="dcds-call-stage-heading"><div class="dcds-call-stage-title"><span class="dcds-call-live-dot"></span><strong id="dcdsCallStageTitle">Live community call</strong></div><span id="dcdsCallElapsedClock" class="dcds-call-elapsed" hidden aria-live="off">00:00</span></div>
+  <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite"><span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span><span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span><button id="dcdsCallOutputSwitch" class="dcds-call-output-switch" type="button" hidden>🔊 SPEAKER OUTPUT</button></div>
+  <div id="dcdsCallParticipants" class="dcds-call-participants" aria-live="polite"><div class="dcds-call-participants-empty">Connecting participants…</div></div>
+  <div class="dcds-call-controlbar"><button id="dcdsCallMicToggle" class="dcds-call-control" type="button" hidden>🎙 Mic on</button><button id="dcdsCallCameraToggle" class="dcds-call-control" type="button" hidden>▣ Camera on</button><button id="dcdsLeaveCall" class="dcds-call-control leave" type="button" hidden>Leave call</button></div>
+  <div id="dcdsCallOutputNotice" class="dcds-call-output-notice" hidden role="status" aria-live="polite"></div>
+  <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden><button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button><button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button><button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button><button id="dcdsEndCall" class="btn danger" type="button">End call</button></div>
+  <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden><strong>Manage speakers</strong><p class="small">Approval never unmutes a member. Each member controls their own microphone.</p><div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div><div class="dcds-call-actions"><button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button><button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button></div></div>
+  <rtk-ui-provider id="dcdsRealtimeKitMeeting" class="dcds-call-ui-provider"><rtk-participants-audio></rtk-participants-audio><rtk-dialog-manager></rtk-dialog-manager><rtk-notifications></rtk-notifications></rtk-ui-provider>
+</section>
 <div class="dcds-room-search-row">
  <label class="sr-only" for="chatMessageSearch">Search recent messages in this group</label>
  <input id="chatMessageSearch" type="search" maxlength="100" autocomplete="off" placeholder="Search recent messages…" aria-label="Search recent messages in this group">
@@ -535,32 +564,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
   <button class="btn secondary" type="button" id="enableCommunityAlerts">Enable group alerts</button>
 </div>
 <div id="chatClosedNotice" class="notice warn" hidden></div>
-<section id="dcdsCallStage" class="dcds-call-stage" hidden aria-label="Live group call">
-  <div class="dcds-call-stage-top">
-    <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
-      <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
-      <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
-      <button id="dcdsCallOutputSwitch" class="dcds-call-output-switch" type="button" hidden>🔊 SPEAKER OUTPUT</button>
-      <div id="dcdsCallOutputNotice" class="dcds-call-output-notice" hidden role="status" aria-live="polite"></div>
-    </div>
-    <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
-      <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
-      <button id="dcdsRequireApproval" class="btn secondary" type="button">Require approval</button>
-      <button id="dcdsMuteAll" class="btn secondary" type="button">Mute all</button>
-      <button id="dcdsEndCall" class="btn danger" type="button">End call</button>
-    </div>
-  </div>
-  <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
-  <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
-    <strong>Manage speakers</strong>
-    <p class="small">Approval never unmutes a member. Each member controls their own microphone.</p>
-    <div id="dcdsCallSpeakerChoices" class="dcds-call-speaker-list"></div>
-    <div class="dcds-call-actions">
-      <button id="dcdsApproveSelected" class="btn" type="button">Approve selected</button>
-      <button id="dcdsRevokeSelected" class="btn secondary" type="button">Revoke selected</button>
-    </div>
-  </div>
-</section>
+
 <div id="chatComposer" class="dcds-chat-workspace">
 <div id="chatMessages" class="chatbox dcds-chat-feed" role="log" aria-live="polite"><div class="notice">Choose a group room to begin.</div></div>
 <form id="messageForm" class="form dcds-chat-composer-form">
@@ -2359,6 +2363,7 @@ window.dcdsCommunityCallContext={
  get currentRoom(){return currentRoom;},
  get isAdmin(){return isCommunityAdmin;},
  get userId(){return user?.id||null;},
+ getAvatarUrl(path){return dcdsPrivateMediaUrl(path,"dcds-community-avatars");},
  get isProduction(){return IS_DCDS_PRODUCTION;}
 };
 init().catch(err=>{console.error("DCDS Student Community",err);$("status").hidden=false;$("status").textContent="The community page could not load safely. No community record was changed. Please return to the Student Dashboard or contact DCDS support.";});
