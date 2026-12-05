@@ -116,7 +116,10 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-chat-search-row input:focus{border-color:#9b6bc2;box-shadow:0 0 0 3px #8a46bb18}
 .dcds-admin-chat-search-row span{flex:0 0 auto;color:#81748c;font-size:9px;font-weight:750}
 .dcds-admin-chat-status{padding:7px 12px 5px;color:#776a82;font-size:9px;line-height:1.4}
-.dcds-admin-chat-feed-wrap{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;padding:0 10px;background:#f7f4fa}
+.dcds-admin-chat-feed-wrap{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;overflow:hidden;padding:0 10px;background:#f7f4fa}
+.dcds-admin-chat-feed-wrap>.dcds-admin-chat-search-row{position:relative;z-index:2;flex:0 0 auto;margin:0 -10px 0;padding:9px 10px;border-bottom:1px solid #e8deef;background:#fff}
+.dcds-admin-chat-feed-wrap>.dcds-admin-chat-status{flex:0 0 auto}
+.dcds-admin-chat-feed-wrap>.dcds-admin-chat-feed{flex:1 1 auto;min-height:0}
 .dcds-admin-chat-feed{display:flex;flex:1;flex-direction:column;gap:8px;height:auto;min-height:0;overflow:auto;padding:11px 4px 13px;overscroll-behavior:contain;scroll-behavior:smooth}
 .dcds-admin-day-divider{align-self:center;margin:6px 0;padding:5px 10px;border:1px solid #e8dfef;border-radius:99px;background:#fff;color:#85778f;font-size:9px;font-weight:800}
 .dcds-admin-message{position:relative;display:flex;flex-direction:column;gap:4px;align-self:flex-start;width:fit-content;max-width:min(84%,680px);padding:9px 11px;border:1px solid #e8e1ed;border-radius:15px 15px 15px 5px;background:#fff;box-shadow:0 2px 5px rgba(37,15,53,.04)}
@@ -257,8 +260,9 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
  .dcds-admin-group-trigger{min-height:62px}
  .dcds-admin-call-inline{display:flex;justify-content:space-between;gap:7px;flex-wrap:wrap}
  .dcds-call-status{display:block!important;width:100%;max-width:none;order:3}
- .dcds-admin-chat-feed{height:auto!important;min-height:0!important}
- .dcds-admin-chat-feed-wrap{min-height:0}
+ .dcds-admin-chat-feed{height:auto!important;min-height:0!important;flex:1 1 auto}
+ .dcds-admin-chat-feed-wrap{min-height:0;flex:1 1 auto}
+ .dcds-admin-chat-feed-wrap>.dcds-admin-chat-search-row{padding:8px 9px}
  .dcds-group-settings-dialog{width:calc(100vw - 18px);max-height:88dvh;border-radius:19px}
  .dcds-group-settings-body{max-height:calc(88dvh - 105px);padding:11px}
  .dcds-group-settings-head{padding:15px 14px 12px}
@@ -409,11 +413,6 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
       </details>
     </section>
   </div>
-  <div class="dcds-admin-chat-search-row">
-    <label class="sr-only" for="adminMessageSearch">Search recent messages in this group</label>
-    <input id="adminMessageSearch" type="search" maxlength="100" autocomplete="off" placeholder="Search recent messages…" aria-label="Search recent messages in this group">
-    <span id="adminMessageSearchCount" role="status" aria-live="polite">Recent messages</span>
-  </div>
   <section id="dcdsCallStage" class="dcds-call-stage dcds-admin-call-stage" hidden aria-label="Live group call">
     <div class="dcds-call-stage-top">
       <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
@@ -439,6 +438,11 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
     </div>
   </section>
   <div class="dcds-admin-chat-feed-wrap">
+  <div class="dcds-admin-chat-search-row">
+    <label class="sr-only" for="adminMessageSearch">Search recent messages in this group</label>
+    <input id="adminMessageSearch" type="search" maxlength="100" autocomplete="off" placeholder="Search recent messages…" aria-label="Search recent messages in this group">
+    <span id="adminMessageSearchCount" role="status" aria-live="polite">Recent messages</span>
+  </div>
     <div id="adminConversationStatus" class="dcds-admin-chat-status" role="status" aria-live="polite">Choose a group to view its conversation.</div>
     <div id="adminConversationMessages" class="dcds-admin-chat-feed" role="log" aria-live="polite">
       <div class="notice">The selected group's messages will appear here.</div>
