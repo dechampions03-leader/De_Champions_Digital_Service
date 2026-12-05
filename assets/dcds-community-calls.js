@@ -407,7 +407,7 @@ function applySpeakingGlow() {
   tiles.forEach(tile => {
     const participant = tile.participant || tile.peer || null;
     const speaking = participantIdentityValues(participant).some(id => activeIds.has(id));
-    deepFindAll(tile, "rtk-avatar").forEach(avatar => {
+    deepFindAll(tile.shadowRoot || tile, "rtk-avatar").forEach(avatar => {
       avatar.classList.toggle("dcds-active-speaker-avatar", speaking);
       avatar.style.borderRadius = "50%";
       avatar.style.boxShadow = speaking ? "0 0 0 4px #70e0ac, 0 0 18px 7px #70e0acb8" : "";
@@ -479,8 +479,12 @@ function attachActiveSpeakerGlow() {
   if (!meeting || !meetingElement) return;
   activeSpeakerHandler = payload => {
     const person = payload && (payload.participant || payload);
-    activeSpeakerPeerId = person && (person.peerId || person.id || person.userId) ||
-      payload && payload.peerId || null;
+    const peerId = payload && payload.peerId || person && (person.peerId || person.id || person.userId) || null;
+    let joinedPeer = null;
+    try {
+      if (peerId && meeting.participants.joined) joinedPeer = meeting.participants.joined.get(String(peerId));
+    } catch (_) {}
+    activeSpeakerPeerId = joinedPeer && (joinedPeer.id || joinedPeer.peerId || joinedPeer.userId) || peerId;
     applySpeakingGlow();
   };
   try { meeting.participants.on("activeSpeaker", activeSpeakerHandler); } catch (_) {}
@@ -488,8 +492,9 @@ function attachActiveSpeakerGlow() {
   try { meeting.self.on("roomLeft", localRoomLeftHandler); } catch (_) {}
   if (meeting.self && meeting.self.audioEnabled) startLocalSpeakingDetector();
   if (window.MutationObserver) {
+    const observationRoot = meetingElement.shadowRoot || meetingElement;
     callSpeakingObserver = new MutationObserver(() => applySpeakingGlow());
-    callSpeakingObserver.observe(meetingElement, { childList: true, subtree: true });
+    callSpeakingObserver.observe(observationRoot, { childList: true, subtree: true });
   }
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = setInterval(applySpeakingGlow, 500);
