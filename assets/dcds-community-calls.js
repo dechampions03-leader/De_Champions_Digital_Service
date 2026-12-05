@@ -72,7 +72,11 @@ async function loadRealtimeKitSdk(forceRetry = false) {
   }
 }
 
-const COMMUNITY_CALLS_API = "https://dcds-dev-community-calls.dechampions03.workers.dev";
+const DCDS_DEV_CALLS_PREVIEW = window.location.hostname.toLowerCase() === "dcds-dev-auth-preview.pages.dev"
+  || window.location.hostname.toLowerCase().endsWith(".dcds-dev-auth-preview.pages.dev");
+const COMMUNITY_CALLS_API = DCDS_DEV_CALLS_PREVIEW
+  ? "https://dcds-dev-community-calls.dechampions03.workers.dev"
+  : "https://dcds-community-calls.dechampions03.workers.dev";
 const $call = (id) => document.getElementById(id);
 const ctx = () => window.dcdsCommunityCallContext || null;
 
@@ -555,7 +559,7 @@ function attachLocalMediaListeners() {
 }
 async function callApi(path, payload) {
   const context = ctx();
-  if (!context || context.isProduction) throw new Error("Calls are available only in the DCDS development preview at this stage.");
+  if (!context) throw new Error("The DCDS Community call context is not ready. Reload the group and try again.");
   const session = await context.db.auth.getSession();
   if (session.error) throw session.error;
   const token = session.data && session.data.session && session.data.session.access_token;
@@ -696,7 +700,7 @@ async function sendCallReminder(){
 async function updatePanel() {
   const context = ctx();
   if (!context) return;
-  if (context.isProduction || !context.currentRoom) {
+  if (!context.currentRoom) {
     setHidden("dcdsCommunityCallPanel", true);
     setHidden("dcdsCallStage", true);
     return;
@@ -2165,7 +2169,7 @@ function bind(id, handler) {
 }
 async function init() {
   const context = ctx();
-  if (!context || context.isProduction) return;
+  if (!context) return;
   const panel = $call("dcdsCommunityCallPanel");
   if (!panel) return;
 
