@@ -609,8 +609,7 @@ function ensureCallParticipantTile(person,profile,context){
     if(!tile.videoRegistered||tile.videoOwner!==person){
       if(tile.videoRegistered&&tile.videoOwner){try{tile.videoOwner.deregisterVideoElement(tile.video);}catch(_){}}
       try{
-        if(isSelf&&typeof person.registerVideoElement==="function")person.registerVideoElement(tile.video,true);
-        else if(typeof person.registerVideoElement==="function")person.registerVideoElement(tile.video);
+        if(typeof person.registerVideoElement==="function")person.registerVideoElement(tile.video);
         tile.videoOwner=person;
         tile.videoRegistered=true;
       }catch(error){console.warn("DCDS participant video could not be registered:",error);}
@@ -1027,9 +1026,18 @@ async function initMeeting(authToken, callInfo) {
     throw new Error("The group call could not connect: " + detail);
   }
 
-  // The audio-only UI Kit component supplies remote audio; DCDS owns the visible layout and controls.
+  // RealtimeKit supplies remote audio and the DCDS page owns the visible participant layout and controls.
+  try{
+    if(meeting.participants&&typeof meeting.participants.setViewMode==="function"){
+      await meeting.participants.setViewMode("ACTIVE_GRID");
+    }
+  }catch(error){console.warn("DCDS participant active-grid mode could not be selected:",error);}
   setCallNetworkHelpVisible(false);
   meetingElement.meeting = meeting;
+  const notificationElement=$call("dcdsCallNotifications");
+  if(notificationElement)notificationElement.meeting=meeting;
+  const dialogManager=$call("dcdsCallDialogManager");
+  if(dialogManager)dialogManager.meeting=meeting;
   setHidden("dcdsLeaveCall", false);
   setHidden("dcdsJoinCall", true);
   setHidden("dcdsRequestSpeak", !!callInfo.is_admin || callInfo.speaking_mode === "all" || !!callInfo.speaker_approved);
@@ -1238,13 +1246,13 @@ async function init() {
       defineCustomElements(),
       new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting UI initialisation timed out.")), 12000))
     ]);
-    if (!window.customElements || !customElements.get("rtk-participants-audio")) {
-      await Promise.race([
-        customElements.whenDefined("rtk-participants-audio"),
-        new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit audio output component was not registered.")), 8000))
-      ]);
-    }
-    callUiReady = !!(RealtimeKitClient && typeof RealtimeKitClient.init === "function" && customElements.get("rtk-participants-audio"));
+    const requiredElements=["rtk-participants-audio","rtk-notifications","rtk-dialog-manager"];
+    await Promise.all(requiredElements.map(name=>Promise.race([
+      window.customElements&&customElements.get(name)?Promise.resolve():customElements.whenDefined(name),
+      new Promise((_,reject)=>setTimeout(()=>reject(new Error("RealtimeKit support component was not registered: "+name)),8000))
+    ])));
+    callUiReady = !!(RealtimeKitClient && typeof RealtimeKitClient.init === "function" &&
+      requiredElements.every(name=>customElements.get(name)));
   } catch (error) {
     callUiReady = false;
     uiKitLoadError = error;
