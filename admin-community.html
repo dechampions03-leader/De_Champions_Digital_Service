@@ -763,7 +763,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 <section class="panel" id="tab-messages" hidden>
 <h2>Group Chat Management</h2>
 <p class="sub">A room-first conversation space for DCDS groups. Keep the discussion visible; open moderation and room settings only when needed.</p>
-<section class="dcds-admin-conversation" aria-label="Live DCDS group conversation">
+<div class="dcds-admin-chat-header-row">
   <div class="dcds-admin-chat-top">
     <button id="dcdsAdminGroupHeader" class="dcds-admin-group-trigger" type="button" aria-haspopup="dialog" aria-controls="dcdsGroupSettingsDialog" aria-expanded="false">
       <span id="dcdsAdminGroupAvatar" class="dcds-admin-group-avatar" aria-hidden="true">D</span>
@@ -777,7 +777,8 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
   </div>
   <section id="dcdsCommunityCallPanel" class="dcds-admin-call-inline" hidden aria-label="Call controls for the selected group">
       <div class="dcds-admin-call-context"><span class="dcds-admin-call-live-dot" aria-hidden="true"></span><span>Group call</span></div>
-      <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
+      <div class="dcds-admin-call-actions-row">
+        <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
         <button id="dcdsStartAudioCall" class="dcds-call-icon-button" type="button" aria-label="Start audio call" title="Start group audio call">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.32.56 3.57.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z" fill="currentColor" stroke="none"/></svg>
         </button>
@@ -785,20 +786,22 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="13" height="13" rx="3" fill="currentColor" stroke="none"/><path d="m16 9.4 5-3v11.2l-5-3z" fill="currentColor" stroke="none"/></svg>
         </button>
       </div>
-      <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
+        <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
         <button id="dcdsJoinCall" class="dcds-call-join" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.2.2 2.4.6 3.6a1 1 0 0 1-.3 1z"/></svg>
           <span id="dcdsJoinCallLabel">Join live call</span>
         </button>
       </div>
-      <div id="dcdsCallPanelStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
-    <button id="dcdsCallRetry" class="dcds-call-retry" type="button" hidden>Retry call setup</button>
-      <details class="dcds-call-history-details">
+        <details class="dcds-call-history-details">
         <summary>History</summary>
         <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
       </details>
+      </div>
+      <div id="dcdsCallPanelStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
+      <button id="dcdsCallRetry" class="dcds-call-retry" type="button" hidden>Retry call setup</button>
     </section>
-  <section id="dcdsCallStage" class="dcds-call-stage dcds-call-fullscreen" hidden aria-label="DCDS live group call">
+</div>
+<section id="dcdsCallStage" class="dcds-call-stage dcds-call-fullscreen" hidden aria-label="DCDS live group call">
     <header class="dcds-call-header">
       <div class="dcds-call-heading">
         <span id="dcdsCallHeaderType" class="dcds-call-header-kicker">DCDS AUDIO CALL</span>
@@ -897,6 +900,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       </div>
     </footer>
     </section>
+<section class="dcds-admin-conversation" aria-label="Live DCDS group conversation">
 <div class="dcds-admin-chat-feed-wrap">
   <div class="dcds-admin-chat-search-row">
     <label class="sr-only" for="adminMessageSearch">Search recent messages in this group</label>
@@ -2729,6 +2733,179 @@ window.addEventListener("pagehide",()=>{
   .dcds-admin-conversation{
     height:min(86dvh,860px)!important;
     min-height:620px!important;
+    max-height:none!important;
+  }
+  .dcds-admin-chat-feed-wrap{min-height:0;flex:1 1 auto}
+}
+</style>
+<style id="dcds-admin-chat-pane-separation-20261205">
+/* Room identity and calling controls live above the conversation, never inside it. */
+.dcds-admin-chat-header-row{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"room actions" "feedback feedback" "retry retry";
+  align-items:center;
+  gap:5px 9px;
+  width:100%;
+  min-width:0;
+  margin:0 0 9px;
+}
+.dcds-admin-chat-header-row>.dcds-admin-chat-top{
+  grid-area:room;
+  display:block;
+  min-width:0;
+  padding:0;
+  margin:0;
+  border:0;
+  background:transparent;
+}
+.dcds-admin-chat-header-row .dcds-admin-group-trigger{
+  width:100%;
+  min-width:0;
+  min-height:58px;
+  box-sizing:border-box;
+  padding:8px 10px;
+}
+.dcds-admin-chat-header-row .dcds-admin-group-avatar{
+  width:40px;
+  height:40px;
+  flex:0 0 40px;
+}
+.dcds-admin-chat-header-row .dcds-admin-group-copy{min-width:0}
+.dcds-admin-chat-header-row .dcds-admin-group-copy strong{
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.dcds-admin-chat-header-row #dcdsCommunityCallPanel:not([hidden]){
+  display:contents!important;
+}
+.dcds-admin-chat-header-row #dcdsCommunityCallPanel[hidden]{
+  display:none!important;
+}
+.dcds-admin-call-context{display:none!important}
+.dcds-admin-call-actions-row{
+  grid-area:actions;
+  display:flex;
+  align-items:center;
+  justify-self:end;
+  justify-content:flex-end;
+  gap:6px;
+  min-width:0;
+}
+.dcds-admin-call-actions-row #dcdsCallStartControls,
+.dcds-admin-call-actions-row #dcdsCallActiveControls{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin:0;
+}
+.dcds-admin-call-actions-row .dcds-call-icon-button{
+  width:39px;
+  height:39px;
+  flex:0 0 39px;
+}
+.dcds-admin-call-actions-row .dcds-call-history-details summary{
+  padding:6px 8px;
+  font-size:9px;
+}
+.dcds-admin-chat-header-row #dcdsCallPanelStatus{
+  grid-area:feedback;
+  display:block!important;
+  width:100%;
+  max-width:none;
+  min-width:0;
+  box-sizing:border-box;
+  margin:0;
+  padding:2px 3px;
+  overflow-wrap:anywhere;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#766783;
+  font-size:9px;
+  line-height:1.35;
+}
+.dcds-admin-chat-header-row #dcdsCallPanelStatus:empty,
+.dcds-admin-chat-header-row #dcdsCallPanelStatus[hidden]{display:none!important}
+.dcds-admin-chat-header-row #dcdsCallPanelStatus[data-state="error"],
+.dcds-admin-chat-header-row #dcdsCallPanelStatus[data-state="action-error"]{
+  background:transparent;
+  color:#9b3540;
+}
+.dcds-admin-chat-header-row #dcdsCallRetry{
+  grid-area:retry;
+  justify-self:end;
+  align-self:center;
+  width:max-content;
+  min-height:27px;
+  margin:0;
+  padding:4px 9px;
+  font-size:9px;
+}
+.dcds-admin-conversation{
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  height:min(86dvh,900px)!important;
+  min-height:min(86dvh,620px)!important;
+  max-height:none!important;
+  min-width:0;
+  box-sizing:border-box;
+}
+.dcds-admin-chat-feed-wrap{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:0;
+}
+.dcds-admin-chat-feed-wrap>.dcds-admin-chat-feed{
+  flex:1 1 auto;
+  min-height:0;
+}
+.dcds-admin-chat-feed{
+  height:auto!important;
+  min-height:0!important;
+  max-height:none;
+  flex:1 1 auto;
+  overflow-y:auto;
+}
+.dcds-admin-chat-composer{
+  flex:0 0 auto;
+}
+@media(max-width:600px){
+  .dcds-admin-chat-header-row{
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:4px 7px;
+    margin-bottom:8px;
+  }
+  .dcds-admin-chat-header-row .dcds-admin-group-trigger{
+    min-height:54px;
+    gap:7px;
+    padding:7px 8px;
+  }
+  .dcds-admin-chat-header-row .dcds-admin-group-avatar{
+    width:36px;
+    height:36px;
+    flex-basis:36px;
+  }
+  .dcds-admin-chat-header-row .dcds-admin-group-copy strong{font-size:11px}
+  .dcds-admin-chat-header-row .dcds-admin-group-copy small{font-size:8px}
+  .dcds-admin-call-actions-row{gap:4px}
+  .dcds-admin-call-actions-row #dcdsCallStartControls,
+  .dcds-admin-call-actions-row #dcdsCallActiveControls{gap:4px}
+  .dcds-admin-call-actions-row .dcds-call-icon-button{
+    width:36px;
+    height:36px;
+    flex-basis:36px;
+  }
+  .dcds-admin-call-actions-row .dcds-call-history-details summary{
+    padding:5px 6px;
+    font-size:8px;
+  }
+  .dcds-admin-conversation{
+    height:min(86dvh,900px)!important;
+    min-height:min(86dvh,620px)!important;
     max-height:none!important;
   }
   .dcds-admin-chat-feed-wrap{min-height:0;flex:1 1 auto}
