@@ -112,6 +112,31 @@ assert.doesNotMatch(
   "The student dashboard must not reintroduce the removed install invitation"
 );
 
+const studentCommunity = await readFile(path.join(outputDirectory, "student-community.html"), "utf8");
+const adminCommunity = await readFile(path.join(outputDirectory, "admin-community.html"), "utf8");
+for (const [name, html] of [["student-community.html", studentCommunity], ["admin-community.html", adminCommunity]]) {
+  assert.ok(
+    html.includes("dcds-community-calls.js"),
+    name + " must load the DCDS community call controller"
+  );
+  assert.ok(
+    html.includes('id="dcdsCallSpeakerToggle"'),
+    name + " must include the DCDS speaker control"
+  );
+}
+const callController = await readFile(path.join(outputDirectory, "assets", "dcds-community-calls.js"), "utf8");
+assert.ok(
+  callController.includes('capacitor.registerPlugin("CallAudioRouter")'),
+  "The DCDS call controller must register the native Android speaker router"
+);
+const nativeRouterSource = await readFile(
+  path.join(mobileDirectory, "native-plugins", "android", "CallAudioRouterPlugin.java"),
+  "utf8"
+);
+for (const requiredMethod of ["getState", "setSpeakerphone", "reset"]) {
+  assert.ok(nativeRouterSource.includes("void " + requiredMethod + "("), "Android call audio plugin is missing " + requiredMethod);
+}
+
 const manifest = JSON.parse(
   await readFile(path.join(outputDirectory, "manifest-v4.webmanifest"), "utf8")
 );
