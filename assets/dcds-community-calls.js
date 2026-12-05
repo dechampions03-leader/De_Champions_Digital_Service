@@ -162,6 +162,16 @@ async function loadActiveCall(room) {
   if (result.error) throw result.error;
   return result.data && result.data.length ? result.data[0] : null;
 }
+function formatCallDuration(totalSeconds) {
+  const total = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  const pad = value => String(value).padStart(2, "0");
+  return hours
+    ? pad(hours) + ":" + pad(minutes) + ":" + pad(seconds)
+    : pad(minutes) + ":" + pad(seconds);
+}
 async function loadCallHistory(context, room) {
   const root = $call("dcdsCallHistoryList");
   if (!root || !context || !room || !context.userId) return;
@@ -226,7 +236,7 @@ async function loadCallHistory(context, room) {
     if (call.ended_at && call.started_at) {
       const duration = Math.max(0, Math.floor((new Date(call.ended_at).getTime() - new Date(call.started_at).getTime()) / 1000));
       if (Number.isFinite(duration)) {
-        meta.textContent += " · " + formatElapsedCallTime(duration);
+        meta.textContent += " · " + formatCallDuration(duration);
       }
     }
     card.append(heading, meta, status);
