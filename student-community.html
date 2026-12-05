@@ -1855,6 +1855,7 @@ function renderCommunityLiveCallInvitations(calls){
  visibleCalls.forEach(call=>{
   const room=rooms.find(item=>item.id===call.room_id);
   if(!room)return;
+  const alreadyJoined=typeof window.dcdsCommunityHasJoinedCall==="function"&&window.dcdsCommunityHasJoinedCall(call.id);
   const card=document.createElement("article");
   card.className="dcds-live-call-card";
   const copy=document.createElement("div");
@@ -1870,10 +1871,12 @@ function renderCommunityLiveCallInvitations(calls){
   const action=document.createElement("button");
   action.type="button";
   action.className="dcds-live-call-join";
-  action.textContent="Join call";
+  action.textContent=alreadyJoined?"You're in the meeting":"Join call";
+  action.disabled=alreadyJoined;
   action.setAttribute("aria-label","Join the live "+(call.call_type==="video"?"video":"audio")+" call in "+room.title);
   const note=document.createElement("div");
   note.className="dcds-live-call-note";
+  if(alreadyJoined)note.textContent="✓ You are connected to this live meeting.";
   note.setAttribute("role","status");
   note.setAttribute("aria-live","polite");
   action.addEventListener("click",async()=>{
@@ -1893,14 +1896,13 @@ function renderCommunityLiveCallInvitations(calls){
      return;
     }
     await selectRoom(room.id);
-    if(window.dcdsCommunityCallRefresh)await window.dcdsCommunityCallRefresh();
-    const joinButton=$("dcdsJoinCall");
-    if(!joinButton||joinButton.hidden||joinButton.disabled){
-     throw new Error("The call interface is still preparing. Tap Join call again in a moment.");
-    }
-    // Use the existing secured call button so its audio setup and join handler run unchanged.
-    joinButton.click();
-    action.textContent="Joining…";
+     if(typeof window.dcdsCommunityJoinLiveCall!=="function"){
+      throw new Error("The meeting controls are still loading. The Join button will remain available; tap it again in a moment.");
+     }
+     await window.dcdsCommunityJoinLiveCall(room.id,call.id);
+     action.textContent="You're in the meeting";
+     action.disabled=true;
+     note.textContent="✓ Connected. Your live meeting is open in this group.";
    }catch(error){
     note.textContent=String(error?.message||"Could not open this call. Please try again.");
     action.disabled=false;
@@ -1914,6 +1916,7 @@ function renderCommunityLiveCallInvitations(calls){
 }
 let communityLiveCallRefreshBusy=false;
 let communityLiveCallRefreshQueued=false;
+let communityLiveCallDiscoveryTimer=0;
 async function refreshCommunityLiveCalls(){
  const root=$("dcdsLiveCallInvitations");
  if(!root)return;
@@ -1945,6 +1948,16 @@ async function refreshCommunityLiveCalls(){
  }finally{
   communityLiveCallRefreshBusy=false;
  }
+}
+function startCommunityLiveCallDiscovery(){
+ if(communityLiveCallDiscoveryTimer)window.clearInterval(communityLiveCallDiscoveryTimer);
+ communityLiveCallDiscoveryTimer=window.setInterval(()=>{
+  if(document.visibilityState!=="visible"||!rooms.length)return;
+  void refreshCommunityLiveCalls().catch(error=>console.warn("DCDS live-call discovery retry failed:",error));
+  if(currentRoom&&window.dcdsCommunityCallRefresh){
+   void window.dcdsCommunityCallRefresh().catch(error=>console.warn("DCDS active-room call refresh failed:",error));
+  }
+ },10000);
 }
 function clearChatRealtime(){if(chatChannel){db.removeChannel(chatChannel);chatChannel=null;}}
 function clearRealtime(){clearChatRealtime();if(feedChannel){db.removeChannel(feedChannel);feedChannel=null;}}
@@ -2020,6 +2033,7 @@ async function initializeCommunity(){
  await subscribeCommunityFeed();
  renderRooms();
  void refreshCommunityLiveCalls().catch(error=>console.warn("DCDS initial live-call lookup failed:",error));
+  startCommunityLiveCallDiscovery();
 
  if(rooms.length){const requestedRoom=new URLSearchParams(window.location.search).get("room");const selected=rooms.find(room=>room.id===requestedRoom||room.slug===requestedRoom)||rooms[0];await selectRoom(selected.id);if(requestedTab==="chat"||new URLSearchParams(window.location.search).get("open")==="group")requestAnimationFrame(()=>$("chatComposer")?.scrollIntoView({behavior:"auto",block:"start"}));}
 }
@@ -3533,12 +3547,20 @@ document.addEventListener("visibilitychange",()=>{
  if(document.visibilityState==="visible"&&rooms.length){
   void subscribeCommunityFeed().catch(error=>console.warn("DCDS community realtime reconnect failed:",error));
   void refreshCommunityLiveCalls();
+  if(currentRoom&&window.dcdsCommunityCallRefresh)void window.dcdsCommunityCallRefresh();
  }
 });
 window.addEventListener("focus",()=>{
- if(rooms.length)void refreshCommunityLiveCalls();
+ if(rooms.length){
+  void refreshCommunityLiveCalls();
+  if(currentRoom&&window.dcdsCommunityCallRefresh)void window.dcdsCommunityCallRefresh();
+ }
 });
-window.addEventListener("pagehide",clearRealtime);
+window.addEventListener("pagehide",()=>{
+ if(communityLiveCallDiscoveryTimer)window.clearInterval(communityLiveCallDiscoveryTimer);
+ communityLiveCallDiscoveryTimer=0;
+ clearRealtime();
+});
 </script>
 <dialog id="dcdsMemberGroupDialog" class="dcds-member-group-dialog" aria-labelledby="dcdsMemberGroupTitle">
 <div class="dcds-member-group-head"><div><span class="small" style="color:#f4dc98;font-weight:900;letter-spacing:.12em">DCDS COMMUNITY</span><h3 id="dcdsMemberGroupTitle">Group details &amp; settings</h3><p>Everything about the group you're currently in.</p></div><button id="dcdsCloseMemberGroupSettings" class="dcds-group-settings-close" type="button" aria-label="Close group settings">×</button></div>
