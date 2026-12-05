@@ -470,6 +470,21 @@ function callParticipantPeople(){
     return !!id&&array.findIndex(item=>(callParticipantAppId(item)||String(item&&item.id||""))===id)===index;
   });
 }
+function callParticipantMediaPeer(person){
+  if(!meeting||!meeting.participants||!person)return person;
+  const active=meeting.participants.active;
+  if(!active)return person;
+  const direct=person.id&&typeof active.get==="function"?active.get(person.id):null;
+  if(direct)return direct;
+  if(typeof active.toArray==="function"){
+    const appId=callParticipantAppId(person);
+    return active.toArray().find(item=>item&&(
+      (appId&&callParticipantAppId(item)===appId)||
+      (person.id&&item.id===person.id)
+    ))||person;
+  }
+  return person;
+}
 function cleanupCallParticipantTile(tile){
   if(!tile)return;
   if(tile.videoRegistered&&tile.videoOwner){
@@ -540,6 +555,7 @@ function ensureCallParticipantTile(person,profile,context){
   const appId=callParticipantAppId(person);
   const key=appId||String(person.id||"");
   const isSelf=person===meeting.self||key===String(context.userId||"");
+  const mediaPerson=callParticipantMediaPeer(person);
   const displayName=String(profile?.display_name||person.name||person.displayName||person.display_name||(isSelf?"You":"DCDS member")).trim()||(isSelf?"You":"DCDS member");
   let tile=callParticipantTiles.get(key);
   if(!tile){
@@ -584,10 +600,16 @@ function ensureCallParticipantTile(person,profile,context){
     tile.initial.hidden=false;
     tile.initial.textContent=(displayName.charAt(0)||"D").toUpperCase();
     void loadCallParticipantAvatar(currentAvatarPath,context).then(url=>{
-      if(!url||!tile.image.isConnected||tile.avatarPath!==currentAvatarPath)return;
-      tile.image.src=url;
-      tile.image.hidden=false;
-      tile.initial.hidden=true;
+      if(!tile.image.isConnected||tile.avatarPath!==currentAvatarPath)return;
+      const pictureUrl=url||person.picture||"";
+      if(pictureUrl){
+        tile.image.src=pictureUrl;
+        tile.image.hidden=false;
+        tile.initial.hidden=true;
+      }else{
+        tile.image.hidden=true;
+        tile.initial.hidden=false;
+      }
     });
   }else if(!currentAvatarPath&&person.picture&&tile.image.dataset.picture!==person.picture){
     tile.image.dataset.picture=person.picture;
@@ -600,17 +622,17 @@ function ensureCallParticipantTile(person,profile,context){
   }
   tile.name.textContent=displayName+(isSelf?" (You)":"");
   const micOn=person.audioEnabled===true;
-  const cameraOn=person.videoEnabled===true;
+  const cameraOn=mediaPerson.videoEnabled===true||person.videoEnabled===true;
   tile.dot.classList.toggle("muted",!micOn);
   tile.stateText.textContent=(micOn?"Mic on":"Muted")+(cameraOn?" · Camera on":"");
   const isVideoCall=!!(activeCall&&activeCall.call_type==="video");
-  const hasVideo=isVideoCall&&cameraOn&&!!person.videoTrack;
+  const hasVideo=isVideoCall&&cameraOn&&!!mediaPerson.videoTrack;
   if(hasVideo){
-    if(!tile.videoRegistered||tile.videoOwner!==person){
+    if(!tile.videoRegistered||tile.videoOwner!==mediaPerson){
       if(tile.videoRegistered&&tile.videoOwner){try{tile.videoOwner.deregisterVideoElement(tile.video);}catch(_){}}
       try{
-        if(typeof person.registerVideoElement==="function")person.registerVideoElement(tile.video);
-        tile.videoOwner=person;
+        if(typeof mediaPerson.registerVideoElement==="function")mediaPerson.registerVideoElement(tile.video);
+        tile.videoOwner=mediaPerson;
         tile.videoRegistered=true;
       }catch(error){console.warn("DCDS participant video could not be registered:",error);}
     }
