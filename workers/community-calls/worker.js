@@ -485,13 +485,13 @@ async function muteAll(request, env, auth, body) {
 async function endCall(request, env, auth, body) {
   if (!auth.isAdmin) throw fail(403, "Only an authorised DCDS administrator can end a group call.");
   const callId = requireUuid(body.call_id, "call");
+  // Capture the end boundary immediately on request receipt, before database/provider latency.
+  const endedAt = new Date().toISOString();
   const calls = await sbRequest(env, auth.jwt,
     "dcds_community_calls?id=eq." + callId + "&status=eq.active&select=id,provider_meeting_id",
     "GET");
   const call = Array.isArray(calls) && calls.length ? calls[0] : null;
   if (!call) throw fail(404, "This call has already ended.");
-  // Freeze elapsed duration at the moment the End request reaches this service.
-  const endedAt = new Date().toISOString();
   await rtkRequest(env, "/meetings/" + call.provider_meeting_id, "PATCH", { status: "INACTIVE" });
   await sbRequest(env, auth.jwt, "dcds_community_calls?id=eq." + callId, "PATCH", {
     status: "ended",
