@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cp, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -84,7 +84,7 @@ for (const permission of requiredPermissions) {
   if (!manifest.includes(permission)) {
     const applicationStart = manifest.indexOf("<application");
     assert.ok(applicationStart >= 0, "AndroidManifest.xml is missing its application element");
-    manifest = manifest.slice(0, applicationStart) + "    " + permissionElement + "\\n    " + manifest.slice(applicationStart);
+    manifest = manifest.slice(0, applicationStart) + "    " + permissionElement + "\n    " + manifest.slice(applicationStart);
   }
 }
 await writeFile(manifestPath, manifest, "utf8");
