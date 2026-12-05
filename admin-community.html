@@ -1829,6 +1829,69 @@ async function renderAdminAttachment(message,file,card){
  });
  block.append(label,info,open);card.append(block);
 }
+async function adminPermanentlyDeleteCommunityMessage(messageId){
+ const session=await db.auth.getSession();
+ if(session.error)throw session.error;
+ const token=session.data?.session?.access_token;
+ if(!token)throw new Error("Your DCDS administrator session has expired. Sign in again.");
+ const response=await fetch(DCDS_PRIVATE_MEDIA_API+"/private/chat-message/delete",{
+  method:"POST",
+  headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+  body:JSON.stringify({message_id:messageId}),
+  cache:"no-store"
+ });
+ let payload={};try{payload=await response.json();}catch(_){}
+ if(!response.ok||payload.success!==true)throw new Error(payload.error||"The group message could not be permanently deleted.");
+ return payload;
+}
+function attachAdminPageLongPressDelete(bubble,message){
+ if(!admin?.id||!bubble||!message)return;
+ const menu=document.createElement("div");
+ menu.className="dcds-message-press-menu";
+ menu.hidden=true;
+ const remove=document.createElement("button");
+ remove.type="button";
+ remove.className="dcds-message-permanent-delete";
+ remove.textContent="Delete permanently";
+ remove.setAttribute("aria-label","Permanently delete this group message");
+ remove.addEventListener("click",async event=>{
+  event.preventDefault();event.stopPropagation();
+  menu.hidden=true;bubble.classList.remove("dcds-message-has-press-menu");
+  if(!confirm("Permanently delete this message from the group for everyone? This cannot be undone. Any private attachment will also be removed."))return;
+  remove.disabled=true;
+  try{
+   const result=await adminPermanentlyDeleteCommunityMessage(message.id);
+   const pending=Number(result.attachment_cleanup_pending||0);
+   setMsg("adminMessageStatus",pending
+    ?"Message permanently deleted. "+pending+" private attachment(s) still need storage cleanup."
+    :"✓ Message permanently deleted. It no longer exists in this group.");
+   await loadAdminConversation();
+   await refreshMetrics();
+  }catch(error){
+   setMsg("adminMessageStatus","Permanent delete failed: "+(error.message||"Please try again."));
+  }finally{remove.disabled=false;}
+ });
+ menu.append(remove);bubble.append(menu);
+ let holdTimer=0,startX=0,startY=0;
+ const cancelHold=()=>{if(holdTimer){clearTimeout(holdTimer);holdTimer=0;}};
+ const openMenu=()=>{holdTimer=0;menu.hidden=false;bubble.classList.add("dcds-message-has-press-menu");};
+ bubble.addEventListener("pointerdown",event=>{
+  if(event.pointerType==="mouse"&&event.button!==0)return;
+  if(event.target.closest("button,a,input,textarea,select,summary,details,.dcds-admin-file,.dcds-message-press-menu"))return;
+  if(!menu.hidden){menu.hidden=true;bubble.classList.remove("dcds-message-has-press-menu");}
+  startX=event.clientX;startY=event.clientY;cancelHold();
+  holdTimer=window.setTimeout(openMenu,560);
+ });
+ bubble.addEventListener("pointermove",event=>{
+  if(holdTimer&&Math.hypot(event.clientX-startX,event.clientY-startY)>12)cancelHold();
+ });
+ bubble.addEventListener("pointerup",cancelHold);
+ bubble.addEventListener("pointercancel",cancelHold);
+ bubble.addEventListener("contextmenu",event=>{
+  if(event.target.closest("button,a,input,textarea,select,summary,details,.dcds-admin-file,.dcds-message-press-menu"))return;
+  event.preventDefault();openMenu();
+ });
+}
 async function adminMessageAction(messageId,action,duration){
  const message=window.__dcdsAdminMessages?.get(messageId);
  if(!message)throw new Error("This message is no longer in the current room.");
@@ -2054,6 +2117,7 @@ async function loadAdminConversation(){
    }
    if(message.status!=="removed")actionRow.append(actionButton("Remove","danger",()=>adminMessageAction(message.id,"remove")));
    tools.append(actionRow);bubble.append(tools);
+   attachAdminPageLongPressDelete(bubble,message);
    root.append(bubble);
   }
   status.textContent=room.title+" · "+(room.cohort||"").replaceAll("_"," ")+" · "+messages.length+" recent messages";
@@ -2514,4 +2578,32 @@ window.addEventListener("pagehide",()=>{
 });
 </script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
+<style id="dcds-admin-room-size-and-press-delete-20261205">
+/* Long-press menu for secure administrator-only permanent message deletion. */
+.dcds-admin-message{position:relative;touch-action:pan-y;-webkit-touch-callout:none}
+.dcds-message-press-menu{
+  position:absolute;top:7px;right:7px;z-index:45;
+  display:flex;align-items:center;justify-content:flex-end;
+  max-width:calc(100% - 14px);padding:5px;
+  border:1px solid #efc4c4;border-radius:12px;
+  background:#fff;box-shadow:0 8px 24px rgba(40,12,20,.2)
+}
+.dcds-message-press-menu[hidden]{display:none!important}
+.dcds-message-permanent-delete{
+  min-height:36px;padding:8px 12px;border:1px solid #e0a6aa;
+  border-radius:9px;background:linear-gradient(135deg,#fff5f5,#ffe8e8);
+  color:#922d38;font:850 11px 'DM Sans',sans-serif;cursor:pointer
+}
+.dcds-message-permanent-delete:disabled{opacity:.55;cursor:wait}
+.dcds-admin-message.dcds-message-has-press-menu{outline:2px solid #a45bd0;outline-offset:2px}
+@media(max-width:600px){
+ .wrap{width:calc(100% - 8px)!important}
+ #tab-messages.panel{padding:8px!important}
+ .dcds-admin-conversation{
+  height:min(78dvh,720px)!important;
+  min-height:min(78dvh,520px)!important;
+  max-height:720px
+ }
+}
+</style>
 </body></html>
