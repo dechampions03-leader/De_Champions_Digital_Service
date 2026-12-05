@@ -2061,23 +2061,25 @@ $("enableCommunityAlerts").addEventListener("click",async()=>{
 });
 function setChatComposerState(){
  updateCommunityAlertButton();
- const locked=!!currentRoom&&currentRoom.posting_mode==="admin_only"&&!isCommunityAdmin;
- // Keep the message history visible and interactive while only hiding the composer.
+ const roomOpen=!!currentRoom&&(isCommunityAdmin||currentRoom.posting_mode==="members");
+ const locked=!!currentRoom&&!roomOpen;
  $("chatComposer").hidden=false;
- $("messageForm").hidden=locked;
- $("chatMediaTools").hidden=locked;
+ $("messageForm").hidden=!currentRoom||locked;
+ $("chatMediaTools").hidden=!currentRoom||locked;
  $("chatClosedNotice").hidden=!currentRoom||currentRoom.posting_mode!=="admin_only";
- $("chatAttachButton").hidden=!isCommunityAdmin;
- $("chatCameraButton").hidden=!isCommunityAdmin;
+ $("chatAttachButton").hidden=!roomOpen;
+ $("chatCameraButton").hidden=!roomOpen;
  $("sendAttachment").hidden=true;
- $("chatFileHint").textContent=isCommunityAdmin
-  ?"Attach a photo, video or PDF from the paperclip or camera buttons. Voice notes are recorded with the microphone."
-  :"Voice notes are available with the microphone. File and camera attachments are reserved for authorised DCDS administrators.";
+ $("chatFileHint").textContent=!currentRoom
+  ?"Choose a group to begin contributing."
+  :locked
+   ?"Member posting is paused by the DCDS administrator. Messages and media uploads are temporarily read-only."
+   :"Member posting is open. Students can send text, voice notes, images, videos and PDF documents. DCDS reviews Lounge posts before publication.";
  updateChatComposerActions();
  if(currentRoom&&currentRoom.posting_mode==="admin_only"){
   $("chatClosedNotice").textContent=isCommunityAdmin
-   ?"🔒 Admin-only mode is active. Members can read the group only; DCDS administrators can continue posting and reacting."
-   :"🔒 This group is now read-only for members. You can still read previous messages, but posting and reactions are paused.";
+   ?"🔒 Admin-only mode is active. Students can read the group, but their messages, posts, media uploads and reactions are paused. DCDS administrators can continue."
+   :"🔒 This group is read-only for students. Text, voice notes, images, videos, PDFs, posts and reactions are paused until DCDS reopens member posting.";
  }
 }
 function clearChatMediaUrls(){
