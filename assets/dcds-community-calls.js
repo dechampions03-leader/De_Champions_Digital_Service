@@ -108,6 +108,10 @@ let callParticipantProfiles = new Map();
 let callParticipantAvatarUrls = new Map();
 let callParticipantTiles = new Map();
 let callDurationTimer = null;
+let callTimerSourceId = null;
+let callTimerElapsedBaseMs = 0;
+let callTimerPerformanceAnchor = 0;
+let callTimerStartedAtEpoch = 0;
 
 function callMessage(message, error, state) {
   const stage=$call("dcdsCallStage");
@@ -196,6 +200,19 @@ function setSpeakerButtonState(isSpeaker){
   button.setAttribute("aria-pressed",isSpeaker?"true":"false");
   button.title=isSpeaker?"Return to normal call audio":"Try loudspeaker mode";
   button.setAttribute("aria-label",button.title);
+}
+function getNativeCallAudioRouter(){
+  try{
+    const capacitor=window.Capacitor;
+    if(!capacitor||capacitor.getPlatform?.()!=="android"||!capacitor.isNativePlatform?.())return null;
+    return capacitor.Plugins?.CallAudioRouter||null;
+  }catch(_){return null;}
+}
+async function resetNativeCallAudioRoute(){
+  const router=getNativeCallAudioRouter();
+  if(!router||typeof router.reset!=="function")return false;
+  try{await router.reset();return true;}
+  catch(error){console.warn("DCDS native audio route could not be restored:",error);return false;}
 }
 function setTopLevelSignatureSoundHidden(hidden){
   try{window.top&&window.top.postMessage({type:"dcds-call-screen-visibility",hidden:!!hidden},"*");}catch(_){}
@@ -968,6 +985,15 @@ function ensureCallParticipantTile(person,profile,context){
   }
   return tile;
 }
+function syncCallTimerSource(){
+  const nextId=activeCall&&activeCall.id?String(activeCall.id):null;
+  if(nextId===callTimerSourceId)return;
+  callTimerSourceId=nextId;
+  const parsed=activeCall&&activeCall.started_at?Date.parse(activeCall.started_at):NaN;
+  callTimerStartedAtEpoch=Number.isFinite(parsed)?parsed:Date.now();
+  callTimerElapsedBaseMs=Math.max(0,Date.now()-callTimerStartedAtEpoch);
+  callTimerPerformanceAnchor=performance.now();
+}
 function updateCallHeader(){
   const room=currentRoom();
   const title=$call("dcdsCallHeaderRoom");
@@ -976,14 +1002,16 @@ function updateCallHeader(){
   if(title)title.textContent=room?.title||"DCDS Community Call";
   const callType=activeCall?.call_type==="video"?"VIDEO CALL":"AUDIO CALL";
   if(type)type.textContent="DCDS "+callType;
-  const started=activeCall?.started_at?new Date(activeCall.started_at).getTime():Date.now();
-  const seconds=Math.max(0,Math.floor((Date.now()-started)/1000));
+  syncCallTimerSource();
+  const sinceSync=Math.max(0,performance.now()-callTimerPerformanceAnchor);
+  const elapsedMs=activeCall&&activeCall.id?callTimerElapsedBaseMs+sinceSync:0;
+  const seconds=Math.max(0,Math.floor(elapsedMs/1000));
   const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60,remaining=seconds%60;
-  const display=hours>0?[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":"):String(minutes).padStart(2,"0")+":"+String(remaining).padStart(2,"0");
+  const display=[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":");
   if(elapsed){
     elapsed.textContent=display;
-    elapsed.title="Elapsed since this group call started";
-    elapsed.setAttribute("aria-label","Group call duration: "+display);
+    elapsed.title="Elapsed time for this call session only. A newly started call begins at 00:00:00.";
+    elapsed.setAttribute("aria-label","Call session duration: "+hours+" hours, "+minutes+" minutes, "+remaining+" seconds");
   }
 }
 async function renderCallParticipants(){
@@ -1199,6 +1227,29 @@ async function refreshCallSpeakerDevices(){
   const select=$call("dcdsCallSpeakerSelect");
   const button=$call("dcdsCallSpeakerToggle");
   try{
+    const nativeRouter=getNativeCallAudioRouter();
+    if(nativeRouter&&typeof nativeRouter.getState==="function"){
+      const state=await nativeRouter.getState();
+      callSpeakerDevices=[];
+      if(select){
+        select.replaceChildren();
+        const nativeOption=document.createElement("option");
+        nativeOption.value="";
+        nativeOption.textContent="Phone audio routing";
+        select.appendChild(nativeOption);
+        select.disabled=true;
+      }
+      setSpeakerButtonState(!!state.speakerphoneEnabled);
+      if(button){
+        button.disabled=false;
+        button.title="Switch between phone loudspeaker and normal call audio";
+        button.setAttribute("aria-label",button.title);
+      }
+      const note=$call("dcdsCallSpeakerHelp");
+      if(note)note.textContent="Native Android call audio is active. Tap Speaker to switch between the phone loudspeaker and normal handset route.";
+      return;
+    }
+    if(select)select.disabled=false;
     callSpeakerDevices=typeof meeting.self.getSpeakerDevices==="function"?(await meeting.self.getSpeakerDevices()||[]):[];
     const current=typeof meeting.self.getCurrentDevices==="function"?meeting.self.getCurrentDevices():null;
     callSpeakerCurrentId=current&&current.speaker?current.speaker.deviceId:"";
@@ -1259,6 +1310,17 @@ async function toggleCallSpeaker(){
   const button=$call("dcdsCallSpeakerToggle");
   if(button)button.disabled=true;
   try{
+    const nativeRouter=getNativeCallAudioRouter();
+    if(nativeRouter&&typeof nativeRouter.setSpeakerphone==="function"){
+      const enableSpeaker=callSpeakerMode!=="speaker";
+      const result=await nativeRouter.setSpeakerphone({enabled:enableSpeaker});
+      const enabled=!!result.speakerphoneEnabled;
+      setSpeakerButtonState(enabled);
+      showCallActionNotice(enabled
+        ?"✓ Loudspeaker is on. Group audio is routed through your phone speaker."
+        :"✓ Loudspeaker is off. Group audio has returned to the normal call audio route.");
+      return;
+    }
     if(!callSpeakerDevices.length)await refreshCallSpeakerDevices();
     const current=typeof meeting.self.getCurrentDevices==="function"?meeting.self.getCurrentDevices():null;
     const currentId=current&&current.speaker?current.speaker.deviceId:"";
@@ -1273,18 +1335,19 @@ async function toggleCallSpeaker(){
       showCallActionNotice("Audio output changed to "+(target.label||"the selected device")+".");
       return;
     }
-    if(callSpeakerDevices.length&&callSpeakerDevices.every(device=>device.deviceId===currentId)){
-      showCallActionNotice("Only the current audio output is exposed by this browser. Connect a headset or choose another output in your phone settings.",true);
-      return;
-    }
-    if(!callSpeakerDevices.length&&navigator.mediaDevices&&typeof navigator.mediaDevices.selectAudioOutput==="function"){
+    if(navigator.mediaDevices&&typeof navigator.mediaDevices.selectAudioOutput==="function"){
       const selected=await navigator.mediaDevices.selectAudioOutput();
       if(selected){
         await meeting.self.setDevice(selected);
+        callSpeakerCurrentId=selected.deviceId||"";
         await refreshCallSpeakerDevices();
         showCallActionNotice("Audio output changed to "+(selected.label||"the selected output")+".");
         return;
       }
+    }
+    if(callSpeakerDevices.length&&callSpeakerDevices.every(device=>device.deviceId===currentId)){
+      showCallActionNotice("This browser exposes only its current call output. Direct phone loudspeaker switching needs the native DCDS Android app.",true);
+      return;
     }
     const session=getCallAudioSession();
     if(session){
@@ -1404,6 +1467,15 @@ async function initMeeting(authToken, callInfo) {
   };
   setCallNetworkHelpVisible(false);
   meeting = await initializeRealtimeKitWithRetry(authToken);
+  const nativeRouter=getNativeCallAudioRouter();
+  if(nativeRouter&&typeof nativeRouter.setSpeakerphone==="function"){
+    try{
+      const route=await nativeRouter.setSpeakerphone({enabled:false});
+      setSpeakerButtonState(!!route.speakerphoneEnabled);
+    }catch(error){
+      console.warn("DCDS could not set the normal Android call route:",error);
+    }
+  }
   callSpeakerMode="normal";
   if(getCallAudioSession()&&callAudioSessionOriginalType===null)setCallAudioSessionMode("play-and-record");
   attachLocalMediaListeners();
@@ -1600,6 +1672,7 @@ async function leaveCall() {
   stopLocalVoiceActivityMonitor();
   detachActiveSpeakerListeners();
   await disposeCallNoiseCancellation();
+  await resetNativeCallAudioRoute();
   try { await meeting.leave(); } catch (_) {}
   meeting = null;
   localCallAccess = null;
@@ -1710,6 +1783,7 @@ async function init() {
 window.dcdsCommunityCallRefresh = refreshCallPanel;
 void init();
 window.addEventListener("pagehide", () => {
+  void resetNativeCallAudioRoute();
   setTopLevelSignatureSoundHidden(false);
   detachActiveSpeakerListeners();
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
