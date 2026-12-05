@@ -301,6 +301,32 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
 <script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
+<style id="dcds-call-participant-styles">
+.dcds-call-stage{position:relative}
+.dcds-call-participant-strip{position:absolute;z-index:20;top:54px;left:12px;right:12px;display:grid;gap:6px;max-height:118px;pointer-events:none}
+.dcds-call-participant-strip-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 3px;color:#f2e9fc;text-shadow:0 1px 4px #160b24;font:800 9px 'DM Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.dcds-call-participant-strip-count{padding:3px 7px;border:1px solid #f0d99555;border-radius:99px;background:#2d1846db;color:#f5e0a2;font-size:9px;letter-spacing:0;text-transform:none}
+.dcds-call-participant-list{display:flex;align-items:stretch;gap:7px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:2px 1px 7px;pointer-events:auto;scrollbar-width:thin;scrollbar-color:#b38cce55 transparent}
+.dcds-call-participant-card{display:flex;align-items:center;gap:8px;flex:0 0 auto;min-width:126px;max-width:190px;padding:6px 10px 6px 7px;border:1px solid #e7d19a88;border-radius:14px;background:linear-gradient(130deg,rgba(46,21,70,.94),rgba(30,17,46,.92));color:#fff;box-shadow:0 5px 16px rgba(9,4,16,.26);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+.dcds-call-participant-avatar{position:relative;display:grid;place-items:center;width:39px;height:39px;flex:0 0 39px;overflow:hidden;border:1.5px solid #e6c97e;border-radius:50%;background:linear-gradient(145deg,#8b48d0,#4d1a7a);color:#fff;font:800 15px 'Playfair Display',serif}
+.dcds-call-participant-avatar img{display:block;width:100%;height:100%;object-fit:cover;border-radius:50%}
+.dcds-call-participant-copy{display:grid;gap:3px;min-width:0}
+.dcds-call-participant-name{overflow:hidden;color:#fff;font:800 10px 'DM Sans',sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.dcds-call-participant-meta{display:flex;align-items:center;gap:4px;color:#dcc9ec;font:700 8px 'DM Sans',sans-serif}
+.dcds-call-participant-you{padding:2px 5px;border:1px solid #efd99588;border-radius:99px;color:#f6dfa0;font-size:7px}
+.dcds-call-participant-dot{width:5px;height:5px;flex:0 0 5px;border-radius:50%;background:#63d29b}
+.dcds-call-participant-dot.muted{background:#c0afca}
+.dcds-call-participant-empty{padding:7px 10px;border:1px solid #e7d19a66;border-radius:11px;background:#2a173ee0;color:#eadcf6;font:650 10px 'DM Sans',sans-serif}
+@media(max-width:600px){
+ .dcds-call-participant-strip{top:48px;left:8px;right:8px;gap:5px;max-height:108px}
+ .dcds-call-participant-card{min-width:116px;max-width:158px;gap:6px;padding:5px 8px 5px 6px;border-radius:12px}
+ .dcds-call-participant-avatar{width:34px;height:34px;flex-basis:34px;font-size:13px}
+ .dcds-call-participant-name{max-width:105px;font-size:9px}
+ .dcds-call-participant-meta{font-size:7px}
+}
+@media(prefers-reduced-motion:reduce){.dcds-call-participant-list{scroll-behavior:auto}}
+</style>
+
 </head>
 <body>
 <main class="wrap">
@@ -451,6 +477,13 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
       </div>
     </div>
     <rtk-meeting id="dcdsRealtimeKitMeeting" show-setup-screen="true"></rtk-meeting>
+    <div id="dcdsCallParticipantStrip" class="dcds-call-participant-strip" hidden aria-label="People in this call">
+      <div class="dcds-call-participant-strip-head">
+        <span>In this call</span>
+        <span id="dcdsCallParticipantCount" class="dcds-call-participant-strip-count">0 participants</span>
+      </div>
+      <div id="dcdsCallParticipantList" class="dcds-call-participant-list" role="list"></div>
+    </div>
     <div id="dcdsManualSpeakerBox" class="dcds-call-speakers" hidden>
       <strong>Manage speakers</strong>
       <p class="small">Approval never unmutes a member. Each member controls their own microphone.</p>
