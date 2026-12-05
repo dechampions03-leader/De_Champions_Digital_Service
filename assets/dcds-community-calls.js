@@ -114,7 +114,7 @@ function callMessage(message, error, state) {
     return;
   }
   const rawMessage=String(message||"");
-  const safeMessage=/(?:TypeError:\\s*)?Failed to fetch/i.test(rawMessage)
+  const safeMessage=/Failed to fetch/i.test(rawMessage)
     ?"A call request could not reach the service. Your current call may remain connected; check your internet connection and retry the action."
     :rawMessage;
   node.hidden=!safeMessage;
