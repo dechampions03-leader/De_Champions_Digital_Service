@@ -548,7 +548,7 @@ async function updatePanel() {
   setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
   setHidden("dcdsEndCall", !joined || !isAdmin());
   const hostTools=$call("dcdsCallHostTools");
-  if(hostTools)hostTools.hidden=!joined||!isAdmin();
+  if(hostTools)hostTools.hidden=!joined;
   if (joined) {
     renderSpeakerChoices();
     updateCallControlButtons();
@@ -1343,9 +1343,11 @@ async function requestToSpeak() {
   if (!meeting || !activeCall) return;
   setDisabled("dcdsRequestSpeak", true);
   try {
-    await callApi("/calls/request-speaking", { call_id: activeCall.id });
+    const result=await callApi("/calls/request-speaking", { call_id: activeCall.id });
+    localCallAccess={...(localCallAccess||{}),speaker_requested_at:result.requested_at||new Date().toISOString()};
     await refreshCallPanel();
-    callMessage("Your request has been sent to the administrator. Your microphone stays OFF until approval and you manually unmute.");
+    await renderCallParticipants();
+    callMessage("✋ Your hand is raised. The administrator can now see your request. Your microphone remains OFF until approval.");
   } catch (error) {
     callMessage(error.message || "Your speaking request could not be sent.", true);
   } finally { setDisabled("dcdsRequestSpeak", false); }
