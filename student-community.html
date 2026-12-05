@@ -734,20 +734,25 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 #ageRequestFields:disabled button{cursor:not-allowed}
 #ageState{overflow-wrap:anywhere}
 </style>
+<style id="dcds-community-entry-always-visible-20261205">
+/* The age-review landing is present in the HTML on first paint. */
+#ageRequestFields{display:grid;gap:10px;width:100%;min-width:0}
+#ageState{overflow-wrap:anywhere}
+</style>
 </head>
 <body>
 <main class="wrap">
 <header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav><a class="toplink" href="student-dashboard.html">← Student Dashboard</a><a class="toplink" href="student-learning-hub.html">Learning Hub</a></nav></header>
 <section class="hero"><div class="kicker">LEARN · SHARE · SUPPORT · GROW</div><h1>Student Community Network</h1><p>A supervised space for DCDS learners to share work, learn together and join scheduled academy events. Community access is separate from AI access and requires age review plus DCDS approval.</p></section>
-<div id="status" role="status" aria-live="polite">Checking your secure student account…</div>
-<section id="app" hidden>
+<div id="status" role="status" aria-live="polite" hidden></div>
+<section id="app">
 <section id="gatePanel" class="panel">
 <h2>Community access and age safety</h2>
 <p class="sub">DCDS keeps teen and adult communities separate. We do not collect a full date of birth, gender, phone number or identity-document image for your community profile.</p>
-<div id="ageState" class="notice">Welcome to DCDS Community. Verify your age band below. Your request will be reviewed by a DCDS administrator; group chat stays locked until the required approvals are complete.</div>
+<div id="ageState" class="notice">Welcome to DCDS Community. Choose your age band to start your review. A DCDS administrator must approve your age review and community membership before group chat or calls become available.</div>
 <div id="ageRequestArea">
 <form id="ageRequestForm" class="form">
-<fieldset id="ageRequestFields" disabled style="border:0;padding:0;margin:0;min-width:0;display:grid;gap:10px">
+<fieldset id="ageRequestFields" style="border:0;padding:0;margin:0;min-width:0;display:grid;gap:10px">
 <label>Choose your age band
 <select id="ageBand" required><option value="">Select age band</option><option value="13_17">13–17 years</option><option value="18_plus">18 years or older</option></select></label>
 <div id="guardianField" hidden><label>One-time code from your parent or legal guardian<input id="guardianCode" minlength="24" maxlength="64" placeholder="Enter your guardian's one-time code" autocomplete="off"></label><div class="notice warn">Ask your parent or legally authorised guardian to sign in to their DCDS account, complete 18+ community age review, and generate a one-time guardian code. It expires after 7 days and can be used once.</div></div>
@@ -1373,10 +1378,11 @@ $("copyGuardianCode").addEventListener("click",async()=>{
 });
 async function loadAgeState(){
  const node=$("ageState");
- const fields=$("ageRequestFields");
  const requestArea=$("ageRequestArea");
  const verifiedContact=hasVerifiedDcdsContact();
- if(fields)fields.disabled=true;
+ // Do not disable the visible age chooser while its saved status is loading.
+ // The submit handler rechecks authentication and confirmed contact before
+ // writing; database policies remain the final authority.
  const r=await withDcdsCommunityTimeout(
   ()=>db.from("dcds_community_age_requests")
    .select("id,user_id,age_band,guardian_user_id,guardian_consent_status,status,created_at")
@@ -1390,13 +1396,12 @@ async function loadAgeState(){
  if(!ageRequest){
   $("accessRequestArea").hidden=true;
   requestArea.hidden=false;
-  if(fields)fields.disabled=!verifiedContact;
   if(verifiedContact){
    showNotice(node,"No age review is on file yet. Choose 13–17 or 18+ and submit your request. A DCDS administrator will review it before you can request group access. Under-13 accounts cannot use community chat or calls.");
    if($("ageMessage").textContent.includes("Confirm your email or phone"))setMsg("ageMessage","");
   }else{
-   showNotice(node,"Your community page is ready. First confirm the email address or phone number on your DCDS account; then submit your age-band request below. DCDS will review it before group access is granted.");
-   setMsg("ageMessage","Verify your DCDS email or phone first. Your age-review form will unlock when your account contact is confirmed.");
+   showNotice(node,"Your community page is ready. Confirm the email address or phone number on your DCDS account before submitting the age-band request. DCDS will review it before group access is granted.");
+   setMsg("ageMessage","You can choose your age band now. Confirm your DCDS email or phone before submitting the request.");
   }
   return;
  }
@@ -1447,10 +1452,28 @@ async function loadAgeState(){
    showNotice(node,"Your age review was not approved. Please contact DCDS support for the next step.");
  }
 }
+async function ensureCommunitySignedInUser(){
+ if(user&&!user.is_anonymous)return user;
+ const auth=await withDcdsCommunityTimeout(
+  ()=>db.auth.getSession(),
+  "DCDS sign-in session",
+  10000
+ );
+ if(auth.error)throw auth.error;
+ user=auth.data?.session?.user||null;
+ if(!user||user.is_anonymous)throw new Error("Please sign in to your DCDS account first, then return to Community to submit your age review.");
+ return user;
+}
 $("ageRequestForm").addEventListener("submit",async e=>{
  e.preventDefault();
+ try{
+  await ensureCommunitySignedInUser();
+ }catch(error){
+  setMsg("ageMessage",String(error?.message||"Your DCDS sign-in could not be confirmed. Please sign in and try again."));
+  return;
+ }
  if(!hasVerifiedDcdsContact()){
-  setMsg("ageMessage","Confirm your DCDS email address or phone number first. Then return here to submit your age review.");
+  setMsg("ageMessage","Confirm your DCDS email address or phone number first. Your selected age band will remain available; submit the review after confirmation.");
   return;
  }
  const band=$("ageBand").value,guardianCode=$("guardianCode").value.trim();
@@ -2977,33 +3000,55 @@ async function loadEvents(){
  }
 }
 async function init(){
- if(!await requireStudent())return;
- // Reveal the signed-in student's community and age-review screen immediately.
- // Age history and guardian inbox lookups are independent background tasks.
+ // Reveal the student age-review screen before performing ANY asynchronous
+ // Supabase Auth, administrator, age-history, or guardian-inbox lookup.
  $("status").hidden=true;
  $("app").hidden=false;
  $("gatePanel").hidden=false;
  $("ageRequestArea").hidden=false;
  $("accessRequestArea").hidden=true;
  $("communityArea").hidden=true;
- const fields=$("ageRequestFields");
- if(fields)fields.disabled=!hasVerifiedDcdsContact();
- if(hasVerifiedDcdsContact()){
-  showNotice($("ageState"),"Welcome to DCDS Community. Verify your age band below. A DCDS administrator will review your request before group access is granted.");
-  setMsg("ageMessage","");
- }else{
-  showNotice($("ageState"),"Your community page is ready. Confirm your DCDS email address or phone number, then submit your age-band request. Group chat remains locked until DCDS review and approval.");
-  setMsg("ageMessage","Verify your DCDS email or phone first; the age-review form unlocks once your account contact is confirmed.");
- }
- void loadAgeState().catch(error=>{
-  console.error("DCDS community age-review status could not be loaded:",error);
-  showNotice($("ageState"),"Your community page is open, but we could not retrieve your age-review status. Check your connection and reload this page. Your community access has not changed.");
-  if(fields)fields.disabled=true;
- });
- void loadGuardianInbox().catch(error=>{
-  console.warn("DCDS guardian inbox could not be loaded:",error);
-  $("guardianInbox").hidden=true;
- });
+ showNotice(
+  $("ageState"),
+  "Welcome to DCDS Community. Choose 13–17 or 18+ to start your age review. A DCDS administrator must approve your age review and community membership before group chat or calls become available."
+ );
+ setMsg("ageMessage","Restoring your DCDS sign-in in the background. Your age-review screen is already open.");
+
+ // Session restoration is deliberately background work. If it times out,
+ // students still see the age-review screen and get an actionable submit error.
+ void (async()=>{
+  try{
+   const auth=await withDcdsCommunityTimeout(
+    ()=>db.auth.getSession(),
+    "DCDS sign-in session",
+    10000
+   );
+   if(auth.error)throw auth.error;
+   user=auth.data?.session?.user||null;
+   if(!user||user.is_anonymous){
+    showNotice($("ageState"),"Your community page is ready. Sign in to your DCDS account, then submit your age-band request. Group chat and calls remain locked until DCDS approval.");
+    setMsg("ageMessage","Your sign-in session was not found. Please sign in to DCDS, then return here to submit your age review.");
+    return;
+   }
+   void redirectDcdsAdminInBackground();
+   try{
+    await loadAgeState();
+   }catch(error){
+    console.error("DCDS community age-review status could not be loaded:",error);
+    showNotice($("ageState"),"Your age-review screen is open, but we could not retrieve an earlier request. You can still choose your age band; try submitting again after checking your connection.");
+    $("ageRequestArea").hidden=false;
+    $("accessRequestArea").hidden=true;
+   }
+   void loadGuardianInbox().catch(error=>{
+    console.warn("DCDS guardian inbox could not be loaded:",error);
+    $("guardianInbox").hidden=true;
+   });
+  }catch(error){
+   console.error("DCDS sign-in session restoration failed:",error);
+   showNotice($("ageState"),"Your age-review screen is open. DCDS could not restore your sign-in in the background. Please sign in again, then submit your age-band request.");
+   setMsg("ageMessage","Sign-in check could not complete: "+String(error?.message||"Please sign in and try again."));
+  }
+ })();
 }
 window.dcdsCommunityCallContext={
  get db(){return db;},
@@ -3014,12 +3059,15 @@ window.dcdsCommunityCallContext={
  get isProduction(){return IS_DCDS_PRODUCTION;}
 };
 init().catch(err=>{
- console.error("DCDS Student Community",err);
- $("status").hidden=false;
- const message=String(err?.message||"");
- $("status").textContent=/timed out/i.test(message)
-  ?"DCDS account verification timed out. Check your connection and reload. No community access or records were changed."
-  :"DCDS account verification could not be completed: "+(message||"Please return to the Student Dashboard or contact DCDS support.")+". No community record was changed.";
+ console.error("DCDS Student Community entry error",err);
+ // Never return users to a blank/loading-only panel after an entry error.
+ $("status").hidden=true;
+ $("app").hidden=false;
+ $("gatePanel").hidden=false;
+ $("ageRequestArea").hidden=false;
+ $("communityArea").hidden=true;
+ showNotice($("ageState"),"Your DCDS Community age-review screen is available. Some account details could not be loaded. Check your connection and sign in before submitting.");
+ setMsg("ageMessage","Community setup warning: "+String(err?.message||"Please reload and try again."));
 });
 window.addEventListener("pagehide",clearRealtime);
 </script>
