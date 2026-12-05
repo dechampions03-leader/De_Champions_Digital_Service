@@ -238,7 +238,7 @@ async function joinCall(request, env, auth, body) {
   const existingRows = await sbRequest(env, auth.jwt,
     "dcds_community_call_participants?call_id=eq." + call.id +
     "&user_id=eq." + encodeURIComponent(auth.user.id) +
-    "&select=provider_participant_id,speaker_approved,preset_name,speaker_requested_at",
+    "&select=provider_participant_id,speaker_approved,preset_name",
     "GET");
   const existing = Array.isArray(existingRows) && existingRows.length ? existingRows[0] : null;
   const approved = auth.isAdmin || call.speaking_mode === "all" || !!(existing && existing.speaker_approved);
@@ -256,7 +256,6 @@ async function joinCall(request, env, auth, body) {
     is_admin: auth.isAdmin,
     call_type: call.call_type,
     speaker_approved: approved,
-    speaker_requested_at: existing && existing.speaker_requested_at ? existing.speaker_requested_at : null,
     speaking_mode: call.speaking_mode
   });
 }
