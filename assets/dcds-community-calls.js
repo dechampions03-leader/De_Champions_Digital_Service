@@ -452,7 +452,11 @@ function startLocalSpeakingDetector() {
       const rms = Math.sqrt(energy / samples.length);
       activeFrames = rms > 0.045 ? Math.min(5, activeFrames + 1) : Math.max(0, activeFrames - 1);
       localSpeakingActive = activeFrames >= 2;
-      applySpeakingGlow();
+      const now = performance.now();
+      if (!draw.lastPaintAt || now - draw.lastPaintAt >= 120) {
+        draw.lastPaintAt = now;
+        applySpeakingGlow();
+      }
       localSpeakingFrame = requestAnimationFrame(draw);
     };
     localSpeakingAudioContext.resume().catch(() => {});
@@ -498,7 +502,7 @@ function attachActiveSpeakerGlow() {
     callSpeakingObserver.observe(observationRoot, { childList: true, subtree: true });
   }
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
-  speakerRefreshTimer = setInterval(applySpeakingGlow, 500);
+  speakerRefreshTimer = setInterval(applySpeakingGlow, 1000);
 }
 async function renderSpeakerChoices() {
   const root = $call("dcdsCallSpeakerChoices");
