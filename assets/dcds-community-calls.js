@@ -192,13 +192,7 @@ function restoreCallAudioSessionMode(){
   }
   callAudioSessionOriginalType=null;
   callSpeakerMode="normal";
-  const button=$call("dcdsCallSpeakerToggle");
-  if(button){
-    button.classList.remove("is-on");
-    const label=button.querySelector("span");
-    if(label)label.textContent="Speaker";
-    button.setAttribute("aria-pressed","false");
-  }
+  setSpeakerButtonState(false);
 }
 function setSpeakerButtonState(isBoosted){
   callSpeakerMode=isBoosted?"speaker":"normal";
@@ -1392,14 +1386,14 @@ async function refreshCallSpeakerDevices(){
         select.appendChild(nativeOption);
         select.disabled=true;
       }
-      setSpeakerButtonState(!!state.speakerphoneEnabled);
+      setSpeakerButtonState(callOutputGain>1.01);
       if(button){
         button.disabled=false;
-        button.title="Switch between phone loudspeaker and normal call audio";
+        button.title=callOutputGain>1.01?"Incoming call volume boost is "+Math.round(callOutputGain*100)+"%":"Boost incoming call volume";
         button.setAttribute("aria-label",button.title);
       }
       const note=$call("dcdsCallSpeakerHelp");
-      if(note)note.textContent="Native Android call audio is active. Tap Speaker to switch between the phone loudspeaker and normal handset route.";
+      if(note)note.textContent="Speaker boosts incoming call audio in software and also requests the built-in Android loudspeaker. Your phone volume keys still set the final output level.";
       return;
     }
     if(select)select.disabled=false;
@@ -1419,23 +1413,15 @@ async function refreshCallSpeakerDevices(){
       });
       select.value=callSpeakerDevices.some((device,index)=>(device.deviceId||String(index))===previous)?previous:callSpeakerCurrentId;
     }
-    const currentDevice=callSpeakerDevices.find(device=>device.deviceId===callSpeakerCurrentId);
-    const isSpeaker=!!(currentDevice&&/speaker|loudspeaker/i.test(currentDevice.label||""));
-    const audioSession=getCallAudioSession();
-    const sessionSpeaker=!!(audioSession&&audioSession.type==="playback");
-    const effectiveSpeaker=callSpeakerDevices.length?isSpeaker:sessionSpeaker;
-    if(callSpeakerDevices.length)setSpeakerButtonState(isSpeaker);
-    else setSpeakerButtonState(effectiveSpeaker);
+    setSpeakerButtonState(callOutputGain>1.01);
     if(button&&!callSpeakerDevices.length){
-      button.title="Try to switch between loudspeaker and normal call audio";
+      button.title=callOutputGain>1.01?"Incoming call volume boost is "+Math.round(callOutputGain*100)+"%":"Boost incoming call volume";
       button.setAttribute("aria-label",button.title);
     }
     const note=$call("dcdsCallSpeakerHelp");
     if(note)note.textContent=callSpeakerDevices.length
-      ?"Choose a listed audio output here, or tap Speaker to switch between available loudspeaker and handset devices."
-      :audioSession
-        ?"This browser exposes audio-session controls. Tap Speaker to request loudspeaker mode; tap again to return to normal call audio."
-        :"This Android browser does not expose speakerphone routing to webpages. Use your phone's Media output / Bluetooth controls. A native DCDS app can provide direct speakerphone switching.";
+      ?"Choose an available audio output here. Speaker applies software volume boost; it does not override your phone's hardware volume limit."
+      :"Speaker applies software volume boost to incoming call audio. This browser keeps its current output; use Android's media-output controls to choose the phone speaker.";
   }catch(error){
     console.warn("DCDS speaker devices could not be listed:",error);
     if(button)button.title="Use your phone's media-output controls";
@@ -1463,57 +1449,34 @@ async function toggleCallSpeaker(){
   const button=$call("dcdsCallSpeakerToggle");
   if(button)button.disabled=true;
   try{
+    if(!ensureCallAudioAmplifier()){
+      showCallActionNotice(callOutputUnavailableReason||"Software volume boost is unavailable in this browser.",true);
+      return;
+    }
+    const enableBoost=callOutputGain<=1.01;
+    const nextGain=enableBoost?Math.max(1.6,lastCallOutputBoostGain):1;
+    if(!applyCallOutputGain(nextGain)){
+      throw new Error("The incoming call volume could not be changed.");
+    }
     const nativeRouter=getNativeCallAudioRouter();
+    let routeNote="";
     if(nativeRouter&&typeof nativeRouter.setSpeakerphone==="function"){
-      const enableSpeaker=callSpeakerMode!=="speaker";
-      const result=await nativeRouter.setSpeakerphone({enabled:enableSpeaker});
-      const enabled=!!result.speakerphoneEnabled;
-      setSpeakerButtonState(enabled);
-      showCallActionNotice(enabled
-        ?"✓ Loudspeaker is on. Group audio is routed through your phone speaker."
-        :"✓ Loudspeaker is off. Group audio has returned to the normal call audio route.");
-      return;
-    }
-    if(!callSpeakerDevices.length)await refreshCallSpeakerDevices();
-    const current=typeof meeting.self.getCurrentDevices==="function"?meeting.self.getCurrentDevices():null;
-    const currentId=current&&current.speaker?current.speaker.deviceId:"";
-    const currentDevice=callSpeakerDevices.find(device=>device.deviceId===currentId);
-    const currentIsSpeaker=!!(currentDevice&&/speaker|loudspeaker/i.test(currentDevice.label||""));
-    const patterns=currentIsSpeaker?/earpiece|receiver|phone|default/i:/speaker|loudspeaker/i;
-    const target=callSpeakerDevices.find(device=>patterns.test(device.label||"")&&device.deviceId!==currentId);
-    if(target){
-      await meeting.self.setDevice(target);
-      callSpeakerCurrentId=target.deviceId||"";
-      await refreshCallSpeakerDevices();
-      showCallActionNotice("Audio output changed to "+(target.label||"the selected device")+".");
-      return;
-    }
-    if(navigator.mediaDevices&&typeof navigator.mediaDevices.selectAudioOutput==="function"){
-      const selected=await navigator.mediaDevices.selectAudioOutput();
-      if(selected){
-        await meeting.self.setDevice(selected);
-        callSpeakerCurrentId=selected.deviceId||"";
-        await refreshCallSpeakerDevices();
-        showCallActionNotice("Audio output changed to "+(selected.label||"the selected output")+".");
-        return;
+      try{
+        const route=await nativeRouter.setSpeakerphone({enabled:enableBoost});
+        routeNote=route&&route.speakerphoneEnabled
+          ?" The phone loudspeaker is also active."
+          :" The phone has returned to its normal call route.";
+      }catch(error){
+        console.warn("DCDS software volume changed, but the native speaker route did not:",error);
+        routeNote=" Software volume is boosted, but Android did not confirm a speaker-route change.";
       }
+    }else{
+      routeNote=" This browser keeps its current audio output; use Android's media-output control to choose the phone speaker.";
     }
-    if(callSpeakerDevices.length&&callSpeakerDevices.every(device=>device.deviceId===currentId)){
-      showCallActionNotice("This browser exposes only its current call output. Direct phone loudspeaker switching needs the native DCDS Android app.",true);
-      return;
-    }
-    const session=getCallAudioSession();
-    if(session){
-      const next=callSpeakerMode==="speaker"?"play-and-record":"playback";
-      if(setCallAudioSessionMode(next)){
-        setSpeakerButtonState(next==="playback");
-        showCallActionNotice(next==="playback"
-          ?"Speaker mode requested. Your browser may route call audio to the loudspeaker."
-          :"Normal call audio mode requested. Your browser may return audio to its usual handset route.");
-        return;
-      }
-    }
-    showCallActionNotice("This Android browser does not expose a loudspeaker switch to webpages. Use the phone's Media output / Bluetooth control. Direct in-call speaker switching requires a native DCDS app.",true);
+    const percent=Math.round(callOutputGain*100);
+    showCallActionNotice(enableBoost
+      ?"Incoming call volume boosted to "+percent+"%."+routeNote
+      :"Incoming call volume returned to 100%."+routeNote);
   }catch(error){
     showCallActionNotice(friendlyCallError(error),true);
   }finally{
@@ -1610,6 +1573,11 @@ async function initMeeting(authToken, callInfo) {
   }
   meetingElement = $call("dcdsCallAudioOutput");
   if (!meetingElement) throw new Error("The DCDS call audio output is not available on this page.");
+  if(ensureCallAudioAmplifier()){
+    meetingElement.preloadedAudioElem=callOutputAudioElement;
+  }else{
+    meetingElement.preloadedAudioElem=undefined;
+  }
 
   activeCall = callInfo.call || activeCall;
   localCallAccess = {
@@ -1624,12 +1592,13 @@ async function initMeeting(authToken, callInfo) {
   if(nativeRouter&&typeof nativeRouter.setSpeakerphone==="function"){
     try{
       const route=await nativeRouter.setSpeakerphone({enabled:false});
-      setSpeakerButtonState(!!route.speakerphoneEnabled);
+      setSpeakerButtonState(callOutputGain>1.01);
     }catch(error){
       console.warn("DCDS could not set the normal Android call route:",error);
     }
   }
   callSpeakerMode="normal";
+  applyCallOutputGain(1);
   if(getCallAudioSession()&&callAudioSessionOriginalType===null)setCallAudioSessionMode("play-and-record");
   attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
@@ -1648,6 +1617,7 @@ async function initMeeting(authToken, callInfo) {
     try { await meeting.leave(); } catch (_) {}
     meeting = null;
     if (meetingElement) meetingElement.meeting = null;
+    await disposeCallAudioAmplifier();
     clearCallParticipantStrip();
     setHidden("dcdsCallStage", true);
     setHidden("dcdsJoinCall", false);
@@ -1828,6 +1798,8 @@ async function leaveCall() {
   await resetNativeCallAudioRoute();
   try { await meeting.leave(); } catch (_) {}
   meeting = null;
+  if(meetingElement)meetingElement.meeting=null;
+  await disposeCallAudioAmplifier();
   localCallAccess = null;
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = null;
@@ -1860,7 +1832,12 @@ async function endCall() {
 }
 function bind(id, handler) {
   const button = $call(id);
-  if (button) button.addEventListener("click", () => { void handler(); });
+  if (button) button.addEventListener("click", () => {
+    if(["dcdsStartAudioCall","dcdsStartVideoCall","dcdsJoinCall"].includes(id)){
+      ensureCallAudioAmplifier();
+    }
+    void handler();
+  });
 }
 async function init() {
   const context = ctx();
@@ -1890,6 +1867,7 @@ async function init() {
   const closeHostTools=()=>{const details=$call("dcdsCallHostTools");if(details)details.open=false;};
   bind("dcdsCallHostToolsClose",closeHostTools);
   bind("dcdsCallHostToolsBackdrop",closeHostTools);
+  bindCallVolumeBoostControl();
   const speakerSelect=$call("dcdsCallSpeakerSelect");
   if(speakerSelect)speakerSelect.addEventListener("change",()=>{void changeCallSpeakerDevice();});
 
@@ -1943,5 +1921,6 @@ window.addEventListener("pagehide", () => {
   if (callDurationTimer) clearInterval(callDurationTimer);
   if (meetingElement) meetingElement.meeting = null;
   if (meeting) { clearLocalMediaListeners(); void meeting.leave(); }
+  void disposeCallAudioAmplifier();
   clearCallParticipantStrip();
 });
