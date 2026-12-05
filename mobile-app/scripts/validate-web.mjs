@@ -10,6 +10,9 @@ const outputDirectory = path.join(mobileDirectory, "www");
 const requiredPages = [
   "index.html",
   "app-shell.html",
+  "dcds-celebration-calendar.css",
+  "dcds-celebration-calendar.js",
+  "ai-config/captcha-public-config.js",
   "student-dashboard.html",
   "student-community.html",
   "admin-community.html",
@@ -80,6 +83,16 @@ assert.ok(
 );
 
 const mobileHome = await readFile(path.join(outputDirectory, "index.html"), "utf8");
+assert.ok(mobileHome.includes("dcds-celebration-calendar.css"), "Native homepage must load the DCDS celebration styles");
+assert.ok(mobileHome.includes("dcds-celebration-calendar.js"), "Native homepage must load the DCDS live celebration calendar");
+assert.ok(mobileHome.includes("ai-config/captcha-public-config.js"), "Native homepage must load the public CAPTCHA configuration");
+const captchaConfigSource = await readFile(path.join(outputDirectory, "ai-config", "captcha-public-config.js"), "utf8");
+assert.ok(captchaConfigSource.includes('provider: "turnstile"'), "Native authentication must retain Turnstile protection");
+assert.ok(captchaConfigSource.includes("authProtectionEnabled: true"), "Native authentication CAPTCHA must remain enabled");
+assert.ok(captchaConfigSource.includes("siteKey:"), "Native authentication must have its public Turnstile site key");
+const mobilePolishStyles = await readFile(path.join(outputDirectory, "assets", "dcds-public-mobile-polish.css"), "utf8");
+assert.ok(mobilePolishStyles.includes("#dcds-fixed-bottom-nav"), "Native homepage must include the refined compact mobile navigation styles");
+
 assert.match(mobileHome, /id="dcds-launch-screen"/, "Native homepage must reuse the existing DCDS launch screen");
 assert.match(mobileHome, /id="dcds-launch-bootstrap"/, "DCDS launch bootstrap must be present");
 assert.ok(
