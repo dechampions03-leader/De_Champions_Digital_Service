@@ -171,7 +171,20 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
     name + " must load the DCDS community call controller");
   assert.ok(html.includes('id="dcdsCallSpeakerToggle"'),
     name + " must include the DCDS speaker control");
+  assert.ok(html.includes('id="dcdsCallVolumeBoost"'),
+    name + " must include the incoming-call software volume control");
+  assert.ok(html.includes('id="dcdsEndCall"') && html.includes('aria-label="End call"'),
+    name + " must include the accessible red End call control");
+  assert.ok(html.includes('id="dcds-community-signature-wallpaper-20261205"') &&
+    html.includes('./assets/dcds-community-doodle-pattern.svg'),
+    name + " must include the DCDS learning and communication wallpaper");
 }
+const communityWallpaper = await readFile(
+  path.join(outputDirectory, "assets", "dcds-community-doodle-pattern.svg"),
+  "utf8"
+);
+assert.ok(communityWallpaper.includes("<svg") && communityWallpaper.includes("CREATE • LEARN • INNOVATE • EARN"),
+  "The DCDS community wallpaper asset must be copied into the mobile web bundle");
 const callController = await readFile(path.join(outputDirectory, "assets", "dcds-community-calls.js"), "utf8");
 assert.ok(
   callController.includes('capacitor.registerPlugin("CallAudioRouter")'),
