@@ -82,6 +82,16 @@ let callNoiseBusy = false;
 let callNoiseLoadError = "";
 let callNoiseEnabled = false;
 let callSpeakerMode = "normal";
+let callOutputAudioElement = null;
+let callOutputAudioContext = null;
+let callOutputMediaSource = null;
+let callOutputGainNode = null;
+let callOutputLimiterNode = null;
+let callOutputGain = 1;
+let lastCallOutputBoostGain = 1.75;
+let callOutputUnavailableReason = "";
+const CALL_OUTPUT_GAIN_MIN = 1;
+const CALL_OUTPUT_GAIN_MAX = 2;
 let callAudioSessionOriginalType = null;
 let localVoiceMonitor = null;
 let localVoiceSpeaking = false;
@@ -190,16 +200,146 @@ function restoreCallAudioSessionMode(){
     button.setAttribute("aria-pressed","false");
   }
 }
-function setSpeakerButtonState(isSpeaker){
-  callSpeakerMode=isSpeaker?"speaker":"normal";
+function setSpeakerButtonState(isBoosted){
+  callSpeakerMode=isBoosted?"speaker":"normal";
   const button=$call("dcdsCallSpeakerToggle");
   if(!button)return;
-  button.classList.toggle("is-on",!!isSpeaker);
+  const boosted=!!isBoosted;
+  const percent=Math.round(callOutputGain*100);
+  button.classList.toggle("is-on",boosted);
   const label=button.querySelector("span");
-  if(label)label.textContent=isSpeaker?"Speaker on":"Speaker";
-  button.setAttribute("aria-pressed",isSpeaker?"true":"false");
-  button.title=isSpeaker?"Return to normal call audio":"Try loudspeaker mode";
+  if(label)label.textContent=boosted?"Boost on":"Speaker";
+  button.setAttribute("aria-pressed",boosted?"true":"false");
+  button.title=boosted
+    ? "Incoming call volume boost is "+percent+"%. Tap to return to normal."
+    : "Boost incoming call volume";
   button.setAttribute("aria-label",button.title);
+}
+function updateCallVolumeBoostControls(){
+  const slider=$call("dcdsCallVolumeBoost");
+  const output=$call("dcdsCallVolumeBoostValue");
+  const help=$call("dcdsCallVolumeBoostHelp");
+  const percent=Math.round(callOutputGain*100);
+  if(slider){
+    slider.value=String(percent);
+    slider.disabled=!callOutputGainNode;
+  }
+  if(output)output.value=percent+"%";
+  if(help&&callOutputUnavailableReason)help.textContent=callOutputUnavailableReason;
+  setSpeakerButtonState(callOutputGain>1.01);
+}
+function ensureCallAudioAmplifier(){
+  if(callOutputAudioContext&&callOutputAudioContext.state!=="closed"&&callOutputGainNode){
+    if(callOutputAudioContext.state==="suspended"){
+      void callOutputAudioContext.resume().catch(error=>{
+        console.warn("DCDS call audio context could not resume:",error);
+      });
+    }
+    return true;
+  }
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass){
+    callOutputUnavailableReason="This browser does not support software call-volume enhancement. Your normal call audio remains available.";
+    updateCallVolumeBoostControls();
+    return false;
+  }
+  let audio=null,context=null,source=null,gain=null,limiter=null;
+  try{
+    audio=document.createElement("audio");
+    audio.autoplay=true;
+    audio.playsInline=true;
+    audio.muted=false;
+    audio.volume=1;
+    audio.preload="none";
+    audio.setAttribute("playsinline","");
+    context=new AudioContextClass();
+    source=context.createMediaElementSource(audio);
+    gain=context.createGain();
+    limiter=context.createDynamicsCompressor();
+    limiter.threshold.setValueAtTime(-1.5,context.currentTime);
+    limiter.knee.setValueAtTime(2,context.currentTime);
+    limiter.ratio.setValueAtTime(20,context.currentTime);
+    limiter.attack.setValueAtTime(0.004,context.currentTime);
+    limiter.release.setValueAtTime(0.16,context.currentTime);
+    source.connect(gain);
+    gain.connect(limiter);
+    limiter.connect(context.destination);
+    gain.gain.setValueAtTime(1,context.currentTime);
+    callOutputAudioElement=audio;
+    callOutputAudioContext=context;
+    callOutputMediaSource=source;
+    callOutputGainNode=gain;
+    callOutputLimiterNode=limiter;
+    callOutputGain=1;
+    callOutputUnavailableReason="";
+    if(context.state==="suspended"){
+      void context.resume().catch(error=>{
+        console.warn("DCDS call audio context resume was deferred:",error);
+      });
+    }
+    updateCallVolumeBoostControls();
+    return true;
+  }catch(error){
+    try{if(source)source.disconnect();}catch(_){}
+    try{if(gain)gain.disconnect();}catch(_){}
+    try{if(limiter)limiter.disconnect();}catch(_){}
+    try{if(audio){audio.pause();audio.srcObject=null;}}catch(_){}
+    if(context&&context.state!=="closed")void context.close().catch(()=>{});
+    callOutputUnavailableReason="Volume boost is unavailable in this browser. Normal RealtimeKit call audio remains available.";
+    console.warn("DCDS software call-volume enhancement could not initialise:",error);
+    updateCallVolumeBoostControls();
+    return false;
+  }
+}
+function applyCallOutputGain(value){
+  const next=Math.max(CALL_OUTPUT_GAIN_MIN,Math.min(CALL_OUTPUT_GAIN_MAX,Number(value)||1));
+  if(!callOutputGainNode||!callOutputAudioContext||callOutputAudioContext.state==="closed")return false;
+  const now=callOutputAudioContext.currentTime;
+  const parameter=callOutputGainNode.gain;
+  parameter.cancelScheduledValues(now);
+  parameter.setTargetAtTime(next,now,0.055);
+  callOutputGain=next;
+  if(next>1.01)lastCallOutputBoostGain=next;
+  callOutputUnavailableReason="";
+  updateCallVolumeBoostControls();
+  return true;
+}
+async function disposeCallAudioAmplifier(){
+  const audio=callOutputAudioElement;
+  const context=callOutputAudioContext;
+  try{if(audio){audio.pause();audio.srcObject=null;}}catch(_){}
+  try{if(callOutputMediaSource)callOutputMediaSource.disconnect();}catch(_){}
+  try{if(callOutputGainNode)callOutputGainNode.disconnect();}catch(_){}
+  try{if(callOutputLimiterNode)callOutputLimiterNode.disconnect();}catch(_){}
+  callOutputAudioElement=null;
+  callOutputAudioContext=null;
+  callOutputMediaSource=null;
+  callOutputGainNode=null;
+  callOutputLimiterNode=null;
+  callOutputGain=1;
+  callSpeakerMode="normal";
+  if(meetingElement)meetingElement.preloadedAudioElem=undefined;
+  if(context&&context.state!=="closed"){
+    try{await context.close();}catch(error){console.warn("DCDS call audio context cleanup failed:",error);}
+  }
+  updateCallVolumeBoostControls();
+}
+function bindCallVolumeBoostControl(){
+  const slider=$call("dcdsCallVolumeBoost");
+  if(!slider||slider.dataset.dcdsBound==="1")return;
+  slider.dataset.dcdsBound="1";
+  slider.addEventListener("input",()=>{
+    if(!ensureCallAudioAmplifier()){
+      slider.value="100";
+      updateCallVolumeBoostControls();
+      showCallActionNotice(callOutputUnavailableReason||"Volume boost is not supported by this browser.",true);
+      return;
+    }
+    const next=Number(slider.value)/100;
+    if(!applyCallOutputGain(next)){
+      showCallActionNotice("The call-volume control could not be applied. Your normal call audio is unchanged.",true);
+    }
+  });
 }
 let dcdsNativeCallAudioRouter=null;
 function getNativeCallAudioRouter(){
