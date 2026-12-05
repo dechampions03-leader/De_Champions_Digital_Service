@@ -654,6 +654,79 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
  .dcds-call-reaction-badge{right:-8px;bottom:-7px;width:43px;min-width:43px;height:43px;font-size:24px}
 }
 @media(prefers-reduced-motion:reduce){.dcds-call-reaction-badge:not([hidden]){animation:none}}
+
+/* Full-width group call rows: actions/history on row one, call status across row two. */
+.dcds-room-header{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  column-gap:10px;
+}
+.dcds-room-identity{grid-column:1}
+#dcdsMemberGroupSettings{grid-column:2}
+.dcds-call-inline{
+  grid-column:1 / -1;
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"actions history" "status status" "retry retry";
+  align-items:center;
+  justify-content:stretch;
+  gap:9px;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  flex:1 1 100%;
+  margin:0;
+  padding:10px 12px;
+  border:1px solid #e5d8f1;
+  border-radius:14px;
+  background:linear-gradient(145deg,#fff 0%,#faf6ff 100%);
+}
+.dcds-call-start-actions,.dcds-call-active-actions{
+  grid-area:actions;
+  justify-self:start;
+  min-width:0;
+}
+.dcds-call-history-details{grid-area:history;justify-self:end}
+#dcdsCallPanelStatus{
+  grid-area:status;
+  display:block;
+  width:100%;
+  max-width:none;
+  min-width:0;
+  box-sizing:border-box;
+  margin:0;
+  padding:10px 12px;
+  border:1px solid #eadff5;
+  border-radius:12px;
+  background:#fff;
+  color:#574467;
+  font-size:12px;
+  line-height:1.55;
+  overflow-wrap:anywhere;
+}
+#dcdsCallPanelStatus:empty{display:none}
+#dcdsCallPanelStatus[data-state="error"],
+#dcdsCallPanelStatus[data-state="action-error"]{
+  border-color:#e8bbbb;
+  background:#fff6f6;
+  color:#983840;
+}
+#dcdsCallRetry{
+  grid-area:retry;
+  justify-self:start;
+  width:max-content;
+  max-width:100%;
+  margin:0;
+}
+@media(max-width:560px){
+  .dcds-room-header{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px}
+  .dcds-call-inline{padding:9px 10px;gap:8px}
+  .dcds-call-history-details summary{padding:8px 10px}
+  #dcdsCallPanelStatus{font-size:12px;line-height:1.55}
+}
+
 </style>
 </head>
 <body>
