@@ -911,11 +911,19 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 
 <script>
 "use strict";
-const DCDS_PRODUCTION_HOSTS=["dechampions03-leader.github.io","dechampionsdigital.com","www.dechampionsdigital.com"];
-const IS_DCDS_PRODUCTION=DCDS_PRODUCTION_HOSTS.includes(window.location.hostname.toLowerCase());
+const DCDS_DEV_PREVIEW_HOST = window.location.hostname.toLowerCase() === "dcds-dev-auth-preview.pages.dev"
+ || window.location.hostname.toLowerCase().endsWith(".dcds-dev-auth-preview.pages.dev");
+const IS_DCDS_PRODUCTION = !DCDS_DEV_PREVIEW_HOST;
 const SUPABASE_URL=IS_DCDS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
 const SUPABASE_KEY=IS_DCDS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+function withDcdsCommunityTimeout(operation,label,timeoutMs=15000){
+ let timer=0;
+ return Promise.race([
+  Promise.resolve().then(operation),
+  new Promise((_,reject)=>{timer=window.setTimeout(()=>reject(new Error(label+" timed out. Check your internet connection and reload the page.")),timeoutMs);})
+ ]).finally(()=>window.clearTimeout(timer));
+}
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dateText=v=>{if(!v)return"Time not set";const d=new Date(v);return Number.isNaN(d.getTime())?"Date unavailable":d.toLocaleString();};
@@ -1106,7 +1114,7 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()
 }));
 $("ageBand").addEventListener("change",()=>{$("guardianField").hidden=$("ageBand").value!=="13_17";});
 async function requireStudent(){
- const {data:{session},error}=await db.auth.getSession();if(error)throw error;
+ const {data:{session},error}=await withDcdsCommunityTimeout(()=>db.auth.getSession(),"Secure student account check");if(error)throw error;
  user=session?.user;
  if(!user||user.is_anonymous||(!user.email_confirmed_at&&!user.phone_confirmed_at)){
   window.location.replace("index.html?login=required&next="+encodeURIComponent("student-community.html"));return false;
@@ -2600,7 +2608,7 @@ window.dcdsCommunityCallContext={
  getAvatarUrl(path){return dcdsPrivateMediaUrl(path,"dcds-community-avatars");},
  get isProduction(){return IS_DCDS_PRODUCTION;}
 };
-init().catch(err=>{console.error("DCDS Student Community",err);$("status").hidden=false;$("status").textContent="The community page could not load safely. No community record was changed. Please return to the Student Dashboard or contact DCDS support.";});
+init().catch(err=>{console.error("DCDS Student Community",err);$("status").hidden=false;$("status").textContent=/timed out/i.test(String(err?.message||""))?"Secure student account check timed out. Check your connection and reload. No community access or records were changed.":"The community page could not load safely. No community record was changed. Please return to the Student Dashboard or contact DCDS support.";});
 window.addEventListener("pagehide",clearRealtime);
 </script>
 <dialog id="dcdsMemberGroupDialog" class="dcds-member-group-dialog" aria-labelledby="dcdsMemberGroupTitle">
