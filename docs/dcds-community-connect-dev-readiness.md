@@ -1,9 +1,25 @@
 # DCDS Community Connect — Development Readiness
 
-**Snapshot:** 4 December 2026  
+**Snapshot:** 5 December 2026  
 **Working branch:** `feature/dcds-community-connect-20261204`  
-**Environment:** DCDS Development Supabase and Cloudflare development Worker only  
-**Release status:** Not approved for production
+**Environment:** Development UI preview; Production Supabase schema and Production media Worker prepared; separate Production calls Worker provisioned but gated  
+**Release status:** Partial Production infrastructure deployed. The community UI remains on the open PR and has not been merged to the live Pages site. Production calling is not enabled.
+
+## Production rollout — 5 December 2026
+
+The following additive Production changes have been made while preserving existing DCDS functionality and records:
+
+- Applied 19 unique Community Connect migrations to the Production Supabase project. Two byte-identical duplicate source migrations were skipped and then removed from this feature branch; the corresponding SQL was applied once per logical change.
+- Verified the five new Production tables for group-call sessions, call participants, private message attachments, message pins and message reactions. RLS is enabled on all five and each has explicit policies for the `authenticated` role.
+- Published the rooms, messages, call, participant, attachment, pin and reaction tables to Supabase Realtime.
+- Verified that the public edit/delete/send-media/call RPC wrappers use SECURITY INVOKER and are not executable by `anon`. The public administrator-badge RPC was hardened to a SECURITY INVOKER wrapper over a private helper; the helper is not executable by `anon`.
+- Updated the existing Production `dcds-public-media` Worker in place to support the private group-chat media key, room/media headers, upload permission check, content-signature validation and R2 metadata. The existing Worker bindings and existing Showcase, prompt-library, admin-upload and private-media routes were retained. Cloudflare confirmed a successful 100% Worker deployment to version `22f0c524-85f3-4634-a777-2b27db4e1d84`.
+- Created a separate `dcds-community-calls` Worker with Production Supabase bindings and production-only CORS origins. The private `REALTIMEKIT_API_TOKEN_SECRET` has not yet been added, so its health check is not ready and calls remain unavailable. The Development call Worker was not repointed or overwritten.
+- Production row counts after the schema rollout: 32 rooms, 1 existing message, 16 membership rows, 1 access row and 11 moderation actions. The new call, attachment, pin and reaction tables contain zero rows. These counts match the pre-rollout values for the existing community data.
+- Production currently has 16 active room-membership rows but only one distinct active user, who is a DCDS administrator. There are zero active non-admin room members, so a real admin/member call and media test cannot yet be completed in Production.
+- The DCDS Community UI and its recent-message search/header work are still in PR #297. The live GitHub Pages site has not yet received the new student/admin community UI. The latest Development UI preview deployed successfully; authenticated Android, second-account message delivery and two-account calling tests remain outstanding.
+
+The rollout did not delete existing community rows, disable the existing LMS, payments, affiliate, Deyriva or other platform features, replace the Production Supabase project, or change the Development call Worker. The Production media Worker was updated in place with its previous bindings and routes retained.
 
 ## Implemented in the development branch
 
@@ -42,7 +58,7 @@
 - Public RPCs are SECURITY INVOKER wrappers. Privileged implementations live in the private schema.
 - Group-call history reads, participant registration, token issuance and speaking requests require active membership in the exact room, not age-cohort access alone.
 - Anonymous execution is denied for message edit/delete and call participant/speaking-request RPCs.
-- Community chat identity badges are resolved through public.dcds_community_admin_badge_roles(uuid[]), which returns only the protected role label for dcds_admins identities. Development tested the function as the authenticated role: the current superintendent account resolves to super_admin. Privilege checks confirm execution for authenticated and deny it to anon and PUBLIC; the function does not grant moderation or admin privileges.
+- Community chat identity badges are resolved through public.dcds_community_admin_badge_roles(uuid[]), which returns only the protected role label for dcds_admins identities. The public function is a SECURITY INVOKER wrapper; its private helper is executable by authenticated users only and not by anon. It does not grant moderation or administrator privileges.
 
 ## Checks completed
 
@@ -58,7 +74,7 @@
 - A headless browser smoke test loaded the Development direct admin route with HTTP 200, no JavaScript errors and no failed requests; authentication was not available in that isolated browser session, so the authenticated mobile render still requires the administrator's retest.
 - Development call-worker CORS now allows the DCDS Development Pages project and its unique deployment subdomains, without broadening the rule to unrelated Pages projects.
 - Development preflight found six active cohort rooms, one authorised admin, zero active community-access records, zero active room memberships, and zero call records before interactive testing. One age-review request is pending; it must be processed using the normal independent review workflow.
-- No production project, production Worker, branch merge or live rollout was changed.
+- Production Supabase schema migrations and the existing Production media Worker were updated on 5 December 2026 as described above. The new community UI has not been merged to `main`; the Production calls Worker is provisioned but has no private RealtimeKit secret and is not ready. No existing Production user rows were removed.
 
 ## Messenger UX reference audit
 
@@ -71,19 +87,20 @@ Both member and administrator rooms now have recent-message search (sender, text
 
 Both administrator identity badges use DCDS purple and gold. DCDS ADMIN uses purple with gold trim; SUPERINTENDENT ADMIN uses a deeper purple shield with brighter gold detail.
 
-The last verified composer UI deployment completed successfully. The latest search/scroll UX commits are awaiting their Pages deployment result. No authenticated mobile screenshot or live send/receive test was completed in this turn; those still require the administrator's Development session and a second approved member account.
+The latest Development preview containing the updated group header, longer conversation panel and in-room recent-message search deployed successfully. No authenticated Android student screenshot or real member-to-admin send/receive test has yet been completed. Those checks still require an administrator session and a second approved member account.
 
-## Required before a release can be considered
+## Required before the live UI and calls can be released
 
-1. Configure the private Worker secret `REALTIMEKIT_API_TOKEN_SECRET` on `dcds-dev-community-calls`. Never commit it to GitHub, Wrangler vars, Supabase or browser code. Use the Cloudflare Worker secret interface or run `npx wrangler secret put REALTIMEKIT_API_TOKEN_SECRET --config wrangler.jsonc` from `workers/community-calls`.
-2. Confirm the Worker health endpoint reports `ready: true` and `realtimekit_api: authenticated`. The endpoint performs a read-only RealtimeKit meetings-list request with one-item pagination to verify token authentication and app access; it does not create a meeting.
-3. Create/approve a non-admin development test account and active membership in the same age cohort as the test administrator. There are currently no development call records or participant records, and no active community member memberships to run a genuine two-account call test.
-4. Verify recent call history reflects only the signed-in member's own participation and labels calls they did not join as missed. Run the two-account call tests in `workers/community-calls/README.md`: audio/video join, initial mute/camera-off state, speaking request, approve/revoke, late join, temporary mute, require-approval, leave/end, reconnection and age-cohort boundary checks.
-5. Test voice recording and media playback on current Android browsers and an additional desktop browser, including microphone permission denial, pause/resume, cancel, preview, upload failure, playback speed and app/page navigation.
-6. Test browser alert opt-in and message/call alerts. These are browser notifications while the page/PWA is running; they are not push notifications and are not guaranteed after the browser/app is fully closed.
-7. Complete the launch gates in `docs/dcds-student-community-safety-and-moderation.md`: age/guardian review, teen moderation, cross-cohort denial, storage privacy, reports/blocks, admin live-session rules, deletion/retention, moderation staffing, incident response and legal/privacy review.
-8. Review existing same-named/duplicate development migration files and confirm the exact ordered migration set before any production database plan.
-9. Run final real-device tests and review Supabase security/performance/health findings. Existing project-wide warnings outside this feature set still need owner review.
+1. Add the private `REALTIMEKIT_API_TOKEN_SECRET` as a Cloudflare **Secret** binding on the separate `dcds-community-calls` Worker. Do not commit it to GitHub, place it in plain-text Worker variables, Supabase or browser code. Do not paste it into ChatGPT. The Worker currently has no secrets configured.
+2. Confirm the Production call Worker `/health` endpoint reports `ready: true` and `realtimekit_api: authenticated`. The endpoint uses a read-only one-item RealtimeKit meetings-list request; it does not create a meeting.
+3. Approve one non-admin Production test account for a normal adult or teen cohort and add its active membership through the existing DCDS access-review workflow. Production currently has no active non-admin room members, so a two-account test is not yet possible. Do not create a fake student or bypass age/guardian review to satisfy this test.
+4. Complete the two-account Production call tests in `workers/community-calls/README.md`: audio/video join, microphone/camera initially off, speaking request, approve/revoke, late join, temporary mute, require-approval, leave/end, reconnect and adult/teen cohort boundary checks. Production call controls must remain hidden until these pass.
+5. Test Production group messages, reactions, replies, pins, moderation, per-room search and live updates using one administrator and one approved non-admin account. Confirm the selected room's message history and membership permissions remain scoped to the correct cohort.
+6. Test voice recording, private R2 upload/playback and administrator image/video/PDF attachments on Android and desktop browsers, including microphone denial, pause/resume, stop/preview, cancel, discard, explicit send, upload failure, playback speed and navigation away/back. Verify member image/video/PDF upload remains blocked where policy requires admin-only media.
+7. Test the Production call/media Worker origins and private file authorization from the live GitHub Pages origin. The Cloudflare deployment API confirmed the Worker version and settings; an authenticated real-browser upload/read test is still outstanding.
+8. Complete the launch gates in `docs/dcds-student-community-safety-and-moderation.md`: age/guardian review, teen moderation, cross-cohort denial, storage privacy, reports/blocks, admin live-session rules, deletion/retention, moderation staffing, incident response and legal/privacy review.
+9. Run final Production Supabase security/performance/health review. The current security advisor no longer flags the public badge RPC; remaining `auth_allow_anonymous_sign_ins` warnings on the new community tables arise because Supabase policies target the `authenticated` role while anonymous sign-ins are enabled. Confirm anonymous sessions cannot read or write community data before release. Existing project-wide findings unrelated to this feature also remain for owner review.
+10. Merge PR #297 only after the UI tests and safeguarding gates pass, then verify the live Pages deployment and confirm that no unrelated route or platform capability has changed.
 
 ## Deliberately not included
 
