@@ -423,6 +423,7 @@ async function updatePanel() {
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
   setHidden("dcdsAdminCallControls", !joined || !isAdmin());
   setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
+  setHidden("dcdsEndCall", !joined || !isAdmin());
   const hostTools=$call("dcdsCallHostTools");
   if(hostTools)hostTools.hidden=!joined||!isAdmin();
   if (joined) {
@@ -869,6 +870,7 @@ async function initMeeting(authToken, callInfo) {
     setHidden("dcdsRequestSpeak", true);
     setHidden("dcdsAdminCallControls", true);
     setHidden("dcdsManualSpeakerBox", true);
+    setHidden("dcdsEndCall", true);
     const detail = error && error.message ? error.message : "RealtimeKit did not complete the room join.";
     if(isRealtimeKitNetworkError(error))setCallNetworkHelpVisible(true);
     throw new Error("The group call could not connect: " + detail);
@@ -891,6 +893,7 @@ async function initMeeting(authToken, callInfo) {
   setHidden("dcdsRequestSpeak", !!callInfo.is_admin || callInfo.speaking_mode === "all" || !!callInfo.speaker_approved);
   setHidden("dcdsAdminCallControls", !callInfo.is_admin);
   setHidden("dcdsManualSpeakerBox", !callInfo.is_admin);
+  setHidden("dcdsEndCall", !callInfo.is_admin);
   const hostTools = $call("dcdsCallHostTools");
   if (hostTools) hostTools.hidden = !callInfo.is_admin;
   updateCallControlButtons();
@@ -1031,6 +1034,7 @@ async function leaveCall() {
   setHidden("dcdsRequestSpeak", true);
   setHidden("dcdsAdminCallControls", true);
   setHidden("dcdsManualSpeakerBox", true);
+  setHidden("dcdsEndCall", true);
   callMessage("You left the call. The group call may still be active.");
   await refreshCallPanel();
 }
