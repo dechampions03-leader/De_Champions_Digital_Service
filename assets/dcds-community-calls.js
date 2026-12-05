@@ -403,16 +403,40 @@ async function initMeeting(authToken, callInfo) {
   }
   meetingElement = $call("dcdsRealtimeKitMeeting");
   if (!meetingElement) throw new Error("The call screen is not available on this page.");
+
+  // Initialising the client creates the local meeting object; join() is the
+  // explicit step that connects this participant to the RealtimeKit room.
   meeting = await RealtimeKitClient.init({
     authToken,
     defaults: { audio: false, video: false }
   });
-  meetingElement.meeting = meeting;
   attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
-  setHidden("dcdsLeaveCall", false);
+  setHidden("dcdsLeaveCall", true);
   const stage = $call("dcdsCallStage");
   if (stage) window.requestAnimationFrame(() => stage.scrollIntoView({ behavior: "smooth", block: "nearest" }));
+  callMessage("Connecting to the group call…");
+
+  try {
+    await meeting.join();
+  } catch (error) {
+    clearLocalMediaListeners();
+    try { await meeting.leave(); } catch (_) {}
+    meeting = null;
+    if (meetingElement) meetingElement.meeting = null;
+    setHidden("dcdsCallStage", true);
+    setHidden("dcdsJoinCall", false);
+    setHidden("dcdsLeaveCall", true);
+    setHidden("dcdsRequestSpeak", true);
+    setHidden("dcdsAdminCallControls", true);
+    setHidden("dcdsManualSpeakerBox", true);
+    const detail = error && error.message ? error.message : "RealtimeKit did not complete the room join.";
+    throw new Error("The group call could not connect: " + detail);
+  }
+
+  // Attach the UI after the core client has confirmed the room join.
+  meetingElement.meeting = meeting;
+  setHidden("dcdsLeaveCall", false);
   setHidden("dcdsJoinCall", true);
   setHidden("dcdsRequestSpeak", !callInfo.is_admin);
   setHidden("dcdsAdminCallControls", !callInfo.is_admin);
