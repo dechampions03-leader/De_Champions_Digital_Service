@@ -87,14 +87,18 @@ let callParticipantProfileUserSignature = "";
 let callParticipantProfileFetchedAt = 0;
 let callParticipantProfiles = new Map();
 let callParticipantAvatarUrls = new Map();
+let callParticipantTiles = new Map();
+let callDurationTimer = null;
+let localCallAccess = null;
 
 function callMessage(message, error, state) {
-  const node = $call("dcdsCallStatus");
-  if (!node) return;
-  node.hidden = false;
-  node.textContent = message || "";
-  node.dataset.state = error ? "error" : (state || "info");
-  node.setAttribute("aria-live", error ? "assertive" : "polite");
+  const stage=$call("dcdsCallStage");
+  const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
+  if(!node)return;
+  node.hidden=!message;
+  node.textContent=message||"";
+  node.dataset.state=error?"error":(state||"info");
+  node.setAttribute("aria-live",error?"assertive":"polite");
 }
 function setCallNetworkHelpVisible(visible){
   const link=$call("dcdsCallNetworkHelp");
@@ -180,16 +184,17 @@ function clearLocalMediaListeners() {
   selfMediaHandlers = null;
 }
 function attachLocalMediaListeners() {
-  const self = meeting && meeting.self ? meeting.self : null;
+  const self=meeting&&meeting.self?meeting.self:null;
   clearLocalMediaListeners();
-  if (self && typeof self.on === "function") {
-    const onAudio = () => updateLocalMediaIndicators();
-    const onVideo = () => updateLocalMediaIndicators();
-    self.on("audioUpdate", onAudio);
-    self.on("videoUpdate", onVideo);
-    selfMediaHandlers = { self, onAudio, onVideo };
+  if(self&&typeof self.on==="function"){
+    const onAudio=()=>{updateLocalMediaIndicators();void renderCallParticipants();updateCallControlButtons();};
+    const onVideo=()=>{updateLocalMediaIndicators();void renderCallParticipants();updateCallControlButtons();};
+    self.on("audioUpdate",onAudio);
+    self.on("videoUpdate",onVideo);
+    selfMediaHandlers={self,onAudio,onVideo};
   }
   updateLocalMediaIndicators();
+  updateCallControlButtons();
 }
 async function callApi(path, payload) {
   const context = ctx();
@@ -424,7 +429,324 @@ async function refreshCallPanel() {
     refreshing = false;
   }
 }
-function remoteParticipants() {
+function callParticipantAppId(person){
+  return String(person&&(person.customParticipantId||person.userId)||"");
+}
+function remoteParticipants(){
+  if(!meeting||!meeting.participants)return [];
+  const joined=meeting.participants.joined;
+  const people=joined&&typeof joined.toArray==="function"?joined.toArray():
+    (meeting.participants.toArray instanceof Function?meeting.participants.toArray():[]);
+  const self=meeting.self;
+  const selfAppId=callParticipantAppId(self);
+  const selfPeerId=String(self&&self.id||"");
+  return people.filter(person=>person&&person.id!==selfPeerId&&callParticipantAppId(person)!==selfAppId);
+}
+function callParticipantPeople(){
+  if(!meeting)return [];
+  const self=meeting.self;
+  const people=[];
+  if(self)people.push(self);
+  return [...people,...remoteParticipants()].filter((person,index,array)=>{
+    const id=callParticipantAppId(person)||String(person&&person.id||"");
+    return !!id&&array.findIndex(item=>(callParticipantAppId(item)||String(item&&item.id||""))===id)===index;
+  });
+}
+function cleanupCallParticipantTile(tile){
+  if(!tile)return;
+  if(tile.videoRegistered&&tile.videoOwner){
+    try{tile.videoOwner.deregisterVideoElement(tile.video);}catch(_){}
+  }
+  if(tile.handlers&&tile.person&&typeof tile.person.off==="function"){
+    try{tile.person.off("audioUpdate",tile.handlers.onAudio);}catch(_){}
+    try{tile.person.off("videoUpdate",tile.handlers.onVideo);}catch(_){}
+  }
+}
+function clearCallParticipantStrip(){
+  const root=$call("dcdsCallParticipantGrid");
+  const count=$call("dcdsCallParticipantCount");
+  if(root)root.replaceChildren();
+  if(count)count.textContent="0 participants";
+  for(const tile of callParticipantTiles.values())cleanupCallParticipantTile(tile);
+  callParticipantTiles.clear();
+  callParticipantAvatarUrls.forEach(item=>{
+    if(item&&item.url&&item.isObjectUrl)URL.revokeObjectURL(item.url);
+  });
+  callParticipantAvatarUrls.clear();
+  callParticipantProfiles.clear();
+  callParticipantProfileUserSignature="";
+  callParticipantProfileFetchedAt=0;
+  callParticipantRenderQueued=false;
+  if(callDurationTimer){clearInterval(callDurationTimer);callDurationTimer=null;}
+  document.body.classList.remove("dcds-call-open");
+}
+async function loadCallParticipantAvatar(path,context){
+  if(!path||!context)return null;
+  const cached=callParticipantAvatarUrls.get(path);
+  if(cached)return cached.promise;
+  const entry={url:null,isObjectUrl:false,promise:null};
+  entry.promise=(async()=>{
+    try{
+      const session=await context.db.auth.getSession();
+      if(session.error)throw session.error;
+      const token=session.data?.session?.access_token;
+      if(!token)return null;
+      const api=window.location.hostname.toLowerCase().endsWith(".pages.dev")
+        ?"https://dcds-dev-private-media.dechampions03.workers.dev"
+        :"https://dcds-public-media.dechampions03.workers.dev";
+      const response=await fetch(api+"/private/media?key="+encodeURIComponent(path),{
+        headers:{Authorization:"Bearer "+token},cache:"no-store"
+      });
+      if(response.ok){
+        entry.url=URL.createObjectURL(await response.blob());
+        entry.isObjectUrl=true;
+        return entry.url;
+      }
+      if(response.status===404){
+        const legacy=await context.db.storage.from("dcds-community-avatars").createSignedUrl(path,300);
+        if(!legacy.error&&legacy.data?.signedUrl){
+          entry.url=legacy.data.signedUrl;
+          return entry.url;
+        }
+      }
+      console.warn("DCDS call profile photo request returned:",response.status);
+    }catch(error){
+      console.warn("DCDS call participant profile photo could not be loaded:",error);
+    }
+    return null;
+  })();
+  callParticipantAvatarUrls.set(path,entry);
+  return entry.promise;
+}
+function ensureCallParticipantTile(person,profile,context){
+  const appId=callParticipantAppId(person);
+  const key=appId||String(person.id||"");
+  const isSelf=person===meeting.self||key===String(context.userId||"");
+  const displayName=String(profile?.display_name||person.name||person.displayName||person.display_name||(isSelf?"You":"DCDS member")).trim()||(isSelf?"You":"DCDS member");
+  let tile=callParticipantTiles.get(key);
+  if(!tile){
+    const card=document.createElement("article");
+    card.className="dcds-call-participant-tile";
+    card.setAttribute("role","listitem");
+    card.dataset.participantId=key;
+    const visual=document.createElement("div");
+    visual.className="dcds-call-participant-visual";
+    const image=document.createElement("img");
+    image.className="dcds-call-participant-avatar-img";
+    image.alt="";
+    image.hidden=true;
+    image.decoding="async";
+    image.referrerPolicy="no-referrer";
+    const initial=document.createElement("span");
+    initial.className="dcds-call-participant-initial";
+    const video=document.createElement("video");
+    video.className="dcds-call-participant-video";
+    video.autoplay=true;
+    video.playsInline=true;
+    video.muted=true;
+    video.setAttribute("aria-label",displayName+" video");
+    visual.append(image,initial,video);
+    const name=document.createElement("span");
+    name.className="dcds-call-participant-name";
+    const state=document.createElement("span");
+    state.className="dcds-call-participant-state";
+    const dot=document.createElement("span");
+    dot.className="dcds-call-participant-state-dot muted";
+    const stateText=document.createElement("span");
+    state.append(dot,stateText);
+    card.append(visual,name,state);
+    tile={key,card,visual,image,initial,video,name,state,dot,stateText,person:null,videoOwner:null,videoRegistered:false,handlers:null,avatarPath:""};
+    callParticipantTiles.set(key,tile);
+  }
+  tile.person=person;
+  const currentAvatarPath=profile?.avatar_path||"";
+  if(currentAvatarPath&&tile.avatarPath!==currentAvatarPath){
+    tile.avatarPath=currentAvatarPath;
+    tile.image.hidden=true;
+    tile.initial.hidden=false;
+    tile.initial.textContent=(displayName.charAt(0)||"D").toUpperCase();
+    void loadCallParticipantAvatar(currentAvatarPath,context).then(url=>{
+      if(!url||!tile.image.isConnected||tile.avatarPath!==currentAvatarPath)return;
+      tile.image.src=url;
+      tile.image.hidden=false;
+      tile.initial.hidden=true;
+    });
+  }else if(!currentAvatarPath&&person.picture&&tile.image.dataset.picture!==person.picture){
+    tile.image.dataset.picture=person.picture;
+    tile.image.src=person.picture;
+    tile.image.hidden=false;
+    tile.initial.hidden=true;
+  }else if(!currentAvatarPath&&!person.picture&&!tile.avatarPath){
+    tile.initial.textContent=(displayName.charAt(0)||"D").toUpperCase();
+    tile.initial.hidden=false;
+  }
+  tile.name.textContent=displayName+(isSelf?" (You)":"");
+  const micOn=person.audioEnabled===true;
+  const cameraOn=person.videoEnabled===true;
+  tile.dot.classList.toggle("muted",!micOn);
+  tile.stateText.textContent=(micOn?"Mic on":"Muted")+(cameraOn?" · Camera on":"");
+  const isVideoCall=!!(activeCall&&activeCall.call_type==="video");
+  const hasVideo=isVideoCall&&cameraOn&&!!person.videoTrack;
+  if(hasVideo){
+    if(!tile.videoRegistered||tile.videoOwner!==person){
+      if(tile.videoRegistered&&tile.videoOwner){try{tile.videoOwner.deregisterVideoElement(tile.video);}catch(_){}}
+      try{
+        if(isSelf&&typeof person.registerVideoElement==="function")person.registerVideoElement(tile.video,true);
+        else if(typeof person.registerVideoElement==="function")person.registerVideoElement(tile.video);
+        tile.videoOwner=person;
+        tile.videoRegistered=true;
+      }catch(error){console.warn("DCDS participant video could not be registered:",error);}
+    }
+    tile.visual.classList.add("has-video");
+  }else{
+    if(tile.videoRegistered&&tile.videoOwner){
+      try{tile.videoOwner.deregisterVideoElement(tile.video);}catch(_){}
+      tile.videoOwner=null;
+      tile.videoRegistered=false;
+    }
+    tile.visual.classList.remove("has-video");
+  }
+  if(!tile.handlers&&typeof person.on==="function"){
+    const onAudio=()=>{void renderCallParticipants();};
+    const onVideo=()=>{void renderCallParticipants();};
+    try{
+      person.on("audioUpdate",onAudio);
+      person.on("videoUpdate",onVideo);
+      tile.handlers={onAudio,onVideo};
+    }catch(_){}
+  }
+  return tile;
+}
+function updateCallHeader(){
+  const room=currentRoom();
+  const title=$call("dcdsCallHeaderRoom");
+  const type=$call("dcdsCallHeaderType");
+  const elapsed=$call("dcdsCallElapsed");
+  if(title)title.textContent=room?.title||"DCDS Community Call";
+  const callType=activeCall?.call_type==="video"?"VIDEO CALL":"AUDIO CALL";
+  if(type)type.textContent="DCDS "+callType;
+  const started=activeCall?.started_at?new Date(activeCall.started_at).getTime():Date.now();
+  const seconds=Math.max(0,Math.floor((Date.now()-started)/1000));
+  const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60,remaining=seconds%60;
+  if(elapsed)elapsed.textContent=hours>0?[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":"):String(minutes).padStart(2,"0")+":"+String(remaining).padStart(2,"0");
+}
+async function renderCallParticipants(){
+  if(callParticipantRenderBusy){callParticipantRenderQueued=true;return;}
+  callParticipantRenderBusy=true;
+  try{
+    do{
+      callParticipantRenderQueued=false;
+      const context=ctx();
+      const root=$call("dcdsCallParticipantGrid");
+      const count=$call("dcdsCallParticipantCount");
+      if(!context||!root||!meeting){
+        if(root)root.replaceChildren();
+        continue;
+      }
+      const people=callParticipantPeople();
+      const userIds=people.map(callParticipantAppId).filter(Boolean);
+      const signature=[...userIds].sort().join("|");
+      const now=Date.now();
+      const shouldFetch=signature!==callParticipantProfileUserSignature||now-callParticipantProfileFetchedAt>20000;
+      if(shouldFetch&&userIds.length){
+        const result=await context.db.from("dcds_community_profiles")
+          .select("user_id,display_name,avatar_path,visibility")
+          .in("user_id",userIds);
+        if(!result.error){
+          callParticipantProfiles=new Map((result.data||[]).map(profile=>[String(profile.user_id),profile]));
+          callParticipantProfileUserSignature=signature;
+          callParticipantProfileFetchedAt=now;
+        }else{
+          console.warn("DCDS call profiles could not be read:",result.error.message);
+          if(signature!==callParticipantProfileUserSignature)callParticipantProfiles=new Map();
+          callParticipantProfileUserSignature=signature;
+          callParticipantProfileFetchedAt=now;
+        }
+      }
+      const activeKeys=new Set();
+      for(const person of people){
+        const appId=callParticipantAppId(person)||String(person.id||"");
+        const profile=callParticipantProfiles.get(appId)||null;
+        const tile=ensureCallParticipantTile(person,profile,context);
+        activeKeys.add(tile.key);
+        root.append(tile.card);
+      }
+      for(const [key,tile] of callParticipantTiles){
+        if(!activeKeys.has(key)){
+          cleanupCallParticipantTile(tile);
+          tile.card.remove();
+          callParticipantTiles.delete(key);
+        }
+      }
+      if(count)count.textContent=people.length+" participant"+(people.length===1?"":"s");
+      updateCallHeader();
+      if(!people.length){
+        const empty=document.createElement("div");
+        empty.className="dcds-call-grid-loading";
+        empty.textContent="Waiting for group members to join…";
+        root.append(empty);
+      }
+    }while(callParticipantRenderQueued);
+  }finally{callParticipantRenderBusy=false;}
+}
+function updateCallControlButtons(){
+  const self=meeting&&meeting.self;
+  const mic=$call("dcdsCallMicToggle");
+  const camera=$call("dcdsCallCameraToggle");
+  const isVideoCall=!!(activeCall&&activeCall.call_type==="video");
+  const admin=!!(localCallAccess&&localCallAccess.is_admin)||isAdmin();
+  const approved=admin||!!(localCallAccess&&(localCallAccess.speaker_approved||localCallAccess.speaking_mode==="all"));
+  if(mic){
+    const enabled=!!(self&&self.audioEnabled===true);
+    mic.classList.toggle("is-on",enabled);
+    mic.classList.toggle("is-off",!enabled);
+    mic.disabled=!self||(!approved&&!enabled);
+    mic.setAttribute("aria-label",enabled?"Mute microphone":approved?"Turn microphone on":"Microphone locked until approval");
+    mic.title=enabled?"Mute microphone":approved?"Turn microphone on":"Request permission before speaking";
+    const label=mic.querySelector("span");
+    if(label)label.textContent=enabled?"Mic on":approved?"Mic off":"Mic locked";
+  }
+  if(camera){
+    const enabled=!!(self&&self.videoEnabled===true);
+    camera.hidden=!isVideoCall;
+    camera.classList.toggle("is-on",enabled);
+    camera.classList.toggle("is-off",!enabled);
+    camera.disabled=!self||!isVideoCall;
+    camera.setAttribute("aria-label",enabled?"Turn camera off":"Turn camera on");
+    camera.title=enabled?"Turn camera off":"Turn camera on";
+    const label=camera.querySelector("span");
+    if(label)label.textContent=enabled?"Camera on":"Camera off";
+  }
+}
+async function toggleCallMicrophone(){
+  if(!meeting||!meeting.self)return;
+  const self=meeting.self;
+  const enabled=self.audioEnabled===true;
+  if(!enabled){
+    const admin=!!(localCallAccess&&localCallAccess.is_admin)||isAdmin();
+    const approved=admin||!!(localCallAccess&&(localCallAccess.speaker_approved||localCallAccess.speaking_mode==="all"));
+    if(!approved){
+      callMessage("Your microphone is locked until the DCDS administrator approves your request.",true);
+      setHidden("dcdsRequestSpeak",false);
+      return;
+    }
+  }
+  setDisabled("dcdsCallMicToggle",true);
+  try{
+    if(enabled)await self.disableAudio();else await self.enableAudio();
+  }catch(error){callMessage(error.message||"The microphone could not be changed.",true);}
+  finally{setDisabled("dcdsCallMicToggle",false);updateCallControlButtons();updateLocalMediaIndicators();}
+}
+async function toggleCallCamera(){
+  if(!meeting||!meeting.self||!activeCall||activeCall.call_type!=="video")return;
+  const self=meeting.self;
+  setDisabled("dcdsCallCameraToggle",true);
+  try{
+    if(self.videoEnabled===true)await self.disableVideo();else await self.enableVideo();
+  }catch(error){callMessage(error.message||"The camera could not be changed.",true);}
+  finally{setDisabled("dcdsCallCameraToggle",false);updateCallControlButtons();updateLocalMediaIndicators();}
+}
+
   if (!meeting || !meeting.participants || typeof meeting.participants.toArray !== "function") return [];
   const selfId = meeting.self && meeting.self.userId;
   return meeting.participants.toArray().filter(person => person && person.userId && person.userId !== selfId);
