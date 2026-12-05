@@ -1239,7 +1239,11 @@ function updateCallHeader(){
     :0;
   const seconds=Math.max(0,Math.floor(elapsedMs/1000));
   const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60,remaining=seconds%60;
-  const display=[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":");
+  const pad=value=>String(value).padStart(2,"0");
+  // Use a familiar stopwatch readout: MM:SS until one hour, then H:MM:SS.
+  const display=hours>0
+    ?String(hours)+":"+pad(minutes)+":"+pad(remaining)
+    :pad(minutes)+":"+pad(remaining);
   if(elapsed){
     elapsed.textContent=display;
     elapsed.title=timerCall&&timerCall.ended_at
