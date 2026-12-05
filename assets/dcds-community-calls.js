@@ -77,6 +77,8 @@ let callSpeakerBusy = false;
 let callNoiseCanceller = null;
 let callNoiseModulePromise = null;
 let callNoiseEnabled = false;
+let localVoiceMonitor = null;
+let localVoiceSpeaking = false;
 let signatureSoundControlOriginalStyle = null;
 const callReminderLastSent = new Map();
 let meeting = null;
@@ -205,6 +207,48 @@ function setDisabled(id, disabled) {
   if (disabled) node.setAttribute("aria-busy", "true");
   else node.removeAttribute("aria-busy");
 }
+function stopLocalVoiceActivityMonitor(){
+  if(localVoiceMonitor&&localVoiceMonitor.frame)cancelAnimationFrame(localVoiceMonitor.frame);
+  if(localVoiceMonitor){
+    try{localVoiceMonitor.source.disconnect();}catch(_){}
+    try{localVoiceMonitor.context.close();}catch(_){}
+  }
+  localVoiceMonitor=null;
+  if(localVoiceSpeaking){localVoiceSpeaking=false;updateActiveSpeakerTiles();}
+}
+async function startLocalVoiceActivityMonitor(){
+  if(localVoiceMonitor||!meeting||!meeting.self||meeting.self.audioEnabled!==true)return;
+  const track=meeting.self.audioTrack||meeting.self.rawAudioTrack;
+  if(!track||track.readyState!=="live"||typeof MediaStream==="undefined")return;
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)return;
+  try{
+    const context=new AudioContextClass();
+    if(context.state==="suspended")await context.resume();
+    const source=context.createMediaStreamSource(new MediaStream([track]));
+    const analyser=context.createAnalyser();
+    analyser.fftSize=512;
+    analyser.smoothingTimeConstant=.35;
+    source.connect(analyser);
+    const samples=new Uint8Array(analyser.fftSize);
+    let activeFrames=0,quietFrames=0;
+    const monitor={context,source,analyser,samples,frame:0};
+    localVoiceMonitor=monitor;
+    const tick=()=>{
+      if(localVoiceMonitor!==monitor||!meeting||meeting.self.audioEnabled!==true)return;
+      analyser.getByteTimeDomainData(samples);
+      let energy=0;
+      for(let i=0;i<samples.length;i++){const value=(samples[i]-128)/128;energy+=value*value;}
+      const rms=Math.sqrt(energy/samples.length);
+      if(rms>.035){activeFrames++;quietFrames=0;}
+      else{quietFrames++;activeFrames=0;}
+      const next=localVoiceSpeaking?quietFrames<7:activeFrames>=2;
+      if(next!==localVoiceSpeaking){localVoiceSpeaking=next;updateActiveSpeakerTiles();}
+      monitor.frame=requestAnimationFrame(tick);
+    };
+    tick();
+  }catch(error){console.warn("DCDS local voice activity detection is unavailable:",error);}
+}
 function updateLocalMediaIndicators() {
   const self = meeting && meeting.self ? meeting.self : null;
   const micEnabled = !!(self && self.audioEnabled === true);
@@ -231,7 +275,10 @@ function attachLocalMediaListeners() {
   const self=meeting&&meeting.self?meeting.self:null;
   clearLocalMediaListeners();
   if(self&&typeof self.on==="function"){
-    const onAudio=()=>{updateLocalMediaIndicators();void renderCallParticipants();updateCallControlButtons();};
+    const onAudio=()=>{
+      updateLocalMediaIndicators();void renderCallParticipants();updateCallControlButtons();
+      if(self.audioEnabled===true)void startLocalVoiceActivityMonitor();else stopLocalVoiceActivityMonitor();
+    };
     const onVideo=()=>{updateLocalMediaIndicators();void renderCallParticipants();updateCallControlButtons();};
     self.on("audioUpdate",onAudio);
     self.on("videoUpdate",onVideo);
@@ -661,7 +708,8 @@ function updateActiveSpeakerTiles(){
   const activeIds=new Set(active.map(person=>String(person&&(person.id||person.customParticipantId||person.userId)||"")).filter(Boolean));
   for(const tile of callParticipantTiles.values()){
     const peers=[tile.person,callParticipantMediaPeer(tile.person)].filter(Boolean);
-    const speaking=peers.some(person=>activeIds.has(String(person.id||""))||
+    const isLocal=!!(meeting&&tile.person===meeting.self);
+    const speaking=(isLocal&&localVoiceSpeaking)||peers.some(person=>activeIds.has(String(person.id||""))||
       (callParticipantAppId(person)&&activeIds.has(callParticipantAppId(person))));
     tile.visual.classList.toggle("is-speaking",speaking);
     tile.card.classList.toggle("is-speaking",speaking);
@@ -1355,6 +1403,7 @@ async function leaveCall() {
   if (!meeting) return;
   setDisabled("dcdsLeaveCall", true);
   clearLocalMediaListeners();
+  stopLocalVoiceActivityMonitor();
   detachActiveSpeakerListeners();
   await disposeCallNoiseCancellation();
   try { await meeting.leave(); } catch (_) {}
