@@ -1007,7 +1007,9 @@ function updateCallHeader(){
   const elapsedMs=activeCall&&activeCall.id?callTimerElapsedBaseMs+sinceSync:0;
   const seconds=Math.max(0,Math.floor(elapsedMs/1000));
   const hours=Math.floor(seconds/3600),minutes=Math.floor(seconds/60)%60,remaining=seconds%60;
-  const display=[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":");
+  const display=hours>0
+    ?[hours,minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":")
+    :[minutes,remaining].map(v=>String(v).padStart(2,"0")).join(":");
   if(elapsed){
     elapsed.textContent=display;
     elapsed.title="Elapsed time for this call session only. A newly started call begins at 00:00:00.";
