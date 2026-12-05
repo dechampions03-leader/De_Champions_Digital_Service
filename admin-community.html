@@ -772,7 +772,9 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       </span>
       <svg class="dcds-admin-group-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
     </button>
-    <section id="dcdsCommunityCallPanel" class="dcds-admin-call-inline" hidden aria-label="Call controls for the selected group">
+    
+  </div>
+  <section id="dcdsCommunityCallPanel" class="dcds-admin-call-inline" hidden aria-label="Call controls for the selected group">
       <div class="dcds-admin-call-context"><span class="dcds-admin-call-live-dot" aria-hidden="true"></span><span>Group call</span></div>
       <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
         <button id="dcdsStartAudioCall" class="dcds-call-icon-button" type="button" aria-label="Start audio call" title="Start group audio call">
@@ -795,7 +797,6 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
         <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
       </details>
     </section>
-  </div>
   <section id="dcdsCallStage" class="dcds-call-stage dcds-call-fullscreen" hidden aria-label="DCDS live group call">
     <header class="dcds-call-header">
       <div class="dcds-call-heading">
@@ -2604,6 +2605,132 @@ window.addEventListener("pagehide",()=>{
   min-height:min(78dvh,520px)!important;
   max-height:720px
  }
+}
+</style>
+<style id="dcds-admin-chat-layout-correction-20261205">
+/* The room identity stays in its own header. Calls are a separate, compact toolbar. */
+.dcds-admin-chat-top{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  width:100%;
+  min-width:0;
+  flex:0 0 auto;
+}
+.dcds-admin-group-trigger{width:100%;min-width:0;box-sizing:border-box}
+.dcds-admin-call-inline{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"controls history" "status retry";
+  align-items:center;
+  justify-content:stretch;
+  gap:4px 9px;
+  width:calc(100% - 20px);
+  min-width:0;
+  max-width:none;
+  min-height:54px;
+  box-sizing:border-box;
+  flex:0 0 auto;
+  margin:0 10px 7px;
+  padding:6px 9px;
+  border:1px solid #e7daf2;
+  border-radius:13px;
+  background:linear-gradient(145deg,#fff,#faf6ff);
+  box-shadow:none;
+}
+.dcds-admin-call-context{display:none!important}
+.dcds-admin-call-inline .dcds-call-start-actions,
+.dcds-admin-call-inline .dcds-call-active-actions{
+  grid-area:controls;
+  display:flex;
+  align-items:center;
+  justify-self:start;
+  min-width:0;
+  margin:0;
+}
+.dcds-admin-call-inline .dcds-call-history-details{
+  grid-area:history;
+  justify-self:end;
+  align-self:center;
+}
+.dcds-admin-call-inline .dcds-call-history-details summary{padding:6px 9px}
+#dcdsCallPanelStatus{
+  grid-area:status;
+  display:block!important;
+  width:100%;
+  max-width:100%;
+  min-width:0;
+  max-height:18px;
+  box-sizing:border-box;
+  margin:0;
+  padding:0 2px;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  border:0;
+  border-radius:0;
+  background:transparent;
+  color:#77617f;
+  font-size:9px;
+  font-weight:700;
+  line-height:18px;
+}
+#dcdsCallPanelStatus:empty,
+#dcdsCallPanelStatus[hidden]{display:none!important}
+#dcdsCallPanelStatus[data-state="error"],
+#dcdsCallPanelStatus[data-state="action-error"]{
+  background:transparent;
+  color:#9b3540;
+}
+#dcdsCallRetry{
+  grid-area:retry;
+  justify-self:end;
+  align-self:center;
+  width:auto;
+  min-height:28px;
+  max-width:100%;
+  margin:0;
+  padding:5px 9px;
+  font-size:9px;
+}
+.dcds-admin-chat-feed-wrap{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:0;
+}
+.dcds-admin-chat-feed-wrap>.dcds-admin-chat-feed{flex:1 1 auto;min-height:0}
+.dcds-admin-chat-feed{height:auto!important;max-height:none;min-height:0!important;flex:1 1 auto;overflow-y:auto}
+.dcds-admin-conversation{
+  display:flex;
+  flex-direction:column;
+  width:100%;
+  height:clamp(740px,94dvh,1080px)!important;
+  min-height:740px!important;
+  max-height:none!important;
+  min-width:0;
+  box-sizing:border-box;
+}
+@media(max-width:600px){
+  .dcds-admin-chat-top{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
+  .dcds-admin-group-trigger{min-height:62px}
+  .dcds-admin-call-inline{
+    grid-template-columns:minmax(0,1fr) auto;
+    width:calc(100% - 16px);
+    margin:0 8px 7px;
+    min-height:52px;
+    padding:5px 8px;
+    gap:3px 7px;
+  }
+  .dcds-admin-call-inline .dcds-call-icon-button{width:40px;height:40px;flex-basis:40px}
+  .dcds-admin-call-inline .dcds-call-history-details summary{padding:6px 8px}
+  #dcdsCallPanelStatus{font-size:8px;line-height:17px;max-height:17px}
+  #dcdsCallRetry{min-height:26px;padding:4px 8px;font-size:8px}
+  .dcds-admin-conversation{
+    height:clamp(740px,94dvh,1080px)!important;
+    min-height:740px!important;
+    max-height:none!important;
+  }
+  .dcds-admin-chat-feed-wrap{min-height:0;flex:1 1 auto}
 }
 </style>
 </body></html>
