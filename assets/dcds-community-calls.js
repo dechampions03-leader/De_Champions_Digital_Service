@@ -104,7 +104,9 @@ let participantChannel = null;
 let participantCallId = null;
 let callApiReady = false;
 let callApiCheckCompleted = false;
+let callApiLoadError = "";
 let callUiReady = false;
+let callRetryBusy = false;
 let refreshing = false;
 let refreshQueued = false;
 let speakerRefreshTimer = null;
@@ -126,7 +128,7 @@ let callTimerStartedAtEpoch = 0;
 function callMessage(message, error, state) {
   const stage=$call("dcdsCallStage");
   const inStage=!!(stage&&!stage.hidden);
-  const node=inStage?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
+  const node=inStage?$call("dcdsCallStageStatus"):($call("dcdsCallPanelStatus")||$call("dcdsCallStatus"));
   if(!node)return;
   if(inStage&&!error&&state==="live"){
     if(node.dataset.state==="action"||node.dataset.state==="action-error")return;
@@ -147,7 +149,7 @@ function callMessage(message, error, state) {
 function showTemporaryCallMessage(message,duration=6500){
   callMessage(message,false,"info");
   const stage=$call("dcdsCallStage");
-  const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
+  const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):($call("dcdsCallPanelStatus")||$call("dcdsCallStatus"));
   if(!node)return;
   window.setTimeout(()=>{
     if(node.isConnected&&node.textContent===message){
@@ -159,7 +161,7 @@ function showTemporaryCallMessage(message,duration=6500){
 function showCallActionNotice(message,error=false,duration=6500){
   callMessage(message,!!error,"action");
   const stage=$call("dcdsCallStage");
-  const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):$call("dcdsCallStatus");
+  const node=stage&&!stage.hidden?$call("dcdsCallStageStatus"):($call("dcdsCallPanelStatus")||$call("dcdsCallStatus"));
   if(!node)return;
   window.setTimeout(()=>{
     if(node.isConnected&&(node.dataset.state==="action"||node.dataset.state==="action-error")&&node.textContent===message){
@@ -702,7 +704,8 @@ async function updatePanel() {
   }
   if (!callApiReady) {
     setHidden("dcdsCallActiveControls", true);
-    callMessage("The call service could not verify its RealtimeKit connection. Refresh this page or contact DCDS support.", true);
+    updateCallRetryControl();
+    callMessage("Call service is not ready: "+(callApiLoadError||"RealtimeKit authentication was not confirmed.")+" Tap Retry call setup after checking your connection.", true);
     ["dcdsStartAudioCall","dcdsStartVideoCall","dcdsJoinCall","dcdsRequestSpeak","dcdsApproveAll","dcdsRequireApproval","dcdsMuteAll","dcdsEndCall","dcdsLeaveCall","dcdsApproveSelected","dcdsRevokeSelected"].forEach(id=>setDisabled(id,true));
     return;
   }
@@ -738,6 +741,7 @@ async function updatePanel() {
   }
   setHidden("dcdsCallStartControls", !!latest);
   setHidden("dcdsCallActiveControls", !latest);
+  updateCallRetryControl();
   if (!latest) {
     const activeTypeNotice=$call("dcdsCallActiveTypeNotice");
     if(activeTypeNotice){activeTypeNotice.hidden=true;activeTypeNotice.textContent="";}
@@ -745,13 +749,14 @@ async function updatePanel() {
     setHidden("dcdsRemindEveryone",true);
     setDisabled("dcdsStartAudioCall", !isAdmin() || !callUiReady);
     setDisabled("dcdsStartVideoCall", !isAdmin() || !callUiReady);
+    updateCallRetryControl();
     const joinLabel = $call("dcdsJoinCallLabel");
     if (joinLabel) joinLabel.textContent = "Join live call";
     callMessage(!callUiReady
-      ? "Preparing the group-call controls. The audio and video buttons will activate when the meeting interface is ready."
+      ? "Meeting interface is not ready: "+(uiKitLoadError&&uiKitLoadError.message?uiKitLoadError.message:"RealtimeKit controls have not finished loading.")+" Tap Retry call setup."
       : isAdmin()
         ? "No call is live. Start an audio or video call for this group."
-        : "No call is live. DCDS administrators can start one for this group.");
+        : "No call is live. Your DCDS administrator can start an audio or video call for this group.");
     return;
   }
   const callName = latest.call_type === "audio" ? "Audio call" : "Video call";
@@ -1830,6 +1835,83 @@ async function endCall() {
     callMessage(friendlyCallError(error),true);
   } finally { setDisabled("dcdsEndCall", false); }
 }
+async function checkCallServiceHealth(){
+  callApiReady=false;
+  callApiLoadError="";
+  try{
+    const response=await fetch(COMMUNITY_CALLS_API+"/health",{cache:"no-store"});
+    let healthData={};
+    try{healthData=await response.json();}catch(_){}
+    callApiReady=response.ok&&healthData.ready===true&&healthData.realtimekit_api==="authenticated";
+    if(!callApiReady){
+      callApiLoadError=String(healthData.error||healthData.message||
+        (!response.ok?"Health check returned HTTP "+response.status:"The service did not confirm RealtimeKit authentication."));
+    }
+  }catch(error){
+    callApiReady=false;
+    callApiLoadError=error&&error.message?error.message:"The call-service health request failed.";
+    console.warn("DCDS Community Calls health check failed:",error);
+  }finally{
+    callApiCheckCompleted=true;
+  }
+  return callApiReady;
+}
+async function loadCallMeetingInterface(){
+  callUiReady=false;
+  uiKitLoadError=null;
+  try{
+    await loadRealtimeKitSdk();
+    await Promise.race([
+      defineCustomElements(),
+      new Promise((_,reject)=>setTimeout(()=>reject(new Error("RealtimeKit meeting UI initialisation timed out.")),12000))
+    ]);
+    const requiredElements=["rtk-participants-audio","rtk-notifications","rtk-dialog-manager"];
+    await Promise.all(requiredElements.map(name=>Promise.race([
+      window.customElements&&customElements.get(name)?Promise.resolve():customElements.whenDefined(name),
+      new Promise((_,reject)=>setTimeout(()=>reject(new Error("RealtimeKit support component was not registered: "+name)),8000))
+    ])));
+    callUiReady=!!(RealtimeKitClient&&typeof RealtimeKitClient.init==="function"&&
+      requiredElements.every(name=>customElements.get(name)));
+    if(!callUiReady)throw new Error("RealtimeKit loaded, but one or more call controls were not registered.");
+  }catch(error){
+    callUiReady=false;
+    uiKitLoadError=error;
+    console.warn("DCDS RealtimeKit meeting UI failed to initialise:",error);
+  }
+  return callUiReady;
+}
+function updateCallRetryControl(){
+  const button=$call("dcdsCallRetry");
+  if(!button)return;
+  const failed=callApiCheckCompleted&&(!callApiReady||!callUiReady);
+  button.hidden=!failed;
+  button.disabled=callRetryBusy;
+  button.textContent=callRetryBusy?"Checking call service…":"Retry call setup";
+  button.setAttribute("aria-busy",callRetryBusy?"true":"false");
+}
+async function retryCallSetup(){
+  if(callRetryBusy)return;
+  callRetryBusy=true;
+  updateCallRetryControl();
+  callMessage("Rechecking the DCDS call service and meeting controls…",false);
+  ["dcdsStartAudioCall","dcdsStartVideoCall","dcdsJoinCall"].forEach(id=>setDisabled(id,true));
+  try{
+    await checkCallServiceHealth();
+    await loadCallMeetingInterface();
+    await refreshCallPanel();
+    if(!callApiReady){
+      callMessage("Call service is still unavailable: "+(callApiLoadError||"RealtimeKit authentication was not confirmed."),true);
+    }else if(!callUiReady){
+      callMessage("Meeting controls are still unavailable: "+(uiKitLoadError&&uiKitLoadError.message?uiKitLoadError.message:"RealtimeKit UI could not initialise."),true);
+    }else{
+      callMessage("✓ Call setup is ready. You can now start or join a group call.",false);
+    }
+  }finally{
+    callRetryBusy=false;
+    updateCallRetryControl();
+    await refreshCallPanel();
+  }
+}
 function bind(id, handler) {
   const button = $call(id);
   if (button) button.addEventListener("click", () => {
@@ -1848,6 +1930,7 @@ async function init() {
   // Publish the refresh hook and bind controls before loading third-party UI.
   // This lets the admin page render room/call status even if the meeting UI CDN is slow.
   window.dcdsCommunityCallRefresh = refreshCallPanel;
+  bind("dcdsCallRetry", retryCallSetup);
   bind("dcdsStartAudioCall", () => startCall("audio"));
   bind("dcdsStartVideoCall", () => startCall("video"));
   bind("dcdsJoinCall", joinCall);
@@ -1871,44 +1954,16 @@ async function init() {
   const speakerSelect=$call("dcdsCallSpeakerSelect");
   if(speakerSelect)speakerSelect.addEventListener("change",()=>{void changeCallSpeakerDevice();});
 
-  try {
-    const health = await fetch(COMMUNITY_CALLS_API + "/health", { cache: "no-store" });
-    const healthData = await health.json();
-    callApiReady = health.ok && healthData.ready === true &&
-      healthData.realtimekit_api === "authenticated";
-  } catch (error) {
-    callApiReady = false;
-    console.warn("DCDS Community Calls health check failed:", error);
-  }
-  callApiCheckCompleted = true;
-
-  // Render room and service status before contacting the third-party SDK CDN.
+  // Show a useful call status first, even when the network or SDK cannot initialise.
   await refreshCallPanel();
-
-  try {
-    await loadRealtimeKitSdk();
-    await Promise.race([
-      defineCustomElements(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("RealtimeKit meeting UI initialisation timed out.")), 12000))
-    ]);
-    const requiredElements=["rtk-participants-audio","rtk-notifications","rtk-dialog-manager"];
-    await Promise.all(requiredElements.map(name=>Promise.race([
-      window.customElements&&customElements.get(name)?Promise.resolve():customElements.whenDefined(name),
-      new Promise((_,reject)=>setTimeout(()=>reject(new Error("RealtimeKit support component was not registered: "+name)),8000))
-    ])));
-    callUiReady = !!(RealtimeKitClient && typeof RealtimeKitClient.init === "function" &&
-      requiredElements.every(name=>customElements.get(name)));
-  } catch (error) {
-    callUiReady = false;
-    uiKitLoadError = error;
-    console.warn("DCDS RealtimeKit meeting UI failed to initialise:", error);
-  }
-
+  await checkCallServiceHealth();
+  await refreshCallPanel();
+  await loadCallMeetingInterface();
   await refreshCallPanel();
   if (!callApiReady) {
-    callMessage("The room loaded, but the call service did not confirm RealtimeKit authentication. Refresh or contact DCDS support.", true);
+    callMessage("The room loaded, but the call service is unavailable: "+(callApiLoadError||"RealtimeKit authentication was not confirmed.")+" Use Retry call setup.", true);
   } else if (!callUiReady) {
-    callMessage("The call service is connected, but the meeting interface could not finish loading. Refresh this page or try a stable connection.", true);
+    callMessage("The call service is connected, but the meeting interface failed to load: "+(uiKitLoadError&&uiKitLoadError.message?uiKitLoadError.message:"RealtimeKit UI could not initialise.")+" Use Retry call setup.", true);
   }
 }
 window.dcdsCommunityCallRefresh = refreshCallPanel;
