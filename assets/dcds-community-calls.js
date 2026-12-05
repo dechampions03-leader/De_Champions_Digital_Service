@@ -1851,7 +1851,14 @@ async function checkCallServiceHealth(){
   callApiReady=false;
   callApiLoadError="";
   try{
-    const response=await fetch(COMMUNITY_CALLS_API+"/health",{cache:"no-store"});
+    const controller=new AbortController();
+    const timeoutId=window.setTimeout(()=>controller.abort(),10000);
+    let response;
+    try{
+      response=await fetch(COMMUNITY_CALLS_API+"/health",{cache:"no-store",signal:controller.signal});
+    }finally{
+      window.clearTimeout(timeoutId);
+    }
     let healthData={};
     try{healthData=await response.json();}catch(_){}
     callApiReady=response.ok&&healthData.ready===true&&healthData.realtimekit_api==="authenticated";
@@ -1861,7 +1868,9 @@ async function checkCallServiceHealth(){
     }
   }catch(error){
     callApiReady=false;
-    callApiLoadError=error&&error.message?error.message:"The call-service health request failed.";
+    callApiLoadError=error&&error.name==="AbortError"
+      ?"The call-service health check timed out after 10 seconds."
+      :error&&error.message?error.message:"The call-service health request failed.";
     console.warn("DCDS Community Calls health check failed:",error);
   }finally{
     callApiCheckCompleted=true;
