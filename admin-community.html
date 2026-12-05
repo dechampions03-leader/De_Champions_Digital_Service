@@ -194,6 +194,9 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-tools-body .card{margin:0;box-shadow:none}
 .dcds-call-output-switch{min-height:28px;padding:6px 10px;border:1px solid #e5d39b;border-radius:999px;background:linear-gradient(115deg,#f7edca,#fff9e8);color:#594215;font:850 9px 'DM Sans',sans-serif;cursor:pointer}
 .dcds-call-output-switch:disabled{opacity:.55;cursor:wait}
+.dcds-call-output-notice{flex:1 0 100%;padding:7px 9px;border:1px solid #6d5a7d;border-radius:10px;background:#241a2d;color:#eee5f7;font:600 10px/1.4 'DM Sans',sans-serif}
+.dcds-call-output-notice[data-state="error"]{border-color:#b96363;background:#351c25;color:#ffe3e3}
+.dcds-call-output-notice[hidden]{display:none!important}
 .dcds-call-stage.dcds-admin-call-stage{margin:8px 10px 10px;min-height:390px;height:min(56dvh,650px)}
 @media(max-width:600px){
  .dcds-admin-chat-top{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
@@ -452,6 +455,7 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
         <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
         <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
         <button id="dcdsCallOutputSwitch" class="dcds-call-output-switch" type="button" hidden>🔊 SPEAKER OUTPUT</button>
+      <div id="dcdsCallOutputNotice" class="dcds-call-output-notice" hidden role="status" aria-live="polite"></div>
       </div>
       <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
         <button id="dcdsApproveAll" class="btn" type="button">Approve everyone</button>
