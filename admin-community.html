@@ -398,6 +398,9 @@ body.dcds-call-open{overflow:hidden!important;overscroll-behavior:none!important
  .dcds-call-control{min-width:53px;min-height:60px;padding:6px 7px;border-radius:15px}
  .dcds-call-host-tools>summary{width:48px;height:54px}
 }
+
+.dcds-call-ui-support{position:fixed!important;left:-10000px!important;top:0!important;width:1px!important;height:1px!important;max-width:1px!important;max-height:1px!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important}
+body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 </style>
 
 <style id="dcds-call-start-choice-style">
@@ -568,6 +571,8 @@ body.dcds-call-open{overflow:hidden!important;overscroll-behavior:none!important
     </main>
     <div id="dcdsCallStageStatus" class="dcds-call-stage-status" role="status" aria-live="polite" hidden></div>
     <rtk-participants-audio id="dcdsCallAudioOutput" class="dcds-call-audio-output" aria-hidden="true"></rtk-participants-audio>
+    <rtk-notifications id="dcdsCallNotifications" class="dcds-call-ui-support"></rtk-notifications>
+    <rtk-dialog-manager id="dcdsCallDialogManager" class="dcds-call-ui-support"></rtk-dialog-manager>
     <footer class="dcds-call-footer">
       <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
         <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
