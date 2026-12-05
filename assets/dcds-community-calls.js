@@ -1214,8 +1214,13 @@ async function initMeeting(authToken, callInfo) {
   }
   if (meeting) {
     clearLocalMediaListeners();
+    stopLocalVoiceActivityMonitor();
+    detachActiveSpeakerListeners();
+    await disposeCallNoiseCancellation();
     if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
     speakerRefreshTimer = null;
+    if (callDurationTimer) clearInterval(callDurationTimer);
+    callDurationTimer = null;
     clearCallParticipantStrip();
     try { await meeting.leave(); } catch (_) {}
     meeting = null;
