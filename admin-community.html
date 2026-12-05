@@ -1693,6 +1693,111 @@ async function adminMessageAction(messageId,action,duration){
  await loadMessages();
  await refreshMetrics();
 }
+async function permanentlyDeleteOwnAdminMessage(messageId,triggerButton){
+ const message=window.__dcdsAdminMessages?.get(messageId);
+ if(!message||!admin||message.author_id!==admin.id){
+  $("adminConversationStatus").textContent="You can permanently delete only your own messages here.";
+  return;
+ }
+ if(!["visible","pending"].includes(message.status)){
+  $("adminConversationStatus").textContent="Only active text messages can be permanently deleted.";
+  return;
+ }
+ if(!confirm("Permanently delete your text message for everyone? This cannot be undone. Pinned copies and reactions will also be removed."))return;
+ if(triggerButton)triggerButton.disabled=true;
+ try{
+  const result=await db.rpc("dcds_community_permanently_delete_message",{p_message_id:messageId});
+  if(result.error)throw result.error;
+  closeAdminMessageActionMenu();
+  $("adminConversationStatus").textContent="✓ Your message was permanently deleted.";
+  await loadAdminConversation();
+  await loadMessages();
+  await refreshMetrics();
+ }catch(error){
+  console.error("DCDS permanent message deletion failed:",error);
+  $("adminConversationStatus").textContent="Message could not be permanently deleted: "+(error.message||"Please try again.");
+ }finally{
+  if(triggerButton&&triggerButton.isConnected)triggerButton.disabled=false;
+ }
+}
+let dcdsAdminMessageLongPressTimer=null;
+function closeAdminMessageActionMenu(){
+ const overlay=document.getElementById("dcdsAdminMessageActionOverlay");
+ if(overlay)overlay.remove();
+}
+function openAdminMessageActionMenu(event,bubble,message,files){
+ closeAdminMessageActionMenu();
+ const mine=!!(admin&&message.author_id===admin.id);
+ const hasMedia=!!(files&&files.length);
+ const canDelete=mine&&!hasMedia&&["visible","pending"].includes(message.status);
+ const overlay=document.createElement("div");
+ overlay.id="dcdsAdminMessageActionOverlay";
+ overlay.className="dcds-admin-message-action-overlay";
+ overlay.addEventListener("click",event=>{if(event.target===overlay)closeAdminMessageActionMenu();});
+ const menu=document.createElement("div");
+ menu.className="dcds-admin-message-action-menu";
+ menu.setAttribute("role","menu");
+ const heading=document.createElement("strong");
+ heading.textContent=mine?"Your message":"Group message";
+ menu.append(heading);
+ const copy=document.createElement("button");
+ copy.type="button";copy.className="dcds-admin-message-action-item";
+ copy.textContent="⧉  Copy text";copy.setAttribute("role","menuitem");
+ copy.addEventListener("click",()=>{
+  closeAdminMessageActionMenu();
+  const text=String(message.body||"");
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   navigator.clipboard.writeText(text).then(
+    ()=>$("adminConversationStatus").textContent="Message copied.",
+    ()=>$("adminConversationStatus").textContent="Copy is unavailable in this browser."
+   );
+  }else $("adminConversationStatus").textContent="Copy is unavailable in this browser.";
+ });
+ menu.append(copy);
+ if(canDelete){
+  const remove=document.createElement("button");
+  remove.type="button";remove.className="dcds-admin-message-action-item danger";
+  remove.textContent="⌫  Delete permanently";remove.setAttribute("role","menuitem");
+  remove.addEventListener("click",()=>{
+   closeAdminMessageActionMenu();
+   void permanentlyDeleteOwnAdminMessage(message.id,remove);
+  });
+  menu.append(remove);
+ }else if(mine&&hasMedia){
+  const note=document.createElement("p");
+  note.className="dcds-admin-message-action-note";
+  note.textContent="Messages with attachments need secure media cleanup before permanent deletion.";
+  menu.append(note);
+ }
+ overlay.append(menu);
+ document.body.append(overlay);
+ if(window.matchMedia("(max-width: 600px)").matches){
+  menu.style.left="12px";menu.style.right="12px";
+  menu.style.bottom="calc(12px + env(safe-area-inset-bottom))";menu.style.top="auto";
+ }else{
+  const x=event&&Number.isFinite(event.clientX)?event.clientX:window.innerWidth/2;
+  const y=event&&Number.isFinite(event.clientY)?event.clientY:window.innerHeight/2;
+  menu.style.left=Math.max(12,Math.min(x,window.innerWidth-260))+"px";
+  menu.style.top=Math.max(12,Math.min(y,window.innerHeight-250))+"px";
+ }
+}
+function attachAdminMessageLongPress(bubble,message,files){
+ bubble.addEventListener("pointerdown",event=>{
+  if(event.pointerType==="mouse"&&event.button!==0)return;
+  clearTimeout(dcdsAdminMessageLongPressTimer);
+  dcdsAdminMessageLongPressTimer=setTimeout(()=>{
+   if(event.cancelable)event.preventDefault();
+   openAdminMessageActionMenu(event,bubble,message,files);
+  },520);
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(type=>
+  bubble.addEventListener(type,()=>clearTimeout(dcdsAdminMessageLongPressTimer))
+ );
+ bubble.addEventListener("contextmenu",event=>{
+  event.preventDefault();
+  openAdminMessageActionMenu(event,bubble,message,files);
+ });
+}
 async function getAdminProfileAvatarUrl(path){
  const key="avatar:"+path;
  const cached=dcdsAdminChatMediaUrls.get(key);
@@ -1887,7 +1992,11 @@ async function loadAdminConversation(){
     actionRow.append(actionButton("Hide","secondary",()=>adminMessageAction(message.id,"hide")));
    }
    if(message.status!=="removed")actionRow.append(actionButton("Remove","danger",()=>adminMessageAction(message.id,"remove")));
+   if(mine&&(message.status==="visible"||message.status==="pending")&&files.length===0){
+    actionRow.append(actionButton("Delete permanently","danger",()=>permanentlyDeleteOwnAdminMessage(message.id)));
+   }
    tools.append(actionRow);bubble.append(tools);
+   attachAdminMessageLongPress(bubble,message,files);
    root.append(bubble);
   }
   status.textContent=room.title+" · "+(room.cohort||"").replaceAll("_"," ")+" · "+messages.length+" recent messages";
