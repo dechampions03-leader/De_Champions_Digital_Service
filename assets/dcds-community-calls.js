@@ -369,13 +369,17 @@ async function updatePanel() {
       .select("speaker_approved,speaker_requested_at")
       .eq("call_id", latest.id).eq("user_id", context.userId).maybeSingle();
     if (!own.error && own.data) localCallAccess = {
+      is_admin: false,
       speaker_approved: !!own.data.speaker_approved,
-      speaker_requested_at: own.data.speaker_requested_at
+      speaker_requested_at: own.data.speaker_requested_at,
+      speaking_mode: latest.speaking_mode
     };
   }
   setHidden("dcdsCallStartControls", !!latest);
   setHidden("dcdsCallActiveControls", !latest);
   if (!latest) {
+    const activeTypeNotice=$call("dcdsCallActiveTypeNotice");
+    if(activeTypeNotice){activeTypeNotice.hidden=true;activeTypeNotice.textContent="";}
     lastAnnouncedCallId = null;
     setDisabled("dcdsStartAudioCall", !isAdmin() || !callUiReady);
     setDisabled("dcdsStartVideoCall", !isAdmin() || !callUiReady);
@@ -395,6 +399,15 @@ async function updatePanel() {
   if (joinButton) joinButton.title = "Join the live group " + callName.toLowerCase();
   const started = latest.started_at ? new Date(latest.started_at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "";
   const joined = !!meeting;
+  const audioOutput=$call("dcdsCallAudioOutput");
+  if(audioOutput&&meeting)audioOutput.meeting=meeting;
+  const activeTypeNotice=$call("dcdsCallActiveTypeNotice");
+  if(activeTypeNotice){
+    activeTypeNotice.hidden=false;
+    activeTypeNotice.textContent=latest.call_type==="video"
+      ?"VIDEO CALL LIVE · Participants can turn on their cameras when ready."
+      :"AUDIO CALL LIVE · To start video, the administrator must end this audio call and start a video call.";
+  }
   const newlyObserved = latest.id !== lastAnnouncedCallId;
   if (newlyObserved) lastAnnouncedCallId = latest.id;
   if (newlyObserved && !joined && document.hidden && "Notification" in window && Notification.permission === "granted") {
@@ -411,7 +424,13 @@ async function updatePanel() {
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
   setHidden("dcdsAdminCallControls", !joined || !isAdmin());
   setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
-  if (joined) renderSpeakerChoices();
+  const hostTools=$call("dcdsCallHostTools");
+  if(hostTools)hostTools.hidden=!joined||!isAdmin();
+  if (joined) {
+    renderSpeakerChoices();
+    updateCallControlButtons();
+    updateCallHeader();
+  }
 }
 async function refreshCallPanel() {
   if (refreshing) {
@@ -1244,5 +1263,8 @@ window.dcdsCommunityCallRefresh = refreshCallPanel;
 void init();
 window.addEventListener("pagehide", () => {
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
+  if (callDurationTimer) clearInterval(callDurationTimer);
+  if (meetingElement) meetingElement.meeting = null;
   if (meeting) { clearLocalMediaListeners(); void meeting.leave(); }
+  clearCallParticipantStrip();
 });
