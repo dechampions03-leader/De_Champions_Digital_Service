@@ -369,9 +369,13 @@ function remoteParticipants() {
     return ids.length && !ids.some(id => selfIds.has(id));
   });
 }
-let activeSpeakerPeerId = null;
-let activeSpeakerHandler = null;
+let joinedParticipantHandler = null;
+let leftParticipantHandler = null;
+let participantAudioUpdateHandler = null;
 let localRoomLeftHandler = null;
+let remoteSpeakingAudioContext = null;
+let remoteSpeakingEntries = new Map();
+let remoteSpeakingScanTimer = null;
 let localSpeakingAudioContext = null;
 let localSpeakingAnalyser = null;
 let localSpeakingSource = null;
@@ -400,15 +404,102 @@ function participantIdentityValues(person) {
   return [person && person.id, person && person.peerId, person && person.userId,
     person && person.customParticipantId].filter(Boolean).map(String);
 }
+function getAudioMediaTrack(candidate) {
+  if (!candidate) return null;
+  if (candidate.kind === "audio" && typeof candidate.clone === "function") return candidate;
+  if (candidate.mediaStreamTrack && candidate.mediaStreamTrack.kind === "audio") return candidate.mediaStreamTrack;
+  if (candidate.track && candidate.track.kind === "audio") return candidate.track;
+  if (typeof candidate.getAudioTracks === "function") {
+    const tracks = candidate.getAudioTracks();
+    return tracks && tracks.length ? tracks[0] : null;
+  }
+  if (candidate.stream && typeof candidate.stream.getAudioTracks === "function") {
+    const tracks = candidate.stream.getAudioTracks();
+    return tracks && tracks.length ? tracks[0] : null;
+  }
+  return null;
+}
+function removeRemoteSpeakingDetector(participantId) {
+  const entry = remoteSpeakingEntries.get(String(participantId));
+  if (!entry) return;
+  try { entry.source.disconnect(); } catch (_) {}
+  try { entry.analyser.disconnect(); } catch (_) {}
+  remoteSpeakingEntries.delete(String(participantId));
+}
+function attachRemoteSpeakingDetector(participant) {
+  if (!participant || !participant.id) return;
+  const id = String(participant.id);
+  const track = participant.audioEnabled === false ? null : getAudioMediaTrack(participant.audioTrack);
+  if (!track || track.readyState === "ended") {
+    removeRemoteSpeakingDetector(id);
+    applySpeakingGlow();
+    return;
+  }
+  const existing = remoteSpeakingEntries.get(id);
+  if (existing && existing.track === track) return;
+  removeRemoteSpeakingDetector(id);
+  if (!window.MediaStream || !(window.AudioContext || window.webkitAudioContext)) return;
+  try {
+    if (!remoteSpeakingAudioContext || remoteSpeakingAudioContext.state === "closed") {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      remoteSpeakingAudioContext = new AudioContextClass();
+    }
+    const analyser = remoteSpeakingAudioContext.createAnalyser();
+    analyser.fftSize = 512;
+    const source = remoteSpeakingAudioContext.createMediaStreamSource(new MediaStream([track]));
+    source.connect(analyser);
+    remoteSpeakingEntries.set(id, {
+      participant,
+      track,
+      source,
+      analyser,
+      samples: new Float32Array(analyser.fftSize),
+      activeFrames: 0,
+      speaking: false
+    });
+    remoteSpeakingAudioContext.resume().catch(error => {
+      console.info("DCDS remote speaking detector could not resume:", error);
+    });
+  } catch (error) {
+    removeRemoteSpeakingDetector(id);
+    console.info("DCDS remote speaking detector unavailable for participant:", id, error);
+  }
+}
+function scanRemoteSpeakingLevels() {
+  let changed = false;
+  for (const [id, entry] of remoteSpeakingEntries) {
+    if (!entry.track || entry.track.readyState === "ended" || entry.participant.audioEnabled === false) {
+      removeRemoteSpeakingDetector(id);
+      changed = true;
+      continue;
+    }
+    try {
+      entry.analyser.getFloatTimeDomainData(entry.samples);
+      let energy = 0;
+      for (let i = 0; i < entry.samples.length; i++) energy += entry.samples[i] * entry.samples[i];
+      const rms = Math.sqrt(energy / entry.samples.length);
+      const wasSpeaking = entry.speaking;
+      entry.activeFrames = rms > 0.035
+        ? Math.min(5, entry.activeFrames + 1)
+        : Math.max(0, entry.activeFrames - 1);
+      entry.speaking = entry.activeFrames >= 2;
+      if (entry.speaking !== wasSpeaking) changed = true;
+    } catch (_) {
+      removeRemoteSpeakingDetector(id);
+      changed = true;
+    }
+  }
+  if (changed) applySpeakingGlow();
+}
 function applySpeakingGlow() {
   if (!meetingElement || !meeting) return;
   const activeIds = new Set();
-  if (activeSpeakerPeerId) activeIds.add(String(activeSpeakerPeerId));
-  try {
-    const lastId = meeting.participants && meeting.participants.lastActiveSpeaker;
-    if (lastId) activeIds.add(String(lastId));
-  } catch (_) {}
-  if (localSpeakingActive && meeting.self) participantIdentityValues(meeting.self).forEach(id => activeIds.add(id));
+  if (localSpeakingActive && meeting.self) {
+    participantIdentityValues(meeting.self).forEach(id => activeIds.add(id));
+  }
+  for (const entry of remoteSpeakingEntries.values()) {
+    if (entry.speaking) participantIdentityValues(entry.participant).forEach(id => activeIds.add(id));
+  }
   const nativeMeetingRoot = meetingElement.shadowRoot || meetingElement;
   const tiles = new Set([
     ...deepFindAll(nativeMeetingRoot, "rtk-participant-tile"),
@@ -476,32 +567,59 @@ function startLocalSpeakingDetector() {
   }
 }
 function clearActiveSpeakerGlow() {
+  const joined = meeting && meeting.participants && meeting.participants.joined;
   if (callSpeakingObserver) { callSpeakingObserver.disconnect(); callSpeakingObserver = null; }
-  if (activeSpeakerHandler && meeting && meeting.participants) {
-    try { meeting.participants.off("activeSpeaker", activeSpeakerHandler); } catch (_) {}
+  if (joined) {
+    if (joinedParticipantHandler) {
+      try { joined.off("participantJoined", joinedParticipantHandler); } catch (_) {}
+    }
+    if (leftParticipantHandler) {
+      try { joined.off("participantLeft", leftParticipantHandler); } catch (_) {}
+    }
+    if (participantAudioUpdateHandler) {
+      try { joined.off("audioUpdate", participantAudioUpdateHandler); } catch (_) {}
+    }
   }
   if (localRoomLeftHandler && meeting && meeting.self) {
     try { meeting.self.off("roomLeft", localRoomLeftHandler); } catch (_) {}
   }
-  activeSpeakerHandler = null;
+  joinedParticipantHandler = null;
+  leftParticipantHandler = null;
+  participantAudioUpdateHandler = null;
   localRoomLeftHandler = null;
   stopLocalSpeakingDetector();
-  activeSpeakerPeerId = null;
+  if (remoteSpeakingScanTimer) clearInterval(remoteSpeakingScanTimer);
+  remoteSpeakingScanTimer = null;
+  for (const id of [...remoteSpeakingEntries.keys()]) removeRemoteSpeakingDetector(id);
+  if (remoteSpeakingAudioContext) {
+    const audioContext = remoteSpeakingAudioContext;
+    remoteSpeakingAudioContext = null;
+    audioContext.close().catch(() => {});
+  }
 }
 function attachActiveSpeakerGlow() {
   clearActiveSpeakerGlow();
   if (!meeting || !meetingElement) return;
-  activeSpeakerHandler = payload => {
-    const person = payload && (payload.participant || payload);
-    const peerId = payload && payload.peerId || person && (person.peerId || person.id || person.userId) || null;
-    let joinedPeer = null;
-    try {
-      if (peerId && meeting.participants.joined) joinedPeer = meeting.participants.joined.get(String(peerId));
-    } catch (_) {}
-    activeSpeakerPeerId = joinedPeer && (joinedPeer.id || joinedPeer.peerId || joinedPeer.userId) || peerId;
-    applySpeakingGlow();
-  };
-  try { meeting.participants.on("activeSpeaker", activeSpeakerHandler); } catch (_) {}
+  const joined = meeting.participants && meeting.participants.joined;
+  if (joined) {
+    joinedParticipantHandler = participant => {
+      attachRemoteSpeakingDetector(participant);
+      applySpeakingGlow();
+    };
+    leftParticipantHandler = participant => {
+      if (participant && participant.id) removeRemoteSpeakingDetector(participant.id);
+      applySpeakingGlow();
+    };
+    participantAudioUpdateHandler = participant => {
+      attachRemoteSpeakingDetector(participant);
+      applySpeakingGlow();
+    };
+    try { joined.on("participantJoined", joinedParticipantHandler); } catch (_) {}
+    try { joined.on("participantLeft", leftParticipantHandler); } catch (_) {}
+    try { joined.on("audioUpdate", participantAudioUpdateHandler); } catch (_) {}
+    const participants = typeof joined.toArray === "function" ? joined.toArray() : [];
+    participants.forEach(attachRemoteSpeakingDetector);
+  }
   localRoomLeftHandler = () => { void handleNativeRoomLeft(); };
   try { meeting.self.on("roomLeft", localRoomLeftHandler); } catch (_) {}
   if (meeting.self && meeting.self.audioEnabled) startLocalSpeakingDetector();
@@ -510,8 +628,8 @@ function attachActiveSpeakerGlow() {
     callSpeakingObserver = new MutationObserver(() => applySpeakingGlow());
     callSpeakingObserver.observe(observationRoot, { childList: true, subtree: true });
   }
-  if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
-  speakerRefreshTimer = setInterval(applySpeakingGlow, 1000);
+  if (remoteSpeakingScanTimer) clearInterval(remoteSpeakingScanTimer);
+  remoteSpeakingScanTimer = setInterval(scanRemoteSpeakingLevels, 100);
 }
 async function renderSpeakerChoices() {
   const root = $call("dcdsCallSpeakerChoices");
