@@ -400,6 +400,15 @@ body.dcds-call-open{overflow:hidden!important;overscroll-behavior:none!important
 }
 </style>
 
+<style id="dcds-call-start-choice-style">
+.dcds-call-start-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.dcds-call-start-choice{display:flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:10px 15px;border:1px solid #e7d28c;border-radius:13px;background:linear-gradient(135deg,#f6e7a8,#d3af53);color:#3e214f;font:850 11px 'DM Sans',sans-serif;box-shadow:0 3px 10px rgba(75,34,99,.09);cursor:pointer}
+.dcds-call-start-choice svg{width:18px;height:18px;fill:currentColor;stroke:currentColor;flex:0 0 auto}
+.dcds-call-start-choice:disabled{opacity:.45;cursor:not-allowed}
+.dcds-call-active-type-notice{margin-top:7px;padding:8px 10px;border:1px solid #e9deef;border-radius:10px;background:#fbf8fd;color:#5b4770;font:750 9px/1.45 'DM Sans',sans-serif}
+.dcds-call-active-type-notice[hidden]{display:none!important}
+@media(max-width:560px){.dcds-call-start-actions{gap:7px}.dcds-call-start-choice{min-height:42px;padding:9px 12px;font-size:10px}}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -514,22 +523,25 @@ body.dcds-call-open{overflow:hidden!important;overscroll-behavior:none!important
     <section id="dcdsCommunityCallPanel" class="dcds-admin-call-inline" hidden aria-label="Call controls for the selected group">
       <div class="dcds-admin-call-context"><span class="dcds-admin-call-live-dot" aria-hidden="true"></span><span>Group call</span></div>
       <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
-        <button id="dcdsStartAudioCall" class="dcds-call-icon-button" type="button" aria-label="Start audio call" title="Start group audio call">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.32.56 3.57.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z" fill="currentColor" stroke="none"/></svg>
-        </button>
-        <button id="dcdsStartVideoCall" class="dcds-call-icon-button" type="button" aria-label="Start video call" title="Start group video call">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="13" height="13" rx="3" fill="currentColor" stroke="none"/><path d="m16 9.4 5-3v11.2l-5-3z" fill="currentColor" stroke="none"/></svg>
-        </button>
-      </div>
-      <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
-        <button id="dcdsJoinCall" class="dcds-call-join" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.2.2 2.4.6 3.6a1 1 0 0 1-.3 1z"/></svg>
-          <span id="dcdsJoinCallLabel">Join live call</span>
-        </button>
-        <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
-        <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
-      </div>
-      <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
+          <button id="dcdsStartAudioCall" class="dcds-call-start-choice" type="button" aria-label="Start audio call" title="Start a group audio call">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.32.56 3.57.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z" fill="currentColor" stroke="none"/></svg>
+            <span>Audio call</span>
+          </button>
+          <button id="dcdsStartVideoCall" class="dcds-call-start-choice" type="button" aria-label="Start video call" title="Start a group video call">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="13" height="13" rx="3" fill="currentColor" stroke="none"/><path d="m16 9.4 5-3v11.2l-5-3z" fill="currentColor" stroke="none"/></svg>
+            <span>Video call</span>
+          </button>
+        </div>
+        <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
+          <button id="dcdsJoinCall" class="dcds-call-join" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.2.2 2.4.6 3.6a1 1 0 0 1-.3 1z"/></svg>
+            <span id="dcdsJoinCallLabel">Join live call</span>
+          </button>
+          <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
+          <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
+        </div>
+        <div id="dcdsCallActiveTypeNotice" class="dcds-call-active-type-notice" hidden></div>
+        <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
       <div id="dcdsCallNetworkHelp" class="dcds-call-network-help" hidden>
         <a href="https://test.realtime.cloudflare.com" target="_blank" rel="noopener noreferrer">Run the RealtimeKit network test</a>
         <span>Open it in this browser and check whether the meeting services and network paths are reachable.</span>
