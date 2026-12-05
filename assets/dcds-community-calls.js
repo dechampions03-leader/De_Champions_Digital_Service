@@ -81,7 +81,8 @@ let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
 let callStatusClearTimer = null;
 function callMessage(message, error, state) {
-  const node = $call("dcdsCallStatus");
+  const stage = $call("dcdsCallStage");
+  const node = stage && !stage.hidden ? $call("dcdsCallStatus") : $call("dcdsCallPanelStatus");
   if (!node) return;
   if (callStatusClearTimer) clearTimeout(callStatusClearTimer);
   node.textContent = message || "";
@@ -331,10 +332,12 @@ async function updatePanel() {
   setHidden("dcdsLeaveCall", !joined);
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
   setHidden("dcdsAdminCallTools", !joined || !isAdmin());
+  setHidden("dcdsAdminCallTools", !joined || !isAdmin());
   setHidden("dcdsAdminCallControls", !joined || !isAdmin());
   setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" ||
     !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
+  setHidden("dcdsAndroidAudioHint", !joined || !/Android/i.test(navigator.userAgent || ""));
   if (joined) void renderSpeakerChoices();
 }
 async function refreshCallPanel() {
@@ -551,6 +554,7 @@ async function initMeeting(authToken, callInfo) {
   attachLocalMediaListeners();
   setHidden("dcdsCallStage", false);
   lockCallViewport(true);
+  setHidden("dcdsAndroidAudioHint", !/Android/i.test(navigator.userAgent || ""));
   setHidden("dcdsJoinCall", true);
   setHidden("dcdsAdminCallTools", !callInfo.is_admin);
   setHidden("dcdsAdminCallControls", !callInfo.is_admin);
@@ -704,6 +708,7 @@ function finishLeavingCall(message) {
   if (meetingElement) { try { meetingElement.meeting = null; } catch (_) {} }
   setHidden("dcdsCallStage", true);
   lockCallViewport(false);
+  setHidden("dcdsAndroidAudioHint", true);
   setHidden("dcdsJoinCall", false);
   setHidden("dcdsRequestSpeak", true);
   setHidden("dcdsAdminCallTools", true);
