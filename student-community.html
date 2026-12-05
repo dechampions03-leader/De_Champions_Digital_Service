@@ -1300,10 +1300,37 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()
 }));
 $("ageBand").addEventListener("change",()=>{$("guardianField").hidden=$("ageBand").value!=="13_17";});
 async function requireStudent(){
- const {data:{session},error}=await withDcdsCommunityTimeout(()=>db.auth.getSession(),"Secure student account check");if(error)throw error;
- user=session?.user;
- if(!user||user.is_anonymous||(!user.email_confirmed_at&&!user.phone_confirmed_at)){
-  window.location.replace("index.html?login=required&next="+encodeURIComponent("student-community.html"));return false;
+ // Resolve the authenticated account first, then check protected administrator
+ // membership before applying any student age/community eligibility rules.
+ const auth=await withDcdsCommunityTimeout(()=>db.auth.getUser(),"Secure DCDS account check");
+ if(auth.error)throw auth.error;
+ user=auth.data?.user||null;
+ if(!user||user.is_anonymous){
+  window.location.replace("index.html?login=required&next="+encodeURIComponent("student-community.html"));
+  return false;
+ }
+
+ // DCDS administrators are not ordinary student applicants. Their protected
+ // registry entry is the source of truth; no age-band or student access request
+ // should be required to open the administrator community workspace.
+ const adminCheck=await withDcdsCommunityTimeout(
+  ()=>db.from("dcds_admins").select("user_id").eq("user_id",user.id).maybeSingle(),
+  "DCDS administrator identity check"
+ );
+ if(adminCheck.error)throw adminCheck.error;
+ if(adminCheck.data){
+  isCommunityAdmin=true;
+  const status=$("status");
+  status.hidden=false;
+  status.textContent="✓ DCDS Superintendent Admin recognised. Opening the administrator community workspace…";
+  window.location.replace("admin-community.html?tab=messages");
+  return false;
+ }
+
+ // Only non-admin accounts pass through the student verification and age gate.
+ if(!user.email_confirmed_at&&!user.phone_confirmed_at){
+  window.location.replace("index.html?login=required&next="+encodeURIComponent("student-community.html"));
+  return false;
  }
  return true;
 }
@@ -2862,7 +2889,14 @@ window.dcdsCommunityCallContext={
  getAvatarUrl(path){return dcdsPrivateMediaUrl(path,"dcds-community-avatars");},
  get isProduction(){return IS_DCDS_PRODUCTION;}
 };
-init().catch(err=>{console.error("DCDS Student Community",err);$("status").hidden=false;$("status").textContent=/timed out/i.test(String(err?.message||""))?"Secure student account check timed out. Check your connection and reload. No community access or records were changed.":"The community page could not load safely. No community record was changed. Please return to the Student Dashboard or contact DCDS support.";});
+init().catch(err=>{
+ console.error("DCDS Student Community",err);
+ $("status").hidden=false;
+ const message=String(err?.message||"");
+ $("status").textContent=/timed out/i.test(message)
+  ?"DCDS account verification timed out. Check your connection and reload. No community access or records were changed."
+  :"DCDS account verification could not be completed: "+(message||"Please return to the Student Dashboard or contact DCDS support.")+". No community record was changed.";
+});
 window.addEventListener("pagehide",clearRealtime);
 </script>
 <dialog id="dcdsMemberGroupDialog" class="dcds-member-group-dialog" aria-labelledby="dcdsMemberGroupTitle">
