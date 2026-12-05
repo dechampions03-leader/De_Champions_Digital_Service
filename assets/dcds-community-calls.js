@@ -109,6 +109,7 @@ function callMessage(message, error, state) {
   node.setAttribute("aria-live",error?"assertive":"polite");
 }
 function setTopLevelSignatureSoundHidden(hidden){
+  try{window.top&&window.top.postMessage({type:"dcds-call-screen-visibility",hidden:!!hidden},"*");}catch(_){}
   try{
     const topDocument=window.top&&window.top.document;
     const control=topDocument&&topDocument.getElementById("dcds-signature-sound-control");
@@ -334,6 +335,35 @@ async function loadCallHistory(context, room) {
     root.appendChild(card);
   });
 }
+async function sendCallReminder(){
+  const context=ctx(),room=currentRoom(),call=activeCall;
+  if(!context||!room||!call||meeting)return;
+  const now=Date.now(),last=callReminderLastSent.get(call.id)||0;
+  if(now-last<60000){
+    const seconds=Math.ceil((60000-(now-last))/1000);
+    callMessage("You can send another reminder in "+seconds+" seconds.",true);
+    return;
+  }
+  const button=$call("dcdsRemindEveryone");
+  setDisabled("dcdsRemindEveryone",true);
+  try{
+    const callName=call.call_type==="video"?"video":"audio";
+    const body="📣 CALL REMINDER: The DCDS "+callName+" call is live in "+(room.title||"your community group")+". Join everyone now from the group call panel.";
+    const result=await context.db.from("dcds_community_messages").insert({
+      room_id:room.id,
+      author_id:context.userId,
+      body
+    });
+    if(result.error)throw result.error;
+    callReminderLastSent.set(call.id,Date.now());
+    callMessage("Reminder sent to the group chat. Members with group alerts enabled will be notified.",false,"success");
+  }catch(error){
+    console.warn("DCDS call reminder could not be sent:",error);
+    callMessage(error.message||"The reminder could not be sent. This group may currently be read-only for members.",true);
+  }finally{
+    if(button){button.disabled=false;}
+  }
+}
 async function updatePanel() {
   const context = ctx();
   if (!context) return;
@@ -408,6 +438,7 @@ async function updatePanel() {
     const activeTypeNotice=$call("dcdsCallActiveTypeNotice");
     if(activeTypeNotice){activeTypeNotice.hidden=true;activeTypeNotice.textContent="";}
     lastAnnouncedCallId = null;
+    setHidden("dcdsRemindEveryone",true);
     setDisabled("dcdsStartAudioCall", !isAdmin() || !callUiReady);
     setDisabled("dcdsStartVideoCall", !isAdmin() || !callUiReady);
     const joinLabel = $call("dcdsJoinCallLabel");
@@ -446,6 +477,7 @@ async function updatePanel() {
   const requestPending = !!(localCallAccess && localCallAccess.speaker_requested_at && !localCallAccess.speaker_approved);
   callMessage("LIVE · " + callName + (started ? " · started " + started : "") + (latest.speaking_mode === "all" ? " · members may speak" : " · admin approval required") + (joined ? " · you are connected" : callUiReady ? " · tap Join to enter" : " · preparing the call interface"), false, "live");
   setHidden("dcdsJoinCall", joined);
+  setHidden("dcdsRemindEveryone",joined);
   setDisabled("dcdsJoinCall", !callUiReady);
   setHidden("dcdsLeaveCall", !joined);
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
@@ -1162,6 +1194,7 @@ async function init() {
   bind("dcdsStartAudioCall", () => startCall("audio"));
   bind("dcdsStartVideoCall", () => startCall("video"));
   bind("dcdsJoinCall", joinCall);
+  bind("dcdsRemindEveryone",sendCallReminder);
   bind("dcdsRequestSpeak", requestToSpeak);
   bind("dcdsApproveAll", approveAll);
   bind("dcdsRequireApproval", requireApproval);
