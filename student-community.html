@@ -603,6 +603,30 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
  .dcds-call-host-tools[open]>.dcds-call-host-tools-panel{left:auto!important;right:24px!important;bottom:calc(94px + env(safe-area-inset-bottom))!important;width:min(430px,calc(100vw - 48px))!important;max-height:min(72dvh,720px)!important}
 }
 </style>
+<style id="dcds-room-conversation-surface-20261205">
+/* One room conversation surface: height is unchanged; existing rows share one wider shell. */
+#tab-chat .dcds-room-conversation-shell{display:flex;flex-direction:column;min-width:0;width:100%;margin:7px 0 10px;border:1px solid #e5d9ed;border-radius:16px;overflow:hidden;background:#fff;box-shadow:0 3px 13px rgba(48,20,67,.045)}
+#tab-chat .dcds-room-conversation-shell>.dcds-call-history-details{flex:0 0 auto;margin:0;padding:0 10px;border:0;border-bottom:1px solid #eee6f3;background:#fff}
+#tab-chat .dcds-room-conversation-shell>.dcds-call-history-details summary{min-height:39px;padding:10px 2px;color:#542878;font-size:10px;font-weight:850}
+#tab-chat .dcds-room-conversation-shell>.dcds-call-status{flex:0 0 auto;margin:0;padding:9px 11px;border:0;border-bottom:1px solid #eadfb0;border-radius:0;background:#fff8df;color:#634a16;font-size:10px;line-height:1.4}
+#tab-chat .dcds-room-conversation-shell>.dcds-call-network-help{margin:8px 10px}
+#tab-chat .dcds-room-conversation-shell>.dcds-room-search-row{flex:0 0 auto;width:100%;margin:0;padding:8px 10px;border:0;border-bottom:1px solid #e9e1ef;background:#fff}
+#tab-chat .dcds-room-conversation-shell>#chatAlertActions,#tab-chat .dcds-room-conversation-shell>#chatClosedNotice{flex:0 0 auto;margin:7px 10px}
+#tab-chat .dcds-room-conversation-shell>#chatComposer{width:100%;height:min(72dvh,620px);min-height:360px;margin:0;border:0;border-radius:0;background:#fff}
+#tab-chat .dcds-room-conversation-shell>#chatComposer .dcds-chat-feed{width:100%;padding:9px 10px;background:#f6f3f9}
+#tab-chat .dcds-room-conversation-shell>#chatComposer .dcds-chat-composer-form{border-radius:0;border-top:1px solid #e8deef}
+#tab-chat .dcds-room-conversation-shell .chat-message{max-width:min(88%,650px)!important;padding:7px 9px!important}
+#tab-chat .dcds-room-conversation-shell .chat-message .body{font-size:10px!important;line-height:1.38!important;margin-top:4px}
+#tab-chat .dcds-room-conversation-shell .chat-message .who{font-size:9px}
+#tab-chat .dcds-room-conversation-shell .chat-message .when{font-size:8px}
+@media(max-width:600px){
+ #tab-chat .dcds-room-conversation-shell{width:calc(100% + 28px);margin:6px -14px 9px;border-radius:14px}
+ #tab-chat .dcds-room-conversation-shell>#chatComposer{height:min(72dvh,620px);min-height:360px}
+ #tab-chat .dcds-room-conversation-shell>#chatComposer .dcds-chat-feed{padding:8px 8px}
+ #tab-chat .dcds-room-conversation-shell .chat-message{max-width:88%!important;padding:7px 8px!important}
+ #tab-chat .dcds-room-conversation-shell .chat-message .body{font-size:10px!important;line-height:1.36!important}
+}
+</style>
 </head>
 <body>
 <main class="wrap">
@@ -761,17 +785,21 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
         </button>
       </div>
       <div id="dcdsCallActiveTypeNotice" class="dcds-call-active-type-notice" hidden></div>
+
+
+
+  </section>
+</div>
+<div id="dcdsRoomConversationShell" class="dcds-room-conversation-shell">
+    <details class="dcds-call-history-details">
+      <summary aria-label="Recent calls in this group">History</summary>
+      <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent calls will appear here.</div></div>
+    </details>
       <div id="dcdsCallStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
     <div id="dcdsCallNetworkHelp" class="dcds-call-network-help" hidden>
       <a href="https://test.realtime.cloudflare.com" target="_blank" rel="noopener noreferrer">Run the RealtimeKit network test</a>
       <span>Open it in this browser and check whether the meeting services and network paths are reachable.</span>
     </div>
-    <details class="dcds-call-history-details">
-      <summary aria-label="Recent calls in this group">History</summary>
-      <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent calls will appear here.</div></div>
-    </details>
-  </section>
-</div>
 <div class="dcds-room-search-row">
  <label class="sr-only" for="chatMessageSearch" hidden>Search recent messages in this group</label>
  <input id="chatMessageSearch" type="search" maxlength="100" autocomplete="off" placeholder="Search recent messages…" aria-label="Search recent messages in this group">
@@ -931,6 +959,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 </div>
 </form>
 <div id="chatStatus" class="status-line" role="status" aria-live="polite"></div>
+</div>
 </div>
 <dialog id="dcdsStudentGroupSettingsDialog" class="dcds-student-group-dialog" aria-labelledby="dcdsStudentGroupSettingsTitle">
   <div class="dcds-student-group-dialog-head">
