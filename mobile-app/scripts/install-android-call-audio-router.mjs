@@ -73,6 +73,22 @@ if (!mainActivity.includes("registerPlugin(CallAudioRouterPlugin.class);")) {
 }
 await writeFile(mainActivityPath, mainActivity, "utf8");
 
+const manifestPath = path.join(androidDirectory, "app", "src", "main", "AndroidManifest.xml");
+let manifest = await readFile(manifestPath, "utf8");
+const requiredPermissions = [
+  "android.permission.MODIFY_AUDIO_SETTINGS",
+  "android.permission.RECORD_AUDIO"
+];
+for (const permission of requiredPermissions) {
+  const permissionElement = '<uses-permission android:name="' + permission + '" />';
+  if (!manifest.includes(permission)) {
+    const applicationStart = manifest.indexOf("<application");
+    assert.ok(applicationStart >= 0, "AndroidManifest.xml is missing its application element");
+    manifest = manifest.slice(0, applicationStart) + "    " + permissionElement + "\\n    " + manifest.slice(applicationStart);
+  }
+}
+await writeFile(manifestPath, manifest, "utf8");
+
 console.log("Installed the DCDS CallAudioRouter native plugin.");
 console.log("Registered Android package: " + pluginPackage);
 console.log("Updated: " + path.relative(androidDirectory, mainActivityPath));
