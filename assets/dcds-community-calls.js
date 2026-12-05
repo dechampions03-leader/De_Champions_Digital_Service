@@ -295,8 +295,10 @@ async function updatePanel() {
   const context = ctx();
   if (!context) return;
   if (context.isProduction || !context.currentRoom) {
+    stopCallElapsedClock();
     setHidden("dcdsCommunityCallPanel", true);
     setHidden("dcdsCallStage", true);
+    setHidden("dcdsCallOutputSwitch", true);
     return;
   }
   const room = context.currentRoom;
@@ -356,6 +358,7 @@ async function updatePanel() {
   setHidden("dcdsCallActiveControls", !latest);
   if (!latest) {
     lastAnnouncedCallId = null;
+    setHidden("dcdsCallOutputSwitch", true);
     setDisabled("dcdsStartAudioCall", !isAdmin() || !callUiReady);
     setDisabled("dcdsStartVideoCall", !isAdmin() || !callUiReady);
     const joinLabel = $call("dcdsJoinCallLabel");
