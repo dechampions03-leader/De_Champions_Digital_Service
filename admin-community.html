@@ -1009,6 +1009,13 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       </form>
     </section>
     <section class="dcds-group-settings-section">
+      <h4>Group reactions</h4>
+      <p id="dcdsAdminReactionPermission" class="small">Select an active room to view reaction permissions.</p>
+      <button id="dcdsAdminReactionToggle" class="dcds-group-settings-action" type="button" hidden>
+        <span class="dcds-group-settings-icon">👍</span><span><strong id="dcdsAdminReactionToggleLabel">Pause reactions</strong><small>Control whether members may add new message reactions in this room</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+    </section>
+    <section class="dcds-group-settings-section">
       <h4>Group settings</h4>
       <button id="dcdsOpenRoomModeration" class="dcds-group-settings-action" type="button">
         <span class="dcds-group-settings-icon">⚙</span><span><strong>Room posting &amp; message moderation</strong><small>Open posting permissions, message review, pinning and moderation tools</small></span><span class="dcds-group-settings-arrow">›</span>
@@ -1260,6 +1267,10 @@ function syncAdminGroupHeader(){
  if(infoMeta)infoMeta.textContent=room?cohort+" · "+(room.room_type||"community").replaceAll("_"," ")+" · "+posting:"Room details will appear here.";
  if(infoAvatar)infoAvatar.textContent=initial;
  if(description)description.textContent=room?.description||"A supervised DCDS community room for learning, collaboration and safe group discussion.";
+ const reactionPermission=$("dcdsAdminReactionPermission"),reactionToggle=$("dcdsAdminReactionToggle"),reactionLabel=$("dcdsAdminReactionToggleLabel");
+ if(reactionPermission)reactionPermission.textContent=!room?"Select an active room to view reaction permissions.":room.reactions_enabled===false?"New message reactions are paused. Existing reactions remain visible.":"Message reactions are enabled for this room.";
+ if(reactionToggle){reactionToggle.hidden=!room;reactionToggle.disabled=false;}
+ if(reactionLabel)reactionLabel.textContent=room?.reactions_enabled===false?"Enable reactions":"Pause reactions";
 }
 function openAdminSettingsTab(tab){
  const dialog=$("dcdsGroupSettingsDialog");
@@ -1846,7 +1857,7 @@ $("communityAwardForm").addEventListener("submit",async event=>{
 });
 async function loadRoomsAndAdmins(){
  const [r,a]=await Promise.all([
-  db.from("dcds_community_rooms").select("id,slug,title,description,cohort,room_type,is_active,posting_mode").eq("is_active",true).order("sort_order"),
+  db.from("dcds_community_rooms").select("id,slug,title,description,cohort,room_type,is_active,posting_mode,reactions_enabled").eq("is_active",true).order("sort_order"),
   db.from("dcds_admins").select("user_id")
  ]);
  if(r.error)throw r.error;if(a.error)throw a.error;rooms=r.data||[];admins=a.data||[];
@@ -2768,6 +2779,21 @@ $("dcdsAdminCommunityStatusForm")?.addEventListener("submit",async event=>{
   $("dcdsAdminCommunityStatusMessage").textContent="✓ Status published to "+room.cohort.replaceAll("_"," ")+" for 24 hours.";
  }catch(error){
   $("dcdsAdminCommunityStatusMessage").textContent="Status was not published: "+error.message;
+ }finally{button.disabled=false;}
+});
+$("dcdsAdminReactionToggle")?.addEventListener("click",async()=>{
+ const room=currentAdminSelectedRoom();if(!room)return;
+ const button=$("dcdsAdminReactionToggle");button.disabled=true;
+ const next=room.reactions_enabled===false;
+ try{
+  const result=await db.from("dcds_community_rooms").update({reactions_enabled:next}).eq("id",room.id).select("id,reactions_enabled").single();
+  if(result.error)throw result.error;
+  if(result.data?.reactions_enabled!==next)throw new Error("The server did not confirm the reaction permission.");
+  room.reactions_enabled=next;
+  syncAdminGroupHeader();
+  setMsg("roomControlStatus",next?"✓ Reactions enabled for "+room.title+".":"✓ New reactions paused for "+room.title+". Existing reactions remain visible.");
+ }catch(error){
+  setMsg("roomControlStatus","Reaction permission was not changed: "+error.message);
  }finally{button.disabled=false;}
 });
 async function init(){
