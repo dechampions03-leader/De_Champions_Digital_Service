@@ -30,7 +30,7 @@ In the Supabase Dashboard, open the **DCDS-Development** project, then **Project
 - `DCDS_WEBPUSH_SUBJECT` — a VAPID contact such as `mailto:dechampions82@gmail.com`.
 - `DCDS_APP_BASE_URL` — optional; defaults to `https://dechampions03-leader.github.io/De_Champions_Digital_Service/`.
 
-The Edge Function reads these secrets on each invocation, so adding them does not require a code change. Do not reuse a production VAPID private key in an untrusted development environment.
+The Edge Function reads these secrets on each invocation, so adding them does not require a code change. For DCDS-Development, set `DCDS_APP_BASE_URL` to `https://dcds-dev-auth-preview.pages.dev/` so call and message alerts return members to the lab preview rather than the production app. Do not reuse a production VAPID private key in an untrusted development environment.
 
 ## Enable on a member device
 
