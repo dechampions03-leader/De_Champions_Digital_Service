@@ -999,6 +999,22 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <p class="small" id="adminRoomDeliveryHelp">Administrator messages and attachments are delivered to approved members of the selected room only. They are not broadcast across other rooms or age cohorts.</p>
     </section>
     <section class="dcds-group-settings-section">
+      <h4>Sound &amp; call experience</h4>
+      <p class="small">Preview and control the DCDS message identity and incoming-call ringtone on this administrator device.</p>
+      <div class="dcds-sound-settings">
+       <label class="dcds-sound-setting"><span>Enable DCDS sounds</span><input type="checkbox" data-dcds-sound-pref="enabled" checked></label>
+       <label class="dcds-sound-setting"><span>Message sent tone</span><input type="checkbox" data-dcds-sound-pref="outgoing" checked></label>
+       <label class="dcds-sound-setting"><span>Message received tone</span><input type="checkbox" data-dcds-sound-pref="incoming" checked></label>
+       <label class="dcds-sound-setting"><span>Incoming call ringtone</span><input type="checkbox" data-dcds-sound-pref="calls" checked></label>
+       <label class="dcds-sound-setting"><span>Vibration</span><input type="checkbox" data-dcds-sound-pref="vibrate" checked></label>
+       <div class="dcds-sound-tests">
+        <button type="button" data-dcds-sound-test="sent">Preview sent tone</button>
+        <button type="button" data-dcds-sound-test="received">Preview received tone</button>
+        <button type="button" data-dcds-sound-test="ring">Preview ringtone</button>
+       </div>
+      </div>
+    </section>
+    <section class="dcds-group-settings-section">
       <h4>Community status</h4>
       <p class="small">Publish a short status update to the age cohort selected above. It expires automatically after 24 hours. The database will reject publishing to a cohort where your administrator account does not hold approved access.</p>
       <form id="dcdsAdminCommunityStatusForm" class="form">
@@ -2343,6 +2359,11 @@ function subscribeAdminConversation(){
  if(dcdsAdminChatFeedChannel){void db.removeChannel(dcdsAdminChatFeedChannel);dcdsAdminChatFeedChannel=null;}
  dcdsAdminChatFeedChannel=db.channel("dcds-admin-chat-feed-"+room.id)
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_messages",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages",filter:"room_id=eq."+room.id},payload=>{
+   const message=payload?.new;
+   if(message&&message.author_id!==admin?.id&&document.visibilityState==="visible")
+    window.DCDSCommunitySound?.play("received");
+  })
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_attachments",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_pins",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
@@ -2527,6 +2548,7 @@ $("adminMessageForm").addEventListener("submit",async event=>{
   });
   if(audit.error)console.warn("Message sent; additional audit note was not saved:",audit.error.message);
   $("adminMessageBody").value="";updateAdminComposerActions();
+  window.DCDSCommunitySound?.play("sent");
   setMsg("adminMessageStatus","✓ Message sent to "+room.title+".");
   await loadAdminConversation();await loadMessages();await refreshMetrics();
  }catch(error){
@@ -2837,6 +2859,7 @@ window.addEventListener("pagehide",()=>{
  if(dcdsAdminVoicePreviewUrl)URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);
 });
 </script>
+<script src="assets/dcds-community-sound.js?v=20261206-1"></script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 <style id="dcds-admin-room-size-and-press-delete-20261205">
 /* Long-press menu for secure administrator-only permanent message deletion. */
