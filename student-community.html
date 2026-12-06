@@ -2152,7 +2152,7 @@ async function subscribeCommunityFeed(){
      if(!message||message.author_id===user?.id||!rooms.some(room=>room.id===message.room_id))return;
      // Play the incoming DCDS message signature while this app is foregrounded,
      // even when the member is already viewing the active conversation.
-     if(document.visibilityState==="visible")window.DCDSCommunitySound?.play("received");
+     if(document.visibilityState==="visible")window.DCDSCommunitySound?.play("group");
      if(currentRoom?.id===message.room_id&&document.visibilityState==="visible"&&document.hasFocus())return;
      unreadCommunityMessages.set(message.room_id,(unreadCommunityMessages.get(message.room_id)||0)+1);
      refreshRoomButtons();
@@ -4410,7 +4410,7 @@ if("serviceWorker" in navigator&&location.protocol==="https:"){
 }
 void refreshCommunityPushState();
 </script>
-<script src="assets/dcds-community-sound.js?v=20261206-2"></script>
+<script src="assets/dcds-community-sound.js?v=20261206-3"></script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 <style id="dcds-community-room-size-and-admin-press-delete-20261205">
 /* Long-press menu for secure administrator-only permanent message deletion. */
