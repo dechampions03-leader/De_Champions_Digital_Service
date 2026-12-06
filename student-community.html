@@ -2308,7 +2308,7 @@ async function selectRoom(id){
   .subscribe();
 }
 window.dcdsCommunitySelectRoom = id => selectRoom(id);
-const memberSettings=$("dcdsMemberGroupDialog"),memberSettingsButton=$("dcdsMemberGroupSettings");
+const memberSettings=$("dcdsMemberGroupDialog"),memberSettingsButton=$("dcdsCommunityIdentity");
 memberSettingsButton?.addEventListener("click",()=>{
  const groupName=$("dcdsMemberGroupName"),groupDescription=$("dcdsMemberGroupDescription"),groupMeta=$("dcdsMemberGroupMeta"),switcher=$("dcdsMemberRoomSwitch");
  if(!currentRoom){
@@ -2340,6 +2340,407 @@ memberSettings?.addEventListener("close",()=>memberSettingsButton?.setAttribute(
 memberSettings?.addEventListener("click",event=>{if(event.target===memberSettings)memberSettings.close();});
 $("dcdsMemberRoomSwitch")?.addEventListener("change",async event=>{const id=event.target.value;memberSettings.close();await selectRoom(id);});
 
+
+
+// DCDS Community details, member-safe directory, shared media and status.
+let dcdsCommunityMemberRows=[];
+let dcdsCommunityMemberOffset=0;
+let dcdsCommunityMemberSummary=null;
+let dcdsCommunityMediaRows=[];
+let dcdsCommunityMediaFilter="all";
+let dcdsCommunityStatusChannel=null;
+let dcdsChatReadObserver=null;
+let dcdsChatReadQueued=new Set();
+let dcdsChatReadSeen=new Set();
+let dcdsChatReadTimer=0;
+let dcdsCommunityReceiptRefresh=new Set();
+let dcdsCommunityDetailTab="members";
+function dcdsSetCommunityDetailTab(tab){
+ dcdsCommunityDetailTab=tab;
+ document.querySelectorAll("[data-community-detail]").forEach(button=>{
+  const active=button.dataset.communityDetail===tab;
+  button.setAttribute("aria-selected",String(active));
+ });
+ ["members","media","settings"].forEach(name=>{
+  const panel=$("dcdsCommunityDetail"+name.charAt(0).toUpperCase()+name.slice(1));
+  if(panel)panel.hidden=name!==tab;
+ });
+ if(tab==="members")void dcdsLoadCommunityMembers(true);
+ if(tab==="media")void dcdsLoadCommunityMedia();
+ if(tab==="settings")void dcdsLoadCommunitySettings();
+}
+document.querySelectorAll("[data-community-detail]").forEach(button=>{
+ button.addEventListener("click",()=>dcdsSetCommunityDetailTab(button.dataset.communityDetail));
+});
+function dcdsCommunityInitials(name){
+ return String(name||"D").trim().split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"D";
+}
+function dcdsCommunityAvatar(parent,row,size=44){
+ const avatar=document.createElement("span");
+ avatar.className="dcds-community-member-avatar";
+ avatar.style.width=size+"px";avatar.style.height=size+"px";avatar.style.flexBasis=size+"px";
+ avatar.textContent=dcdsCommunityInitials(row.display_name);
+ avatar.setAttribute("aria-hidden","true");
+ parent.append(avatar);
+ if(row.avatar_path){
+  let promise=directoryAvatarCache.get(row.avatar_path);
+  if(!promise){
+   promise=dcdsPrivateMediaUrl(row.avatar_path,"dcds-community-avatars").catch(error=>{
+    console.warn("DCDS community member photo unavailable:",error);
+    directoryAvatarCache.delete(row.avatar_path);return null;
+   });
+   directoryAvatarCache.set(row.avatar_path,promise);
+  }
+  promise.then(url=>{
+   if(!url||!avatar.isConnected)return;
+   const image=document.createElement("img");image.className="dcds-community-member-avatar";
+   image.style.width=size+"px";image.style.height=size+"px";image.style.flexBasis=size+"px";
+   image.alt="";image.loading="lazy";image.decoding="async";
+   image.onerror=()=>{if(image.isConnected)image.replaceWith(avatar);};
+   image.src=url;avatar.replaceWith(image);
+  });
+ }
+ return avatar;
+}
+async function dcdsLoadCommunitySummary(){
+ const result=await db.rpc("dcds_community_member_summary");
+ if(result.error){
+  console.warn("DCDS Community member count unavailable:",result.error.message);
+  $("dcdsCommunityMemberCount").textContent="Member count unavailable";
+  $("dcdsCommunityDetailsCount").textContent="Member count unavailable";
+  return null;
+ }
+ dcdsCommunityMemberSummary=result.data?.[0]||null;
+ if(!dcdsCommunityMemberSummary){
+  $("dcdsCommunityMemberCount").textContent="0 approved members";
+  $("dcdsCommunityDetailsCount").textContent="0 approved members";
+  return null;
+ }
+ const total=Number(dcdsCommunityMemberSummary.member_count)||0;
+ const visible=Number(dcdsCommunityMemberSummary.visible_profile_count)||0;
+ const label=total.toLocaleString()+" approved member"+(total===1?"":"s");
+ $("dcdsCommunityMemberCount").textContent=label;
+ $("dcdsCommunityDetailsCount").textContent=label;
+ $("dcdsCommunityVisibleProfiles").textContent=visible.toLocaleString()+" visible profile"+(visible===1?"":"s");
+ $("dcdsMemberGroupMeta").textContent=(access?.cohort==="teen_13_17"?"Teen community · 13–17":"Adult community · 18+")+" · "+total.toLocaleString()+" approved members";
+ $("dcdsCommunityDetailsCohort").textContent=access?.cohort==="teen_13_17"?"Teen-only · 13–17":"Adult-only · 18+";
+ return dcdsCommunityMemberSummary;
+}
+function dcdsRenderCommunityMembers(){
+ const root=$("dcdsCommunityMemberList");root.replaceChildren();
+ const query=String($("dcdsCommunityMemberSearch")?.value||"").trim().toLocaleLowerCase();
+ const rows=dcdsCommunityMemberRows.filter(row=>
+  !query||[row.display_name,row.username,row.headline,row.role_label].some(value=>String(value||"").toLocaleLowerCase().includes(query))
+ );
+ if(!rows.length){
+  const empty=document.createElement("div");empty.className="notice";
+  empty.textContent=query?"No visible member profiles match this search.":"Approved membership includes private profiles. Only members who have chosen cohort profile visibility appear in this directory.";
+  root.append(empty);
+ }else{
+  rows.forEach(row=>{
+   const card=document.createElement("article");card.className="dcds-community-member-row";
+   const identity=document.createElement("div");identity.className="dcds-community-member-identity";
+   dcdsCommunityAvatar(identity,row,44);
+   const copy=document.createElement("div");copy.className="dcds-community-member-copy";
+   const name=document.createElement("strong");name.textContent=row.display_name||"DCDS member";copy.append(name);
+   const headline=document.createElement("small");headline.textContent=row.headline||"DCDS community member";copy.append(headline);
+   if(row.username){const username=document.createElement("small");username.className="dcds-community-member-username";username.textContent="@"+row.username;copy.append(username);}
+   if(row.role_label){const role=document.createElement("span");role.className="dcds-community-leader-tag";role.textContent=row.role_label;copy.append(role);}
+   identity.append(copy);card.append(identity);
+   if(row.badge_code)appendOfficialBadge(copy,row.user_id);
+   if(row.username){
+    const link=document.createElement("a");link.href="./student-profile.html?username="+encodeURIComponent(row.username);
+    link.className="dcds-community-member-open";link.textContent="Profile";link.setAttribute("aria-label","Open "+(row.display_name||"member")+"'s DCDS profile");card.append(link);
+   }
+   root.append(card);
+  });
+ }
+ $("dcdsCommunityLoadMore").hidden=dcdsCommunityMemberRows.length<dcdsCommunityMemberOffset||dcdsCommunityMemberRows.length===0||dcdsCommunityMemberRows.length%40!==0;
+}
+async function dcdsLoadCommunityMembers(reset=false){
+ if(reset){dcdsCommunityMemberRows=[];dcdsCommunityMemberOffset=0;}
+ const root=$("dcdsCommunityMemberList");
+ if(!dcdsCommunityMemberRows.length)showNotice(root,"Loading approved members in your age cohort…");
+ const result=await db.rpc("dcds_community_member_roster",{p_limit:40,p_offset:dcdsCommunityMemberOffset});
+ if(result.error){
+  showNotice(root,"Member directory is unavailable. Your approved membership and age review have not been changed.");
+  console.warn("DCDS member roster:",result.error.message);return;
+ }
+ const incoming=result.data||[];
+ dcdsCommunityMemberRows=reset?incoming:[...dcdsCommunityMemberRows,...incoming];
+ dcdsCommunityMemberOffset=dcdsCommunityMemberRows.length;
+ renderMemberRows();
+}
+function renderMemberRows(){dcdsRenderCommunityMembers();}
+$("dcdsCommunityMemberSearch")?.addEventListener("input",dcdsRenderCommunityMembers);
+$("dcdsCommunityLoadMore")?.addEventListener("click",()=>dcdsLoadCommunityMembers(false));
+async function dcdsLoadCommunityMedia(){
+ const root=$("dcdsCommunityMediaList");
+ if(!rooms.length){showNotice(root,"No approved rooms are available to show media.");return;}
+ showNotice(root,"Loading media shared in your approved rooms…");
+ const ids=rooms.map(room=>room.id);
+ const result=await db.from("dcds_community_message_attachments")
+  .select("id,message_id,room_id,uploader_id,object_key,media_kind,file_name,content_type,file_size_bytes,created_at")
+  .in("room_id",ids).order("created_at",{ascending:false}).limit(200);
+ if(result.error){showNotice(root,"Community media could not be loaded. Refresh to try again.");console.warn("DCDS Community media:",result.error.message);return;}
+ dcdsCommunityMediaRows=result.data||[];
+ dcdsRenderCommunityMedia();
+ const bytes=dcdsCommunityMediaRows.reduce((sum,item)=>sum+(Number(item.file_size_bytes)||0),0);
+ $("dcdsCommunityStorageUsage").textContent=(bytes/1048576).toFixed(1)+" MB in the latest "+dcdsCommunityMediaRows.length+" accessible media items";
+}
+function dcdsRenderCommunityMedia(){
+ const root=$("dcdsCommunityMediaList");root.replaceChildren();
+ const filtered=dcdsCommunityMediaFilter==="all"?dcdsCommunityMediaRows:dcdsCommunityMediaRows.filter(item=>item.media_kind===dcdsCommunityMediaFilter);
+ $("dcdsCommunityMediaCount").textContent=filtered.length+" item"+(filtered.length===1?"":"s");
+ if(!filtered.length){showNotice(root,"No "+(dcdsCommunityMediaFilter==="all"?"media":dcdsCommunityMediaFilter+" files")+" are available in your approved rooms yet.");return;}
+ const roomMap=new Map(rooms.map(room=>[room.id,room]));
+ filtered.forEach(item=>{
+  const card=document.createElement("article");card.className="dcds-community-media-card";
+  const meta=document.createElement("div");meta.className="dcds-community-media-meta";
+  const room=document.createElement("strong");room.textContent=roomMap.get(item.room_id)?.title||"Approved community room";
+  const date=document.createElement("small");date.textContent=new Date(item.created_at).toLocaleString();
+  meta.append(room,date);card.append(meta);
+  renderChatAttachment(card,item);
+  root.append(card);
+ });
+}
+document.querySelectorAll("[data-media-filter]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  dcdsCommunityMediaFilter=button.dataset.mediaFilter;
+  document.querySelectorAll("[data-media-filter]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));
+  dcdsRenderCommunityMedia();
+ });
+});
+async function dcdsLoadCommunitySettings(){
+ const setting=$("dcdsCommunityPostingSetting"),toggle=$("dcdsCommunityPostingToggle");
+ if(!currentRoom){
+  if(setting)setting.textContent="Choose an approved room to view its permissions.";
+  if(toggle)toggle.hidden=true;
+ }else{
+  const open=currentRoom.posting_mode==="members";
+  if(setting)setting.textContent=open?"Member posting is open. Approved members can send text and supported media.":"Admin-only mode is active. Members can read, but only authorised administrators can post.";
+  if(toggle){
+   toggle.hidden=!isCommunityAdmin;
+   toggle.textContent=open?"Pause member posting":"Reopen member posting";
+  }
+ }
+ await dcdsLoadStarredMessages();
+ if(!dcdsCommunityMediaRows.length)void dcdsLoadCommunityMedia();
+}
+$("dcdsCommunityPostingToggle")?.addEventListener("click",async()=>{
+ if(!isCommunityAdmin||!currentRoom)return;
+ const button=$("dcdsCommunityPostingToggle");button.disabled=true;
+ const next=currentRoom.posting_mode==="members"?"admin_only":"members";
+ try{
+  const result=await db.from("dcds_community_rooms").update({posting_mode:next}).eq("id",currentRoom.id);
+  if(result.error)throw result.error;
+  currentRoom.posting_mode=next;
+  const room=rooms.find(item=>item.id===currentRoom.id);if(room)room.posting_mode=next;
+  refreshRoomButtons();setChatComposerState();
+  $("dcdsCommunityPostingSetting").textContent=next==="members"?"Member posting is open. Approved members can send text and supported media.":"Admin-only mode is active. Members can read, but only authorised administrators can post.";
+  button.textContent=next==="members"?"Pause member posting":"Reopen member posting";
+  setMsg("chatStatus",next==="members"?"Member posting is open again.":"Member posting is paused for this room.");
+ }catch(error){setMsg("chatStatus","Room permissions were not changed: "+error.message);}
+ finally{button.disabled=false;}
+});
+async function dcdsLoadStarredMessages(){
+ const root=$("dcdsCommunityStarredList");if(!root||!rooms.length)return;
+ root.replaceChildren();
+ const result=await db.from("dcds_community_message_stars")
+  .select("message_id,room_id,created_at").in("room_id",rooms.map(room=>room.id))
+  .order("created_at",{ascending:false}).limit(100);
+ if(result.error){showNotice(root,"Saved messages could not be loaded. Your existing stars have not been changed.");return;}
+ if(!result.data?.length){showNotice(root,"No starred messages yet. Save important messages from a chat bubble.");return;}
+ const messageRows=await db.from("dcds_community_messages")
+  .select("id,room_id,body,created_at").in("id",result.data.map(row=>row.message_id));
+ if(messageRows.error){showNotice(root,"Saved messages are temporarily unavailable.");return;}
+ const byId=new Map((messageRows.data||[]).map(row=>[row.id,row]));
+ result.data.forEach(star=>{
+  const message=byId.get(star.message_id);if(!message)return;
+  const room=rooms.find(item=>item.id===star.room_id);
+  const button=document.createElement("button");button.type="button";button.className="dcds-community-starred-item";
+  const preview=document.createElement("strong");preview.textContent=String(message.body||"Media attachment").slice(0,120);
+  const meta=document.createElement("small");meta.textContent=(room?.title||"Community room")+" · "+new Date(message.created_at).toLocaleString();
+  button.append(preview,meta);
+  button.addEventListener("click",async()=>{
+   memberSettings.close();await selectRoom(star.room_id);
+   requestAnimationFrame(()=>{
+    const target=$("chatMessages")?.querySelector('[data-message-id="'+star.message_id+'"]');
+    if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.classList.add("dcds-message-star-target");}
+   });
+  });
+  root.append(button);
+ });
+}
+async function dcdsToggleMessageStar(messageId,roomId,button){
+ if(button)button.disabled=true;
+ try{
+  const exists=await db.from("dcds_community_message_stars").select("message_id")
+   .eq("message_id",messageId).eq("user_id",user.id).maybeSingle();
+  if(exists.error)throw exists.error;
+  const result=exists.data
+   ?await db.from("dcds_community_message_stars").delete().eq("message_id",messageId).eq("user_id",user.id)
+   :await db.from("dcds_community_message_stars").insert({message_id:messageId,room_id:roomId,user_id:user.id});
+  if(result.error)throw result.error;
+  if(button){button.textContent=exists.data?"☆ Save":"★ Saved";button.setAttribute("aria-pressed",String(!exists.data));}
+  if(memberSettings?.open)void dcdsLoadStarredMessages();
+ }catch(error){setMsg("chatStatus","This message could not be saved: "+error.message);}
+ finally{if(button)button.disabled=false;}
+}
+async function dcdsOpenMessageInfo(message){
+ const dialog=$("dcdsMessageInfoDialog"),root=$("dcdsMessageInfoList");
+ $("dcdsMessageInfoSummary").textContent="Loading sent, delivered and read events…";
+ showNotice(root,"Checking actual delivery and read records…");
+ if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+ const result=await db.rpc("dcds_community_message_receipt_details",{p_message_id:message.id});
+ if(result.error){showNotice(root,"Message information is not available: "+result.error.message);return;}
+ const rows=result.data||[];
+ const seen=rows.filter(row=>row.delivery_state==="read");
+ const delivered=rows.filter(row=>row.delivery_state==="delivered");
+ const sent=rows.filter(row=>row.delivery_state==="sent");
+ $("dcdsMessageInfoSummary").textContent=seen.length+" seen · "+delivered.length+" delivered · "+sent.length+" not yet delivered";
+ root.replaceChildren();
+ const sections=[["Seen by",seen,"read_at"],["Delivered to",delivered,"delivered_at"],["Sent to",sent,null]];
+ sections.forEach(([title,items,timeField])=>{
+  const section=document.createElement("section");section.className="dcds-message-info-section";
+  const heading=document.createElement("strong");heading.textContent=title+" ("+items.length+")";section.append(heading);
+  if(!items.length){const empty=document.createElement("small");empty.textContent="No members in this category yet.";section.append(empty);}
+  items.forEach(row=>{
+   const person=document.createElement("div");person.className="dcds-message-info-person";
+   const name=document.createElement("span");name.textContent=row.display_name||"DCDS member";
+   const time=document.createElement("small");time.textContent=timeField&&row[timeField]?new Date(row[timeField]).toLocaleString():"Not recorded yet";
+   person.append(name,time);section.append(person);
+  });
+  root.append(section);
+ });
+}
+$("dcdsMessageInfoClose")?.addEventListener("click",()=>$("dcdsMessageInfoDialog").close());
+$("dcdsMessageInfoDialog")?.addEventListener("click",event=>{if(event.target===$("dcdsMessageInfoDialog"))$("dcdsMessageInfoDialog").close();});
+function dcdsDisconnectReadObserver(){
+ if(dcdsChatReadObserver){dcdsChatReadObserver.disconnect();dcdsChatReadObserver=null;}
+}
+async function dcdsFlushReadReceipts(){
+ dcdsChatReadTimer=0;
+ if(!currentRoom||!dcdsChatReadQueued.size)return;
+ const ids=[...dcdsChatReadQueued].slice(0,100);
+ ids.forEach(id=>dcdsChatReadQueued.delete(id));
+ try{
+  const result=await db.rpc("dcds_community_mark_messages_read",{p_room_id:currentRoom.id,p_message_ids:ids});
+  if(result.error)throw result.error;
+  ids.forEach(id=>dcdsChatReadSeen.add(id));
+ }catch(error){console.warn("DCDS could not save read receipts:",error.message);}
+}
+function dcdsObserveReadMessages(messages,root){
+ dcdsDisconnectReadObserver();
+ if(!("IntersectionObserver" in window)||!currentRoom)return;
+ dcdsChatReadObserver=new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{
+   if(!entry.isIntersecting||entry.intersectionRatio<0.7)return;
+   const id=entry.target.dataset.messageId;
+   if(id&&!dcdsChatReadSeen.has(id)){dcdsChatReadSeen.add(id);dcdsChatReadQueued.add(id);}
+   dcdsChatReadObserver?.unobserve(entry.target);
+  });
+  if(dcdsChatReadQueued.size&&!dcdsChatReadTimer)dcdsChatReadTimer=window.setTimeout(()=>void dcdsFlushReadReceipts(),700);
+ },{root,threshold:[0.7]});
+ root.querySelectorAll(".chat-message[data-message-id]").forEach(card=>{
+  const message=messages.find(item=>item.id===card.dataset.messageId);
+  if(message&&message.author_id!==user.id&&message.status==="visible"&&!dcdsChatReadSeen.has(message.id))dcdsChatReadObserver.observe(card);
+ });
+}
+async function dcdsMarkRoomMessagesDelivered(messages,roomId){
+ const ids=(messages||[]).filter(message=>message.status==="visible"&&message.author_id!==user.id).map(message=>message.id);
+ if(!ids.length)return;
+ const unseen=ids.filter(id=>!dcdsCommunityReceiptRefresh.has(id));
+ if(!unseen.length)return;
+ unseen.forEach(id=>dcdsCommunityReceiptRefresh.add(id));
+ const result=await db.rpc("dcds_community_mark_messages_delivered",{p_room_id:roomId,p_message_ids:unseen.slice(0,100)});
+ if(result.error){
+  unseen.forEach(id=>dcdsCommunityReceiptRefresh.delete(id));
+  console.warn("DCDS delivery receipts could not be saved:",result.error.message);
+ }
+}
+async function dcdsLoadCommunityStatuses(){
+ const root=$("dcdsCommunityStatusList");if(!root||!access?.cohort)return;
+ showNotice(root,"Loading current cohort status updates…");
+ const result=await db.from("dcds_community_statuses")
+  .select("id,author_id,body,created_at,expires_at").eq("cohort",access.cohort)
+  .eq("status","visible").gt("expires_at",new Date().toISOString())
+  .order("created_at",{ascending:false}).limit(50);
+ if(result.error){showNotice(root,"Current status updates are unavailable. Please refresh to try again.");return;}
+ root.replaceChildren();
+ if(!result.data?.length){showNotice(root,"No active community status updates. DCDS announcements will appear here for 24 hours.");return;}
+ const ids=[...new Set(result.data.map(row=>row.author_id))];
+ const profiles=ids.length?await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",ids):{data:[],error:null};
+ const profileMap=new Map((profiles.data||[]).map(row=>[row.user_id,row]));
+ const badges=await getOfficialStaffIds(ids);
+ result.data.forEach(row=>{
+  const card=document.createElement("article");card.className="dcds-community-status-card";
+  const author=profileMap.get(row.author_id);
+  const head=document.createElement("div");head.className="dcds-community-status-author";
+  const label=document.createElement("strong");label.textContent=author?.display_name||"DCDS administrator";
+  const when=document.createElement("small");when.textContent=new Date(row.created_at).toLocaleString();
+  head.append(label,when);if(badges.has(row.author_id))appendOfficialBadge(head,row.author_id);
+  const body=document.createElement("p");body.textContent=row.body;
+  const expires=document.createElement("small");expires.textContent="Expires "+new Date(row.expires_at).toLocaleString();
+  card.append(head,body,expires);root.append(card);
+ });
+}
+$("dcdsCommunityStatusAction")?.addEventListener("click",()=>{
+ const dialog=$("dcdsCommunityStatusDialog");
+ $("dcdsCommunityStatusForm").hidden=!isCommunityAdmin;
+ $("dcdsCommunityStatusMessage").textContent=isCommunityAdmin?"Publish a short announcement to your approved cohort.":"Status updates published by DCDS will appear here.";
+ dcdsLoadCommunityStatuses().catch(error=>showNotice($("dcdsCommunityStatusList"),"Status updates could not be loaded: "+error.message));
+ if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+});
+$("dcdsCommunityStatusClose")?.addEventListener("click",()=>$("dcdsCommunityStatusDialog").close());
+$("dcdsCommunityStatusDialog")?.addEventListener("click",event=>{if(event.target===$("dcdsCommunityStatusDialog"))$("dcdsCommunityStatusDialog").close();});
+$("dcdsCommunityStatusForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(!isCommunityAdmin||!access?.cohort)return;
+ const body=$("dcdsCommunityStatusBody").value.trim();
+ if(!body)return;
+ const button=$("dcdsCommunityStatusPublish");button.disabled=true;
+ const result=await db.from("dcds_community_statuses").insert({
+  author_id:user.id,cohort:access.cohort,body,status:"visible",
+  expires_at:new Date(Date.now()+24*60*60*1000).toISOString()
+ });
+ button.disabled=false;
+ if(result.error){$("dcdsCommunityStatusMessage").textContent="Status was not published: "+result.error.message;return;}
+ $("dcdsCommunityStatusBody").value="";
+ $("dcdsCommunityStatusMessage").textContent="✓ Status published. It will expire automatically in 24 hours.";
+ await dcdsLoadCommunityStatuses();
+});
+function dcdsConnectCommunityStatusRealtime(){
+ if(!access?.cohort||dcdsCommunityStatusChannel)return;
+ dcdsCommunityStatusChannel=db.channel("dcds-community-status-"+access.cohort)
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_statuses",filter:"cohort=eq."+access.cohort},()=>{
+   if($("dcdsCommunityStatusDialog")?.open)void dcdsLoadCommunityStatuses();
+  }).subscribe();
+}
+$("dcdsCommunityVoiceAction")?.addEventListener("click",()=>{
+ $("dcdsCommunityCallPanel")?.scrollIntoView({behavior:"smooth",block:"center"});
+ const target=$("dcdsCallActiveControls")?.hidden?$("dcdsCallStartControls"): $("dcdsJoinCall");
+ if(target&&!target.hidden)target.focus({preventScroll:true});
+});
+$("dcdsCommunitySearchAction")?.addEventListener("click",()=>{
+ const input=$("chatMessageSearch");input?.focus();input?.scrollIntoView({behavior:"smooth",block:"center"});
+});
+$("dcdsCommunityShareAction")?.addEventListener("click",async()=>{
+ const url=new URL("student-community.html?communityInvite=1",window.location.href).href;
+ const shareData={title:"DCDS Community",text:"Join the DCDS learning community. New members must complete DCDS sign-in, age review and approval.",url};
+ try{
+  if(navigator.share)await navigator.share(shareData);
+  else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);setMsg("chatStatus","✓ Age-gated community invitation link copied.");}
+  else{setMsg("chatStatus","Copy this invitation link: "+url);}
+ }catch(error){if(error.name!=="AbortError")setMsg("Community invite could not be shared: "+error.message);}
+});
+$("dcdsCommunityInviteButton")?.addEventListener("click",()=>$("dcdsCommunityShareAction")?.click());
+$("dcdsCommunityClearPreviews")?.addEventListener("click",()=>{
+ clearChatMediaUrls();
+ $("dcdsCommunityMediaList").replaceChildren();
+ dcdsCommunityMediaRows=[];
+ $("dcdsCommunityStorageUsage").textContent="Local media previews cleared. Shared files remain available in DCDS Community.";
+});
 
 function timeText(v){const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
 function clearChatReply(){
