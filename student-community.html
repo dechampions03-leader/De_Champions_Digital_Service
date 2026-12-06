@@ -16,7 +16,25 @@
 </script>
 <meta name="theme-color" content="#21083f"><meta name="description" content="DCDS Student Community and Professional Network">
 <title>Student Community | DCDS</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+function dcdsCommunitySupabaseLoadFailure(script){
+ if(!script.dataset.backup){
+  script.dataset.backup="1";
+  script.src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js";
+  return;
+ }
+ const reveal=()=>{
+  const status=document.getElementById("status");
+  if(status){
+   status.hidden=false;
+   status.textContent="DCDS could not load its secure Community connection. Check your internet connection, then refresh this page. Your age review and membership records have not been changed.";
+  }
+ };
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",reveal,{once:true});
+ else reveal();
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="dcdsCommunitySupabaseLoadFailure(this)"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -304,6 +322,11 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .dcds-chat-message-tools .dcds-tool-popover{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:6px;padding:8px;border:1px solid #e5d9f0;border-radius:12px;background:#fff;box-shadow:0 8px 24px #32134e18}
 .dcds-chat-message-tools select{max-width:145px;padding:7px;border:1px solid #e5d9f0;border-radius:9px;background:#fff;color:#32134e}
 .dcds-member-group-settings{border:1px solid #e7d9f0;border-radius:999px;background:#fff;color:#542080;padding:8px 11px;font-weight:800}
+.dcds-chat-heading-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin:0 0 8px}
+.dcds-chat-heading-row h2{min-width:0;margin:0!important}
+.dcds-chat-settings-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:0 0 auto;min-height:43px;padding:9px 13px;border:1px solid #e8d18c;border-radius:12px;background:linear-gradient(135deg,#542078,#7628b8);color:#fff;box-shadow:0 5px 13px rgba(74,24,112,.2);font:850 11px 'DM Sans',sans-serif;white-space:nowrap}
+.dcds-chat-settings-button:focus-visible{outline:3px solid #d8b65a;outline-offset:3px}
+@media(max-width:420px){.dcds-chat-heading-row{align-items:flex-start}.dcds-chat-heading-row h2{font-size:19px!important}.dcds-chat-settings-button{min-height:40px;padding:8px 10px;font-size:10px}}
 .dcds-member-group-dialog{width:min(520px,calc(100vw - 24px));max-height:86dvh;margin:auto;padding:0;border:1px solid #e4d6ef;border-radius:20px;background:#fff;color:#28183a;box-shadow:0 24px 70px #19082b55;overflow:hidden}
 .dcds-member-group-dialog::backdrop{background:#19082b88;backdrop-filter:blur(3px)}
 .dcds-member-group-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:17px;background:linear-gradient(135deg,#2b1044,#642b91);color:#fff}
@@ -890,7 +913,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 <main class="wrap">
 <header><div class="brand">DE CHAMPIONS DIGITAL SERVICES</div><nav><a class="toplink" href="student-dashboard.html">← Student Dashboard</a><a class="toplink" href="student-learning-hub.html">Learning Hub</a></nav></header>
 <section class="hero"><div class="kicker">LEARN · SHARE · SUPPORT · GROW</div><h1>Student Community Network</h1><p>A supervised space for DCDS learners to share work, learn together and join scheduled academy events. Community access is separate from AI access and requires age review plus DCDS approval.</p></section>
-<div id="status" role="status" aria-live="polite" hidden></div>
+<div id="status" role="status" aria-live="polite">Connecting securely to DCDS Community…</div>
 <section id="app">
 <section id="gatePanel" class="panel" hidden>
 <h2>Community access and age safety</h2>
@@ -1018,7 +1041,11 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 </section>
 
 <section class="panel" id="tab-chat" hidden>
-<h2>Community Group Chat</h2><p class="sub">Group rooms only — no private student-to-student messages. External links, money requests, password/OTP requests and payment solicitation are not allowed. Teen messages are reviewed before classmates can see them.</p>
+<div class="dcds-chat-heading-row">
+ <h2>Community Group Chat</h2>
+ <button id="dcdsMemberGroupSettings" class="dcds-member-group-settings dcds-chat-settings-button" type="button" aria-haspopup="dialog" aria-controls="dcdsMemberGroupDialog" aria-expanded="false" aria-label="Open chat settings">⚙ Chat settings</button>
+</div>
+<p class="sub">Group rooms only — no private student-to-student messages. External links, money requests, password/OTP requests and payment solicitation are not allowed. Teen messages are reviewed before classmates can see them.</p>
 <div id="roomList" class="rooms" aria-label="Your community rooms"></div>
 <section id="dcdsLiveCallInvitations" class="dcds-live-call-invitations" aria-label="Live group call invitations" aria-live="polite" hidden></section>
 <div class="dcds-room-header">
@@ -1026,7 +1053,6 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
     <span class="dcds-room-mark" aria-hidden="true">D</span>
     <div id="roomTitle" class="dcds-room-title" aria-live="polite">Choose a group</div>
   </div>
-  <button id="dcdsMemberGroupSettings" class="dcds-member-group-settings" type="button" aria-haspopup="dialog" aria-controls="dcdsMemberGroupDialog" aria-expanded="false" aria-label="Open group settings">⌃ Settings</button>
   <section id="dcdsCommunityCallPanel" class="dcds-call-inline" hidden aria-label="Calls for this group">
     <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
       <button id="dcdsStartAudioCall" class="dcds-call-icon-button" type="button" aria-label="Start group audio call" title="Start audio call">
@@ -2148,7 +2174,32 @@ async function selectRoom(id){
 }
 window.dcdsCommunitySelectRoom = id => selectRoom(id);
 const memberSettings=$("dcdsMemberGroupDialog"),memberSettingsButton=$("dcdsMemberGroupSettings");
-memberSettingsButton?.addEventListener("click",()=>{if(!currentRoom)return;memberSettings.showModal();memberSettingsButton.setAttribute("aria-expanded","true");});
+memberSettingsButton?.addEventListener("click",()=>{
+ const groupName=$("dcdsMemberGroupName"),groupDescription=$("dcdsMemberGroupDescription"),groupMeta=$("dcdsMemberGroupMeta"),switcher=$("dcdsMemberRoomSwitch");
+ if(!currentRoom){
+  if(groupName)groupName.textContent="Your DCDS community groups";
+  if(groupDescription)groupDescription.textContent=rooms.length?"Select an approved group below to open its conversation.":"Your approved group list is still loading. You can enable device alerts and review community safety here.";
+  if(groupMeta)groupMeta.textContent=rooms.length?rooms.length+" approved group"+(rooms.length===1?"":"s")+" available":"No group has been selected";
+ }
+ if(switcher){
+  switcher.replaceChildren();
+  if(rooms.length){
+   rooms.forEach(room=>{
+    const option=document.createElement("option");
+    option.value=room.id;option.textContent=room.title;
+    option.selected=room.id===currentRoom?.id;
+    switcher.append(option);
+   });
+   switcher.disabled=false;
+  }else{
+   const option=document.createElement("option");
+   option.value="";option.textContent="No approved groups available yet";
+   option.disabled=true;option.selected=true;switcher.append(option);switcher.disabled=true;
+  }
+ }
+ memberSettings.showModal();
+ memberSettingsButton.setAttribute("aria-expanded","true");
+});
 $("dcdsCloseMemberGroupSettings")?.addEventListener("click",()=>memberSettings.close());
 memberSettings?.addEventListener("close",()=>memberSettingsButton?.setAttribute("aria-expanded","false"));
 memberSettings?.addEventListener("click",event=>{if(event.target===memberSettings)memberSettings.close();});
