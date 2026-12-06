@@ -32,8 +32,36 @@ html.dcds-launch-active #dcds-signature-sound-control{
   "use strict";
   const base=new URL("./",window.location.href);
   const frameId="dcdsAppFrame";
-  let frame, launchObserver=null;
+  let frame, launchObserver=null, activeFrameDocument=null;
   document.documentElement.classList.add("dcds-shell-loading");
+
+  // iOS WebKit can calculate an embedded page's CSS viewport from the iframe
+  // instead of the phone's visible width. Mirror the outer shell's real layout
+  // width into the inner document so every DCDS route selects phone styles.
+  function syncEmbeddedResponsiveClasses(){
+    const doc=activeFrameDocument;
+    const root=doc&&doc.documentElement;
+    if(!root)return;
+    const width=Math.max(1,Math.round(document.documentElement.clientWidth||window.innerWidth||980));
+    root.classList.toggle("dcds-shell-mobile",width<=820);
+    root.classList.toggle("dcds-shell-phone",width<=560);
+    root.classList.toggle("dcds-shell-small-phone",width<=390);
+    root.style.setProperty("--dcds-shell-viewport-width",width+"px");
+  }
+  function installEmbeddedResponsiveStyles(doc){
+    activeFrameDocument=doc;
+    const url=new URL("assets/dcds-mobile-fit.css?v=20261206-ios-fit",base).href;
+    let link=doc.querySelector('link[rel~="stylesheet"][href*="dcds-mobile-fit.css"]');
+    if(!link){
+      link=doc.createElement("link");
+      link.rel="stylesheet";
+      (doc.head||doc.documentElement).appendChild(link);
+    }
+    link.href=url;
+    link.dataset.dcdsShellMobileFit="true";
+    syncEmbeddedResponsiveClasses();
+  }
+  window.addEventListener("resize",syncEmbeddedResponsiveClasses,{passive:true});
   function decodeRoute(){
     let raw="";
     try{raw=decodeURIComponent(window.location.hash.slice(1));}catch(_){}
@@ -234,6 +262,7 @@ html.dcds-launch-active #dcds-signature-sound-control{
     try{
       const win=frame.contentWindow,doc=frame.contentDocument;
       if(!win||!doc||win.location.origin!==base.origin)return;
+      installEmbeddedResponsiveStyles(doc);
       if(doc.documentElement.dataset.dcdsShellBound==="1")return;
       doc.documentElement.dataset.dcdsShellBound="1";
       installPullToRefresh(win,doc);
