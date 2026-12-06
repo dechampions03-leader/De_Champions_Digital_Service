@@ -2364,7 +2364,7 @@ function subscribeAdminConversation(){
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages",filter:"room_id=eq."+room.id},payload=>{
    const message=payload?.new;
    if(message&&message.author_id!==admin?.id&&document.visibilityState==="visible")
-    window.DCDSCommunitySound?.play("received");
+    window.DCDSCommunitySound?.play("group");
   })
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_attachments",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
@@ -2870,7 +2870,7 @@ window.addEventListener("pagehide",()=>{
  if(dcdsAdminVoicePreviewUrl)URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);
 });
 </script>
-<script src="assets/dcds-community-sound.js?v=20261206-2"></script>
+<script src="assets/dcds-community-sound.js?v=20261206-3"></script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 <style id="dcds-admin-room-size-and-press-delete-20261205">
 /* Long-press menu for secure administrator-only permanent message deletion. */
