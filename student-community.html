@@ -1587,7 +1587,7 @@ async function loadAgeState(){
   return;
  }
 
- $("gatePanel").hidden=false;
+ if(ageRequest.status!=="verified")$("gatePanel").hidden=false;
  requestArea.hidden=true;
  const statusLabel={
   pending:"Awaiting DCDS administrator age review",
@@ -1617,6 +1617,7 @@ async function loadAgeState(){
    8000
   );
   if(q.error)throw q.error;
+  $("gatePanel").hidden=false;
   if(q.data){
    showNotice(node,"Your age review is approved. Your community membership request is "+q.data.status+". A DCDS administrator must approve membership before your group rooms and chat appear.");
    $("accessRequestArea").hidden=true;
