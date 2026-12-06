@@ -4,6 +4,7 @@ import webpush from "npm:web-push@3.6.7";
 const ALLOWED_ORIGINS = new Set([
   "https://dechampions03-leader.github.io",
   "https://dcds-dev-auth-preview.pages.dev",
+  "https://feature-dcds-call-and-chat-s.dcds-dev-auth-preview.pages.dev",
   "http://localhost",
   "http://localhost:5173",
   "https://localhost",
@@ -12,7 +13,7 @@ const ALLOWED_ORIGINS = new Set([
 
 const TABLE = "dcds_community_push_subscriptions";
 const APP_BASE_URL = Deno.env.get("DCDS_APP_BASE_URL")
-  || "https://dcds-dev-auth-preview.pages.dev/";
+  || "https://feature-dcds-call-and-chat-s.dcds-dev-auth-preview.pages.dev/";
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 
 function corsHeaders(origin: string | null): Record<string, string> {
