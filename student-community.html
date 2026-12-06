@@ -2409,7 +2409,8 @@ async function loadMessages(){
    }
    box.appendChild(actions);
   }
-  if(m.author_id!==user.id&&m.status==="visible"){
+  // Verified DCDS staff retain their official badge, not peer Report/Block actions.
+  if(m.author_id!==user.id&&m.status==="visible"&&!staffIds.has(m.author_id)){
    const actions=document.createElement("div");actions.className="actions";
    const report=document.createElement("button");report.className="btn secondary";report.type="button";report.textContent="Report";
    report.addEventListener("click",()=>reportContent({type:"message",id:m.id,user:m.author_id}));
