@@ -1350,6 +1350,13 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
     <button type="button" id="dcdsCommunityPostingToggle" class="btn secondary" hidden>Change posting permissions</button>
    </section>
    <section class="dcds-member-group-card">
+    <section class="dcds-member-group-card">
+     <strong>Group reactions</strong><p id="dcdsCommunityReactionsSetting">Checking this room's reaction permission…</p>
+     <button type="button" id="dcdsCommunityReactionsToggle" class="btn secondary" hidden>Change reaction permissions</button>
+    </section>
+    <section class="dcds-member-group-card">
+     <strong>Media visibility</strong><p>Shared photos, videos, voice notes and documents are visible only to approved members of the room where they were posted. DCDS does not create public media links.</p>
+    </section>
     <strong>Notifications</strong><p>Set browser notifications for group messages and live-call alerts on this device.</p>
     <button id="dcdsMemberGroupAlerts" class="btn secondary" type="button">Enable group alerts</button>
    </section>
@@ -2166,7 +2173,7 @@ async function initializeCommunity(){
   // Administrators manage the cohort's rooms; they do not need a duplicate
   // student membership row in every room just to open the admin/student chat.
   roomQuery=await db.from("dcds_community_rooms")
-   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode")
+   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode,reactions_enabled")
    .eq("cohort",access.cohort).eq("is_active",true).order("sort_order");
  }else{
   // Student access stays restricted to active, individually approved room memberships.
@@ -2175,7 +2182,7 @@ async function initializeCommunity(){
   if(membershipRows.error)throw membershipRows.error;
   const roomIds=(membershipRows.data||[]).map(x=>x.room_id);
   roomQuery=roomIds.length?await db.from("dcds_community_rooms")
-   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode")
+   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode,reactions_enabled")
    .eq("cohort",access.cohort).eq("is_active",true).in("id",roomIds).order("sort_order")
    :{data:[],error:null};
  }
@@ -2526,6 +2533,7 @@ document.querySelectorAll("[data-media-filter]").forEach(button=>{
  });
 });
 async function dcdsLoadCommunitySettings(){
+ const reactionSetting=$("dcdsCommunityReactionsSetting"),reactionToggle=$("dcdsCommunityReactionsToggle");
  const setting=$("dcdsCommunityPostingSetting"),toggle=$("dcdsCommunityPostingToggle");
  if(!currentRoom){
   if(setting)setting.textContent="Choose an approved room to view its permissions.";
@@ -2538,9 +2546,37 @@ async function dcdsLoadCommunitySettings(){
    toggle.textContent=open?"Pause member posting":"Reopen member posting";
   }
  }
+ if(reactionSetting){
+  reactionSetting.textContent=!currentRoom
+   ?"Choose an approved room to view its reaction permissions."
+   :currentRoom.reactions_enabled===false
+    ?"Reactions are paused by a DCDS administrator. Existing reactions remain visible."
+    :"Reactions are enabled for this room.";
+ }
+ if(reactionToggle){
+  reactionToggle.hidden=!isCommunityAdmin||!currentRoom;
+  reactionToggle.textContent=currentRoom?.reactions_enabled===false?"Enable reactions":"Pause reactions";
+ }
  await dcdsLoadStarredMessages();
  if(!dcdsCommunityMediaRows.length)void dcdsLoadCommunityMedia();
 }
+$("dcdsCommunityReactionsToggle")?.addEventListener("click",async()=>{
+ if(!isCommunityAdmin||!currentRoom)return;
+ const button=$("dcdsCommunityReactionsToggle");button.disabled=true;
+ const next=currentRoom.reactions_enabled===false;
+ try{
+  const result=await db.from("dcds_community_rooms").update({reactions_enabled:next}).eq("id",currentRoom.id).select("id,reactions_enabled").single();
+  if(result.error)throw result.error;
+  if(result.data?.reactions_enabled!==next)throw new Error("The server did not confirm the reaction setting.");
+  currentRoom.reactions_enabled=next;
+  const room=rooms.find(item=>item.id===currentRoom.id);if(room)room.reactions_enabled=next;
+  $("dcdsCommunityReactionsSetting").textContent=next?"Reactions are enabled for this room.":"Reactions are paused by a DCDS administrator. Existing reactions remain visible.";
+  button.textContent=next?"Pause reactions":"Enable reactions";
+  await loadMessages();
+  setMsg("chatStatus",next?"✓ Group reactions are enabled.":"✓ New group reactions have been paused.");
+ }catch(error){setMsg("chatStatus","Reaction permissions were not changed: "+error.message);}
+ finally{button.disabled=false;}
+});
 $("dcdsCommunityPostingToggle")?.addEventListener("click",async()=>{
  if(!isCommunityAdmin||!currentRoom)return;
  const button=$("dcdsCommunityPostingToggle");button.disabled=true;
@@ -2907,7 +2943,7 @@ async function loadMessages(){
    if(!grouped.has(x.emoji))grouped.set(x.emoji,{count:0,mine:false});
    const item=grouped.get(x.emoji);item.count++;if(x.user_id===user.id)item.mine=true;
   });
-  const canReact=currentRoom.posting_mode!=="admin_only"||isCommunityAdmin;
+  const canReact=currentRoom.reactions_enabled!==false&&(currentRoom.posting_mode!=="admin_only"||isCommunityAdmin);
   grouped.forEach((item,emoji)=>{
    const chip=document.createElement(canReact?"button":"span");
    if(canReact){
