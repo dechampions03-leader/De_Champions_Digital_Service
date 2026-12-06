@@ -2134,6 +2134,7 @@ async function muteEveryone(){
 }
 async function leaveCall(options={}) {
   if (!meeting) return;
+  window.DCDSCommunitySound?.play("ended");
   const shouldRefresh=options.refresh!==false;
   if(!options.ended)await clearMyCallQuickReaction();
   if(callReactionChannel){
