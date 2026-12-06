@@ -2980,8 +2980,22 @@ async function loadMessages(){
  const previousScrollTop=root.scrollTop;
  const r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at,reply_to_message_id,edited_at").eq("room_id",currentRoom.id).order("created_at",{ascending:true}).limit(100);
  if(r.error){showNotice(root,"Group messages could not be loaded: "+r.error.message);return;}
- const msgs=r.data||[],ids=msgs.map(x=>x.id);
- const parentIds=[...new Set(msgs.map(x=>x.reply_to_message_id).filter(Boolean))];
+ const candidateMessages=r.data||[];
+ const candidateIds=candidateMessages.map(x=>x.id);
+ let hiddenMessageIds=new Set();
+ if(candidateIds.length){
+  const hiddenResult=await db.from("dcds_community_message_hides")
+   .select("message_id").eq("user_id",user.id).in("message_id",candidateIds);
+  if(hiddenResult.error){
+   showNotice(root,"Your personal chat visibility settings could not be loaded. Refresh the page to try again.");
+   console.warn("DCDS personal message visibility:",hiddenResult.error.message);
+   return;
+  }
+  hiddenMessageIds=new Set((hiddenResult.data||[]).map(x=>x.message_id));
+ }
+ const msgs=candidateMessages.filter(x=>!hiddenMessageIds.has(x.id));
+ const ids=msgs.map(x=>x.id);
+ const parentIds=[...new Set(msgs.map(x=>x.reply_to_message_id).filter(x=>x&&!hiddenMessageIds.has(x)))];
  const parentResult=parentIds.length?await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").in("id",parentIds):{data:[],error:null};
  const parentMessages=parentResult.error?[]:(parentResult.data||[]);
  const messageById=new Map([...msgs,...parentMessages].map(x=>[x.id,x]));
@@ -3011,7 +3025,12 @@ async function loadMessages(){
  }
  const staffIds=await getOfficialStaffIds(authors);
  root.replaceChildren();
- if(!msgs.length){showNotice(root,"No messages in this room yet. Be the first to share a helpful message.");return;}
+ if(!msgs.length){
+  showNotice(root,candidateMessages.length
+   ?"No messages are visible here. Messages you hide are removed only from your own DCDS account."
+   :"No messages in this room yet. Be the first to share a helpful message.");
+  return;
+ }
  const receiptRoomId=currentRoom.id;
  void dcdsMarkRoomMessagesDelivered(msgs,receiptRoomId).then(changed=>{
   if(changed&&currentRoom?.id===receiptRoomId)void loadMessages();
@@ -3107,6 +3126,14 @@ async function loadMessages(){
    star.textContent=starred.has(m.id)?"★ Saved":"☆ Save";star.setAttribute("aria-pressed",String(starred.has(m.id)));
    star.addEventListener("click",()=>dcdsToggleMessageStar(m.id,m.room_id,star));
    actions.appendChild(star);
+   if(!isCommunityAdmin){
+    const hide=document.createElement("button");hide.className="btn secondary";hide.type="button";
+    hide.textContent="Delete for me";
+    hide.setAttribute("aria-label","Delete this message from your own DCDS view");
+    hide.title="Permanently hide this message from your account only";
+    hide.addEventListener("click",()=>void dcdsHideMessageForMe(m,hide));
+    actions.appendChild(hide);
+   }
    if(m.author_id===user.id){
     const info=document.createElement("button");info.className="btn secondary";info.type="button";info.textContent="Info";
     info.addEventListener("click",()=>void dcdsOpenMessageInfo(m));actions.appendChild(info);
@@ -3169,6 +3196,22 @@ async function deleteChatMessage(message){
  const result=await db.rpc("dcds_community_delete_message",{p_message_id:message.id});
  if(result.error){setMsg("chatStatus","Message could not be deleted: "+result.error.message);return;}
  setMsg("chatStatus","✓ Message deleted.");await loadMessages();
+}
+async function dcdsHideMessageForMe(message,button){
+ if(!message?.id||!user?.id)return;
+ if(!confirm("Permanently remove this message from your own DCDS chat view? Other members will still see it. This action cannot be undone for your account."))return;
+ if(button)button.disabled=true;
+ try{
+  const result=await db.from("dcds_community_message_hides").insert({
+   user_id:user.id,message_id:message.id
+  });
+  if(result.error&&result.error.code!=="23505")throw result.error;
+  setMsg("chatStatus","✓ Message permanently removed from your view. Other group members can still see it.");
+  await loadMessages();
+ }catch(error){
+  setMsg("chatStatus","This message could not be removed from your view: "+error.message);
+  if(button)button.disabled=false;
+ }
 }
 async function dcdsAdminPermanentlyDeleteChatMessage(messageId){
  const token=await dcdsPrivateSessionToken();
