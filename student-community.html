@@ -980,7 +980,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 <button type="button" data-tab="lounge" aria-selected="true">📚 Community Lounge</button>
 <button type="button" data-tab="highlights" aria-selected="false">✨ Highlights</button>
 <button type="button" data-tab="directory" aria-selected="false">🌐 Professional Directory</button>
-<button type="button" data-tab="chat" aria-selected="false">💬 Group Chat</button>
+<button type="button" data-tab="chat" aria-selected="false">💬 Community</button>
 <button type="button" data-tab="profile" aria-selected="false">👤 My Profile</button>
 <button type="button" data-tab="credentials" aria-selected="false">📄 Credentials</button>
 <button type="button" data-tab="events" aria-selected="false">🎥 Live Events</button>
@@ -1041,12 +1041,27 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 </section>
 
 <section class="panel" id="tab-chat" hidden>
-<div class="dcds-chat-heading-row">
- <h2>Community Group Chat</h2>
- <button id="dcdsMemberGroupSettings" class="dcds-member-group-settings dcds-chat-settings-button" type="button" aria-haspopup="dialog" aria-controls="dcdsMemberGroupDialog" aria-expanded="false" aria-label="Open chat settings">⚙ Chat settings</button>
-</div>
-<p class="sub">Group rooms only — no private student-to-student messages. External links, money requests, password/OTP requests and payment solicitation are not allowed. Teen messages are reviewed before classmates can see them.</p>
-<div id="roomList" class="rooms" aria-label="Your community rooms"></div>
+<section class="dcds-community-home" aria-label="DCDS Community overview">
+ <button id="dcdsCommunityIdentity" class="dcds-community-identity" type="button" aria-haspopup="dialog" aria-controls="dcdsMemberGroupDialog" aria-expanded="false">
+  <span class="dcds-community-mark" aria-hidden="true">D</span>
+  <span class="dcds-community-identity-copy">
+   <span class="dcds-community-kicker">DCDS · LEARN · SHARE · GROW</span>
+   <strong>DCDS Community</strong>
+   <small><span id="dcdsCommunityMemberCount">Checking members…</span> · <span id="dcdsCommunityJoinState">Approved member</span></small>
+   <span id="dcdsCommunityDescription">A supervised space for DCDS learners to share work, learn together and connect in their approved age cohort.</span>
+  </span>
+  <span class="dcds-community-chevron" aria-hidden="true">›</span>
+ </button>
+ <div class="dcds-community-quick-actions" role="group" aria-label="Community actions">
+  <button type="button" id="dcdsCommunityVoiceAction"><span aria-hidden="true">◖</span><small>Voice chat</small></button>
+  <button type="button" id="dcdsCommunityStatusAction"><span aria-hidden="true">◉</span><small>Status</small></button>
+  <button type="button" id="dcdsCommunityShareAction"><span aria-hidden="true">↗</span><small>Share</small></button>
+  <button type="button" id="dcdsCommunitySearchAction"><span aria-hidden="true">⌕</span><small>Search</small></button>
+ </div>
+</section>
+<p class="sub dcds-community-safety-copy">Age-separated rooms · No private student-to-student messages · Respectful learning and collaboration. Teen messages are reviewed before classmates can see them.</p>
+<div class="dcds-community-rooms-heading"><strong>Your rooms</strong><span>Only rooms approved for your account appear here</span></div>
+<div id="roomList" class="rooms" aria-label="Your approved community rooms"></div>
 <section id="dcdsLiveCallInvitations" class="dcds-live-call-invitations" aria-label="Live group call invitations" aria-live="polite" hidden></section>
 <div class="dcds-room-header">
   <div class="dcds-room-identity">
@@ -1290,14 +1305,84 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 </section>
 </main>
 
-<dialog id="dcdsMemberGroupDialog" class="dcds-member-group-dialog" aria-labelledby="dcdsMemberGroupTitle">
-<div class="dcds-member-group-head"><div><span class="small" style="color:#f4dc98;font-weight:900;letter-spacing:.12em">DCDS COMMUNITY</span><h3 id="dcdsMemberGroupTitle">Group details &amp; settings</h3><p>Everything about the group you're currently in.</p></div><button id="dcdsCloseMemberGroupSettings" class="dcds-group-settings-close" type="button" aria-label="Close group settings">×</button></div>
-<div class="dcds-member-group-body">
-<section class="dcds-member-group-card"><strong id="dcdsMemberGroupName">Your group</strong><p id="dcdsMemberGroupDescription">Group information will appear here.</p><p id="dcdsMemberGroupMeta"></p></section>
-<section class="dcds-member-group-card"><strong>Switch group</strong><p>Move directly to another group you are approved to access.</p><select id="dcdsMemberRoomSwitch" aria-label="Switch community group"></select></section>
-<section class="dcds-member-group-card"><strong>Group notifications</strong><p>Allow this device to alert you when new group messages or calls arrive.</p><button id="dcdsMemberGroupAlerts" class="btn secondary" type="button">Enable group alerts</button></section>
-<section class="dcds-member-group-card"><strong>Community rules &amp; safety</strong><p>Keep discussions respectful. Do not share passwords, OTPs, private contact details, payment requests or unsafe links. Teen groups remain age-restricted and moderated. Your full DCDS community rules acceptance remains recorded on your account.</p></section>
-</div></dialog>
+<dialog id="dcdsMemberGroupDialog" class="dcds-member-group-dialog dcds-community-details-dialog" aria-labelledby="dcdsMemberGroupTitle">
+ <div class="dcds-member-group-head">
+  <div><span class="small" style="color:#f4dc98;font-weight:900;letter-spacing:.12em">DCDS COMMUNITY</span><h3 id="dcdsMemberGroupTitle">Community details</h3><p id="dcdsMemberGroupMeta">Approved cohort community</p></div>
+  <button id="dcdsCloseMemberGroupSettings" class="dcds-group-settings-close" type="button" aria-label="Close community details">×</button>
+ </div>
+ <div class="dcds-member-group-body">
+  <section class="dcds-member-group-card dcds-community-details-summary">
+   <strong id="dcdsMemberGroupName">DCDS Community</strong>
+   <p id="dcdsMemberGroupDescription">A supervised space for DCDS learners to share work, learn together and connect.</p>
+   <div class="dcds-community-summary-meta"><span id="dcdsCommunityDetailsCount">— approved members</span><span id="dcdsCommunityDetailsCohort">Age-separated access</span></div>
+   <button type="button" class="btn secondary" id="dcdsCommunityInviteButton">Share community invite ↗</button>
+   <p class="small">Invitations never approve an account. Every new member must complete DCDS sign-in, age review, required guardian consent and administrator approval.</p>
+  </section>
+  <nav class="dcds-community-detail-tabs" aria-label="Community details">
+   <button type="button" data-community-detail="members" aria-selected="true">Members</button>
+   <button type="button" data-community-detail="media" aria-selected="false">Media</button>
+   <button type="button" data-community-detail="settings" aria-selected="false">Settings</button>
+  </nav>
+  <section class="dcds-community-detail-panel" id="dcdsCommunityDetailMembers">
+   <div class="dcds-community-detail-toolbar"><strong>Members</strong><span id="dcdsCommunityVisibleProfiles">Approved profiles</span></div>
+   <label class="dcds-community-member-search"><span aria-hidden="true">⌕</span><input id="dcdsCommunityMemberSearch" type="search" maxlength="80" placeholder="Search approved members…" aria-label="Search approved members"></label>
+   <div id="dcdsCommunityMemberList" class="dcds-community-member-list"><div class="notice">Loading members…</div></div>
+   <button class="btn secondary dcds-community-load-more" id="dcdsCommunityLoadMore" type="button" hidden>Load more members</button>
+  </section>
+  <section class="dcds-community-detail-panel" id="dcdsCommunityDetailMedia" hidden>
+   <div class="dcds-community-detail-toolbar"><strong>Media, links and documents</strong><span id="dcdsCommunityMediaCount">—</span></div>
+   <div class="dcds-community-media-filters" role="group" aria-label="Filter community media">
+    <button type="button" data-media-filter="all" aria-pressed="true">All</button>
+    <button type="button" data-media-filter="image" aria-pressed="false">Photos</button>
+    <button type="button" data-media-filter="video" aria-pressed="false">Videos</button>
+    <button type="button" data-media-filter="document" aria-pressed="false">Documents</button>
+    <button type="button" data-media-filter="voice" aria-pressed="false">Voice</button>
+   </div>
+   <div id="dcdsCommunityMediaList" class="dcds-community-media-list"><div class="notice">Loading approved-room media…</div></div>
+  </section>
+  <section class="dcds-community-detail-panel" id="dcdsCommunityDetailSettings" hidden>
+   <div class="dcds-community-detail-toolbar"><strong>Community settings</strong><span>Current approved room</span></div>
+   <section class="dcds-member-group-card">
+    <strong>Room</strong><p>Switch only to a room already approved for this account.</p>
+    <select id="dcdsMemberRoomSwitch" aria-label="Switch approved community room"></select>
+    <p id="dcdsCommunityPostingSetting" class="small">Checking this room's posting permissions…</p>
+    <button type="button" id="dcdsCommunityPostingToggle" class="btn secondary" hidden>Change posting permissions</button>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Notifications</strong><p>Set browser notifications for group messages and live-call alerts on this device.</p>
+    <button id="dcdsMemberGroupAlerts" class="btn secondary" type="button">Enable group alerts</button>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Storage used by this community</strong><p id="dcdsCommunityStorageUsage">Calculating accessible media size…</p><p class="small">This is a usage estimate for media visible in your approved rooms. Clearing local previews does not delete shared files.</p>
+    <button type="button" id="dcdsCommunityClearPreviews" class="btn secondary">Clear local media previews</button>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Starred messages</strong><p>Messages you save are private to your own account and sync across your signed-in devices.</p>
+    <div id="dcdsCommunityStarredList" class="dcds-community-starred-list"><div class="small">Loading saved messages…</div></div>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Community rules &amp; safety</strong><p>Keep discussions respectful. Never share passwords, OTPs, payment PINs, private contact details, payment requests or unsafe links. Teen and adult communities remain separate. Your age review and guardian-consent records are not changed by these settings.</p>
+   </section>
+  </section>
+ </div>
+</dialog>
+<dialog id="dcdsCommunityStatusDialog" class="dcds-member-group-dialog dcds-community-status-dialog" aria-labelledby="dcdsCommunityStatusTitle">
+ <div class="dcds-member-group-head"><div><span class="small" style="color:#f4dc98;font-weight:900;letter-spacing:.12em">DCDS COMMUNITY</span><h3 id="dcdsCommunityStatusTitle">Community status</h3><p>Short updates for your approved age cohort</p></div><button id="dcdsCommunityStatusClose" class="dcds-group-settings-close" type="button" aria-label="Close status updates">×</button></div>
+ <div class="dcds-member-group-body">
+  <p class="small">Status updates expire automatically after 24 hours. Only authorised DCDS administrators can publish community-wide status updates.</p>
+  <form id="dcdsCommunityStatusForm" class="dcds-community-status-form" hidden>
+   <label for="dcdsCommunityStatusBody">New status update</label>
+   <textarea id="dcdsCommunityStatusBody" maxlength="500" rows="3" placeholder="Share a brief community announcement…" required></textarea>
+   <button class="btn" id="dcdsCommunityStatusPublish" type="submit">Publish status</button>
+   <div id="dcdsCommunityStatusMessage" class="status-line" role="status" aria-live="polite"></div>
+  </form>
+  <div id="dcdsCommunityStatusList" class="dcds-community-status-list"><div class="notice">Loading current statuses…</div></div>
+ </div>
+</dialog>
+<dialog id="dcdsMessageInfoDialog" class="dcds-member-group-dialog dcds-message-info-dialog" aria-labelledby="dcdsMessageInfoTitle">
+ <div class="dcds-member-group-head"><div><span class="small" style="color:#f4dc98;font-weight:900;letter-spacing:.12em">MESSAGE INFORMATION</span><h3 id="dcdsMessageInfoTitle">Delivery details</h3><p id="dcdsMessageInfoSummary">Real delivery and read events</p></div><button id="dcdsMessageInfoClose" class="dcds-group-settings-close" type="button" aria-label="Close message information">×</button></div>
+ <div class="dcds-member-group-body"><div id="dcdsMessageInfoList" class="dcds-message-info-list"><div class="notice">Loading message information…</div></div></div>
+</dialog>
 
 <script>
 "use strict";
