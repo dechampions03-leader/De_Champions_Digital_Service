@@ -2156,10 +2156,13 @@ async function subscribeCommunityFeed(){
      refreshRoomButtons();
      const room=rooms.find(item=>item.id===message.room_id);
      if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
-      try{
-       const notice=new Notification("New DCDS group message",{body:(room?.title||"Your group")+" has a new message."});
-       notice.onclick=()=>{window.focus();if(window.dcdsCommunitySelectRoom)void window.dcdsCommunitySelectRoom(message.room_id);};
-      }catch(_){}
+      const route=new URL("student-community.html",window.location.href);
+      route.searchParams.set("tab","chat");route.searchParams.set("room",message.room_id);route.searchParams.set("open","group");
+      navigator.serviceWorker?.ready.then(registration=>registration.showNotification("New DCDS group message",{
+       body:(room?.title||"Your group")+" has a new message.",
+       tag:"dcds-message-"+message.id,
+       data:{kind:"message",roomId:message.room_id,url:route.href}
+      })).catch(error=>console.warn("DCDS group message notification could not be shown:",error));
      }
    })
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_calls"},payload=>{
@@ -2187,16 +2190,18 @@ async function subscribeCommunityFeed(){
       callId:call.id,roomId:room.id,roomTitle:room.title,callType:call.call_type,onAnswer:answerIncomingCall
      });
     }else if("Notification" in window&&Notification.permission==="granted"){
-     try{
-      const route=new URL("student-community.html",window.location.href);
-      route.searchParams.set("tab","chat");route.searchParams.set("room",room.id);
-      route.searchParams.set("open","group");route.searchParams.set("answerCall",call.id);
-      const notice=new Notification("DCDS incoming "+(call.call_type==="video"?"video":"voice")+" call",{
+     const route=new URL("student-community.html",window.location.href);
+     route.searchParams.set("tab","chat");route.searchParams.set("room",room.id);
+     route.searchParams.set("open","group");
+     const url=route.href;
+     navigator.serviceWorker?.ready.then(registration=>registration.showNotification(
+      "DCDS incoming "+(call.call_type==="video"?"video":"voice")+" call",{
        body:"Join the live call in "+room.title+".",tag:"dcds-call-"+call.id,
-       data:{url:route.href,roomId:room.id,callId:call.id,kind:"call"}
-      });
-      notice.onclick=()=>{window.focus();if(window.dcdsCommunitySelectRoom)void window.dcdsCommunitySelectRoom(call.room_id);};
-     }catch(_){}
+       requireInteraction:true,renotify:true,vibrate:[220,90,220,90,220],
+       actions:[{action:"answer",title:"Answer"},{action:"dismiss",title:"Dismiss"}],
+       data:{url,roomId:room.id,callId:call.id,kind:"call"}
+      }
+     )).catch(error=>console.warn("DCDS incoming-call notification could not be shown:",error));
     }
   })
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_member_milestone_events"},()=>{
@@ -3356,8 +3361,15 @@ async function sendChatMedia(file,forcedKind,bodyText){
    p_media_kind:policy.kind,p_file_name:cleanName,p_content_type:policy.mime,p_file_size_bytes:file.size
   });
   if(savedMessage.error)throw savedMessage.error;
+  const mediaMessageId=String(savedMessage.data?.id||savedMessage.data||"");
+  if(/^[0-9a-f-]{36}$/i.test(mediaMessageId)){
+   void db.functions.invoke("dcds-community-push",{body:{action:"message",messageId:mediaMessageId}})
+    .then(result=>{if(result.error)console.warn("DCDS media push alert was not sent:",result.error);})
+    .catch(error=>console.warn("DCDS media push alert failed:",error));
+  }
   $("messageBody").value="";
   if(policy.kind!=="voice")clearChatAttachmentDraft();
+  window.DCDSCommunitySound?.play("sent");
   setMsg("chatStatus",access.cohort==="teen_13_17"?"✓ Media uploaded to Cloudflare R2 and submitted for DCDS moderator review.":"✓ Media uploaded to Cloudflare R2 and sent to your group.");
   await loadMessages();
  }catch(error){
