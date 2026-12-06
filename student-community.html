@@ -121,6 +121,19 @@ a.toplink{padding:9px 11px;border:1px solid var(--line);border-radius:10px;backg
 .chat-attachment small{color:var(--muted);font-size:10px}
 .chat-attachment img,.chat-attachment video{max-width:100%;border-radius:9px}
 .chat-attachment audio{width:100%}
+.dcds-voice-note-player{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:9px;width:100%;min-width:0;padding:9px 10px;border:1px solid #e8ddef;border-radius:13px;background:linear-gradient(120deg,#fff,#faf6fd)}
+.dcds-voice-note-player audio{display:none}
+.dcds-voice-note-play{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:50%;background:linear-gradient(145deg,#702eaa,#4c176f);color:#fff;font:900 14px 'DM Sans',sans-serif;box-shadow:0 4px 10px #55207c30;cursor:pointer}
+.dcds-voice-note-track{display:grid;gap:3px;min-width:0}
+.dcds-voice-note-progress{display:block;width:100%;height:5px;margin:5px 0 3px;border:0;border-radius:99px;appearance:none;-webkit-appearance:none;cursor:pointer}
+.dcds-voice-note-progress:disabled{opacity:.55;cursor:default}
+.dcds-voice-note-progress::-webkit-slider-thumb{width:12px;height:12px;border:2px solid #fff;border-radius:50%;appearance:none;-webkit-appearance:none;background:#5e2588;box-shadow:0 1px 4px #28103b55}
+.dcds-voice-note-progress::-moz-range-thumb{width:9px;height:9px;border:2px solid #fff;border-radius:50%;background:#5e2588;box-shadow:0 1px 4px #28103b55}
+.dcds-voice-note-times{display:flex;justify-content:space-between;gap:8px;color:#71647b;font:700 9px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
+.dcds-voice-note-speed{width:auto;min-width:55px;max-width:68px;padding:6px 5px;border:1px solid #e3d8ec;border-radius:9px;background:#fff;color:#542078;font:800 9px 'DM Sans',sans-serif}
+.dcds-voice-note-error{grid-column:1/-1;color:#9a343d;font:600 10px 'DM Sans',sans-serif}
+.dcds-voice-note-error[hidden]{display:none}
+@media(max-width:390px){.dcds-voice-note-player{grid-template-columns:34px minmax(0,1fr) auto;gap:7px;padding:8px}.dcds-voice-note-play{width:33px;height:33px}.dcds-voice-note-speed{min-width:51px;font-size:8px}}
 .chat-message .body{overflow-wrap:anywhere}
 .avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:#eee4fb}
 .session{border:1px solid var(--line);border-radius:13px;padding:13px;background:#fff}
@@ -3045,7 +3058,7 @@ async function loadMessages(){
   ].join(" ");
   const body=document.createElement("div");body.className="body";
   body.textContent=m.status==="removed"?(m.author_id===user.id?"You deleted this message":"Message removed by DCDS"):(isVoicePlaceholder?"Voice note":m.body);
-  body.hidden=m.status==="visible"&&isImagePlaceholder;
+  body.hidden=m.status==="visible"&&(isImagePlaceholder||isVoicePlaceholder);
   const when=document.createElement("div");when.className="when";
   when.textContent=timeText(m.created_at)+(m.edited_at?" · edited":"");
   if(m.author_id===user.id){
@@ -3269,10 +3282,63 @@ function dcdsRenderChatPhoto(card,item){
   observer.observe(open);
  }else void loadPhoto();
 }
+function createDcdsVoiceNotePlayer(url){
+ const player=document.createElement("div");player.className="dcds-voice-note-player";
+ const audio=document.createElement("audio");audio.preload="metadata";audio.src=url;audio.hidden=true;audio.setAttribute("aria-hidden","true");
+ const play=document.createElement("button");play.type="button";play.className="dcds-voice-note-play";play.textContent="▶";play.setAttribute("aria-label","Play voice note");
+ const track=document.createElement("div");track.className="dcds-voice-note-track";
+ const progress=document.createElement("input");progress.type="range";progress.min="0";progress.max="1000";progress.step="1";progress.value="0";progress.className="dcds-voice-note-progress";progress.setAttribute("aria-label","Voice note playback position");
+ const times=document.createElement("div");times.className="dcds-voice-note-times";
+ const elapsed=document.createElement("span");elapsed.textContent="0:00";
+ const total=document.createElement("span");total.textContent="0:00";
+ times.append(elapsed,total);track.append(progress,times);
+ const speed=document.createElement("select");speed.className="dcds-voice-note-speed";speed.setAttribute("aria-label","Voice note playback speed");
+ [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="1")option.selected=true;speed.append(option);});
+ const status=document.createElement("span");status.className="dcds-voice-note-error";status.hidden=true;status.setAttribute("role","status");
+ let frame=0;
+ const getDuration=()=>{
+  if(Number.isFinite(audio.duration)&&audio.duration>0)return audio.duration;
+  try{if(audio.seekable&&audio.seekable.length){const end=audio.seekable.end(audio.seekable.length-1);if(Number.isFinite(end)&&end>0)return end;}}catch(_){}
+  return 0;
+ };
+ const formatTime=value=>{
+  const seconds=Number.isFinite(value)&&value>0?Math.floor(value):0;
+  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+ };
+ const render=()=>{
+  const duration=getDuration(),current=Number.isFinite(audio.currentTime)?Math.max(0,audio.currentTime):0;
+  const ratio=duration?Math.max(0,Math.min(1,current/duration)):0;
+  progress.value=String(Math.round(ratio*1000));
+  const percent=(ratio*100).toFixed(2)+"%";
+  progress.style.background="linear-gradient(90deg,#7134a7 0%,#7134a7 "+percent+",#e8e0ef "+percent+",#e8e0ef 100%)";
+  elapsed.textContent=formatTime(current);total.textContent=formatTime(duration);
+  progress.disabled=!duration;
+ };
+ const stopFrame=()=>{if(frame){cancelAnimationFrame(frame);frame=0;}};
+ const animate=()=>{render();if(!audio.paused&&!audio.ended)frame=requestAnimationFrame(animate);else frame=0;};
+ play.addEventListener("click",async()=>{
+  status.hidden=true;
+  if(audio.paused){
+   const duration=getDuration();
+   if(audio.ended||(duration&&audio.currentTime>=duration))audio.currentTime=0;
+   try{await audio.play();}catch(error){status.textContent="This voice note could not be played. Tap Play to try again.";status.hidden=false;console.warn("DCDS voice note playback failed:",error);}
+  }else audio.pause();
+ });
+ audio.addEventListener("play",()=>{play.textContent="Ⅱ";play.setAttribute("aria-label","Pause voice note");if(!frame)frame=requestAnimationFrame(animate);});
+ audio.addEventListener("pause",()=>{play.textContent="▶";play.setAttribute("aria-label","Play voice note");stopFrame();render();});
+ audio.addEventListener("ended",()=>{stopFrame();play.textContent="▶";play.setAttribute("aria-label","Replay voice note");render();});
+ ["loadedmetadata","durationchange","timeupdate","seeked","canplay"].forEach(eventName=>audio.addEventListener(eventName,render));
+ audio.addEventListener("error",()=>{status.textContent="This voice note is currently unavailable.";status.hidden=false;});
+ progress.addEventListener("input",()=>{const duration=getDuration();if(!duration)return;audio.currentTime=duration*(Number(progress.value)/1000);render();});
+ speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value)||1;});
+ player.append(audio,play,track,speed,status);audio.load();render();
+ return player;
+}
 function renderChatAttachment(card,item){
  if(item.media_kind==="image"){dcdsRenderChatPhoto(card,item);return;}
  const block=document.createElement("div");block.className="chat-attachment";
- const label=document.createElement("strong");label.textContent=item.media_kind==="voice"?"🎙 Voice note":item.media_kind==="video"?"🎬 "+item.file_name:"📄 "+item.file_name;
+ const isVoice=item.media_kind==="voice";
+ const label=document.createElement("strong");label.textContent=isVoice?"🎙 Voice note":item.media_kind==="video"?"🎬 "+item.file_name:"📄 "+item.file_name;
  const details=document.createElement("small");details.textContent=(Number(item.file_size_bytes)/1048576).toFixed(1)+" MB";
  const open=document.createElement("button");open.type="button";open.className="btn secondary";open.textContent=item.media_kind==="voice"?"Load voice note":item.media_kind==="video"?"Load video":"Open attachment";
  open.addEventListener("click",async()=>{
@@ -3287,11 +3353,7 @@ function renderChatAttachment(card,item){
    }
    if(block.dataset.loaded==="true")return;
    if(item.media_kind==="voice"){
-    const audio=document.createElement("audio");audio.controls=true;audio.preload="none";audio.src=url;block.append(audio);
-    const speed=document.createElement("select");speed.className="form";speed.style.width="auto";speed.style.margin="0";speed.style.padding="7px";
-    speed.setAttribute("aria-label","Voice note playback speed");
-    [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="1")option.selected=true;speed.append(option);});
-    speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value);});block.append(speed);
+    block.append(createDcdsVoiceNotePlayer(url));
    }else if(item.media_kind==="video"){
     const video=document.createElement("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=url;block.append(video);
    }else{
@@ -3300,7 +3362,7 @@ function renderChatAttachment(card,item){
    block.dataset.loaded="true";open.hidden=true;
   }catch(error){setMsg("chatStatus","Attachment could not be opened: "+error.message);}finally{open.disabled=false;}
  });
- block.append(label,details,open);card.append(block);
+ block.append(label);if(!isVoice)block.append(details);block.append(open);card.append(block);
 }
 
 async function toggleChatReaction(messageId,emoji){
@@ -3357,7 +3419,7 @@ async function sendChatMedia(file,forcedKind,bodyText){
   let saved={};try{saved=await upload.json();}catch(_){}
   if(!upload.ok||saved.success!==true||Number(saved.size)!==file.size)throw new Error(saved.error||"Cloudflare did not confirm the complete file upload.");
   setMsg("chatStatus","Cloudflare upload verified. Saving message metadata…");
-  const cleanName=String(file.name||("DCDS-"+policy.kind+"."+policy.extension)).replace(/[\r\n\\/:*?"<>|]/g,"_").slice(0,180);
+  const cleanName=policy.kind==="voice"?"Voice note":String(file.name||("DCDS-"+policy.kind+"."+policy.extension)).replace(/[\r\n\\/:*?"<>|]/g,"_").slice(0,180);
   const savedMessage=await db.rpc("dcds_community_send_media_message",{
    p_room_id:currentRoom.id,p_body:messageBody,p_object_key:key,
    p_media_kind:policy.kind,p_file_name:cleanName,p_content_type:policy.mime,p_file_size_bytes:file.size
