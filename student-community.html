@@ -121,6 +121,19 @@ a.toplink{padding:9px 11px;border:1px solid var(--line);border-radius:10px;backg
 .chat-attachment small{color:var(--muted);font-size:10px}
 .chat-attachment img,.chat-attachment video{max-width:100%;border-radius:9px}
 .chat-attachment audio{width:100%}
+.dcds-voice-note-player{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:9px;width:100%;min-width:0;padding:9px 10px;border:1px solid #e8ddef;border-radius:13px;background:linear-gradient(120deg,#fff,#faf6fd)}
+.dcds-voice-note-player audio{display:none}
+.dcds-voice-note-play{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:50%;background:linear-gradient(145deg,#702eaa,#4c176f);color:#fff;font:900 14px 'DM Sans',sans-serif;box-shadow:0 4px 10px #55207c30;cursor:pointer}
+.dcds-voice-note-track{display:grid;gap:3px;min-width:0}
+.dcds-voice-note-progress{display:block;width:100%;height:5px;margin:5px 0 3px;border:0;border-radius:99px;appearance:none;-webkit-appearance:none;cursor:pointer}
+.dcds-voice-note-progress:disabled{opacity:.55;cursor:default}
+.dcds-voice-note-progress::-webkit-slider-thumb{width:12px;height:12px;border:2px solid #fff;border-radius:50%;appearance:none;-webkit-appearance:none;background:#5e2588;box-shadow:0 1px 4px #28103b55}
+.dcds-voice-note-progress::-moz-range-thumb{width:9px;height:9px;border:2px solid #fff;border-radius:50%;background:#5e2588;box-shadow:0 1px 4px #28103b55}
+.dcds-voice-note-times{display:flex;justify-content:space-between;gap:8px;color:#71647b;font:700 9px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
+.dcds-voice-note-speed{width:auto;min-width:55px;max-width:68px;padding:6px 5px;border:1px solid #e3d8ec;border-radius:9px;background:#fff;color:#542078;font:800 9px 'DM Sans',sans-serif}
+.dcds-voice-note-error{grid-column:1/-1;color:#9a343d;font:600 10px 'DM Sans',sans-serif}
+.dcds-voice-note-error[hidden]{display:none}
+@media(max-width:390px){.dcds-voice-note-player{grid-template-columns:34px minmax(0,1fr) auto;gap:7px;padding:8px}.dcds-voice-note-play{width:33px;height:33px}.dcds-voice-note-speed{min-width:51px;font-size:8px}}
 .chat-message .body{overflow-wrap:anywhere}
 .avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;border:1px solid var(--line);background:#eee4fb}
 .session{border:1px solid var(--line);border-radius:13px;padding:13px;background:#fff}
@@ -1358,7 +1371,25 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
     <strong>Media visibility</strong><p>Shared photos, videos, voice notes and documents are visible only to approved members of the room where they were posted. DCDS does not create public media links.</p>
    </section>
    <section class="dcds-member-group-card">
-    <strong>Notifications</strong><p>Set browser notifications for group messages and live-call alerts on this device.</p>
+    <strong>Community sounds</strong>
+    <p>DCDS Soft Glass Chimes keep message alerts short, calm and recognisable. Call sounds remain unchanged.</p>
+    <div class="dcds-sound-settings">
+     <label class="dcds-sound-setting"><span>Enable DCDS sounds</span><input type="checkbox" data-dcds-sound-pref="enabled" checked></label>
+     <label class="dcds-sound-setting"><span>Sent · soft glass tick</span><input type="checkbox" data-dcds-sound-pref="outgoing" checked></label>
+     <label class="dcds-sound-setting"><span>Received · two-note glass chime</span><input type="checkbox" data-dcds-sound-pref="incoming" checked></label>
+     <label class="dcds-sound-setting"><span>Call sounds · ringtone and hang-up</span><input type="checkbox" data-dcds-sound-pref="calls" checked></label>
+     <label class="dcds-sound-setting"><span>Vibration</span><input type="checkbox" data-dcds-sound-pref="vibrate" checked></label>
+     <div class="dcds-sound-tests">
+      <button type="button" data-dcds-sound-test="sent">Preview sent tick</button>
+      <button type="button" data-dcds-sound-test="received">Preview received chime</button>
+      <button type="button" data-dcds-sound-test="group">Preview group chime</button>
+      <button type="button" data-dcds-sound-test="ring">Preview ringtone</button>
+       <button type="button" data-dcds-sound-test="ended">Preview hang-up tone</button>
+     </div>
+    </div>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Notifications</strong><p>Enable device notifications for group messages and live-call alerts. Background call alerts also require push delivery to be configured for this installation.</p>
     <button id="dcdsMemberGroupAlerts" class="btn secondary" type="button">Enable group alerts</button>
    </section>
    <section class="dcds-member-group-card">
@@ -2132,15 +2163,21 @@ async function subscribeCommunityFeed(){
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages"},payload=>{
      const message=payload.new;
      if(!message||message.author_id===user?.id||!rooms.some(room=>room.id===message.room_id))return;
+     // Play the incoming DCDS message signature while this app is foregrounded,
+     // even when the member is already viewing the active conversation.
+     if(document.visibilityState==="visible")window.DCDSCommunitySound?.play("group");
      if(currentRoom?.id===message.room_id&&document.visibilityState==="visible"&&document.hasFocus())return;
      unreadCommunityMessages.set(message.room_id,(unreadCommunityMessages.get(message.room_id)||0)+1);
      refreshRoomButtons();
      const room=rooms.find(item=>item.id===message.room_id);
      if(document.hidden&&"Notification" in window&&Notification.permission==="granted"){
-      try{
-       const notice=new Notification("New DCDS group message",{body:(room?.title||"Your group")+" has a new message."});
-       notice.onclick=()=>{window.focus();if(window.dcdsCommunitySelectRoom)void window.dcdsCommunitySelectRoom(message.room_id);};
-      }catch(_){}
+      const route=new URL("student-community.html",window.location.href);
+      route.searchParams.set("tab","chat");route.searchParams.set("room",message.room_id);route.searchParams.set("open","group");
+      navigator.serviceWorker?.ready.then(registration=>registration.showNotification("New DCDS group message",{
+       body:(room?.title||"Your group")+" has a new message.",
+       tag:"dcds-message-"+message.id,
+       data:{kind:"message",roomId:message.room_id,url:route.href}
+      })).catch(error=>console.warn("DCDS group message notification could not be shown:",error));
      }
    })
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_calls"},payload=>{
@@ -2149,14 +2186,37 @@ async function subscribeCommunityFeed(){
     // Re-query the active rows on every start/end/update so the invitation appears
     // for live calls and disappears as soon as the administrator ends one.
     void refreshCommunityLiveCalls();
-    if(payload.eventType!=="INSERT"||call.status!=="active"||call.room_id===currentRoom?.id)return;
+    if(payload.eventType==="UPDATE"&&call.status==="ended"){
+     window.DCDSCommunitySound?.hideIncomingCall(call.id);
+     return;
+    }
+    if(payload.eventType!=="INSERT"||call.status!=="active"||call.created_by===user?.id)return;
     const room=rooms.find(item=>item.id===call.room_id);
     if(!room)return;
-    if("Notification" in window&&Notification.permission==="granted"){
-     try{
-      const notice=new Notification("DCDS group call",{body:(call.call_type==="video"?"A video call":"An audio call")+" is live in "+room.title+"."});
-      notice.onclick=()=>{window.focus();if(window.dcdsCommunitySelectRoom)void window.dcdsCommunitySelectRoom(call.room_id);};
-     }catch(_){}
+    const answerIncomingCall=async()=>{
+     await selectRoom(room.id);
+     for(let attempt=0;attempt<60&&typeof window.dcdsCommunityJoinLiveCall!=="function";attempt++)
+      await new Promise(resolve=>window.setTimeout(resolve,250));
+     if(typeof window.dcdsCommunityJoinLiveCall!=="function")throw new Error("The DCDS meeting controls are still loading. Please tap Answer again.");
+     await window.dcdsCommunityJoinLiveCall(room.id,call.id);
+    };
+    if(document.visibilityState==="visible"){
+     window.DCDSCommunitySound?.showIncomingCall({
+      callId:call.id,roomId:room.id,roomTitle:room.title,callType:call.call_type,onAnswer:answerIncomingCall
+     });
+    }else if("Notification" in window&&Notification.permission==="granted"){
+     const route=new URL("student-community.html",window.location.href);
+     route.searchParams.set("tab","chat");route.searchParams.set("room",room.id);
+     route.searchParams.set("open","group");
+     const url=route.href;
+     navigator.serviceWorker?.ready.then(registration=>registration.showNotification(
+      "DCDS incoming "+(call.call_type==="video"?"video":"voice")+" call",{
+       body:"Join the live call in "+room.title+".",tag:"dcds-call-"+call.id,
+       requireInteraction:true,renotify:true,vibrate:[220,90,220,90,220],
+       actions:[{action:"answer",title:"Answer"},{action:"dismiss",title:"Dismiss"}],
+       data:{url,roomId:room.id,callId:call.id,kind:"call"}
+      }
+     )).catch(error=>console.warn("DCDS incoming-call notification could not be shown:",error));
     }
   })
   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_member_milestone_events"},()=>{
@@ -2218,6 +2278,15 @@ async function initializeCommunity(){
   const selected=rooms.find(room=>room.id===requestedRoom||room.slug===requestedRoom)
    ||rooms.find(room=>room.room_type==="general")||rooms[0];
   await selectRoom(selected.id);
+  const answerCallId=new URLSearchParams(window.location.search).get("answerCall");
+  if(answerCallId){
+   for(let attempt=0;attempt<60&&typeof window.dcdsCommunityJoinLiveCall!=="function";attempt++)
+    await new Promise(resolve=>window.setTimeout(resolve,250));
+   if(typeof window.dcdsCommunityJoinLiveCall==="function"){
+    try{await window.dcdsCommunityJoinLiveCall(selected.id,answerCallId);}
+    catch(error){setMsg("chatStatus","Could not answer the incoming call automatically: "+error.message);}
+   }else setMsg("chatStatus","The call controls are still loading. Open the live call invitation and tap Join.");
+  }
   if(requestedTab==="chat"||new URLSearchParams(window.location.search).get("open")==="group")
    requestAnimationFrame(()=>$("chatComposer")?.scrollIntoView({behavior:"auto",block:"start"}));
  }else{
@@ -2254,26 +2323,83 @@ function refreshRoomButtons(){
   b.setAttribute("aria-pressed",String(b.dataset.id===currentRoom?.id));
  });
 }
+let dcdsCommunityPushReady=false;
+function dcdsPushKeyBytes(base64Url){
+ const padding="=".repeat((4-base64Url.length%4)%4);
+ const base64=(base64Url+padding).replace(/-/g,"+").replace(/_/g,"/");
+ const raw=window.atob(base64);
+ return Uint8Array.from(raw,char=>char.charCodeAt(0));
+}
+async function refreshCommunityPushState(){
+ try{
+  if(!("serviceWorker" in navigator)||!("PushManager" in window))return;
+  const registration=await navigator.serviceWorker.ready;
+  dcdsCommunityPushReady=!!(await registration.pushManager.getSubscription());
+ }catch(error){
+  console.warn("DCDS background push subscription could not be checked:",error);
+  dcdsCommunityPushReady=false;
+ }
+ updateCommunityAlertButton();
+}
+async function configureCommunityPush(){
+ if(!("serviceWorker" in navigator)||!("PushManager" in window)||!window.isSecureContext){
+  return {success:false,message:"This browser cannot register background push alerts. You can still receive supported browser notifications while DCDS is open."};
+ }
+ const publicKeyResult=await db.functions.invoke("dcds-community-push",{body:{action:"get_public_key"}});
+ if(publicKeyResult.error)throw publicKeyResult.error;
+ if(!publicKeyResult.data?.enabled||!publicKeyResult.data?.publicKey){
+  return {success:false,message:"Browser alerts are allowed, but DCDS background push keys have not been configured on this deployment yet."};
+ }
+ const registration=await navigator.serviceWorker.ready;
+ let subscription=await registration.pushManager.getSubscription();
+ if(!subscription){
+  subscription=await registration.pushManager.subscribe({
+   userVisibleOnly:true,
+   applicationServerKey:dcdsPushKeyBytes(publicKeyResult.data.publicKey)
+  });
+ }
+ const saved=await db.functions.invoke("dcds-community-push",{
+  body:{action:"register",subscription:subscription.toJSON()}
+ });
+ if(saved.error||saved.data?.success!==true)throw saved.error||new Error(saved.data?.error||"The push subscription could not be saved.");
+ dcdsCommunityPushReady=true;
+ updateCommunityAlertButton();
+ return {success:true,message:"✓ DCDS background message and call alerts are enabled on this device."};
+}
 function updateCommunityAlertButton(){
  const buttons=[$("enableCommunityAlerts"),$("dcdsMemberGroupAlerts")].filter(Boolean);
  if(!buttons.length)return;
- if(!("Notification" in window)){buttons.forEach(button=>button.hidden=true);return;}
+ if(!("Notification" in window)){buttons.forEach(button=>{button.hidden=true;});return;}
  buttons.forEach(button=>{
   button.hidden=false;
-  if(Notification.permission==="granted"){button.textContent="✓ Group alerts enabled";button.disabled=true;}
-  else if(Notification.permission==="denied"){button.textContent="Browser alerts blocked";button.disabled=true;}
-  else{button.textContent="Enable group alerts";button.disabled=false;}
+  if(Notification.permission==="granted"){
+   button.textContent=dcdsCommunityPushReady?"✓ Background alerts enabled":"Enable background alerts";
+   button.disabled=dcdsCommunityPushReady;
+  }else if(Notification.permission==="denied"){
+   button.textContent="Browser alerts blocked";button.disabled=true;
+  }else{
+   button.textContent="Enable message & call alerts";button.disabled=false;
+  }
  });
 }
 async function requestCommunityAlerts(){
  const button=$("dcdsMemberGroupAlerts")||$("enableCommunityAlerts");
- if(!("Notification" in window)){setMsg("chatStatus","This browser does not support desktop notifications.");updateCommunityAlertButton();return;}
+ if(!("Notification" in window)){setMsg("chatStatus","This browser does not support device notifications.");updateCommunityAlertButton();return;}
  if(button)button.disabled=true;
  try{
   const permission=await Notification.requestPermission();
+  if(permission!=="granted"){
+   updateCommunityAlertButton();
+   setMsg("chatStatus",permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission was not granted.");
+   return;
+  }
+  const result=await configureCommunityPush();
   updateCommunityAlertButton();
-  setMsg("chatStatus",permission==="granted"?"✓ Group message and call alerts enabled on this device.":permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission was not granted.");
- }catch(error){if(button)button.disabled=false;setMsg("chatStatus","Notification permission could not be requested: "+error.message);}
+  setMsg("chatStatus",result.message);
+ }catch(error){
+  if(button)button.disabled=false;
+  setMsg("chatStatus","Device alerts could not be enabled: "+error.message);
+ }
 }
 $("enableCommunityAlerts")?.addEventListener("click",requestCommunityAlerts);
 $("dcdsMemberGroupAlerts")?.addEventListener("click",requestCommunityAlerts);
@@ -2854,8 +2980,22 @@ async function loadMessages(){
  const previousScrollTop=root.scrollTop;
  const r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at,reply_to_message_id,edited_at").eq("room_id",currentRoom.id).order("created_at",{ascending:true}).limit(100);
  if(r.error){showNotice(root,"Group messages could not be loaded: "+r.error.message);return;}
- const msgs=r.data||[],ids=msgs.map(x=>x.id);
- const parentIds=[...new Set(msgs.map(x=>x.reply_to_message_id).filter(Boolean))];
+ const candidateMessages=r.data||[];
+ const candidateIds=candidateMessages.map(x=>x.id);
+ let hiddenMessageIds=new Set();
+ if(candidateIds.length){
+  const hiddenResult=await db.from("dcds_community_message_hides")
+   .select("message_id").eq("user_id",user.id).in("message_id",candidateIds);
+  if(hiddenResult.error){
+   showNotice(root,"Your personal chat visibility settings could not be loaded. Refresh the page to try again.");
+   console.warn("DCDS personal message visibility:",hiddenResult.error.message);
+   return;
+  }
+  hiddenMessageIds=new Set((hiddenResult.data||[]).map(x=>x.message_id));
+ }
+ const msgs=candidateMessages.filter(x=>!hiddenMessageIds.has(x.id));
+ const ids=msgs.map(x=>x.id);
+ const parentIds=[...new Set(msgs.map(x=>x.reply_to_message_id).filter(x=>x&&!hiddenMessageIds.has(x)))];
  const parentResult=parentIds.length?await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").in("id",parentIds):{data:[],error:null};
  const parentMessages=parentResult.error?[]:(parentResult.data||[]);
  const messageById=new Map([...msgs,...parentMessages].map(x=>[x.id,x]));
@@ -2885,7 +3025,12 @@ async function loadMessages(){
  }
  const staffIds=await getOfficialStaffIds(authors);
  root.replaceChildren();
- if(!msgs.length){showNotice(root,"No messages in this room yet. Be the first to share a helpful message.");return;}
+ if(!msgs.length){
+  showNotice(root,candidateMessages.length
+   ?"No messages are visible here. Messages you hide are removed only from your own DCDS account."
+   :"No messages in this room yet. Be the first to share a helpful message.");
+  return;
+ }
  const receiptRoomId=currentRoom.id;
  void dcdsMarkRoomMessagesDelivered(msgs,receiptRoomId).then(changed=>{
   if(changed&&currentRoom?.id===receiptRoomId)void loadMessages();
@@ -2932,7 +3077,7 @@ async function loadMessages(){
   ].join(" ");
   const body=document.createElement("div");body.className="body";
   body.textContent=m.status==="removed"?(m.author_id===user.id?"You deleted this message":"Message removed by DCDS"):(isVoicePlaceholder?"Voice note":m.body);
-  body.hidden=m.status==="visible"&&isImagePlaceholder;
+  body.hidden=m.status==="visible"&&(isImagePlaceholder||isVoicePlaceholder);
   const when=document.createElement("div");when.className="when";
   when.textContent=timeText(m.created_at)+(m.edited_at?" · edited":"");
   if(m.author_id===user.id){
@@ -2981,6 +3126,14 @@ async function loadMessages(){
    star.textContent=starred.has(m.id)?"★ Saved":"☆ Save";star.setAttribute("aria-pressed",String(starred.has(m.id)));
    star.addEventListener("click",()=>dcdsToggleMessageStar(m.id,m.room_id,star));
    actions.appendChild(star);
+   if(!isCommunityAdmin){
+    const hide=document.createElement("button");hide.className="btn secondary";hide.type="button";
+    hide.textContent="Delete for me";
+    hide.setAttribute("aria-label","Delete this message from your own DCDS view");
+    hide.title="Permanently hide this message from your account only";
+    hide.addEventListener("click",()=>void dcdsHideMessageForMe(m,hide));
+    actions.appendChild(hide);
+   }
    if(m.author_id===user.id){
     const info=document.createElement("button");info.className="btn secondary";info.type="button";info.textContent="Info";
     info.addEventListener("click",()=>void dcdsOpenMessageInfo(m));actions.appendChild(info);
@@ -3043,6 +3196,22 @@ async function deleteChatMessage(message){
  const result=await db.rpc("dcds_community_delete_message",{p_message_id:message.id});
  if(result.error){setMsg("chatStatus","Message could not be deleted: "+result.error.message);return;}
  setMsg("chatStatus","✓ Message deleted.");await loadMessages();
+}
+async function dcdsHideMessageForMe(message,button){
+ if(!message?.id||!user?.id)return;
+ if(!confirm("Permanently remove this message from your own DCDS chat view? Other members will still see it. This action cannot be undone for your account."))return;
+ if(button)button.disabled=true;
+ try{
+  const result=await db.from("dcds_community_message_hides").insert({
+   user_id:user.id,message_id:message.id
+  });
+  if(result.error&&result.error.code!=="23505")throw result.error;
+  setMsg("chatStatus","✓ Message permanently removed from your view. Other group members can still see it.");
+  await loadMessages();
+ }catch(error){
+  setMsg("chatStatus","This message could not be removed from your view: "+error.message);
+  if(button)button.disabled=false;
+ }
 }
 async function dcdsAdminPermanentlyDeleteChatMessage(messageId){
  const token=await dcdsPrivateSessionToken();
@@ -3156,10 +3325,63 @@ function dcdsRenderChatPhoto(card,item){
   observer.observe(open);
  }else void loadPhoto();
 }
+function createDcdsVoiceNotePlayer(url){
+ const player=document.createElement("div");player.className="dcds-voice-note-player";
+ const audio=document.createElement("audio");audio.preload="metadata";audio.src=url;audio.hidden=true;audio.setAttribute("aria-hidden","true");
+ const play=document.createElement("button");play.type="button";play.className="dcds-voice-note-play";play.textContent="▶";play.setAttribute("aria-label","Play voice note");
+ const track=document.createElement("div");track.className="dcds-voice-note-track";
+ const progress=document.createElement("input");progress.type="range";progress.min="0";progress.max="1000";progress.step="1";progress.value="0";progress.className="dcds-voice-note-progress";progress.setAttribute("aria-label","Voice note playback position");
+ const times=document.createElement("div");times.className="dcds-voice-note-times";
+ const elapsed=document.createElement("span");elapsed.textContent="0:00";
+ const total=document.createElement("span");total.textContent="0:00";
+ times.append(elapsed,total);track.append(progress,times);
+ const speed=document.createElement("select");speed.className="dcds-voice-note-speed";speed.setAttribute("aria-label","Voice note playback speed");
+ [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="1")option.selected=true;speed.append(option);});
+ const status=document.createElement("span");status.className="dcds-voice-note-error";status.hidden=true;status.setAttribute("role","status");
+ let frame=0;
+ const getDuration=()=>{
+  if(Number.isFinite(audio.duration)&&audio.duration>0)return audio.duration;
+  try{if(audio.seekable&&audio.seekable.length){const end=audio.seekable.end(audio.seekable.length-1);if(Number.isFinite(end)&&end>0)return end;}}catch(_){}
+  return 0;
+ };
+ const formatTime=value=>{
+  const seconds=Number.isFinite(value)&&value>0?Math.floor(value):0;
+  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+ };
+ const render=()=>{
+  const duration=getDuration(),current=Number.isFinite(audio.currentTime)?Math.max(0,audio.currentTime):0;
+  const ratio=duration?Math.max(0,Math.min(1,current/duration)):0;
+  progress.value=String(Math.round(ratio*1000));
+  const percent=(ratio*100).toFixed(2)+"%";
+  progress.style.background="linear-gradient(90deg,#7134a7 0%,#7134a7 "+percent+",#e8e0ef "+percent+",#e8e0ef 100%)";
+  elapsed.textContent=formatTime(current);total.textContent=formatTime(duration);
+  progress.disabled=!duration;
+ };
+ const stopFrame=()=>{if(frame){cancelAnimationFrame(frame);frame=0;}};
+ const animate=()=>{render();if(!audio.paused&&!audio.ended)frame=requestAnimationFrame(animate);else frame=0;};
+ play.addEventListener("click",async()=>{
+  status.hidden=true;
+  if(audio.paused){
+   const duration=getDuration();
+   if(audio.ended||(duration&&audio.currentTime>=duration))audio.currentTime=0;
+   try{await audio.play();}catch(error){status.textContent="This voice note could not be played. Tap Play to try again.";status.hidden=false;console.warn("DCDS voice note playback failed:",error);}
+  }else audio.pause();
+ });
+ audio.addEventListener("play",()=>{play.textContent="Ⅱ";play.setAttribute("aria-label","Pause voice note");if(!frame)frame=requestAnimationFrame(animate);});
+ audio.addEventListener("pause",()=>{play.textContent="▶";play.setAttribute("aria-label","Play voice note");stopFrame();render();});
+ audio.addEventListener("ended",()=>{stopFrame();play.textContent="▶";play.setAttribute("aria-label","Replay voice note");render();});
+ ["loadedmetadata","durationchange","timeupdate","seeked","canplay"].forEach(eventName=>audio.addEventListener(eventName,render));
+ audio.addEventListener("error",()=>{status.textContent="This voice note is currently unavailable.";status.hidden=false;});
+ progress.addEventListener("input",()=>{const duration=getDuration();if(!duration)return;audio.currentTime=duration*(Number(progress.value)/1000);render();});
+ speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value)||1;});
+ player.append(audio,play,track,speed,status);audio.load();render();
+ return player;
+}
 function renderChatAttachment(card,item){
  if(item.media_kind==="image"){dcdsRenderChatPhoto(card,item);return;}
  const block=document.createElement("div");block.className="chat-attachment";
- const label=document.createElement("strong");label.textContent=item.media_kind==="voice"?"🎙 Voice note":item.media_kind==="video"?"🎬 "+item.file_name:"📄 "+item.file_name;
+ const isVoice=item.media_kind==="voice";
+ const label=document.createElement("strong");label.textContent=isVoice?"🎙 Voice note":item.media_kind==="video"?"🎬 "+item.file_name:"📄 "+item.file_name;
  const details=document.createElement("small");details.textContent=(Number(item.file_size_bytes)/1048576).toFixed(1)+" MB";
  const open=document.createElement("button");open.type="button";open.className="btn secondary";open.textContent=item.media_kind==="voice"?"Load voice note":item.media_kind==="video"?"Load video":"Open attachment";
  open.addEventListener("click",async()=>{
@@ -3174,11 +3396,7 @@ function renderChatAttachment(card,item){
    }
    if(block.dataset.loaded==="true")return;
    if(item.media_kind==="voice"){
-    const audio=document.createElement("audio");audio.controls=true;audio.preload="none";audio.src=url;block.append(audio);
-    const speed=document.createElement("select");speed.className="form";speed.style.width="auto";speed.style.margin="0";speed.style.padding="7px";
-    speed.setAttribute("aria-label","Voice note playback speed");
-    [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="1")option.selected=true;speed.append(option);});
-    speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value);});block.append(speed);
+    block.append(createDcdsVoiceNotePlayer(url));
    }else if(item.media_kind==="video"){
     const video=document.createElement("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=url;block.append(video);
    }else{
@@ -3187,7 +3405,7 @@ function renderChatAttachment(card,item){
    block.dataset.loaded="true";open.hidden=true;
   }catch(error){setMsg("chatStatus","Attachment could not be opened: "+error.message);}finally{open.disabled=false;}
  });
- block.append(label,details,open);card.append(block);
+ block.append(label);if(!isVoice)block.append(details);block.append(open);card.append(block);
 }
 
 async function toggleChatReaction(messageId,emoji){
@@ -3244,14 +3462,21 @@ async function sendChatMedia(file,forcedKind,bodyText){
   let saved={};try{saved=await upload.json();}catch(_){}
   if(!upload.ok||saved.success!==true||Number(saved.size)!==file.size)throw new Error(saved.error||"Cloudflare did not confirm the complete file upload.");
   setMsg("chatStatus","Cloudflare upload verified. Saving message metadata…");
-  const cleanName=String(file.name||("DCDS-"+policy.kind+"."+policy.extension)).replace(/[\r\n\\/:*?"<>|]/g,"_").slice(0,180);
+  const cleanName=policy.kind==="voice"?"Voice note":String(file.name||("DCDS-"+policy.kind+"."+policy.extension)).replace(/[\r\n\\/:*?"<>|]/g,"_").slice(0,180);
   const savedMessage=await db.rpc("dcds_community_send_media_message",{
    p_room_id:currentRoom.id,p_body:messageBody,p_object_key:key,
    p_media_kind:policy.kind,p_file_name:cleanName,p_content_type:policy.mime,p_file_size_bytes:file.size
   });
   if(savedMessage.error)throw savedMessage.error;
+  const mediaMessageId=String(savedMessage.data?.id||savedMessage.data||"");
+  if(/^[0-9a-f-]{36}$/i.test(mediaMessageId)){
+   void db.functions.invoke("dcds-community-push",{body:{action:"message",messageId:mediaMessageId}})
+    .then(result=>{if(result.error)console.warn("DCDS media push alert was not sent:",result.error);})
+    .catch(error=>console.warn("DCDS media push alert failed:",error));
+  }
   $("messageBody").value="";
   if(policy.kind!=="voice")clearChatAttachmentDraft();
+  window.DCDSCommunitySound?.play("sent");
   setMsg("chatStatus",access.cohort==="teen_13_17"?"✓ Media uploaded to Cloudflare R2 and submitted for DCDS moderator review.":"✓ Media uploaded to Cloudflare R2 and sent to your group.");
   await loadMessages();
  }catch(error){
@@ -3291,9 +3516,15 @@ $("messageForm").addEventListener("submit",async e=>{
   if(file){await sendChatMedia(file,undefined,body);clearChatReply();return;}
   const payload={room_id:currentRoom.id,author_id:user.id,body};
   if(dcdsReplyTarget)payload.reply_to_message_id=dcdsReplyTarget.id;
-  const r=await db.from("dcds_community_messages").insert(payload);
+  const r=await db.from("dcds_community_messages").insert(payload).select("id").single();
   if(r.error)throw r.error;
+  if(r.data?.id){
+   void db.functions.invoke("dcds-community-push",{body:{action:"message",messageId:r.data.id}})
+    .then(result=>{if(result.error)console.warn("DCDS background message alert was not sent:",result.error);})
+    .catch(error=>console.warn("DCDS background message alert failed:",error));
+  }
   $("messageBody").value="";updateChatComposerActions();clearChatReply();
+  window.DCDSCommunitySound?.play("sent");
   setMsg("chatStatus",access.cohort==="teen_13_17"?"✓ Submitted for DCDS moderator review.":"✓ Message sent to your group.");
   await loadMessages();
  }catch(error){setMsg("chatStatus","Message was not sent: "+error.message);}
@@ -4277,6 +4508,14 @@ window.addEventListener("pagehide",()=>{
 });
 </script>
 
+<script>
+if("serviceWorker" in navigator&&location.protocol==="https:"){
+ navigator.serviceWorker.register("./sw.js?v=20261206-community-push")
+  .catch(error=>console.warn("DCDS background notification worker could not register:",error));
+}
+void refreshCommunityPushState();
+</script>
+<script src="assets/dcds-community-sound.js?v=20261206-3"></script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 <style id="dcds-community-room-size-and-admin-press-delete-20261205">
 /* Long-press menu for secure administrator-only permanent message deletion. */

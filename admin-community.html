@@ -157,6 +157,19 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-message-file{display:grid;gap:6px;margin-top:6px;padding:8px;border:1px solid #e9e1ef;border-radius:10px;background:#faf8fc}
 .dcds-admin-message-file img,.dcds-admin-message-file video{max-width:100%;height:auto;border-radius:8px}
 .dcds-admin-message-file audio{width:min(100%,320px)}
+.dcds-voice-note-player{display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:9px;width:100%;min-width:0;padding:9px 10px;border:1px solid #e8ddef;border-radius:13px;background:linear-gradient(120deg,#fff,#faf6fd)}
+.dcds-voice-note-player audio{display:none}
+.dcds-voice-note-play{display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:50%;background:linear-gradient(145deg,#702eaa,#4c176f);color:#fff;font:900 14px 'DM Sans',sans-serif;box-shadow:0 4px 10px #55207c30;cursor:pointer}
+.dcds-voice-note-track{display:grid;gap:3px;min-width:0}
+.dcds-voice-note-progress{display:block;width:100%;height:5px;margin:5px 0 3px;border:0;border-radius:99px;appearance:none;-webkit-appearance:none;cursor:pointer}
+.dcds-voice-note-progress:disabled{opacity:.55;cursor:default}
+.dcds-voice-note-progress::-webkit-slider-thumb{width:12px;height:12px;border:2px solid #fff;border-radius:50%;appearance:none;-webkit-appearance:none;background:#5e2588;box-shadow:0 1px 4px #28103b55}
+.dcds-voice-note-progress::-moz-range-thumb{width:9px;height:9px;border:2px solid #fff;border-radius:50%;background:#5e2588;box-shadow:0 1px 4px #28103b55}
+.dcds-voice-note-times{display:flex;justify-content:space-between;gap:8px;color:#71647b;font:700 9px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums}
+.dcds-voice-note-speed{width:auto;min-width:55px;max-width:68px;padding:6px 5px;border:1px solid #e3d8ec;border-radius:9px;background:#fff;color:#542078;font:800 9px 'DM Sans',sans-serif}
+.dcds-voice-note-error{grid-column:1/-1;color:#9a343d;font:600 10px 'DM Sans',sans-serif}
+.dcds-voice-note-error[hidden]{display:none}
+@media(max-width:390px){.dcds-voice-note-player{grid-template-columns:34px minmax(0,1fr) auto;gap:7px;padding:8px}.dcds-voice-note-play{width:33px;height:33px}.dcds-voice-note-speed{min-width:51px;font-size:8px}}
 .dcds-admin-reaction-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:7px}
 .dcds-admin-reaction-chip{border:1px solid #e5d9f0;border-radius:999px;padding:4px 8px;background:#faf7fe;color:#43205f;font:800 11px 'DM Sans',sans-serif;cursor:pointer}
 .dcds-admin-reaction-chip.mine{background:#eee2fb;border-color:#b994dc;box-shadow:inset 0 0 0 1px #b994dc}
@@ -999,6 +1012,24 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <p class="small" id="adminRoomDeliveryHelp">Administrator messages and attachments are delivered to approved members of the selected room only. They are not broadcast across other rooms or age cohorts.</p>
     </section>
     <section class="dcds-group-settings-section">
+      <h4>Sound &amp; call experience</h4>
+      <p class="small">DCDS Soft Glass Chimes keep message alerts short, calm and recognisable. Call sounds remain unchanged.</p>
+      <div class="dcds-sound-settings">
+       <label class="dcds-sound-setting"><span>Enable DCDS sounds</span><input type="checkbox" data-dcds-sound-pref="enabled" checked></label>
+       <label class="dcds-sound-setting"><span>Sent · soft glass tick</span><input type="checkbox" data-dcds-sound-pref="outgoing" checked></label>
+       <label class="dcds-sound-setting"><span>Received · two-note glass chime</span><input type="checkbox" data-dcds-sound-pref="incoming" checked></label>
+       <label class="dcds-sound-setting"><span>Call sounds · ringtone and hang-up</span><input type="checkbox" data-dcds-sound-pref="calls" checked></label>
+       <label class="dcds-sound-setting"><span>Vibration</span><input type="checkbox" data-dcds-sound-pref="vibrate" checked></label>
+       <div class="dcds-sound-tests">
+        <button type="button" data-dcds-sound-test="sent">Preview sent tick</button>
+        <button type="button" data-dcds-sound-test="received">Preview received chime</button>
+        <button type="button" data-dcds-sound-test="group">Preview group chime</button>
+        <button type="button" data-dcds-sound-test="ring">Preview ringtone</button>
+         <button type="button" data-dcds-sound-test="ended">Preview hang-up tone</button>
+       </div>
+      </div>
+    </section>
+    <section class="dcds-group-settings-section">
       <h4>Community status</h4>
       <p class="small">Publish a short status update to the age cohort selected above. It expires automatically after 24 hours. The database will reject publishing to a cohort where your administrator account does not hold approved access.</p>
       <form id="dcdsAdminCommunityStatusForm" class="form">
@@ -1618,11 +1649,12 @@ async function loadMessages(){
   }
   const files=attachmentMap.get(m.id)||[];
   const isVoicePlaceholder=files.some(file=>file.media_kind==="voice")&&m.body.startsWith("[Voice note · ")&&m.body.endsWith("]");
-  card.append(meta,make("h3","Student "+m.author_id.slice(0,8)),make("p",isVoicePlaceholder?"Voice note":m.body),make("div","Created "+safeDate(m.created_at),"small"));
+  const messageBody=make("p",isVoicePlaceholder?"Voice note":m.body);messageBody.hidden=isVoicePlaceholder;
+  card.append(meta,make("h3","Student "+m.author_id.slice(0,8)),messageBody,make("div","Created "+safeDate(m.created_at),"small"));
   files.forEach(file=>{
    const fileCard=make("div",undefined,"card");
-   fileCard.append(make("p","Attachment: "+file.media_kind+" · "+file.file_name+" · "+(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB — private Cloudflare R2","small"));
-   const preview=actionButton("Preview attachment","secondary",async()=>{
+   fileCard.append(make("p",file.media_kind==="voice"?"Voice note":"Attachment: "+file.media_kind+" · "+file.file_name+" · "+(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB","small"));
+   const preview=actionButton(file.media_kind==="voice"?"Preview voice note":"Preview attachment","secondary",async()=>{
     const session=await db.auth.getSession();if(session.error)throw session.error;
     const token=session.data?.session?.access_token;if(!token)throw new Error("Your administrator session has expired.");
     let url=dcdsAdminChatMediaUrls.get(file.object_key);
@@ -1632,7 +1664,7 @@ async function loadMessages(){
      url=URL.createObjectURL(await response.blob());dcdsAdminChatMediaUrls.set(file.object_key,url);
     }
     if(file.media_kind==="voice"){
-     const audio=make("audio");audio.controls=true;audio.preload="none";audio.src=url;fileCard.append(audio);
+     fileCard.append(createDcdsAdminVoiceNotePlayer(url));
     }else if(file.media_kind==="image"){
      const img=make("img");img.alt=file.file_name;img.loading="lazy";img.src=url;img.style.maxWidth="100%";img.style.borderRadius="10px";fileCard.append(img);
     }else if(file.media_kind==="video"){
@@ -1926,13 +1958,66 @@ function dcdsRenderAdminChatPhoto(file,block){
   observer.observe(open);
  }else void loadPhoto();
 }
-async function renderAdminAttachment(message,file,card){
+function createDcdsAdminVoiceNotePlayer(url){
+ const player=document.createElement("div");player.className="dcds-voice-note-player";
+ const audio=document.createElement("audio");audio.preload="metadata";audio.src=url;audio.hidden=true;audio.setAttribute("aria-hidden","true");
+ const play=document.createElement("button");play.type="button";play.className="dcds-voice-note-play";play.textContent="▶";play.setAttribute("aria-label","Play voice note");
+ const track=document.createElement("div");track.className="dcds-voice-note-track";
+ const progress=document.createElement("input");progress.type="range";progress.min="0";progress.max="1000";progress.step="1";progress.value="0";progress.className="dcds-voice-note-progress";progress.setAttribute("aria-label","Voice note playback position");
+ const times=document.createElement("div");times.className="dcds-voice-note-times";
+ const elapsed=document.createElement("span");elapsed.textContent="0:00";
+ const total=document.createElement("span");total.textContent="0:00";
+ times.append(elapsed,total);track.append(progress,times);
+ const speed=document.createElement("select");speed.className="dcds-voice-note-speed";speed.setAttribute("aria-label","Voice note playback speed");
+ [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;if(value==="1")option.selected=true;speed.append(option);});
+ const status=document.createElement("span");status.className="dcds-voice-note-error";status.hidden=true;status.setAttribute("role","status");
+ let frame=0;
+ const getDuration=()=>{
+  if(Number.isFinite(audio.duration)&&audio.duration>0)return audio.duration;
+  try{if(audio.seekable&&audio.seekable.length){const end=audio.seekable.end(audio.seekable.length-1);if(Number.isFinite(end)&&end>0)return end;}}catch(_){}
+  return 0;
+ };
+ const formatTime=value=>{
+  const seconds=Number.isFinite(value)&&value>0?Math.floor(value):0;
+  return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+ };
+ const render=()=>{
+  const duration=getDuration(),current=Number.isFinite(audio.currentTime)?Math.max(0,audio.currentTime):0;
+  const ratio=duration?Math.max(0,Math.min(1,current/duration)):0;
+  progress.value=String(Math.round(ratio*1000));
+  const percent=(ratio*100).toFixed(2)+"%";
+  progress.style.background="linear-gradient(90deg,#7134a7 0%,#7134a7 "+percent+",#e8e0ef "+percent+",#e8e0ef 100%)";
+  elapsed.textContent=formatTime(current);total.textContent=formatTime(duration);
+  progress.disabled=!duration;
+ };
+ const stopFrame=()=>{if(frame){cancelAnimationFrame(frame);frame=0;}};
+ const animate=()=>{render();if(!audio.paused&&!audio.ended)frame=requestAnimationFrame(animate);else frame=0;};
+ play.addEventListener("click",async()=>{
+  status.hidden=true;
+  if(audio.paused){
+   const duration=getDuration();
+   if(audio.ended||(duration&&audio.currentTime>=duration))audio.currentTime=0;
+   try{await audio.play();}catch(error){status.textContent="This voice note could not be played. Tap Play to try again.";status.hidden=false;console.warn("DCDS admin voice note playback failed:",error);}
+  }else audio.pause();
+ });
+ audio.addEventListener("play",()=>{play.textContent="Ⅱ";play.setAttribute("aria-label","Pause voice note");if(!frame)frame=requestAnimationFrame(animate);});
+ audio.addEventListener("pause",()=>{play.textContent="▶";play.setAttribute("aria-label","Play voice note");stopFrame();render();});
+ audio.addEventListener("ended",()=>{stopFrame();play.textContent="▶";play.setAttribute("aria-label","Replay voice note");render();});
+ ["loadedmetadata","durationchange","timeupdate","seeked","canplay"].forEach(eventName=>audio.addEventListener(eventName,render));
+ audio.addEventListener("error",()=>{status.textContent="This voice note is currently unavailable.";status.hidden=false;});
+ progress.addEventListener("input",()=>{const duration=getDuration();if(!duration)return;audio.currentTime=duration*(Number(progress.value)/1000);render();});
+ speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value)||1;});
+ player.append(audio,play,track,speed,status);audio.load();render();
+ return player;
+}
+function renderAdminAttachment(message,file,card){
  const block=make("div",undefined,"dcds-admin-message-file");
  if(file.media_kind==="image"){
   block.classList.add("dcds-admin-chat-photo");
   dcdsRenderAdminChatPhoto(file,block);card.append(block);return;
  }
- const label=make("strong",(file.media_kind==="voice"?"Voice note":file.media_kind==="video"?"Video":"Document")+" · "+file.file_name);
+ const isVoice=file.media_kind==="voice";
+ const label=make("strong",isVoice?"Voice note":(file.media_kind==="video"?"Video · "+file.file_name:"Document · "+file.file_name));
  const info=make("span",(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB","small");
  const open=make("button",file.media_kind==="voice"?"Load voice note":file.media_kind==="video"?"Load video":"Open document","dcds-admin-file-open");
  open.type="button";
@@ -1949,10 +2034,7 @@ async function renderAdminAttachment(message,file,card){
    }
    if(block.dataset.loaded==="true")return;
    if(file.media_kind==="voice"){
-    const audio=make("audio");audio.controls=true;audio.preload="metadata";audio.src=url;block.append(audio);
-    const speed=make("select",undefined,"dcds-admin-voice-speed");speed.setAttribute("aria-label","Voice-note playback speed");
-    [["0.75","0.75×"],["1","1×"],["1.25","1.25×"],["1.5","1.5×"],["2","2×"]].forEach(([value,label])=>{const option=make("option",label);option.value=value;if(value==="1")option.selected=true;speed.append(option);});
-    speed.addEventListener("change",()=>{audio.playbackRate=Number(speed.value);});block.append(speed);
+    block.append(createDcdsAdminVoiceNotePlayer(url));
    }else if(file.media_kind==="video"){
     const video=make("video");video.controls=true;video.preload="metadata";video.playsInline=true;video.src=url;block.append(video);
    }else{
@@ -1962,7 +2044,7 @@ async function renderAdminAttachment(message,file,card){
   }catch(error){$("adminConversationStatus").textContent="Attachment could not be opened: "+error.message;}
   finally{open.disabled=false;}
  });
- block.append(label,info,open);card.append(block);
+ block.append(label);if(!isVoice)block.append(info);block.append(open);card.append(block);
 }
 
 async function adminPermanentlyDeleteCommunityMessage(messageId){
@@ -2244,7 +2326,7 @@ async function loadAdminConversation(){
    const voicePlaceholder=files.some(file=>file.media_kind==="voice")&&String(message.body||"").startsWith("[Voice note · ");
    const imagePlaceholder=files.some(file=>file.media_kind==="image")&&String(message.body||"").trim()==="[Media attachment]";
    const body=make("div",message.status==="removed"?"Message removed by DCDS":(voicePlaceholder?"Voice note":message.body),"dcds-admin-message-body");
-   body.hidden=message.status==="visible"&&imagePlaceholder;
+   body.hidden=message.status==="visible"&&(imagePlaceholder||voicePlaceholder);
    bubble.append(body);
    for(const file of files)await renderAdminAttachment(message,file,bubble);
    const reactionRows=reactions.get(message.id)||[];
@@ -2343,6 +2425,11 @@ function subscribeAdminConversation(){
  if(dcdsAdminChatFeedChannel){void db.removeChannel(dcdsAdminChatFeedChannel);dcdsAdminChatFeedChannel=null;}
  dcdsAdminChatFeedChannel=db.channel("dcds-admin-chat-feed-"+room.id)
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_messages",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages",filter:"room_id=eq."+room.id},payload=>{
+   const message=payload?.new;
+   if(message&&message.author_id!==admin?.id&&document.visibilityState==="visible")
+    window.DCDSCommunitySound?.play("group");
+  })
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_attachments",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_pins",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
@@ -2416,10 +2503,15 @@ async function sendAdminChatMedia(file,forcedKind,bodyText){
   setMsg("adminMessageStatus","File stored in Cloudflare R2. Saving group message…");
   const result=await db.rpc("dcds_community_send_media_message",{
    p_room_id:room.id,p_body:messageBody,p_object_key:key,
-   p_media_kind:policy.kind,p_file_name:String(file.name||"DCDS-"+policy.kind+"."+policy.extension).replace(/[\\r\\n\\\\/:*?"<>|]/g,"_").slice(0,180),
+   p_media_kind:policy.kind,p_file_name:policy.kind==="voice"?"Voice note":String(file.name||"DCDS-"+policy.kind+"."+policy.extension).replace(/[\\r\\n\\\\/:*?"<>|]/g,"_").slice(0,180),
    p_content_type:policy.mime,p_file_size_bytes:file.size
   });
   if(result.error)throw result.error;
+  if(result.data){
+   void db.functions.invoke("dcds-community-push",{body:{action:"message",messageId:String(result.data)}})
+    .then(pushResult=>{if(pushResult.error)console.warn("DCDS administrator media push alert was not sent:",pushResult.error);})
+    .catch(error=>console.warn("DCDS administrator media push alert failed:",error));
+  }
   const audit=await db.from("dcds_community_moderation_actions").insert({
    moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data,
    action:"admin_post",note:"Official administrator "+policy.kind+" upload to "+room.title
@@ -2427,6 +2519,7 @@ async function sendAdminChatMedia(file,forcedKind,bodyText){
   if(audit.error)console.warn("Administrator media announcement posted, but its audit note needs review:",audit.error.message);
   $("adminMessageBody").value="";
   if(policy.kind!=="voice")clearAdminComposerFile();
+  window.DCDSCommunitySound?.play("sent");
   setMsg("adminMessageStatus","✓ "+policy.kind+" posted to "+room.title+".");
   await loadAdminConversation();await loadMessages();await refreshMetrics();
  }catch(error){
@@ -2521,12 +2614,16 @@ $("adminMessageForm").addEventListener("submit",async event=>{
   setMsg("adminMessageStatus","Sending to "+room.title+"…");
   const result=await db.from("dcds_community_messages").insert({room_id:room.id,author_id:admin.id,body}).select("id").single();
   if(result.error)throw result.error;
+  void db.functions.invoke("dcds-community-push",{body:{action:"message",messageId:result.data.id}})
+   .then(pushResult=>{if(pushResult.error)console.warn("DCDS administrator message push alert was not sent:",pushResult.error);})
+   .catch(error=>console.warn("DCDS administrator message push alert failed:",error));
   const audit=await db.from("dcds_community_moderation_actions").insert({
    moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data.id,
    action:"admin_post",note:"Administrator group message to "+room.title
   });
   if(audit.error)console.warn("Message sent; additional audit note was not saved:",audit.error.message);
   $("adminMessageBody").value="";updateAdminComposerActions();
+  window.DCDSCommunitySound?.play("sent");
   setMsg("adminMessageStatus","✓ Message sent to "+room.title+".");
   await loadAdminConversation();await loadMessages();await refreshMetrics();
  }catch(error){
@@ -2837,6 +2934,7 @@ window.addEventListener("pagehide",()=>{
  if(dcdsAdminVoicePreviewUrl)URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);
 });
 </script>
+<script src="assets/dcds-community-sound.js?v=20261206-3"></script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 <style id="dcds-admin-room-size-and-press-delete-20261205">
 /* Long-press menu for secure administrator-only permanent message deletion. */

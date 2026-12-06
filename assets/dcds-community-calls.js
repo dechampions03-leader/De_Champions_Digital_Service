@@ -934,11 +934,14 @@ async function updatePanel() {
   }
   const newlyObserved = latest.id !== lastAnnouncedCallId;
   if (newlyObserved) lastAnnouncedCallId = latest.id;
-  if (newlyObserved && !joined && document.hidden && "Notification" in window && Notification.permission === "granted") {
-    try {
-      const notice = new Notification("DCDS group call", { body: "A " + callName.toLowerCase() + " is live in " + room.title + "." });
-      notice.onclick = () => window.focus();
-    } catch (_) {}
+  if (newlyObserved && !joined && !isAdmin() && latest.created_by !== context.userId) {
+    window.DCDSCommunitySound?.showIncomingCall({
+      callId:latest.id,
+      roomId:room.id,
+      roomTitle:room.title,
+      callType:latest.call_type,
+      onAnswer:()=>joinCall(latest.id)
+    });
   }
   const requestPending = !!(localCallAccess && localCallAccess.speaker_requested_at && !localCallAccess.speaker_approved);
   const policyStatus=$call("dcdsCallSpeakerPolicyStatus");
@@ -1967,6 +1970,7 @@ async function initMeeting(authToken, callInfo) {
   updateCallNoiseButton();
   updateCallControlButtons();
   updateCallHeader();
+  window.DCDSCommunitySound?.play("connected");
   callMessage("Connected. Your microphone and camera start off. Use the DCDS controls below when you are ready.");
   if (speakerRefreshTimer) clearInterval(speakerRefreshTimer);
   speakerRefreshTimer = setInterval(()=>{
@@ -1991,6 +1995,14 @@ async function startCall(type) {
   callMessage("Starting the " + type + " call…");
   try {
     const result = await callApi("/calls/start", { room_id: room.id, call_type: type });
+    if(result?.call?.id){
+      const pushContext=ctx();
+      if(pushContext?.db?.functions?.invoke){
+        void pushContext.db.functions.invoke("dcds-community-push",{body:{action:"call",callId:result.call.id}})
+          .then(pushResult=>{if(pushResult.error)console.warn("DCDS background call alert was not sent:",pushResult.error);})
+          .catch(error=>console.warn("DCDS background call alert failed:",error));
+      }
+    }
     if(result&&result.call){
       activeCall=result.call;
       callTimerFrozenRecord=null;
@@ -2008,6 +2020,11 @@ async function startCall(type) {
   }
 }
 async function joinCall(expectedCallId) {
+  const incomingCallId=expectedCallId||activeCall?.id;
+  if(incomingCallId){
+    window.DCDSCommunitySound?.hideIncomingCall(incomingCallId);
+    window.DCDSCommunitySound?.stopRingtone(incomingCallId);
+  }
   const room = currentRoom();
   if (!room) {
     callMessage("Choose a group before joining a call.", true);
@@ -2117,6 +2134,7 @@ async function muteEveryone(){
 }
 async function leaveCall(options={}) {
   if (!meeting) return;
+  window.DCDSCommunitySound?.play("ended");
   const shouldRefresh=options.refresh!==false;
   if(!options.ended)await clearMyCallQuickReaction();
   if(callReactionChannel){
