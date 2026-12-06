@@ -2789,18 +2789,24 @@ async function loadMessages(){
  const parentMessages=parentResult.error?[]:(parentResult.data||[]);
  const messageById=new Map([...msgs,...parentMessages].map(x=>[x.id,x]));
  const authors=[...new Set([...msgs,...parentMessages].map(x=>x.author_id))];
- const [attachmentResult,reactionResult,pinResult]=ids.length?await Promise.all([
+ const [attachmentResult,reactionResult,pinResult,receiptResult,starResult]=ids.length?await Promise.all([
   db.from("dcds_community_message_attachments").select("id,message_id,room_id,uploader_id,object_key,media_kind,file_name,content_type,file_size_bytes").eq("room_id",currentRoom.id).in("message_id",ids),
   db.from("dcds_community_message_reactions").select("message_id,user_id,emoji").eq("room_id",currentRoom.id).in("message_id",ids),
   db.from("dcds_community_message_pins").select("message_id,duration,expires_at,removed_at").eq("room_id",currentRoom.id).is("removed_at",null)
-    .or("expires_at.is.null,expires_at.gt."+new Date().toISOString())
- ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null}];
+    .or("expires_at.is.null,expires_at.gt."+new Date().toISOString()),
+  db.from("dcds_community_message_receipts").select("message_id,user_id,delivered_at,read_at").in("message_id",ids),
+  db.from("dcds_community_message_stars").select("message_id").eq("user_id",user.id).in("message_id",ids)
+ ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null}];
  if(attachmentResult.error){showNotice(root,"Chat attachments could not be loaded: "+attachmentResult.error.message);return;}
  if(reactionResult.error){showNotice(root,"Chat reactions could not be loaded: "+reactionResult.error.message);return;}
- const attachments=new Map(),reactions=new Map(),pins=new Map();
+ if(receiptResult.error)console.warn("Message delivery indicators unavailable:",receiptResult.error.message);
+ if(starResult.error)console.warn("Personal message stars unavailable:",starResult.error.message);
+ const attachments=new Map(),reactions=new Map(),pins=new Map(),receipts=new Map();
+ const starred=new Set((starResult.data||[]).map(item=>item.message_id));
  (attachmentResult.data||[]).forEach(x=>{if(!attachments.has(x.message_id))attachments.set(x.message_id,[]);attachments.get(x.message_id).push(x);});
  (reactionResult.data||[]).forEach(x=>{if(!reactions.has(x.message_id))reactions.set(x.message_id,[]);reactions.get(x.message_id).push(x);});
  (pinResult.data||[]).forEach(x=>pins.set(x.message_id,x));
+ (receiptResult.data||[]).forEach(x=>{if(!receipts.has(x.message_id))receipts.set(x.message_id,[]);receipts.get(x.message_id).push(x);});
  const otherAuthors=authors.filter(x=>x!==user.id);let names=new Map(),messageProfiles=new Map();
  if(otherAuthors.length){
   const p=await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",otherAuthors);
@@ -2809,8 +2815,10 @@ async function loadMessages(){
  const staffIds=await getOfficialStaffIds(authors);
  root.replaceChildren();
  if(!msgs.length){showNotice(root,"No messages in this room yet. Be the first to share a helpful message.");return;}
+ void dcdsMarkRoomMessagesDelivered(msgs,currentRoom.id);
  msgs.forEach(m=>{
   const box=document.createElement("article");box.className="chat-message"+(m.author_id===user.id?" mine":"");
+  box.dataset.messageId=m.id;
   const displayName=m.author_id===user.id?"You":(names.get(m.author_id)||"DCDS learner");
   const who=document.createElement("div");who.className="who";
   const avatar=document.createElement("span");avatar.className="chat-avatar";avatar.textContent=(displayName.trim().charAt(0)||"D").toUpperCase();avatar.setAttribute("aria-hidden","true");
@@ -2851,7 +2859,16 @@ async function loadMessages(){
   const body=document.createElement("div");body.className="body";
   body.textContent=m.status==="removed"?(m.author_id===user.id?"You deleted this message":"Message removed by DCDS"):(isVoicePlaceholder?"Voice note":m.body);
   body.hidden=m.status==="visible"&&isImagePlaceholder;
-  const when=document.createElement("div");when.className="when";when.textContent=timeText(m.created_at)+(m.edited_at?" · edited":"");
+  const when=document.createElement("div");when.className="when";
+  when.textContent=timeText(m.created_at)+(m.edited_at?" · edited":"");
+  if(m.author_id===user.id){
+   const ownReceipts=receipts.get(m.id)||[];
+   const readCount=ownReceipts.filter(item=>item.read_at).length;
+   const deliveredCount=ownReceipts.filter(item=>item.delivered_at).length;
+   const state=document.createElement("span");state.className="dcds-message-delivery-state";
+   state.textContent=readCount?"✓✓ Seen "+readCount:deliveredCount?"✓✓ Delivered "+deliveredCount:"✓ Sent";
+   state.setAttribute("aria-label",state.textContent);when.append(state);
+  }
   box.append(who);
   if(m.reply_to_message_id){
    const parent=messageById.get(m.reply_to_message_id);
@@ -2882,10 +2899,18 @@ async function loadMessages(){
   if(canReact){const picker=document.createElement("details");picker.className="chat-reaction-picker";const summary=document.createElement("summary");summary.textContent="＋ React";picker.append(summary);const choices=document.createElement("div");choices.className="chat-reaction-row";DCDS_CHAT_REACTIONS.forEach(emoji=>{const chip=document.createElement("button");chip.type="button";chip.className="chat-reaction-chip";chip.textContent=emoji;chip.setAttribute("aria-label","React with "+emoji);chip.addEventListener("click",()=>{picker.open=false;toggleChatReaction(m.id,emoji);});choices.append(chip);});picker.append(choices);reactionArea.append(picker);}
   box.append(reactionArea,when);
   if(m.status==="visible"){
-   const actions=document.createElement("div");actions.className="actions";
+   const actions=document.createElement("div");actions.className="actions dcds-message-action-row";
    const reply=document.createElement("button");reply.className="btn secondary";reply.type="button";reply.textContent="Reply";
    reply.addEventListener("click",()=>beginChatReply(m,m.author_id===user.id?"your message":(names.get(m.author_id)||"DCDS learner")));
    actions.appendChild(reply);
+   const star=document.createElement("button");star.className="btn secondary";star.type="button";
+   star.textContent=starred.has(m.id)?"★ Saved":"☆ Save";star.setAttribute("aria-pressed",String(starred.has(m.id)));
+   star.addEventListener("click",()=>dcdsToggleMessageStar(m.id,m.room_id,star));
+   actions.appendChild(star);
+   if(m.author_id===user.id){
+    const info=document.createElement("button");info.className="btn secondary";info.type="button";info.textContent="Info";
+    info.addEventListener("click",()=>void dcdsOpenMessageInfo(m));actions.appendChild(info);
+   }
    if(m.author_id===user.id&&messageAttachments.length===0&&Date.now()-new Date(m.created_at).getTime()<=15*60*1000){
     const edit=document.createElement("button");edit.className="btn secondary";edit.type="button";edit.textContent="Edit";
     edit.addEventListener("click",()=>openChatMessageEditor(box,m));
@@ -2917,6 +2942,7 @@ async function loadMessages(){
  applyChatMessageSearch();
  if(keepAtBottom)root.scrollTop=root.scrollHeight;
  else root.scrollTop=previousScrollTop;
+ dcdsObserveReadMessages(msgs,root);
 }
 function openChatMessageEditor(card,message){
  if(card.querySelector(".chat-edit-form"))return;
