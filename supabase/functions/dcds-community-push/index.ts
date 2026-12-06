@@ -13,7 +13,7 @@ const ALLOWED_ORIGINS = new Set([
 
 const TABLE = "dcds_community_push_subscriptions";
 const APP_BASE_URL = Deno.env.get("DCDS_APP_BASE_URL")
-  || "https://feature-dcds-call-and-chat-s.dcds-dev-auth-preview.pages.dev/";
+  || "https://dechampions03-leader.github.io/De_Champions_Digital_Service/";
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 
 function corsHeaders(origin: string | null): Record<string, string> {
