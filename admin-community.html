@@ -999,6 +999,16 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <p class="small" id="adminRoomDeliveryHelp">Administrator messages and attachments are delivered to approved members of the selected room only. They are not broadcast across other rooms or age cohorts.</p>
     </section>
     <section class="dcds-group-settings-section">
+      <h4>Community status</h4>
+      <p class="small">Publish a short status update to the age cohort selected above. It expires automatically after 24 hours. The database will reject publishing to a cohort where your administrator account does not hold approved access.</p>
+      <form id="dcdsAdminCommunityStatusForm" class="form">
+        <label for="dcdsAdminCommunityStatusBody">Status update</label>
+        <textarea id="dcdsAdminCommunityStatusBody" maxlength="500" rows="3" placeholder="Share a brief DCDS community announcement…" required></textarea>
+        <button class="btn" id="dcdsAdminCommunityStatusPublish" type="submit">Publish status · 24 hours</button>
+        <div id="dcdsAdminCommunityStatusMessage" class="status-line" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+    <section class="dcds-group-settings-section">
       <h4>Group settings</h4>
       <button id="dcdsOpenRoomModeration" class="dcds-group-settings-action" type="button">
         <span class="dcds-group-settings-icon">⚙</span><span><strong>Room posting &amp; message moderation</strong><small>Open posting permissions, message review, pinning and moderation tools</small></span><span class="dcds-group-settings-arrow">›</span>
@@ -1024,6 +1034,13 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
     </section>
     <p class="dcds-group-settings-note">Administrator tools remain protected by DCDS permissions and the database. Opening this panel does not change a room or grant new access.</p>
   </div>
+</dialog> 
+<dialog id="dcdsAdminMessageInfoDialog" class="dcds-group-settings-dialog" aria-labelledby="dcdsAdminMessageInfoTitle">
+ <div class="dcds-group-settings-head">
+  <div><span class="kicker">MESSAGE INFORMATION</span><h3 id="dcdsAdminMessageInfoTitle">Delivery details</h3><p id="dcdsAdminMessageInfoSummary">Actual delivery and read events</p></div>
+  <button id="dcdsAdminMessageInfoClose" class="dcds-group-settings-close" type="button" aria-label="Close message information">×</button>
+ </div>
+ <div class="dcds-group-settings-body"><div id="dcdsAdminMessageInfoList" class="dcds-message-info-list"><div class="notice">Loading message information…</div></div></div>
 </dialog>
 <details class="dcds-admin-tools">
   <summary>Room settings and message moderation</summary>
