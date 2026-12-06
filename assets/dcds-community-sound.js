@@ -1,5 +1,5 @@
 /* DCDS Community Sound Identity
- * Original Web Audio sound design: call signature, message sent/received and hang-up cue.
+ * DCDS Soft Glass Chime message identity, with the established call signature and hang-up cue.
  * Sounds respect the saved in-app controls and browser/device policies.
  */
 (function () {
@@ -72,27 +72,60 @@
     note(frequency * 2.002, start + 0.004, duration * 0.54, volume * 0.18, "sine");
     note(frequency * 3.01, start + 0.006, duration * 0.27, volume * 0.055, "sine");
   }
+  // Short, bell-like partials with a quick attack and natural decay. These are
+  // intentionally quieter and less melodic than the previous playful message tones.
+  function glassTone(frequency, start, duration, volume) {
+    const ctx = audio();
+    if (!ctx || ctx.state !== "running") return;
+    const partials = [
+      { ratio: 1, level: 1, decay: 1 },
+      { ratio: 2.76, level: 0.20, decay: 0.68 },
+      { ratio: 4.08, level: 0.055, decay: 0.42 }
+    ];
+    partials.forEach((partial) => {
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const filter = ctx.createBiquadFilter();
+      const end = start + duration * partial.decay;
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency * partial.ratio, start);
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(5200, start);
+      filter.Q.setValueAtTime(0.35, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, volume * partial.level), start + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      oscillator.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start);
+      oscillator.stop(end + 0.025);
+      oscillator.onended = () => {
+        try { oscillator.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+      };
+    });
+  }
+
   function playPhrase(kind) {
     const ctx = audio();
     if (!ctx) return;
     if (ctx.state === "suspended") { ctx.resume().catch(() => {}); return; }
     const now = ctx.currentTime + 0.025;
     if (kind === "sent") {
-      note(622.25, now, 0.19, 0.105, "triangle");
-      note(830.61, now + 0.075, 0.24, 0.085, "sine");
-      note(1244.5, now + 0.08, 0.15, 0.018, "sine");
+      // A single, quiet glass tick: a discreet acknowledgement, not a melody.
+      glassTone(987.77, now, 0.14, 0.025);
       return;
     }
     if (kind === "received") {
-      chime(783.99, now, 0.42, 0.085);
-      chime(987.77, now + 0.12, 0.47, 0.072);
-      note(1174.66, now + 0.25, 0.5, 0.035, "sine");
+      // A warm two-note glass chime, under 400 ms from first note to decay.
+      glassTone(783.99, now, 0.23, 0.038);
+      glassTone(1046.50, now + 0.105, 0.24, 0.030);
       return;
     }
     if (kind === "group") {
-      chime(523.25, now, 0.44, 0.085);
-      chime(659.25, now + 0.12, 0.50, 0.07);
-      note(783.99, now + 0.24, 0.42, 0.032, "sine");
+      // A slightly lower signature so busy group activity is distinguishable.
+      glassTone(698.46, now, 0.22, 0.036);
+      glassTone(932.33, now + 0.105, 0.25, 0.030);
       return;
     }
     if (kind === "connected") {
@@ -136,7 +169,8 @@
       return true;
     }
     playPhrase(kind);
-    if (kind === "received" || kind === "group") vibrate([90, 45, 90]);
+    if (kind === "received") vibrate([55]);
+    else if (kind === "group") vibrate([65, 35, 45]);
     return true;
   }
   function startRingtone(callId) {
