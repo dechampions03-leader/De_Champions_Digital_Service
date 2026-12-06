@@ -1654,7 +1654,7 @@ async function loadMessages(){
   files.forEach(file=>{
    const fileCard=make("div",undefined,"card");
    fileCard.append(make("p",file.media_kind==="voice"?"Voice note":"Attachment: "+file.media_kind+" · "+file.file_name+" · "+(Number(file.file_size_bytes)/1048576).toFixed(1)+" MB","small"));
-   const preview=actionButton("Preview attachment","secondary",async()=>{
+   const preview=actionButton(file.media_kind==="voice"?"Preview voice note":"Preview attachment","secondary",async()=>{
     const session=await db.auth.getSession();if(session.error)throw session.error;
     const token=session.data?.session?.access_token;if(!token)throw new Error("Your administrator session has expired.");
     let url=dcdsAdminChatMediaUrls.get(file.object_key);
@@ -1958,7 +1958,7 @@ function dcdsRenderAdminChatPhoto(file,block){
   observer.observe(open);
  }else void loadPhoto();
 }
-async function createDcdsAdminVoiceNotePlayer(url){
+function createDcdsAdminVoiceNotePlayer(url){
  const player=document.createElement("div");player.className="dcds-voice-note-player";
  const audio=document.createElement("audio");audio.preload="metadata";audio.src=url;audio.hidden=true;audio.setAttribute("aria-hidden","true");
  const play=document.createElement("button");play.type="button";play.className="dcds-voice-note-play";play.textContent="▶";play.setAttribute("aria-label","Play voice note");
@@ -2326,7 +2326,7 @@ async function loadAdminConversation(){
    const voicePlaceholder=files.some(file=>file.media_kind==="voice")&&String(message.body||"").startsWith("[Voice note · ");
    const imagePlaceholder=files.some(file=>file.media_kind==="image")&&String(message.body||"").trim()==="[Media attachment]";
    const body=make("div",message.status==="removed"?"Message removed by DCDS":(voicePlaceholder?"Voice note":message.body),"dcds-admin-message-body");
-   body.hidden=message.status==="visible"&&imagePlaceholder;
+   body.hidden=message.status==="visible"&&(imagePlaceholder||voicePlaceholder);
    bubble.append(body);
    for(const file of files)await renderAdminAttachment(message,file,bubble);
    const reactionRows=reactions.get(message.id)||[];
