@@ -2020,8 +2020,11 @@ async function startCall(type) {
   }
 }
 async function joinCall(expectedCallId) {
-  window.DCDSCommunitySound?.hideIncomingCall(expectedCallId||activeCall?.id);
-  window.DCDSCommunitySound?.stopRingtone(expectedCallId||activeCall?.id);
+  const incomingCallId=expectedCallId||activeCall?.id;
+  if(incomingCallId){
+    window.DCDSCommunitySound?.hideIncomingCall(incomingCallId);
+    window.DCDSCommunitySound?.stopRingtone(incomingCallId);
+  }
   const room = currentRoom();
   if (!room) {
     callMessage("Choose a group before joining a call.", true);
