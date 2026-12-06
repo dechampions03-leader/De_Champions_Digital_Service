@@ -892,7 +892,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 <section class="hero"><div class="kicker">LEARN · SHARE · SUPPORT · GROW</div><h1>Student Community Network</h1><p>A supervised space for DCDS learners to share work, learn together and join scheduled academy events. Community access is separate from AI access and requires age review plus DCDS approval.</p></section>
 <div id="status" role="status" aria-live="polite" hidden></div>
 <section id="app">
-<section id="gatePanel" class="panel">
+<section id="gatePanel" class="panel" hidden>
 <h2>Community access and age safety</h2>
 <p class="sub">DCDS keeps teen and adult communities separate. We do not collect a full date of birth, gender, phone number or identity-document image for your community profile.</p>
 <div id="ageState" class="notice" role="status" aria-live="polite">Checking your saved DCDS community status…</div>
@@ -1573,6 +1573,7 @@ async function loadAgeState(){
  ageRequest=r.data;
 
  if(!ageRequest){
+  $("gatePanel").hidden=false;
   $("accessRequestArea").hidden=true;
   requestArea.hidden=false;
   $("retryCommunityStatus").hidden=true;
@@ -1586,6 +1587,7 @@ async function loadAgeState(){
   return;
  }
 
+ $("gatePanel").hidden=false;
  requestArea.hidden=true;
  const statusLabel={
   pending:"Awaiting DCDS administrator age review",
@@ -3493,11 +3495,12 @@ async function loadEvents(){
  }
 }
 async function init(){
- // Reveal the student age-review screen before performing ANY asynchronous
- // Supabase Auth, administrator, age-history, or guardian-inbox lookup.
- $("status").hidden=true;
+ // Keep the age gate hidden while DCDS restores the signed-in account and
+ // checks its saved age-review and community-membership records.
+ $("status").hidden=false;
+ $("status").textContent="Restoring your saved DCDS age review and Community access…";
  $("app").hidden=false;
- $("gatePanel").hidden=false;
+ $("gatePanel").hidden=true;
  $("ageRequestArea").hidden=true;
  $("accessRequestArea").hidden=true;
  $("retryCommunityStatus").hidden=true;
@@ -3517,14 +3520,16 @@ async function init(){
    if(auth.error)throw auth.error;
    user=auth.data?.session?.user||null;
    if(!user||user.is_anonymous){
-    showNotice($("ageState"),"Please sign in to your DCDS account to check your saved Community age review. No new request is needed just to sign in.");
-    setMsg("ageMessage","Your DCDS sign-in session was not found. Sign in first, then return here; your existing review will be checked before any form is shown.");
+    $("status").hidden=false;
+    $("status").textContent="Please sign in to your DCDS account to restore your saved Community approval. Your age will not be requested again just to sign in.";
     return;
    }
    void redirectDcdsAdminInBackground();
    try{
     await loadAgeState();
+    $("status").hidden=true;
    }catch(error){
+    $("status").hidden=true;
     showCommunityStatusCheckError(error);
    }
    void loadGuardianInbox().catch(error=>{
@@ -3533,8 +3538,8 @@ async function init(){
    });
   }catch(error){
    console.error("DCDS sign-in session restoration failed:",error);
-   showNotice($("ageState"),"Your age-review screen is open. DCDS could not restore your sign-in in the background. Please sign in again, then submit your age-band request.");
-   setMsg("ageMessage","Sign-in check could not complete: "+String(error?.message||"Please sign in and try again."));
+   $("status").hidden=false;
+   $("status").textContent="DCDS could not restore your sign-in session. Please sign in again; your saved age review has not been changed.";
   }
  })();
 }
