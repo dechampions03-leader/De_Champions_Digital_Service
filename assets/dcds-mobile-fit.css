@@ -72,3 +72,185 @@ img, video, iframe, canvas, svg { max-width: 100%; }
     padding-right: 6px; padding-left: 6px; font-size: 11px;
   }
 }
+
+/* -------------------------------------------------------------------------
+   Persistent-shell responsive sizing.
+   The outer DCDS shell supplies these classes from the actual device width.
+   This also covers iOS WebKit builds where the iframe's own media-query
+   viewport is wider than the visible phone screen.
+   ------------------------------------------------------------------------- */
+html.dcds-shell-mobile,
+html.dcds-shell-mobile body {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.dcds-shell-mobile body { overflow-x: clip !important; }
+html.dcds-shell-mobile :where(
+  main, header, footer, nav, section, article, aside, form, fieldset,
+  .container, .layout, .grid, .row, .content, .page, .wrapper, .wrap,
+  .panel, .card, .dashboard, .dashboard-content, #app, #adminApp
+) {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.dcds-shell-mobile :where(img, video, iframe, canvas, svg) {
+  max-width: 100% !important;
+}
+html.dcds-shell-mobile table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+html.dcds-shell-mobile :where(button, input, textarea, select) {
+  max-width: 100%;
+}
+
+@media (min-width: 561px) {
+  html.dcds-shell-mobile .tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+html.dcds-shell-phone body {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.dcds-shell-phone :where(
+  main, .wrap, .container, .page, .page-shell, .page-content,
+  .app-content, .dashboard-shell, #app, #adminApp
+) {
+  box-sizing: border-box;
+  min-width: 0 !important;
+  max-width: calc(100% - 12px) !important;
+}
+html.dcds-shell-phone .tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+  margin: 9px 0 !important;
+  padding: 4px !important;
+}
+html.dcds-shell-phone .tabs button {
+  min-width: 0 !important;
+  min-height: 42px;
+  padding: 7px 3px !important;
+  font-size: 10px !important;
+  line-height: 1.2 !important;
+  overflow-wrap: anywhere;
+}
+html.dcds-shell-phone :where(.panel, .card) {
+  padding: 11px !important;
+}
+html.dcds-shell-phone :where(.hero, .hero-panel) {
+  padding: 16px !important;
+}
+html.dcds-shell-phone .dcds-admin-conversation {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+html.dcds-shell-phone .dcds-admin-chat-feed {
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+html.dcds-shell-phone #tab-chat {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  padding: 11px 8px !important;
+}
+html.dcds-shell-phone #tab-chat > .sub {
+  margin-bottom: 8px !important;
+  font-size: 10px !important;
+  line-height: 1.45 !important;
+}
+html.dcds-shell-phone #tab-chat .dcds-room-header {
+  gap: 7px !important;
+  margin: 7px 0 !important;
+  padding: 8px !important;
+}
+html.dcds-shell-phone #tab-chat .dcds-room-title {
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+}
+html.dcds-shell-phone #chatComposer {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: min(90dvh, 900px) !important;
+  min-height: min(88dvh, 680px) !important;
+}
+html.dcds-shell-phone #chatComposer .dcds-chat-feed {
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 9px 7px !important;
+  gap: 7px !important;
+}
+html.dcds-shell-phone #chatComposer .chat-message {
+  max-width: 96% !important;
+  padding: 8px 9px !important;
+}
+html.dcds-shell-phone #chatComposer .chat-message .who {
+  gap: 5px !important;
+  font-size: 9px !important;
+}
+html.dcds-shell-phone #chatComposer .chat-message .body {
+  font-size: 11px !important;
+  line-height: 1.42 !important;
+}
+html.dcds-shell-phone #chatComposer .chat-message .when {
+  font-size: 8px !important;
+}
+html.dcds-shell-phone #chatComposer .dcds-chat-search-row {
+  gap: 6px !important;
+  padding: 5px 7px !important;
+}
+html.dcds-shell-phone #chatComposer .dcds-chat-search-count {
+  font-size: 9px !important;
+}
+html.dcds-shell-phone #chatComposer .dcds-chat-composer-form {
+  padding: 7px 7px calc(8px + env(safe-area-inset-bottom)) !important;
+}
+html.dcds-shell-phone #chatComposer .dcds-message-composer-row {
+  gap: 5px !important;
+}
+html.dcds-shell-phone #chatComposer .dcds-composer-tool {
+  width: 34px !important;
+  height: 38px !important;
+  flex-basis: 34px !important;
+}
+html.dcds-shell-phone #chatComposer .dcds-mic-button,
+html.dcds-shell-phone #chatComposer .dcds-send-message {
+  width: 38px !important;
+  height: 38px !important;
+  flex-basis: 38px !important;
+}
+
+/* A live room should make the Join action easy to spot at a glance. */
+.dcds-call-join:not(:disabled):not([hidden]) {
+  border-color: #fff0b2 !important;
+  background: linear-gradient(110deg, #ffeaa7 0%, #d9ad45 52%, #f8e29b 100%) !important;
+  color: #32134e !important;
+  box-shadow: 0 0 0 2px rgba(255, 229, 150, .42), 0 0 20px rgba(238, 190, 74, .5), 0 6px 17px rgba(74, 28, 113, .22) !important;
+  animation: dcds-shell-join-glow 1.65s ease-in-out infinite;
+}
+.dcds-call-join:disabled { animation: none !important; }
+@keyframes dcds-shell-join-glow {
+  0%, 100% {
+    transform: translateY(0);
+    box-shadow: 0 0 0 2px rgba(255, 229, 150, .38), 0 0 13px rgba(238, 190, 74, .42), 0 5px 14px rgba(74, 28, 113, .18);
+  }
+  50% {
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 7px rgba(255, 229, 150, .19), 0 0 27px rgba(238, 190, 74, .78), 0 8px 20px rgba(74, 28, 113, .26);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dcds-call-join:not(:disabled):not([hidden]) {
+    animation: none !important;
+  }
+}
