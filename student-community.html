@@ -2298,6 +2298,7 @@ async function selectRoom(id){
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+id},()=>loadMessages())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_attachments",filter:"room_id=eq."+id},()=>loadMessages())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_pins",filter:"room_id=eq."+id},()=>loadMessages())
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_receipts",filter:"room_id=eq."+id},()=>loadMessages())
   .on("postgres_changes",{event:"UPDATE",schema:"public",table:"dcds_community_rooms",filter:"id=eq."+id},payload=>{
    const nextMode=payload.new?.posting_mode;
    if(!["members","admin_only"].includes(nextMode)||!currentRoom||currentRoom.id!==id)return;
@@ -2632,13 +2633,17 @@ function dcdsDisconnectReadObserver(){
 async function dcdsFlushReadReceipts(){
  dcdsChatReadTimer=0;
  if(!currentRoom||!dcdsChatReadQueued.size)return;
+ const roomId=currentRoom.id;
  const ids=[...dcdsChatReadQueued].slice(0,100);
  ids.forEach(id=>dcdsChatReadQueued.delete(id));
  try{
-  const result=await db.rpc("dcds_community_mark_messages_read",{p_room_id:currentRoom.id,p_message_ids:ids});
+  const result=await db.rpc("dcds_community_mark_messages_read",{p_room_id:roomId,p_message_ids:ids});
   if(result.error)throw result.error;
   ids.forEach(id=>dcdsChatReadSeen.add(id));
- }catch(error){console.warn("DCDS could not save read receipts:",error.message);}
+ }catch(error){
+  console.warn("DCDS could not save read receipts:",error.message);
+  if(currentRoom?.id===roomId)ids.forEach(id=>dcdsChatReadQueued.add(id));
+ }
 }
 function dcdsObserveReadMessages(messages,root){
  dcdsDisconnectReadObserver();
@@ -2647,7 +2652,7 @@ function dcdsObserveReadMessages(messages,root){
   entries.forEach(entry=>{
    if(!entry.isIntersecting||entry.intersectionRatio<0.7)return;
    const id=entry.target.dataset.messageId;
-   if(id&&!dcdsChatReadSeen.has(id)){dcdsChatReadSeen.add(id);dcdsChatReadQueued.add(id);}
+   if(id&&!dcdsChatReadSeen.has(id))dcdsChatReadQueued.add(id);
    dcdsChatReadObserver?.unobserve(entry.target);
   });
   if(dcdsChatReadQueued.size&&!dcdsChatReadTimer)dcdsChatReadTimer=window.setTimeout(()=>void dcdsFlushReadReceipts(),700);
@@ -2659,15 +2664,17 @@ function dcdsObserveReadMessages(messages,root){
 }
 async function dcdsMarkRoomMessagesDelivered(messages,roomId){
  const ids=(messages||[]).filter(message=>message.status==="visible"&&message.author_id!==user.id).map(message=>message.id);
- if(!ids.length)return;
+ if(!ids.length)return false;
  const unseen=ids.filter(id=>!dcdsCommunityReceiptRefresh.has(id));
- if(!unseen.length)return;
+ if(!unseen.length)return false;
  unseen.forEach(id=>dcdsCommunityReceiptRefresh.add(id));
  const result=await db.rpc("dcds_community_mark_messages_delivered",{p_room_id:roomId,p_message_ids:unseen.slice(0,100)});
  if(result.error){
   unseen.forEach(id=>dcdsCommunityReceiptRefresh.delete(id));
   console.warn("DCDS delivery receipts could not be saved:",result.error.message);
+  return false;
  }
+ return true;
 }
 async function dcdsLoadCommunityStatuses(){
  const root=$("dcdsCommunityStatusList");if(!root||!access?.cohort)return;
@@ -2825,7 +2832,10 @@ async function loadMessages(){
  const staffIds=await getOfficialStaffIds(authors);
  root.replaceChildren();
  if(!msgs.length){showNotice(root,"No messages in this room yet. Be the first to share a helpful message.");return;}
- void dcdsMarkRoomMessagesDelivered(msgs,currentRoom.id);
+ const receiptRoomId=currentRoom.id;
+ void dcdsMarkRoomMessagesDelivered(msgs,receiptRoomId).then(changed=>{
+  if(changed&&currentRoom?.id===receiptRoomId)void loadMessages();
+ });
  msgs.forEach(m=>{
   const box=document.createElement("article");box.className="chat-message"+(m.author_id===user.id?" mine":"");
   box.dataset.messageId=m.id;
