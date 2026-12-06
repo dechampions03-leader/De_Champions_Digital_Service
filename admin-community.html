@@ -2248,38 +2248,43 @@ async function loadAdminConversation(){
    bubble.append(body);
    for(const file of files)await renderAdminAttachment(message,file,bubble);
    const reactionRows=reactions.get(message.id)||[];
-   if(reactionRows.length||message.status==="visible"){
-    const reactionBar=make("div",undefined,"dcds-admin-reaction-row");
-    const grouped=new Map();
-    reactionRows.forEach(item=>{
-     if(!grouped.has(item.emoji))grouped.set(item.emoji,{count:0,mine:false});
-     const state=grouped.get(item.emoji);state.count++;if(item.user_id===admin.id)state.mine=true;
-    });
-    grouped.forEach((state,emoji)=>{
-     const chip=make("button",emoji+" "+state.count,"dcds-admin-reaction-chip"+(state.mine?" mine":""));
-     chip.type="button";chip.setAttribute("aria-label",emoji+" reaction, "+state.count+" members");
-     if(message.status==="visible")chip.addEventListener("click",()=>toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message)));
-     else chip.disabled=true;
-     reactionBar.append(chip);
-    });
-    if(message.status==="visible"){
-     const picker=make("details",undefined,"dcds-admin-reaction-picker");
-     picker.append(make("summary","＋ React"));
-     const choices=make("div",undefined,"dcds-admin-reaction-options");
-     DCDS_ADMIN_CHAT_REACTIONS.forEach(emoji=>{
-      const choice=make("button",emoji);choice.type="button";
-      choice.setAttribute("aria-label","React with "+emoji);
-      choice.addEventListener("click",()=>{
-       picker.open=false;
-       toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message));
-      });
-      choices.append(choice);
+    const reactionsEnabled=room.reactions_enabled!==false;
+    if(reactionRows.length||message.status==="visible"){
+     const reactionBar=make("div",undefined,"dcds-admin-reaction-row");
+     const grouped=new Map();
+     reactionRows.forEach(item=>{
+      if(!grouped.has(item.emoji))grouped.set(item.emoji,{count:0,mine:false});
+      const state=grouped.get(item.emoji);state.count++;if(item.user_id===admin.id)state.mine=true;
      });
-     picker.append(choices);reactionBar.append(picker);
+     grouped.forEach((state,emoji)=>{
+      const chip=make(reactionsEnabled?"button":"span",emoji+" "+state.count,"dcds-admin-reaction-chip"+(state.mine?" mine":""));
+      if(reactionsEnabled&&message.status==="visible"){
+       chip.type="button";
+       chip.addEventListener("click",()=>toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message)));
+      }
+      chip.setAttribute("aria-label",emoji+" reaction, "+state.count+" members");
+      reactionBar.append(chip);
+     });
+     if(message.status==="visible"&&reactionsEnabled){
+      const picker=make("details",undefined,"dcds-admin-reaction-picker");
+      picker.append(make("summary","＋ React"));
+      const choices=make("div",undefined,"dcds-admin-reaction-options");
+      DCDS_ADMIN_CHAT_REACTIONS.forEach(emoji=>{
+       const choice=make("button",emoji);choice.type="button";
+       choice.setAttribute("aria-label","React with "+emoji);
+       choice.addEventListener("click",()=>{
+        picker.open=false;
+        toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message));
+       });
+       choices.append(choice);
+      });
+      picker.append(choices);reactionBar.append(picker);
+     }else if(message.status==="visible"&&!reactionsEnabled){
+      reactionBar.append(make("small","Reactions paused by the administrator"));
+     }
+     bubble.append(reactionBar);
     }
-    bubble.append(reactionBar);
-   }
-   bubble.dataset.searchText=[
+    bubble.dataset.searchText=[
     name,message.body,...files.map(file=>file.file_name||file.media_kind||"")
    ].join(" ");
    const foot=make("div",undefined,"dcds-admin-message-foot");
