@@ -1,5 +1,5 @@
 /* DCDS Community Sound Identity
- * Original Web Audio sound design: call signature, message sent and message received.
+ * Original Web Audio sound design: call signature, message sent/received and hang-up cue.
  * Sounds respect the saved in-app controls and browser/device policies.
  */
 (function () {
@@ -98,6 +98,12 @@
     if (kind === "connected") {
       chime(659.25, now, 0.3, 0.06);
       chime(987.77, now + 0.11, 0.36, 0.055);
+      return;
+    }
+    if (kind === "ended") {
+      chime(659.25, now, 0.22, 0.055);
+      chime(493.88, now + 0.13, 0.28, 0.05);
+      note(392.00, now + 0.27, 0.34, 0.024, "sine");
     }
   }
   function playCallPhrase() {
@@ -124,8 +130,8 @@
     if (!settings.enabled) return false;
     if (kind === "sent" && !settings.outgoing) return false;
     if ((kind === "received" || kind === "group") && !settings.incoming) return false;
+    if ((kind === "call" || kind === "ended") && !settings.calls) return false;
     if (kind === "call") {
-      if (!settings.calls) return false;
       playCallPhrase();
       return true;
     }
