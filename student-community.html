@@ -2303,26 +2303,83 @@ function refreshRoomButtons(){
   b.setAttribute("aria-pressed",String(b.dataset.id===currentRoom?.id));
  });
 }
+let dcdsCommunityPushReady=false;
+function dcdsPushKeyBytes(base64Url){
+ const padding="=".repeat((4-base64Url.length%4)%4);
+ const base64=(base64Url+padding).replace(/-/g,"+").replace(/_/g,"/");
+ const raw=window.atob(base64);
+ return Uint8Array.from(raw,char=>char.charCodeAt(0));
+}
+async function refreshCommunityPushState(){
+ try{
+  if(!("serviceWorker" in navigator)||!("PushManager" in window))return;
+  const registration=await navigator.serviceWorker.ready;
+  dcdsCommunityPushReady=!!(await registration.pushManager.getSubscription());
+ }catch(error){
+  console.warn("DCDS background push subscription could not be checked:",error);
+  dcdsCommunityPushReady=false;
+ }
+ updateCommunityAlertButton();
+}
+async function configureCommunityPush(){
+ if(!("serviceWorker" in navigator)||!("PushManager" in window)||!window.isSecureContext){
+  return {success:false,message:"This browser cannot register background push alerts. You can still receive supported browser notifications while DCDS is open."};
+ }
+ const publicKeyResult=await db.functions.invoke("dcds-community-push",{body:{action:"get_public_key"}});
+ if(publicKeyResult.error)throw publicKeyResult.error;
+ if(!publicKeyResult.data?.enabled||!publicKeyResult.data?.publicKey){
+  return {success:false,message:"Browser alerts are allowed, but DCDS background push keys have not been configured on this deployment yet."};
+ }
+ const registration=await navigator.serviceWorker.ready;
+ let subscription=await registration.pushManager.getSubscription();
+ if(!subscription){
+  subscription=await registration.pushManager.subscribe({
+   userVisibleOnly:true,
+   applicationServerKey:dcdsPushKeyBytes(publicKeyResult.data.publicKey)
+  });
+ }
+ const saved=await db.functions.invoke("dcds-community-push",{
+  body:{action:"register",subscription:subscription.toJSON()}
+ });
+ if(saved.error||saved.data?.success!==true)throw saved.error||new Error(saved.data?.error||"The push subscription could not be saved.");
+ dcdsCommunityPushReady=true;
+ updateCommunityAlertButton();
+ return {success:true,message:"✓ DCDS background message and call alerts are enabled on this device."};
+}
 function updateCommunityAlertButton(){
  const buttons=[$("enableCommunityAlerts"),$("dcdsMemberGroupAlerts")].filter(Boolean);
  if(!buttons.length)return;
- if(!("Notification" in window)){buttons.forEach(button=>button.hidden=true);return;}
+ if(!("Notification" in window)){buttons.forEach(button=>{button.hidden=true;});return;}
  buttons.forEach(button=>{
   button.hidden=false;
-  if(Notification.permission==="granted"){button.textContent="✓ Group alerts enabled";button.disabled=true;}
-  else if(Notification.permission==="denied"){button.textContent="Browser alerts blocked";button.disabled=true;}
-  else{button.textContent="Enable group alerts";button.disabled=false;}
+  if(Notification.permission==="granted"){
+   button.textContent=dcdsCommunityPushReady?"✓ Background alerts enabled":"Enable background alerts";
+   button.disabled=dcdsCommunityPushReady;
+  }else if(Notification.permission==="denied"){
+   button.textContent="Browser alerts blocked";button.disabled=true;
+  }else{
+   button.textContent="Enable message & call alerts";button.disabled=false;
+  }
  });
 }
 async function requestCommunityAlerts(){
  const button=$("dcdsMemberGroupAlerts")||$("enableCommunityAlerts");
- if(!("Notification" in window)){setMsg("chatStatus","This browser does not support desktop notifications.");updateCommunityAlertButton();return;}
+ if(!("Notification" in window)){setMsg("chatStatus","This browser does not support device notifications.");updateCommunityAlertButton();return;}
  if(button)button.disabled=true;
  try{
   const permission=await Notification.requestPermission();
+  if(permission!=="granted"){
+   updateCommunityAlertButton();
+   setMsg("chatStatus",permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission was not granted.");
+   return;
+  }
+  const result=await configureCommunityPush();
   updateCommunityAlertButton();
-  setMsg("chatStatus",permission==="granted"?"✓ Group message and call alerts enabled on this device.":permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission was not granted.");
- }catch(error){if(button)button.disabled=false;setMsg("chatStatus","Notification permission could not be requested: "+error.message);}
+  setMsg("chatStatus",result.message);
+ }catch(error){
+  if(button)button.disabled=false;
+  setMsg("chatStatus","Device alerts could not be enabled: "+error.message);
+ }
 }
 $("enableCommunityAlerts")?.addEventListener("click",requestCommunityAlerts);
 $("dcdsMemberGroupAlerts")?.addEventListener("click",requestCommunityAlerts);
@@ -3340,8 +3397,13 @@ $("messageForm").addEventListener("submit",async e=>{
   if(file){await sendChatMedia(file,undefined,body);clearChatReply();return;}
   const payload={room_id:currentRoom.id,author_id:user.id,body};
   if(dcdsReplyTarget)payload.reply_to_message_id=dcdsReplyTarget.id;
-  const r=await db.from("dcds_community_messages").insert(payload);
+  const r=await db.from("dcds_community_messages").insert(payload).select("id").single();
   if(r.error)throw r.error;
+  if(r.data?.id){
+   void db.functions.invoke("dcds-community-push",{body:{action:"message",messageId:r.data.id}})
+    .then(result=>{if(result.error)console.warn("DCDS background message alert was not sent:",result.error);})
+    .catch(error=>console.warn("DCDS background message alert failed:",error));
+  }
   $("messageBody").value="";updateChatComposerActions();clearChatReply();
   window.DCDSCommunitySound?.play("sent");
   setMsg("chatStatus",access.cohort==="teen_13_17"?"✓ Submitted for DCDS moderator review.":"✓ Message sent to your group.");
@@ -4327,6 +4389,12 @@ window.addEventListener("pagehide",()=>{
 });
 </script>
 
+<script>
+if("serviceWorker" in navigator&&location.protocol==="https:"){
+ navigator.serviceWorker.register("./sw.js?v=20261206-community-push")
+  .catch(error=>console.warn("DCDS background notification worker could not register:",error));
+}
+</script>
 <script src="assets/dcds-community-sound.js?v=20261206-1"></script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 <style id="dcds-community-room-size-and-admin-press-delete-20261205">
