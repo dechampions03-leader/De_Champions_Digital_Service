@@ -2110,24 +2110,28 @@ function refreshRoomButtons(){
  });
 }
 function updateCommunityAlertButton(){
- const button=$("enableCommunityAlerts");
- if(!button)return;
- if(!("Notification" in window)){button.hidden=true;return;}
- button.hidden=false;
- if(Notification.permission==="granted"){button.textContent="✓ Group alerts enabled";button.disabled=true;}
- else if(Notification.permission==="denied"){button.textContent="Browser alerts blocked";button.disabled=true;}
- else{button.textContent="Enable group alerts";button.disabled=false;}
+ const buttons=[$("enableCommunityAlerts"),$("dcdsMemberGroupAlerts")].filter(Boolean);
+ if(!buttons.length)return;
+ if(!("Notification" in window)){buttons.forEach(button=>button.hidden=true);return;}
+ buttons.forEach(button=>{
+  button.hidden=false;
+  if(Notification.permission==="granted"){button.textContent="✓ Group alerts enabled";button.disabled=true;}
+  else if(Notification.permission==="denied"){button.textContent="Browser alerts blocked";button.disabled=true;}
+  else{button.textContent="Enable group alerts";button.disabled=false;}
+ });
 }
-$("enableCommunityAlerts").addEventListener("click",async()=>{
- const button=$("enableCommunityAlerts");
+async function requestCommunityAlerts(){
+ const button=$("dcdsMemberGroupAlerts")||$("enableCommunityAlerts");
  if(!("Notification" in window)){setMsg("chatStatus","This browser does not support desktop notifications.");updateCommunityAlertButton();return;}
- button.disabled=true;
+ if(button)button.disabled=true;
  try{
   const permission=await Notification.requestPermission();
   updateCommunityAlertButton();
   setMsg("chatStatus",permission==="granted"?"✓ Group message and call alerts enabled on this device.":permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission was not granted.");
- }catch(error){button.disabled=false;setMsg("chatStatus","Notification permission could not be requested: "+error.message);}
-});
+ }catch(error){if(button)button.disabled=false;setMsg("chatStatus","Notification permission could not be requested: "+error.message);}
+}
+$("enableCommunityAlerts")?.addEventListener("click",requestCommunityAlerts);
+$("dcdsMemberGroupAlerts")?.addEventListener("click",requestCommunityAlerts);
 function setChatComposerState(){
  updateCommunityAlertButton();
  const roomOpen=!!currentRoom&&(isCommunityAdmin||currentRoom.posting_mode==="members");
@@ -2135,7 +2139,8 @@ function setChatComposerState(){
  $("chatComposer").hidden=false;
  $("messageForm").hidden=!currentRoom||locked;
  $("chatMediaTools").hidden=!currentRoom||locked;
- $("chatClosedNotice").hidden=!currentRoom||currentRoom.posting_mode!=="admin_only";
+ const closedNotice=$("chatClosedNotice");
+ if(closedNotice)closedNotice.hidden=!currentRoom||currentRoom.posting_mode!=="admin_only";
  $("chatAttachButton").hidden=!roomOpen;
  $("chatCameraButton").hidden=!roomOpen;
  $("sendAttachment").hidden=true;
@@ -2145,8 +2150,8 @@ function setChatComposerState(){
    ?"Member posting is paused by the DCDS administrator. Messages and media uploads are temporarily read-only."
    :"Member posting is open. Students can send text, voice notes, images, videos and PDF documents. DCDS reviews Lounge posts before publication.";
  updateChatComposerActions();
- if(currentRoom&&currentRoom.posting_mode==="admin_only"){
-  $("chatClosedNotice").textContent=isCommunityAdmin
+ if(closedNotice&&currentRoom&&currentRoom.posting_mode==="admin_only"){
+  closedNotice.textContent=isCommunityAdmin
    ?"🔒 Admin-only mode is active. Students can read the group, but their messages, posts, media uploads and reactions are paused. DCDS administrators can continue."
    :"🔒 This group is read-only for students. Text, voice notes, images, videos, PDFs, posts and reactions are paused until DCDS reopens member posting.";
  }
@@ -2213,7 +2218,7 @@ $("dcdsCloseMemberGroupSettings")?.addEventListener("click",()=>memberSettings.c
 memberSettings?.addEventListener("close",()=>memberSettingsButton?.setAttribute("aria-expanded","false"));
 memberSettings?.addEventListener("click",event=>{if(event.target===memberSettings)memberSettings.close();});
 $("dcdsMemberRoomSwitch")?.addEventListener("change",async event=>{const id=event.target.value;memberSettings.close();await selectRoom(id);});
-$("dcdsMemberGroupAlerts")?.addEventListener("click",()=>$("enableCommunityAlerts")?.click());
+
 
 function timeText(v){const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
 function clearChatReply(){
