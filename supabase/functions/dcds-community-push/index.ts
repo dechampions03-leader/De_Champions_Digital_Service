@@ -73,6 +73,9 @@ async function sendToUsers(
 ) {
   const uniqueIds = [...new Set(userIds.filter(Boolean))];
   if (!uniqueIds.length) return { sent: 0, failed: 0, subscriptions: 0 };
+  const vapid = vapidConfig();
+  if (!vapid.enabled) return { sent: 0, failed: 0, subscriptions: 0, disabled: true };
+  configureWebPush();
 
   const { data: subscriptions, error } = await service
     .from(TABLE)
@@ -260,7 +263,7 @@ Deno.serve(async (req: Request) => {
         kind: "call",
         roomId: call.room_id,
         callId: call.id,
-        url: communityUrl(call.room_id, call.id),
+        url: communityUrl(call.room_id),
       },
     }, "high", 90);
     return respond(req, { success: true, ...delivery });
