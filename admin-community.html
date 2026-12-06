@@ -2441,6 +2441,11 @@ async function sendAdminChatMedia(file,forcedKind,bodyText){
    p_content_type:policy.mime,p_file_size_bytes:file.size
   });
   if(result.error)throw result.error;
+  if(result.data){
+   void db.functions.invoke("dcds-community-push",{body:{action:"message",messageId:String(result.data)}})
+    .then(pushResult=>{if(pushResult.error)console.warn("DCDS administrator media push alert was not sent:",pushResult.error);})
+    .catch(error=>console.warn("DCDS administrator media push alert failed:",error));
+  }
   const audit=await db.from("dcds_community_moderation_actions").insert({
    moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data,
    action:"admin_post",note:"Official administrator "+policy.kind+" upload to "+room.title
@@ -2448,6 +2453,7 @@ async function sendAdminChatMedia(file,forcedKind,bodyText){
   if(audit.error)console.warn("Administrator media announcement posted, but its audit note needs review:",audit.error.message);
   $("adminMessageBody").value="";
   if(policy.kind!=="voice")clearAdminComposerFile();
+  window.DCDSCommunitySound?.play("sent");
   setMsg("adminMessageStatus","✓ "+policy.kind+" posted to "+room.title+".");
   await loadAdminConversation();await loadMessages();await refreshMetrics();
  }catch(error){
@@ -2542,6 +2548,9 @@ $("adminMessageForm").addEventListener("submit",async event=>{
   setMsg("adminMessageStatus","Sending to "+room.title+"…");
   const result=await db.from("dcds_community_messages").insert({room_id:room.id,author_id:admin.id,body}).select("id").single();
   if(result.error)throw result.error;
+  void db.functions.invoke("dcds-community-push",{body:{action:"message",messageId:result.data.id}})
+   .then(pushResult=>{if(pushResult.error)console.warn("DCDS administrator message push alert was not sent:",pushResult.error);})
+   .catch(error=>console.warn("DCDS administrator message push alert failed:",error));
   const audit=await db.from("dcds_community_moderation_actions").insert({
    moderator_user_id:admin.id,target_user_id:null,object_type:"message",object_id:result.data.id,
    action:"admin_post",note:"Administrator group message to "+room.title
