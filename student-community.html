@@ -2202,6 +2202,8 @@ async function initializeCommunity(){
   setChatComposerState();
  }
 }
+ void dcdsLoadCommunityOverview();
+ dcdsConnectCommunityStatusRealtime();
 function renderRooms(){
  const root=$("roomList");root.replaceChildren();
  if(!rooms.length){
@@ -2332,6 +2334,9 @@ memberSettingsButton?.addEventListener("click",()=>{
    option.disabled=true;option.selected=true;switcher.append(option);switcher.disabled=true;
   }
  }
+ groupName.textContent="DCDS Community";
+ groupDescription.textContent="A supervised learning and networking space for members in your approved age cohort.";
+ dcdsSetCommunityDetailTab("members");
  memberSettings.showModal();
  memberSettingsButton.setAttribute("aria-expanded","true");
 });
@@ -2401,6 +2406,11 @@ function dcdsCommunityAvatar(parent,row,size=44){
   });
  }
  return avatar;
+}
+async function dcdsLoadCommunityOverview(){
+ await dcdsLoadCommunitySummary();
+ await dcdsLoadCommunityMembers(true);
+ dcdsConnectCommunityStatusRealtime();
 }
 async function dcdsLoadCommunitySummary(){
  const result=await db.rpc("dcds_community_member_summary");
