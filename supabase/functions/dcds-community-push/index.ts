@@ -11,7 +11,7 @@ const ALLOWED_ORIGINS = new Set([
 
 const TABLE = "dcds_community_push_subscriptions";
 const APP_BASE_URL = Deno.env.get("DCDS_APP_BASE_URL")
-  || "https://dechampions03-leader.github.io/De_Champions_Digital_Service/";
+  || "https://dcds-dev-auth-preview.pages.dev/";
 const JSON_HEADERS = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 
 function corsHeaders(origin: string | null): Record<string, string> {
