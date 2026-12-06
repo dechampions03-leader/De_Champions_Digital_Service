@@ -999,6 +999,23 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <p class="small" id="adminRoomDeliveryHelp">Administrator messages and attachments are delivered to approved members of the selected room only. They are not broadcast across other rooms or age cohorts.</p>
     </section>
     <section class="dcds-group-settings-section">
+      <h4>Community status</h4>
+      <p class="small">Publish a short status update to the age cohort selected above. It expires automatically after 24 hours. The database will reject publishing to a cohort where your administrator account does not hold approved access.</p>
+      <form id="dcdsAdminCommunityStatusForm" class="form">
+        <label for="dcdsAdminCommunityStatusBody">Status update</label>
+        <textarea id="dcdsAdminCommunityStatusBody" maxlength="500" rows="3" placeholder="Share a brief DCDS community announcement…" required></textarea>
+        <button class="btn" id="dcdsAdminCommunityStatusPublish" type="submit">Publish status · 24 hours</button>
+        <div id="dcdsAdminCommunityStatusMessage" class="status-line" role="status" aria-live="polite"></div>
+      </form>
+    </section>
+    <section class="dcds-group-settings-section">
+      <h4>Group reactions</h4>
+      <p id="dcdsAdminReactionPermission" class="small">Select an active room to view reaction permissions.</p>
+      <button id="dcdsAdminReactionToggle" class="dcds-group-settings-action" type="button" hidden>
+        <span class="dcds-group-settings-icon">👍</span><span><strong id="dcdsAdminReactionToggleLabel">Pause reactions</strong><small>Control whether members may add new message reactions in this room</small></span><span class="dcds-group-settings-arrow">›</span>
+      </button>
+    </section>
+    <section class="dcds-group-settings-section">
       <h4>Group settings</h4>
       <button id="dcdsOpenRoomModeration" class="dcds-group-settings-action" type="button">
         <span class="dcds-group-settings-icon">⚙</span><span><strong>Room posting &amp; message moderation</strong><small>Open posting permissions, message review, pinning and moderation tools</small></span><span class="dcds-group-settings-arrow">›</span>
@@ -1024,6 +1041,13 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
     </section>
     <p class="dcds-group-settings-note">Administrator tools remain protected by DCDS permissions and the database. Opening this panel does not change a room or grant new access.</p>
   </div>
+</dialog> 
+<dialog id="dcdsAdminMessageInfoDialog" class="dcds-group-settings-dialog" aria-labelledby="dcdsAdminMessageInfoTitle">
+ <div class="dcds-group-settings-head">
+  <div><span class="kicker">MESSAGE INFORMATION</span><h3 id="dcdsAdminMessageInfoTitle">Delivery details</h3><p id="dcdsAdminMessageInfoSummary">Actual delivery and read events</p></div>
+  <button id="dcdsAdminMessageInfoClose" class="dcds-group-settings-close" type="button" aria-label="Close message information">×</button>
+ </div>
+ <div class="dcds-group-settings-body"><div id="dcdsAdminMessageInfoList" class="dcds-message-info-list"><div class="notice">Loading message information…</div></div></div>
 </dialog>
 <details class="dcds-admin-tools">
   <summary>Room settings and message moderation</summary>
@@ -1243,6 +1267,10 @@ function syncAdminGroupHeader(){
  if(infoMeta)infoMeta.textContent=room?cohort+" · "+(room.room_type||"community").replaceAll("_"," ")+" · "+posting:"Room details will appear here.";
  if(infoAvatar)infoAvatar.textContent=initial;
  if(description)description.textContent=room?.description||"A supervised DCDS community room for learning, collaboration and safe group discussion.";
+ const reactionPermission=$("dcdsAdminReactionPermission"),reactionToggle=$("dcdsAdminReactionToggle"),reactionLabel=$("dcdsAdminReactionToggleLabel");
+ if(reactionPermission)reactionPermission.textContent=!room?"Select an active room to view reaction permissions.":room.reactions_enabled===false?"New message reactions are paused. Existing reactions remain visible.":"Message reactions are enabled for this room.";
+ if(reactionToggle){reactionToggle.hidden=!room;reactionToggle.disabled=false;}
+ if(reactionLabel)reactionLabel.textContent=room?.reactions_enabled===false?"Enable reactions":"Pause reactions";
 }
 function openAdminSettingsTab(tab){
  const dialog=$("dcdsGroupSettingsDialog");
@@ -1829,7 +1857,7 @@ $("communityAwardForm").addEventListener("submit",async event=>{
 });
 async function loadRoomsAndAdmins(){
  const [r,a]=await Promise.all([
-  db.from("dcds_community_rooms").select("id,slug,title,description,cohort,room_type,is_active,posting_mode").eq("is_active",true).order("sort_order"),
+  db.from("dcds_community_rooms").select("id,slug,title,description,cohort,room_type,is_active,posting_mode,reactions_enabled").eq("is_active",true).order("sort_order"),
   db.from("dcds_admins").select("user_id")
  ]);
  if(r.error)throw r.error;if(a.error)throw a.error;rooms=r.data||[];admins=a.data||[];
@@ -2092,6 +2120,38 @@ function applyAdminMessageSearch(){
   :"Latest "+bubbles.length+" messages";
 }
 $("adminMessageSearch").addEventListener("input",applyAdminMessageSearch);
+async function dcdsAdminToggleMessageStar(messageId,roomId,currentlyStarred){
+ try{
+  const result=currentlyStarred
+   ?await db.from("dcds_community_message_stars").delete().eq("message_id",messageId).eq("user_id",admin.id)
+   :await db.from("dcds_community_message_stars").insert({message_id:messageId,room_id:roomId,user_id:admin.id});
+  if(result.error)throw result.error;
+  await loadAdminConversation();
+ }catch(error){setMsg("adminMessageStatus","Personal star could not be saved: "+error.message);}
+}
+async function dcdsAdminOpenMessageInfo(message){
+ const dialog=$("dcdsAdminMessageInfoDialog"),root=$("dcdsAdminMessageInfoList");
+ $("dcdsAdminMessageInfoSummary").textContent="Loading sent, delivered and read events…";
+ showNotice(root,"Checking actual delivery and read records…");
+ if(dialog?.showModal)dialog.showModal();else dialog?.setAttribute("open","");
+ const result=await db.rpc("dcds_community_message_receipt_details",{p_message_id:message.id});
+ if(result.error){showNotice(root,"Message information is not available: "+result.error.message);return;}
+ const rows=result.data||[],seen=rows.filter(row=>row.delivery_state==="read"),delivered=rows.filter(row=>row.delivery_state==="delivered"),sent=rows.filter(row=>row.delivery_state==="sent");
+ $("dcdsAdminMessageInfoSummary").textContent=seen.length+" seen · "+delivered.length+" delivered · "+sent.length+" not yet delivered";
+ root.replaceChildren();
+ [["Seen by",seen,"read_at"],["Delivered to",delivered,"delivered_at"],["Sent to",sent,null]].forEach(([title,items,timeField])=>{
+  const section=make("section",undefined,"dcds-message-info-section");section.append(make("strong",title+" ("+items.length+")"));
+  if(!items.length)section.append(make("small","No members in this category yet."));
+  items.forEach(row=>{
+   const person=make("div",undefined,"dcds-message-info-person");
+   person.append(make("span",row.display_name||"DCDS member"),make("small",timeField&&row[timeField]?new Date(row[timeField]).toLocaleString():"Not recorded yet"));
+   section.append(person);
+  });
+  root.append(section);
+ });
+}
+$("dcdsAdminMessageInfoClose")?.addEventListener("click",()=> $("dcdsAdminMessageInfoDialog").close());
+$("dcdsAdminMessageInfoDialog")?.addEventListener("click",event=>{if(event.target===$("dcdsAdminMessageInfoDialog"))$("dcdsAdminMessageInfoDialog").close();});
 async function loadAdminConversation(){
  if(dcdsAdminConversationLoading){dcdsAdminConversationReloadRequested=true;return;}
  const room=rooms.find(x=>x.id===$("adminPostRoom")?.value&&x.is_active!==false);
@@ -2113,28 +2173,34 @@ async function loadAdminConversation(){
   const parentResult=parentIds.length?await db.from("dcds_community_messages")
    .select("id,room_id,author_id,body,status,created_at").in("id",parentIds):{data:[],error:null};
   if(parentResult.error)console.warn("Reply previews unavailable:",parentResult.error.message);
-  const [attachmentsResult,pinsResult,reactionsResult]=ids.length?await Promise.all([
-   db.from("dcds_community_message_attachments")
-    .select("message_id,object_key,media_kind,file_name,content_type,file_size_bytes").eq("room_id",room.id).in("message_id",ids),
-   db.from("dcds_community_message_pins")
-    .select("message_id,duration,expires_at").in("message_id",ids).is("removed_at",null)
-    .or("expires_at.is.null,expires_at.gt."+new Date().toISOString()),
-   db.from("dcds_community_message_reactions")
-    .select("message_id,user_id,emoji").eq("room_id",room.id).in("message_id",ids)
-  ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null}];
-  if(attachmentsResult.error)throw attachmentsResult.error;
-  if(pinsResult.error)throw pinsResult.error;
-  if(reactionsResult.error)throw reactionsResult.error;
-  const allMessages=[...messages,...(parentResult.data||[])];
+  const [attachmentsResult,pinsResult,reactionsResult,receiptsResult,starsResult]=ids.length?await Promise.all([
+    db.from("dcds_community_message_attachments")
+     .select("message_id,object_key,media_kind,file_name,content_type,file_size_bytes").eq("room_id",room.id).in("message_id",ids),
+    db.from("dcds_community_message_pins")
+     .select("message_id,duration,expires_at").in("message_id",ids).is("removed_at",null)
+     .or("expires_at.is.null,expires_at.gt."+new Date().toISOString()),
+    db.from("dcds_community_message_reactions")
+     .select("message_id,user_id,emoji").eq("room_id",room.id).in("message_id",ids),
+    db.from("dcds_community_message_receipts").select("message_id,user_id,delivered_at,read_at").in("message_id",ids),
+    db.from("dcds_community_message_stars").select("message_id").eq("user_id",admin.id).in("message_id",ids)
+   ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null}];
+   if(attachmentsResult.error)throw attachmentsResult.error;
+   if(pinsResult.error)throw pinsResult.error;
+   if(reactionsResult.error)throw reactionsResult.error;
+   if(receiptsResult.error)console.warn("Admin message receipts unavailable:",receiptsResult.error.message);
+   if(starsResult.error)console.warn("Admin personal stars unavailable:",starsResult.error.message);
+   const allMessages=[...messages,...(parentResult.data||[])];
   const authors=[...new Set(allMessages.map(x=>x.author_id))];
   const profiles=authors.length?await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",authors):{data:[],error:null};
   const profileMap=new Map((!profiles.error&&profiles.data||[]).map(x=>[x.user_id,x]));
   const names=new Map((!profiles.error&&profiles.data||[]).map(x=>[x.user_id,x.display_name]));
   const badgeRoles=await getAdminBadgeRoles(authors);
-  const attachments=new Map(),pins=new Set((pinsResult.data||[]).map(x=>x.message_id)),reactions=new Map();
-  (attachmentsResult.data||[]).forEach(file=>{if(!attachments.has(file.message_id))attachments.set(file.message_id,[]);attachments.get(file.message_id).push(file);});
-  (reactionsResult.data||[]).forEach(item=>{if(!reactions.has(item.message_id))reactions.set(item.message_id,[]);reactions.get(item.message_id).push(item);});
-  window.__dcdsAdminMessages=new Map(messages.map(x=>[x.id,x]));
+  const attachments=new Map(),pins=new Set((pinsResult.data||[]).map(x=>x.message_id)),reactions=new Map(),receipts=new Map();
+   const starred=new Set((starsResult.data||[]).map(item=>item.message_id));
+   (attachmentsResult.data||[]).forEach(file=>{if(!attachments.has(file.message_id))attachments.set(file.message_id,[]);attachments.get(file.message_id).push(file);});
+   (reactionsResult.data||[]).forEach(item=>{if(!reactions.has(item.message_id))reactions.set(item.message_id,[]);reactions.get(item.message_id).push(item);});
+   (receiptsResult.data||[]).forEach(item=>{if(!receipts.has(item.message_id))receipts.set(item.message_id,[]);receipts.get(item.message_id).push(item);});
+   window.__dcdsAdminMessages=new Map(messages.map(x=>[x.id,x]));
   root.replaceChildren();
   if(!messages.length){
    showNotice(root,"No messages in this group yet. Start the conversation below.");
@@ -2148,6 +2214,7 @@ async function loadAdminConversation(){
    if(day!==lastDay){const divider=make("div",day,"dcds-admin-day-divider");root.append(divider);lastDay=day;}
    const mine=message.author_id===admin.id;
    const bubble=make("article",undefined,"dcds-admin-message"+(mine?" mine":""));
+   bubble.dataset.messageId=message.id;
    const name=mine?"You":(names.get(message.author_id)||"DCDS member");
    const head=make("div",undefined,"dcds-admin-message-head");
    const avatar=make("span",name.trim().charAt(0).toUpperCase()||"D","dcds-admin-message-avatar");
@@ -2181,46 +2248,61 @@ async function loadAdminConversation(){
    bubble.append(body);
    for(const file of files)await renderAdminAttachment(message,file,bubble);
    const reactionRows=reactions.get(message.id)||[];
-   if(reactionRows.length||message.status==="visible"){
-    const reactionBar=make("div",undefined,"dcds-admin-reaction-row");
-    const grouped=new Map();
-    reactionRows.forEach(item=>{
-     if(!grouped.has(item.emoji))grouped.set(item.emoji,{count:0,mine:false});
-     const state=grouped.get(item.emoji);state.count++;if(item.user_id===admin.id)state.mine=true;
-    });
-    grouped.forEach((state,emoji)=>{
-     const chip=make("button",emoji+" "+state.count,"dcds-admin-reaction-chip"+(state.mine?" mine":""));
-     chip.type="button";chip.setAttribute("aria-label",emoji+" reaction, "+state.count+" members");
-     if(message.status==="visible")chip.addEventListener("click",()=>toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message)));
-     else chip.disabled=true;
-     reactionBar.append(chip);
-    });
-    if(message.status==="visible"){
-     const picker=make("details",undefined,"dcds-admin-reaction-picker");
-     picker.append(make("summary","＋ React"));
-     const choices=make("div",undefined,"dcds-admin-reaction-options");
-     DCDS_ADMIN_CHAT_REACTIONS.forEach(emoji=>{
-      const choice=make("button",emoji);choice.type="button";
-      choice.setAttribute("aria-label","React with "+emoji);
-      choice.addEventListener("click",()=>{
-       picker.open=false;
-       toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message));
-      });
-      choices.append(choice);
+    const reactionsEnabled=room.reactions_enabled!==false;
+    if(reactionRows.length||message.status==="visible"){
+     const reactionBar=make("div",undefined,"dcds-admin-reaction-row");
+     const grouped=new Map();
+     reactionRows.forEach(item=>{
+      if(!grouped.has(item.emoji))grouped.set(item.emoji,{count:0,mine:false});
+      const state=grouped.get(item.emoji);state.count++;if(item.user_id===admin.id)state.mine=true;
      });
-     picker.append(choices);reactionBar.append(picker);
+     grouped.forEach((state,emoji)=>{
+      const chip=make(reactionsEnabled?"button":"span",emoji+" "+state.count,"dcds-admin-reaction-chip"+(state.mine?" mine":""));
+      if(reactionsEnabled&&message.status==="visible"){
+       chip.type="button";
+       chip.addEventListener("click",()=>toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message)));
+      }
+      chip.setAttribute("aria-label",emoji+" reaction, "+state.count+" members");
+      reactionBar.append(chip);
+     });
+     if(message.status==="visible"&&reactionsEnabled){
+      const picker=make("details",undefined,"dcds-admin-reaction-picker");
+      picker.append(make("summary","＋ React"));
+      const choices=make("div",undefined,"dcds-admin-reaction-options");
+      DCDS_ADMIN_CHAT_REACTIONS.forEach(emoji=>{
+       const choice=make("button",emoji);choice.type="button";
+       choice.setAttribute("aria-label","React with "+emoji);
+       choice.addEventListener("click",()=>{
+        picker.open=false;
+        toggleAdminChatReaction(message.id,emoji).catch(error=>setMsg("adminMessageStatus","Reaction could not be saved: "+error.message));
+       });
+       choices.append(choice);
+      });
+      picker.append(choices);reactionBar.append(picker);
+     }else if(message.status==="visible"&&!reactionsEnabled){
+      reactionBar.append(make("small","Reactions paused by the administrator"));
+     }
+     bubble.append(reactionBar);
     }
-    bubble.append(reactionBar);
-   }
-   bubble.dataset.searchText=[
+    bubble.dataset.searchText=[
     name,message.body,...files.map(file=>file.file_name||file.media_kind||"")
    ].join(" ");
    const foot=make("div",undefined,"dcds-admin-message-foot");
    foot.append(make("span",adminChatTime(message.created_at)),make("span",message.edited_at?"Edited":""));
+    if(mine){
+     const ownReceipts=receipts.get(message.id)||[];
+     const readCount=ownReceipts.filter(item=>item.read_at).length;
+     const deliveredCount=ownReceipts.filter(item=>item.delivered_at).length;
+     foot.append(make("span",readCount?"✓✓ Seen "+readCount:deliveredCount?"✓✓ Delivered "+deliveredCount:"✓ Sent","dcds-admin-delivery-state"));
+    }
    bubble.append(foot);
    const tools=make("details",undefined,"dcds-admin-message-manage-wrap");
    const summary=make("summary","Manage message","dcds-admin-message-manage");tools.append(summary);
    const actionRow=make("div",undefined,"dcds-admin-message-tools");
+    if(message.status==="visible"){
+     actionRow.append(actionButton(starred.has(message.id)?"★ Saved":"☆ Save","secondary",()=>dcdsAdminToggleMessageStar(message.id,room.id,starred.has(message.id))));
+     if(mine)actionRow.append(actionButton("Info","secondary",()=>void dcdsAdminOpenMessageInfo(message)));
+    }
    const duration=make("select");duration.setAttribute("aria-label","Pin message duration");
    [["24h","24 hours"],["48h","48 hours"],["7d","7 days"],["forever","Until removed"]].forEach(([value,label])=>{const opt=make("option",label);opt.value=value;duration.append(opt);});
    duration.value="24h";
@@ -2264,6 +2346,7 @@ function subscribeAdminConversation(){
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_attachments",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_pins",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_receipts",filter:"room_id=eq."+room.id},()=>{void loadAdminConversation();})
   .subscribe();
 }
 
@@ -2686,6 +2769,38 @@ async function loadTab(tab){
  if(tab==="audit")await loadAudit();
  await refreshMetrics();
 }
+$("dcdsAdminCommunityStatusForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const room=currentAdminSelectedRoom(),body=$("dcdsAdminCommunityStatusBody").value.trim();
+ if(!room||!body)return;
+ const button=$("dcdsAdminCommunityStatusPublish");button.disabled=true;
+ try{
+  const result=await db.from("dcds_community_statuses").insert({
+   author_id:admin.id,cohort:room.cohort,body,status:"visible",
+   expires_at:new Date(Date.now()+24*60*60*1000).toISOString()
+  });
+  if(result.error)throw result.error;
+  $("dcdsAdminCommunityStatusBody").value="";
+  $("dcdsAdminCommunityStatusMessage").textContent="✓ Status published to "+room.cohort.replaceAll("_"," ")+" for 24 hours.";
+ }catch(error){
+  $("dcdsAdminCommunityStatusMessage").textContent="Status was not published: "+error.message;
+ }finally{button.disabled=false;}
+});
+$("dcdsAdminReactionToggle")?.addEventListener("click",async()=>{
+ const room=currentAdminSelectedRoom();if(!room)return;
+ const button=$("dcdsAdminReactionToggle");button.disabled=true;
+ const next=room.reactions_enabled===false;
+ try{
+  const result=await db.from("dcds_community_rooms").update({reactions_enabled:next}).eq("id",room.id).select("id,reactions_enabled").single();
+  if(result.error)throw result.error;
+  if(result.data?.reactions_enabled!==next)throw new Error("The server did not confirm the reaction permission.");
+  room.reactions_enabled=next;
+  syncAdminGroupHeader();
+  setMsg("roomControlStatus",next?"✓ Reactions enabled for "+room.title+".":"✓ New reactions paused for "+room.title+". Existing reactions remain visible.");
+ }catch(error){
+  setMsg("roomControlStatus","Reaction permission was not changed: "+error.message);
+ }finally{button.disabled=false;}
+});
 async function init(){
  const {data:{user},error}=await withDcdsCommunityTimeout(()=>db.auth.getUser(),"Secure administrator account check");if(error||!user){$("status").textContent="Please sign in using an authorised DCDS administrator account.";return;}
  const check=await db.from("dcds_admins").select("user_id").eq("user_id",user.id).maybeSingle();if(check.error)throw check.error;if(!check.data){$("status").textContent="Access denied. This workspace is restricted to authorised DCDS administrators.";return;}
@@ -3081,6 +3196,22 @@ window.addEventListener("pagehide",()=>{
 }
 @media(prefers-reduced-motion:reduce){
   .dcds-call-participant-visual.is-speaking{animation:none!important;filter:brightness(1.32) saturate(1.2)}
+}
+</style>
+<style id="dcds-admin-community-receipts-status-ux">
+.dcds-admin-delivery-state{color:#70438d;font-size:8px;font-weight:850;white-space:nowrap}
+.dcds-message-info-list{display:grid;gap:11px}
+.dcds-message-info-section{display:grid;gap:6px;padding:10px;border:1px solid #e8def0;border-radius:12px;background:#fff}
+.dcds-message-info-section>strong{color:#4d206d;font-size:11px}
+.dcds-message-info-section>small{color:#897d93;font-size:9px}
+.dcds-message-info-person{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #f1ecf5}
+.dcds-message-info-person span{color:#362048;font-size:10px;font-weight:750}
+.dcds-message-info-person small{color:#82748c;font-size:8px;text-align:right}
+@media(max-width:600px){
+ .dcds-admin-message-body{font-size:11px!important;line-height:1.45!important}
+ .dcds-admin-message{padding:8px 9px!important}
+ .dcds-admin-message-head{font-size:9px}
+ .dcds-admin-message-manage{font-size:9px}
 }
 </style>
 </body></html>

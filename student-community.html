@@ -980,7 +980,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 <button type="button" data-tab="lounge" aria-selected="true">📚 Community Lounge</button>
 <button type="button" data-tab="highlights" aria-selected="false">✨ Highlights</button>
 <button type="button" data-tab="directory" aria-selected="false">🌐 Professional Directory</button>
-<button type="button" data-tab="chat" aria-selected="false">💬 Group Chat</button>
+<button type="button" data-tab="chat" aria-selected="false">💬 Community</button>
 <button type="button" data-tab="profile" aria-selected="false">👤 My Profile</button>
 <button type="button" data-tab="credentials" aria-selected="false">📄 Credentials</button>
 <button type="button" data-tab="events" aria-selected="false">🎥 Live Events</button>
@@ -1041,12 +1041,27 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 </section>
 
 <section class="panel" id="tab-chat" hidden>
-<div class="dcds-chat-heading-row">
- <h2>Community Group Chat</h2>
- <button id="dcdsMemberGroupSettings" class="dcds-member-group-settings dcds-chat-settings-button" type="button" aria-haspopup="dialog" aria-controls="dcdsMemberGroupDialog" aria-expanded="false" aria-label="Open chat settings">⚙ Chat settings</button>
-</div>
-<p class="sub">Group rooms only — no private student-to-student messages. External links, money requests, password/OTP requests and payment solicitation are not allowed. Teen messages are reviewed before classmates can see them.</p>
-<div id="roomList" class="rooms" aria-label="Your community rooms"></div>
+<section class="dcds-community-home" aria-label="DCDS Community overview">
+ <button id="dcdsCommunityIdentity" class="dcds-community-identity" type="button" aria-haspopup="dialog" aria-controls="dcdsMemberGroupDialog" aria-expanded="false">
+  <img class="dcds-community-mark" src="./assets/dcds-splash-icon-v4-192.png" alt="De Champions Digital Services community logo" width="46" height="46">
+  <span class="dcds-community-identity-copy">
+   <span class="dcds-community-kicker">DCDS · LEARN · SHARE · GROW</span>
+   <strong>DCDS Community</strong>
+   <small><span id="dcdsCommunityMemberCount">Checking members…</span> · <span id="dcdsCommunityJoinState">Approved member</span></small>
+   <span id="dcdsCommunityDescription">A supervised space for DCDS learners to share work, learn together and connect in their approved age cohort.</span>
+  </span>
+  <span class="dcds-community-chevron" aria-hidden="true">›</span>
+ </button>
+ <div class="dcds-community-quick-actions" role="group" aria-label="Community actions">
+  <button type="button" id="dcdsCommunityVoiceAction"><span aria-hidden="true">◖</span><small>Voice chat</small></button>
+  <button type="button" id="dcdsCommunityStatusAction"><span aria-hidden="true">◉</span><small>Status</small></button>
+  <button type="button" id="dcdsCommunityShareAction"><span aria-hidden="true">↗</span><small>Share</small></button>
+  <button type="button" id="dcdsCommunitySearchAction"><span aria-hidden="true">⌕</span><small>Search</small></button>
+ </div>
+</section>
+<p class="sub dcds-community-safety-copy">Age-separated rooms · No private student-to-student messages · Respectful learning and collaboration. Teen messages are reviewed before classmates can see them.</p>
+<div class="dcds-community-rooms-heading"><strong>Your rooms</strong><span>Only rooms approved for your account appear here</span></div>
+<div id="roomList" class="rooms" aria-label="Your approved community rooms"></div>
 <section id="dcdsLiveCallInvitations" class="dcds-live-call-invitations" aria-label="Live group call invitations" aria-live="polite" hidden></section>
 <div class="dcds-room-header">
   <div class="dcds-room-identity">
@@ -1290,14 +1305,93 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 </section>
 </main>
 
-<dialog id="dcdsMemberGroupDialog" class="dcds-member-group-dialog" aria-labelledby="dcdsMemberGroupTitle">
-<div class="dcds-member-group-head"><div><span class="small" style="color:#f4dc98;font-weight:900;letter-spacing:.12em">DCDS COMMUNITY</span><h3 id="dcdsMemberGroupTitle">Group details &amp; settings</h3><p>Everything about the group you're currently in.</p></div><button id="dcdsCloseMemberGroupSettings" class="dcds-group-settings-close" type="button" aria-label="Close group settings">×</button></div>
-<div class="dcds-member-group-body">
-<section class="dcds-member-group-card"><strong id="dcdsMemberGroupName">Your group</strong><p id="dcdsMemberGroupDescription">Group information will appear here.</p><p id="dcdsMemberGroupMeta"></p></section>
-<section class="dcds-member-group-card"><strong>Switch group</strong><p>Move directly to another group you are approved to access.</p><select id="dcdsMemberRoomSwitch" aria-label="Switch community group"></select></section>
-<section class="dcds-member-group-card"><strong>Group notifications</strong><p>Allow this device to alert you when new group messages or calls arrive.</p><button id="dcdsMemberGroupAlerts" class="btn secondary" type="button">Enable group alerts</button></section>
-<section class="dcds-member-group-card"><strong>Community rules &amp; safety</strong><p>Keep discussions respectful. Do not share passwords, OTPs, private contact details, payment requests or unsafe links. Teen groups remain age-restricted and moderated. Your full DCDS community rules acceptance remains recorded on your account.</p></section>
-</div></dialog>
+<dialog id="dcdsMemberGroupDialog" class="dcds-member-group-dialog dcds-community-details-dialog" aria-labelledby="dcdsMemberGroupTitle">
+ <div class="dcds-member-group-head">
+  <div><span class="small" style="color:#f4dc98;font-weight:900;letter-spacing:.12em">DCDS COMMUNITY</span><h3 id="dcdsMemberGroupTitle">Community details</h3><p id="dcdsMemberGroupMeta">Approved cohort community</p></div>
+  <button id="dcdsCloseMemberGroupSettings" class="dcds-group-settings-close" type="button" aria-label="Close community details">×</button>
+ </div>
+ <div class="dcds-member-group-body">
+  <section class="dcds-member-group-card dcds-community-details-summary">
+   <strong id="dcdsMemberGroupName">DCDS Community</strong>
+   <p id="dcdsMemberGroupDescription">A supervised space for DCDS learners to share work, learn together and connect.</p>
+   <p id="dcdsMemberGroupMeta" class="small">Approved member information</p>
+   <div class="dcds-community-summary-meta"><span id="dcdsCommunityDetailsCount">— approved members</span><span id="dcdsCommunityDetailsCohort">Age-separated access</span></div>
+   <button type="button" class="btn secondary" id="dcdsCommunityInviteButton">Share community invite ↗</button>
+   <p class="small">Invitations never approve an account. Every new member must complete DCDS sign-in, age review, required guardian consent and administrator approval.</p>
+  </section>
+  <nav class="dcds-community-detail-tabs" aria-label="Community details">
+   <button type="button" data-community-detail="members" aria-selected="true">Members</button>
+   <button type="button" data-community-detail="media" aria-selected="false">Media</button>
+   <button type="button" data-community-detail="settings" aria-selected="false">Settings</button>
+  </nav>
+  <section class="dcds-community-detail-panel" id="dcdsCommunityDetailMembers">
+   <div class="dcds-community-detail-toolbar"><strong>Members</strong><span id="dcdsCommunityVisibleProfiles">Approved profiles</span></div>
+   <label class="dcds-community-member-search"><span aria-hidden="true">⌕</span><input id="dcdsCommunityMemberSearch" type="search" maxlength="80" placeholder="Search approved members…" aria-label="Search approved members"></label>
+   <button type="button" id="dcdsCommunityInviteMembers" class="btn secondary dcds-community-invite-members">＋ Invite members</button>
+   <div id="dcdsCommunityMemberList" class="dcds-community-member-list"><div class="notice">Loading members…</div></div>
+   <button class="btn secondary dcds-community-load-more" id="dcdsCommunityLoadMore" type="button" hidden>Load more members</button>
+  </section>
+  <section class="dcds-community-detail-panel" id="dcdsCommunityDetailMedia" hidden>
+   <div class="dcds-community-detail-toolbar"><strong>Media, links and documents</strong><span id="dcdsCommunityMediaCount">—</span></div>
+   <div class="dcds-community-media-filters" role="group" aria-label="Filter community media">
+    <button type="button" data-media-filter="all" aria-pressed="true">All</button>
+    <button type="button" data-media-filter="image" aria-pressed="false">Photos</button>
+    <button type="button" data-media-filter="video" aria-pressed="false">Videos</button>
+    <button type="button" data-media-filter="document" aria-pressed="false">Documents</button>
+    <button type="button" data-media-filter="voice" aria-pressed="false">Voice</button>
+   </div>
+   <div id="dcdsCommunityMediaList" class="dcds-community-media-list"><div class="notice">Loading approved-room media…</div></div>
+  </section>
+  <section class="dcds-community-detail-panel" id="dcdsCommunityDetailSettings" hidden>
+   <div class="dcds-community-detail-toolbar"><strong>Community settings</strong><span>Current approved room</span></div>
+   <section class="dcds-member-group-card">
+    <strong>Room</strong><p>Switch only to a room already approved for this account.</p>
+    <select id="dcdsMemberRoomSwitch" aria-label="Switch approved community room"></select>
+    <p id="dcdsCommunityPostingSetting" class="small">Checking this room's posting permissions…</p>
+    <button type="button" id="dcdsCommunityPostingToggle" class="btn secondary" hidden>Change posting permissions</button>
+   </section>
+    <section class="dcds-member-group-card">
+    <strong>Group reactions</strong><p id="dcdsCommunityReactionsSetting">Checking this room's reaction permission…</p>
+    <button type="button" id="dcdsCommunityReactionsToggle" class="btn secondary" hidden>Change reaction permissions</button>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Media visibility</strong><p>Shared photos, videos, voice notes and documents are visible only to approved members of the room where they were posted. DCDS does not create public media links.</p>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Notifications</strong><p>Set browser notifications for group messages and live-call alerts on this device.</p>
+    <button id="dcdsMemberGroupAlerts" class="btn secondary" type="button">Enable group alerts</button>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Storage used by this community</strong><p id="dcdsCommunityStorageUsage">Calculating accessible media size…</p><p class="small">This is a usage estimate for media visible in your approved rooms. Clearing local previews does not delete shared files.</p>
+    <button type="button" id="dcdsCommunityClearPreviews" class="btn secondary">Clear local media previews</button>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Starred messages</strong><p>Messages you save are private to your own account and sync across your signed-in devices.</p>
+    <div id="dcdsCommunityStarredList" class="dcds-community-starred-list"><div class="small">Loading saved messages…</div></div>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Community rules &amp; safety</strong><p>Keep discussions respectful. Never share passwords, OTPs, payment PINs, private contact details, payment requests or unsafe links. Teen and adult communities remain separate. Your age review and guardian-consent records are not changed by these settings.</p>
+   </section>
+  </section>
+ </div>
+</dialog>
+<dialog id="dcdsCommunityStatusDialog" class="dcds-member-group-dialog dcds-community-status-dialog" aria-labelledby="dcdsCommunityStatusTitle">
+ <div class="dcds-member-group-head"><div><span class="small" style="color:#f4dc98;font-weight:900;letter-spacing:.12em">DCDS COMMUNITY</span><h3 id="dcdsCommunityStatusTitle">Community status</h3><p>Short updates for your approved age cohort</p></div><button id="dcdsCommunityStatusClose" class="dcds-group-settings-close" type="button" aria-label="Close status updates">×</button></div>
+ <div class="dcds-member-group-body">
+  <p class="small">Status updates expire automatically after 24 hours. Only authorised DCDS administrators can publish community-wide status updates.</p>
+  <form id="dcdsCommunityStatusForm" class="dcds-community-status-form" hidden>
+   <label for="dcdsCommunityStatusBody">New status update</label>
+   <textarea id="dcdsCommunityStatusBody" maxlength="500" rows="3" placeholder="Share a brief community announcement…" required></textarea>
+   <button class="btn" id="dcdsCommunityStatusPublish" type="submit">Publish status</button>
+   <div id="dcdsCommunityStatusMessage" class="status-line" role="status" aria-live="polite"></div>
+  </form>
+  <div id="dcdsCommunityStatusList" class="dcds-community-status-list"><div class="notice">Loading current statuses…</div></div>
+ </div>
+</dialog>
+<dialog id="dcdsMessageInfoDialog" class="dcds-member-group-dialog dcds-message-info-dialog" aria-labelledby="dcdsMessageInfoTitle">
+ <div class="dcds-member-group-head"><div><span class="small" style="color:#f4dc98;font-weight:900;letter-spacing:.12em">MESSAGE INFORMATION</span><h3 id="dcdsMessageInfoTitle">Delivery details</h3><p id="dcdsMessageInfoSummary">Real delivery and read events</p></div><button id="dcdsMessageInfoClose" class="dcds-group-settings-close" type="button" aria-label="Close message information">×</button></div>
+ <div class="dcds-member-group-body"><div id="dcdsMessageInfoList" class="dcds-message-info-list"><div class="notice">Loading message information…</div></div></div>
+</dialog>
 
 <script>
 "use strict";
@@ -2013,16 +2107,29 @@ async function subscribeCommunityFeed(){
    .on("postgres_changes",{event:"UPDATE",schema:"public",table:"dcds_community_rooms"},payload=>{
      const updated=payload?.new;
      const room=updated?.id?rooms.find(item=>item.id===updated.id):null;
-     if(!room||!["members","admin_only"].includes(updated.posting_mode))return;
-     room.posting_mode=updated.posting_mode;
+     if(!room)return;
+     const modeChanged=["members","admin_only"].includes(updated.posting_mode)&&room.posting_mode!==updated.posting_mode;
+     const reactionsChanged=typeof updated.reactions_enabled==="boolean"&&room.reactions_enabled!==updated.reactions_enabled;
+     if(!modeChanged&&!reactionsChanged)return;
+     if(modeChanged)room.posting_mode=updated.posting_mode;
+     if(reactionsChanged)room.reactions_enabled=updated.reactions_enabled;
      if(currentRoom?.id===room.id){
-      currentRoom.posting_mode=updated.posting_mode;
-      setChatComposerState();
+      if(modeChanged){
+       currentRoom.posting_mode=updated.posting_mode;
+       setChatComposerState();
+      }
+      if(reactionsChanged){
+       currentRoom.reactions_enabled=updated.reactions_enabled;
+       const state=$("dcdsCommunityReactionsSetting"),toggle=$("dcdsCommunityReactionsToggle");
+       if(state)state.textContent=updated.reactions_enabled?"Reactions are enabled for this room.":"Reactions are paused by a DCDS administrator. Existing reactions remain visible.";
+       if(toggle)toggle.textContent=updated.reactions_enabled?"Pause reactions":"Enable reactions";
+       void loadMessages();
+      }
      }
      refreshRoomButtons();
-     updateStudentLoungePostControls();
-   })
-   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages"},payload=>{
+     if(modeChanged)updateStudentLoungePostControls();
+    })
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages"},payload=>{
      const message=payload.new;
      if(!message||message.author_id===user?.id||!rooms.some(room=>room.id===message.room_id))return;
      if(currentRoom?.id===message.room_id&&document.visibilityState==="visible"&&document.hasFocus())return;
@@ -2080,7 +2187,7 @@ async function initializeCommunity(){
   // Administrators manage the cohort's rooms; they do not need a duplicate
   // student membership row in every room just to open the admin/student chat.
   roomQuery=await db.from("dcds_community_rooms")
-   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode")
+   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode,reactions_enabled")
    .eq("cohort",access.cohort).eq("is_active",true).order("sort_order");
  }else{
   // Student access stays restricted to active, individually approved room memberships.
@@ -2089,7 +2196,7 @@ async function initializeCommunity(){
   if(membershipRows.error)throw membershipRows.error;
   const roomIds=(membershipRows.data||[]).map(x=>x.room_id);
   roomQuery=roomIds.length?await db.from("dcds_community_rooms")
-   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode")
+   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode,reactions_enabled")
    .eq("cohort",access.cohort).eq("is_active",true).in("id",roomIds).order("sort_order")
    :{data:[],error:null};
  }
@@ -2116,6 +2223,8 @@ async function initializeCommunity(){
  }else{
   setChatComposerState();
  }
+  void dcdsLoadCommunityOverview();
+  dcdsConnectCommunityStatusRealtime();
 }
 function renderRooms(){
  const root=$("roomList");root.replaceChildren();
@@ -2211,6 +2320,7 @@ async function selectRoom(id){
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+id},()=>loadMessages())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_attachments",filter:"room_id=eq."+id},()=>loadMessages())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_pins",filter:"room_id=eq."+id},()=>loadMessages())
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_receipts",filter:"room_id=eq."+id},()=>loadMessages())
   .on("postgres_changes",{event:"UPDATE",schema:"public",table:"dcds_community_rooms",filter:"id=eq."+id},payload=>{
    const nextMode=payload.new?.posting_mode;
    if(!["members","admin_only"].includes(nextMode)||!currentRoom||currentRoom.id!==id)return;
@@ -2223,7 +2333,7 @@ async function selectRoom(id){
   .subscribe();
 }
 window.dcdsCommunitySelectRoom = id => selectRoom(id);
-const memberSettings=$("dcdsMemberGroupDialog"),memberSettingsButton=$("dcdsMemberGroupSettings");
+const memberSettings=$("dcdsMemberGroupDialog"),memberSettingsButton=$("dcdsCommunityIdentity");
 memberSettingsButton?.addEventListener("click",()=>{
  const groupName=$("dcdsMemberGroupName"),groupDescription=$("dcdsMemberGroupDescription"),groupMeta=$("dcdsMemberGroupMeta"),switcher=$("dcdsMemberRoomSwitch");
  if(!currentRoom){
@@ -2247,6 +2357,9 @@ memberSettingsButton?.addEventListener("click",()=>{
    option.disabled=true;option.selected=true;switcher.append(option);switcher.disabled=true;
   }
  }
+ groupName.textContent="DCDS Community";
+ groupDescription.textContent="A supervised learning and networking space for members in your approved age cohort.";
+ dcdsSetCommunityDetailTab("members");
  memberSettings.showModal();
  memberSettingsButton.setAttribute("aria-expanded","true");
 });
@@ -2255,6 +2368,450 @@ memberSettings?.addEventListener("close",()=>memberSettingsButton?.setAttribute(
 memberSettings?.addEventListener("click",event=>{if(event.target===memberSettings)memberSettings.close();});
 $("dcdsMemberRoomSwitch")?.addEventListener("change",async event=>{const id=event.target.value;memberSettings.close();await selectRoom(id);});
 
+
+
+// DCDS Community details, member-safe directory, shared media and status.
+let dcdsCommunityMemberRows=[];
+let dcdsCommunityMemberOffset=0;
+let dcdsCommunityHasMoreMembers=false;
+let dcdsCommunityMemberSummary=null;
+let dcdsCommunityMediaRows=[];
+let dcdsCommunityMediaFilter="all";
+let dcdsCommunityStatusChannel=null;
+let dcdsChatReadObserver=null;
+let dcdsChatReadQueued=new Set();
+let dcdsChatReadSeen=new Set();
+let dcdsChatReadTimer=0;
+let dcdsCommunityReceiptRefresh=new Set();
+let dcdsCommunityDetailTab="members";
+function dcdsSetCommunityDetailTab(tab){
+ dcdsCommunityDetailTab=tab;
+ document.querySelectorAll("[data-community-detail]").forEach(button=>{
+  const active=button.dataset.communityDetail===tab;
+  button.setAttribute("aria-selected",String(active));
+ });
+ ["members","media","settings"].forEach(name=>{
+  const panel=$("dcdsCommunityDetail"+name.charAt(0).toUpperCase()+name.slice(1));
+  if(panel)panel.hidden=name!==tab;
+ });
+ if(tab==="members")void dcdsLoadCommunityMembers(true);
+ if(tab==="media")void dcdsLoadCommunityMedia();
+ if(tab==="settings")void dcdsLoadCommunitySettings();
+}
+document.querySelectorAll("[data-community-detail]").forEach(button=>{
+ button.addEventListener("click",()=>dcdsSetCommunityDetailTab(button.dataset.communityDetail));
+});
+function dcdsCommunityInitials(name){
+ return String(name||"D").trim().split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"D";
+}
+function dcdsCommunityAvatar(parent,row,size=44){
+ const avatar=document.createElement("span");
+ avatar.className="dcds-community-member-avatar";
+ avatar.style.width=size+"px";avatar.style.height=size+"px";avatar.style.flexBasis=size+"px";
+ avatar.textContent=dcdsCommunityInitials(row.display_name);
+ avatar.setAttribute("aria-hidden","true");
+ parent.append(avatar);
+ if(row.avatar_path){
+  let promise=directoryAvatarCache.get(row.avatar_path);
+  if(!promise){
+   promise=dcdsPrivateMediaUrl(row.avatar_path,"dcds-community-avatars").catch(error=>{
+    console.warn("DCDS community member photo unavailable:",error);
+    directoryAvatarCache.delete(row.avatar_path);return null;
+   });
+   directoryAvatarCache.set(row.avatar_path,promise);
+  }
+  promise.then(url=>{
+   if(!url||!avatar.isConnected)return;
+   const image=document.createElement("img");image.className="dcds-community-member-avatar";
+   image.style.width=size+"px";image.style.height=size+"px";image.style.flexBasis=size+"px";
+   image.alt="";image.loading="lazy";image.decoding="async";
+   image.onerror=()=>{if(image.isConnected)image.replaceWith(avatar);};
+   image.src=url;avatar.replaceWith(image);
+  });
+ }
+ return avatar;
+}
+async function dcdsLoadCommunityOverview(){
+ await dcdsLoadCommunitySummary();
+ await dcdsLoadCommunityMembers(true);
+ dcdsConnectCommunityStatusRealtime();
+}
+async function dcdsLoadCommunitySummary(){
+ const result=await db.rpc("dcds_community_member_summary");
+ if(result.error){
+  console.warn("DCDS Community member count unavailable:",result.error.message);
+  $("dcdsCommunityMemberCount").textContent="Member count unavailable";
+  $("dcdsCommunityDetailsCount").textContent="Member count unavailable";
+  return null;
+ }
+ dcdsCommunityMemberSummary=result.data?.[0]||null;
+ if(!dcdsCommunityMemberSummary){
+  $("dcdsCommunityMemberCount").textContent="0 approved members";
+  $("dcdsCommunityDetailsCount").textContent="0 approved members";
+  return null;
+ }
+ const total=Number(dcdsCommunityMemberSummary.member_count)||0;
+ const visible=Number(dcdsCommunityMemberSummary.visible_profile_count)||0;
+ const label=total.toLocaleString()+" approved member"+(total===1?"":"s");
+ $("dcdsCommunityMemberCount").textContent=label;
+ $("dcdsCommunityDetailsCount").textContent=label;
+ $("dcdsCommunityVisibleProfiles").textContent=visible.toLocaleString()+" visible profile"+(visible===1?"":"s");
+ $("dcdsMemberGroupMeta").textContent=(access?.cohort==="teen_13_17"?"Teen community · 13–17":"Adult community · 18+")+" · "+total.toLocaleString()+" approved members";
+ $("dcdsCommunityDetailsCohort").textContent=access?.cohort==="teen_13_17"?"Teen-only · 13–17":"Adult-only · 18+";
+ return dcdsCommunityMemberSummary;
+}
+function dcdsRenderCommunityMembers(){
+ const root=$("dcdsCommunityMemberList");root.replaceChildren();
+ const query=String($("dcdsCommunityMemberSearch")?.value||"").trim().toLocaleLowerCase();
+ const rows=dcdsCommunityMemberRows.filter(row=>
+  !query||[row.display_name,row.username,row.headline,row.role_label].some(value=>String(value||"").toLocaleLowerCase().includes(query))
+ );
+ if(!rows.length){
+  const empty=document.createElement("div");empty.className="notice";
+  empty.textContent=query?"No visible member profiles match this search.":"Approved membership includes private profiles. Only members who have chosen cohort profile visibility appear in this directory.";
+  root.append(empty);
+ }else{
+  rows.forEach(row=>{
+   const card=document.createElement("article");card.className="dcds-community-member-row";
+   const identity=document.createElement("div");identity.className="dcds-community-member-identity";
+   dcdsCommunityAvatar(identity,row,44);
+   const copy=document.createElement("div");copy.className="dcds-community-member-copy";
+   const name=document.createElement("strong");name.textContent=row.display_name||"DCDS member";copy.append(name);
+   const headline=document.createElement("small");headline.textContent=row.headline||"DCDS community member";copy.append(headline);
+   if(row.username){const username=document.createElement("small");username.className="dcds-community-member-username";username.textContent="@"+row.username;copy.append(username);}
+   if(row.role_label){const role=document.createElement("span");role.className="dcds-community-leader-tag";role.textContent=row.role_label;copy.append(role);}
+   identity.append(copy);card.append(identity);
+   if(row.badge_code)appendOfficialBadge(copy,row.user_id);
+   if(row.username){
+    const link=document.createElement("a");link.href="./student-profile.html?username="+encodeURIComponent(row.username);
+    link.className="dcds-community-member-open";link.textContent="Profile";link.setAttribute("aria-label","Open "+(row.display_name||"member")+"'s DCDS profile");card.append(link);
+   }
+   root.append(card);
+  });
+ }
+ $("dcdsCommunityLoadMore").hidden=!dcdsCommunityHasMoreMembers;
+}
+async function dcdsLoadCommunityMembers(reset=false){
+ if(reset){dcdsCommunityMemberRows=[];dcdsCommunityMemberOffset=0;}
+ const root=$("dcdsCommunityMemberList");
+ if(!dcdsCommunityMemberRows.length)showNotice(root,"Loading approved members in your age cohort…");
+ const result=await db.rpc("dcds_community_member_roster",{p_limit:40,p_offset:dcdsCommunityMemberOffset});
+ if(result.error){
+  showNotice(root,"Member directory is unavailable. Your approved membership and age review have not been changed.");
+  console.warn("DCDS member roster:",result.error.message);return;
+ }
+ const incoming=result.data||[];
+ dcdsCommunityMemberRows=reset?incoming:[...dcdsCommunityMemberRows,...incoming];
+ dcdsCommunityMemberOffset=dcdsCommunityMemberRows.length;
+ dcdsCommunityHasMoreMembers=incoming.length===40;
+ renderMemberRows();
+}
+function renderMemberRows(){dcdsRenderCommunityMembers();}
+$("dcdsCommunityMemberSearch")?.addEventListener("input",dcdsRenderCommunityMembers);
+$("dcdsCommunityLoadMore")?.addEventListener("click",()=>dcdsLoadCommunityMembers(false));
+async function dcdsLoadCommunityMedia(){
+ const root=$("dcdsCommunityMediaList");
+ if(!rooms.length){showNotice(root,"No approved rooms are available to show media.");return;}
+ showNotice(root,"Loading media shared in your approved rooms…");
+ const ids=rooms.map(room=>room.id);
+ const result=await db.from("dcds_community_message_attachments")
+  .select("id,message_id,room_id,uploader_id,object_key,media_kind,file_name,content_type,file_size_bytes,created_at")
+  .in("room_id",ids).order("created_at",{ascending:false}).limit(200);
+ if(result.error){showNotice(root,"Community media could not be loaded. Refresh to try again.");console.warn("DCDS Community media:",result.error.message);return;}
+ dcdsCommunityMediaRows=result.data||[];
+ dcdsRenderCommunityMedia();
+ const bytes=dcdsCommunityMediaRows.reduce((sum,item)=>sum+(Number(item.file_size_bytes)||0),0);
+ $("dcdsCommunityStorageUsage").textContent=(bytes/1048576).toFixed(1)+" MB in the latest "+dcdsCommunityMediaRows.length+" accessible media items";
+}
+function dcdsRenderCommunityMedia(){
+ const root=$("dcdsCommunityMediaList");root.replaceChildren();
+ const filtered=dcdsCommunityMediaFilter==="all"?dcdsCommunityMediaRows:dcdsCommunityMediaRows.filter(item=>item.media_kind===dcdsCommunityMediaFilter);
+ $("dcdsCommunityMediaCount").textContent=filtered.length+" item"+(filtered.length===1?"":"s");
+ if(!filtered.length){showNotice(root,"No "+(dcdsCommunityMediaFilter==="all"?"media":dcdsCommunityMediaFilter+" files")+" are available in your approved rooms yet.");return;}
+ const roomMap=new Map(rooms.map(room=>[room.id,room]));
+ filtered.forEach(item=>{
+  const card=document.createElement("article");card.className="dcds-community-media-card";
+  const meta=document.createElement("div");meta.className="dcds-community-media-meta";
+  const room=document.createElement("strong");room.textContent=roomMap.get(item.room_id)?.title||"Approved community room";
+  const date=document.createElement("small");date.textContent=new Date(item.created_at).toLocaleString();
+  meta.append(room,date);card.append(meta);
+  renderChatAttachment(card,item);
+  root.append(card);
+ });
+}
+document.querySelectorAll("[data-media-filter]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  dcdsCommunityMediaFilter=button.dataset.mediaFilter;
+  document.querySelectorAll("[data-media-filter]").forEach(item=>item.setAttribute("aria-pressed",String(item===button)));
+  dcdsRenderCommunityMedia();
+ });
+});
+async function dcdsLoadCommunitySettings(){
+ const reactionSetting=$("dcdsCommunityReactionsSetting"),reactionToggle=$("dcdsCommunityReactionsToggle");
+ const setting=$("dcdsCommunityPostingSetting"),toggle=$("dcdsCommunityPostingToggle");
+ if(!currentRoom){
+  if(setting)setting.textContent="Choose an approved room to view its permissions.";
+  if(toggle)toggle.hidden=true;
+ }else{
+  const open=currentRoom.posting_mode==="members";
+  if(setting)setting.textContent=open?"Member posting is open. Approved members can send text and supported media.":"Admin-only mode is active. Members can read, but only authorised administrators can post.";
+  if(toggle){
+   toggle.hidden=!isCommunityAdmin;
+   toggle.textContent=open?"Pause member posting":"Reopen member posting";
+  }
+ }
+ if(reactionSetting){
+  reactionSetting.textContent=!currentRoom
+   ?"Choose an approved room to view its reaction permissions."
+   :currentRoom.reactions_enabled===false
+    ?"Reactions are paused by a DCDS administrator. Existing reactions remain visible."
+    :"Reactions are enabled for this room.";
+ }
+ if(reactionToggle){
+  reactionToggle.hidden=!isCommunityAdmin||!currentRoom;
+  reactionToggle.textContent=currentRoom?.reactions_enabled===false?"Enable reactions":"Pause reactions";
+ }
+ await dcdsLoadStarredMessages();
+ if(!dcdsCommunityMediaRows.length)void dcdsLoadCommunityMedia();
+}
+$("dcdsCommunityReactionsToggle")?.addEventListener("click",async()=>{
+ if(!isCommunityAdmin||!currentRoom)return;
+ const button=$("dcdsCommunityReactionsToggle");button.disabled=true;
+ const next=currentRoom.reactions_enabled===false;
+ try{
+  const result=await db.from("dcds_community_rooms").update({reactions_enabled:next}).eq("id",currentRoom.id).select("id,reactions_enabled").single();
+  if(result.error)throw result.error;
+  if(result.data?.reactions_enabled!==next)throw new Error("The server did not confirm the reaction setting.");
+  currentRoom.reactions_enabled=next;
+  const room=rooms.find(item=>item.id===currentRoom.id);if(room)room.reactions_enabled=next;
+  $("dcdsCommunityReactionsSetting").textContent=next?"Reactions are enabled for this room.":"Reactions are paused by a DCDS administrator. Existing reactions remain visible.";
+  button.textContent=next?"Pause reactions":"Enable reactions";
+  await loadMessages();
+  setMsg("chatStatus",next?"✓ Group reactions are enabled.":"✓ New group reactions have been paused.");
+ }catch(error){setMsg("chatStatus","Reaction permissions were not changed: "+error.message);}
+ finally{button.disabled=false;}
+});
+$("dcdsCommunityPostingToggle")?.addEventListener("click",async()=>{
+ if(!isCommunityAdmin||!currentRoom)return;
+ const button=$("dcdsCommunityPostingToggle");button.disabled=true;
+ const next=currentRoom.posting_mode==="members"?"admin_only":"members";
+ try{
+  const result=await db.from("dcds_community_rooms").update({posting_mode:next}).eq("id",currentRoom.id);
+  if(result.error)throw result.error;
+  currentRoom.posting_mode=next;
+  const room=rooms.find(item=>item.id===currentRoom.id);if(room)room.posting_mode=next;
+  refreshRoomButtons();setChatComposerState();
+  $("dcdsCommunityPostingSetting").textContent=next==="members"?"Member posting is open. Approved members can send text and supported media.":"Admin-only mode is active. Members can read, but only authorised administrators can post.";
+  button.textContent=next==="members"?"Pause member posting":"Reopen member posting";
+  setMsg("chatStatus",next==="members"?"Member posting is open again.":"Member posting is paused for this room.");
+ }catch(error){setMsg("chatStatus","Room permissions were not changed: "+error.message);}
+ finally{button.disabled=false;}
+});
+async function dcdsLoadStarredMessages(){
+ const root=$("dcdsCommunityStarredList");if(!root||!rooms.length)return;
+ root.replaceChildren();
+ const result=await db.from("dcds_community_message_stars")
+  .select("message_id,room_id,created_at").in("room_id",rooms.map(room=>room.id))
+  .order("created_at",{ascending:false}).limit(100);
+ if(result.error){showNotice(root,"Saved messages could not be loaded. Your existing stars have not been changed.");return;}
+ if(!result.data?.length){showNotice(root,"No starred messages yet. Save important messages from a chat bubble.");return;}
+ const messageRows=await db.from("dcds_community_messages")
+  .select("id,room_id,body,created_at").in("id",result.data.map(row=>row.message_id));
+ if(messageRows.error){showNotice(root,"Saved messages are temporarily unavailable.");return;}
+ const byId=new Map((messageRows.data||[]).map(row=>[row.id,row]));
+ result.data.forEach(star=>{
+  const message=byId.get(star.message_id);if(!message)return;
+  const room=rooms.find(item=>item.id===star.room_id);
+  const button=document.createElement("button");button.type="button";button.className="dcds-community-starred-item";
+  const preview=document.createElement("strong");preview.textContent=String(message.body||"Media attachment").slice(0,120);
+  const meta=document.createElement("small");meta.textContent=(room?.title||"Community room")+" · "+new Date(message.created_at).toLocaleString();
+  button.append(preview,meta);
+  button.addEventListener("click",async()=>{
+   memberSettings.close();await selectRoom(star.room_id);
+   requestAnimationFrame(()=>{
+    const target=$("chatMessages")?.querySelector('[data-message-id="'+star.message_id+'"]');
+    if(target){target.scrollIntoView({behavior:"smooth",block:"center"});target.classList.add("dcds-message-star-target");}
+   });
+  });
+  root.append(button);
+ });
+}
+async function dcdsToggleMessageStar(messageId,roomId,button){
+ if(button)button.disabled=true;
+ try{
+  const exists=await db.from("dcds_community_message_stars").select("message_id")
+   .eq("message_id",messageId).eq("user_id",user.id).maybeSingle();
+  if(exists.error)throw exists.error;
+  const result=exists.data
+   ?await db.from("dcds_community_message_stars").delete().eq("message_id",messageId).eq("user_id",user.id)
+   :await db.from("dcds_community_message_stars").insert({message_id:messageId,room_id:roomId,user_id:user.id});
+  if(result.error)throw result.error;
+  if(button){button.textContent=exists.data?"☆ Save":"★ Saved";button.setAttribute("aria-pressed",String(!exists.data));}
+  if(memberSettings?.open)void dcdsLoadStarredMessages();
+ }catch(error){setMsg("chatStatus","This message could not be saved: "+error.message);}
+ finally{if(button)button.disabled=false;}
+}
+async function dcdsOpenMessageInfo(message){
+ const dialog=$("dcdsMessageInfoDialog"),root=$("dcdsMessageInfoList");
+ $("dcdsMessageInfoSummary").textContent="Loading sent, delivered and read events…";
+ showNotice(root,"Checking actual delivery and read records…");
+ if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+ const result=await db.rpc("dcds_community_message_receipt_details",{p_message_id:message.id});
+ if(result.error){showNotice(root,"Message information is not available: "+result.error.message);return;}
+ const rows=result.data||[];
+ const seen=rows.filter(row=>row.delivery_state==="read");
+ const delivered=rows.filter(row=>row.delivery_state==="delivered");
+ const sent=rows.filter(row=>row.delivery_state==="sent");
+ $("dcdsMessageInfoSummary").textContent=seen.length+" seen · "+delivered.length+" delivered · "+sent.length+" not yet delivered";
+ root.replaceChildren();
+ const sections=[["Seen by",seen,"read_at"],["Delivered to",delivered,"delivered_at"],["Sent to",sent,null]];
+ sections.forEach(([title,items,timeField])=>{
+  const section=document.createElement("section");section.className="dcds-message-info-section";
+  const heading=document.createElement("strong");heading.textContent=title+" ("+items.length+")";section.append(heading);
+  if(!items.length){const empty=document.createElement("small");empty.textContent="No members in this category yet.";section.append(empty);}
+  items.forEach(row=>{
+   const person=document.createElement("div");person.className="dcds-message-info-person";
+   const name=document.createElement("span");name.textContent=row.display_name||"DCDS member";
+   const time=document.createElement("small");time.textContent=timeField&&row[timeField]?new Date(row[timeField]).toLocaleString():"Not recorded yet";
+   person.append(name,time);section.append(person);
+  });
+  root.append(section);
+ });
+}
+$("dcdsMessageInfoClose")?.addEventListener("click",()=>$("dcdsMessageInfoDialog").close());
+$("dcdsMessageInfoDialog")?.addEventListener("click",event=>{if(event.target===$("dcdsMessageInfoDialog"))$("dcdsMessageInfoDialog").close();});
+function dcdsDisconnectReadObserver(){
+ if(dcdsChatReadObserver){dcdsChatReadObserver.disconnect();dcdsChatReadObserver=null;}
+}
+async function dcdsFlushReadReceipts(){
+ dcdsChatReadTimer=0;
+ if(!currentRoom||!dcdsChatReadQueued.size)return;
+ const roomId=currentRoom.id;
+ const ids=[...dcdsChatReadQueued].slice(0,100);
+ ids.forEach(id=>dcdsChatReadQueued.delete(id));
+ try{
+  const result=await db.rpc("dcds_community_mark_messages_read",{p_room_id:roomId,p_message_ids:ids});
+  if(result.error)throw result.error;
+  ids.forEach(id=>dcdsChatReadSeen.add(id));
+ }catch(error){
+  console.warn("DCDS could not save read receipts:",error.message);
+  if(currentRoom?.id===roomId)ids.forEach(id=>dcdsChatReadQueued.add(id));
+ }
+}
+function dcdsObserveReadMessages(messages,root){
+ dcdsDisconnectReadObserver();
+ if(!("IntersectionObserver" in window)||!currentRoom)return;
+ dcdsChatReadObserver=new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{
+   if(!entry.isIntersecting||entry.intersectionRatio<0.7)return;
+   const id=entry.target.dataset.messageId;
+   if(id&&!dcdsChatReadSeen.has(id))dcdsChatReadQueued.add(id);
+   dcdsChatReadObserver?.unobserve(entry.target);
+  });
+  if(dcdsChatReadQueued.size&&!dcdsChatReadTimer)dcdsChatReadTimer=window.setTimeout(()=>void dcdsFlushReadReceipts(),700);
+ },{root,threshold:[0.7]});
+ root.querySelectorAll(".chat-message[data-message-id]").forEach(card=>{
+  const message=messages.find(item=>item.id===card.dataset.messageId);
+  if(message&&message.author_id!==user.id&&message.status==="visible"&&!dcdsChatReadSeen.has(message.id))dcdsChatReadObserver.observe(card);
+ });
+}
+async function dcdsMarkRoomMessagesDelivered(messages,roomId){
+ const ids=(messages||[]).filter(message=>message.status==="visible"&&message.author_id!==user.id).map(message=>message.id);
+ if(!ids.length)return false;
+ const unseen=ids.filter(id=>!dcdsCommunityReceiptRefresh.has(id));
+ if(!unseen.length)return false;
+ unseen.forEach(id=>dcdsCommunityReceiptRefresh.add(id));
+ const result=await db.rpc("dcds_community_mark_messages_delivered",{p_room_id:roomId,p_message_ids:unseen.slice(0,100)});
+ if(result.error){
+  unseen.forEach(id=>dcdsCommunityReceiptRefresh.delete(id));
+  console.warn("DCDS delivery receipts could not be saved:",result.error.message);
+  return false;
+ }
+ return true;
+}
+async function dcdsLoadCommunityStatuses(){
+ const root=$("dcdsCommunityStatusList");if(!root||!access?.cohort)return;
+ showNotice(root,"Loading current cohort status updates…");
+ const result=await db.from("dcds_community_statuses")
+  .select("id,author_id,body,created_at,expires_at").eq("cohort",access.cohort)
+  .eq("status","visible").gt("expires_at",new Date().toISOString())
+  .order("created_at",{ascending:false}).limit(50);
+ if(result.error){showNotice(root,"Current status updates are unavailable. Please refresh to try again.");return;}
+ root.replaceChildren();
+ if(!result.data?.length){showNotice(root,"No active community status updates. DCDS announcements will appear here for 24 hours.");return;}
+ const ids=[...new Set(result.data.map(row=>row.author_id))];
+ const profiles=ids.length?await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",ids):{data:[],error:null};
+ const profileMap=new Map((profiles.data||[]).map(row=>[row.user_id,row]));
+ const badges=await getOfficialStaffIds(ids);
+ result.data.forEach(row=>{
+  const card=document.createElement("article");card.className="dcds-community-status-card";
+  const author=profileMap.get(row.author_id);
+  const head=document.createElement("div");head.className="dcds-community-status-author";
+  const label=document.createElement("strong");label.textContent=author?.display_name||"DCDS administrator";
+  const when=document.createElement("small");when.textContent=new Date(row.created_at).toLocaleString();
+  head.append(label,when);if(badges.has(row.author_id))appendOfficialBadge(head,row.author_id);
+  const body=document.createElement("p");body.textContent=row.body;
+  const expires=document.createElement("small");expires.textContent="Expires "+new Date(row.expires_at).toLocaleString();
+  card.append(head,body,expires);root.append(card);
+ });
+}
+$("dcdsCommunityStatusAction")?.addEventListener("click",()=>{
+ const dialog=$("dcdsCommunityStatusDialog");
+ $("dcdsCommunityStatusForm").hidden=!isCommunityAdmin;
+ $("dcdsCommunityStatusMessage").textContent=isCommunityAdmin?"Publish a short announcement to your approved cohort.":"Status updates published by DCDS will appear here.";
+ dcdsLoadCommunityStatuses().catch(error=>showNotice($("dcdsCommunityStatusList"),"Status updates could not be loaded: "+error.message));
+ if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+});
+$("dcdsCommunityStatusClose")?.addEventListener("click",()=>$("dcdsCommunityStatusDialog").close());
+$("dcdsCommunityStatusDialog")?.addEventListener("click",event=>{if(event.target===$("dcdsCommunityStatusDialog"))$("dcdsCommunityStatusDialog").close();});
+$("dcdsCommunityStatusForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ if(!isCommunityAdmin||!access?.cohort)return;
+ const body=$("dcdsCommunityStatusBody").value.trim();
+ if(!body)return;
+ const button=$("dcdsCommunityStatusPublish");button.disabled=true;
+ const result=await db.from("dcds_community_statuses").insert({
+  author_id:user.id,cohort:access.cohort,body,status:"visible",
+  expires_at:new Date(Date.now()+24*60*60*1000).toISOString()
+ });
+ button.disabled=false;
+ if(result.error){$("dcdsCommunityStatusMessage").textContent="Status was not published: "+result.error.message;return;}
+ $("dcdsCommunityStatusBody").value="";
+ $("dcdsCommunityStatusMessage").textContent="✓ Status published. It will expire automatically in 24 hours.";
+ await dcdsLoadCommunityStatuses();
+});
+function dcdsConnectCommunityStatusRealtime(){
+ if(!access?.cohort||dcdsCommunityStatusChannel)return;
+ dcdsCommunityStatusChannel=db.channel("dcds-community-status-"+access.cohort)
+  .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_statuses",filter:"cohort=eq."+access.cohort},()=>{
+   if($("dcdsCommunityStatusDialog")?.open)void dcdsLoadCommunityStatuses();
+  }).subscribe();
+}
+$("dcdsCommunityVoiceAction")?.addEventListener("click",()=>{
+ $("dcdsCommunityCallPanel")?.scrollIntoView({behavior:"smooth",block:"center"});
+ const target=$("dcdsCallActiveControls")?.hidden?$("dcdsCallStartControls"): $("dcdsJoinCall");
+ if(target&&!target.hidden)target.focus({preventScroll:true});
+});
+$("dcdsCommunitySearchAction")?.addEventListener("click",()=>{
+ const input=$("chatMessageSearch");input?.focus();input?.scrollIntoView({behavior:"smooth",block:"center"});
+});
+$("dcdsCommunityShareAction")?.addEventListener("click",async()=>{
+ const url=new URL("student-community.html?communityInvite=1",window.location.href).href;
+ const shareData={title:"DCDS Community",text:"Join the DCDS learning community. New members must complete DCDS sign-in, age review and approval.",url};
+ try{
+  if(navigator.share)await navigator.share(shareData);
+  else if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);setMsg("chatStatus","✓ Age-gated community invitation link copied.");}
+  else{setMsg("chatStatus","Copy this invitation link: "+url);}
+ }catch(error){if(error.name!=="AbortError")setMsg("Community invite could not be shared: "+error.message);}
+});
+$("dcdsCommunityInviteButton")?.addEventListener("click",()=>$("dcdsCommunityShareAction")?.click());
+$("dcdsCommunityInviteMembers")?.addEventListener("click",()=>$("dcdsCommunityShareAction")?.click());
+$("dcdsCommunityClearPreviews")?.addEventListener("click",()=>{
+ clearChatMediaUrls();
+ $("dcdsCommunityMediaList").replaceChildren();
+ dcdsCommunityMediaRows=[];
+ $("dcdsCommunityStorageUsage").textContent="Local media previews cleared. Shared files remain available in DCDS Community.";
+});
 
 function timeText(v){const d=new Date(v);return Number.isNaN(d.getTime())?"":d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});}
 function clearChatReply(){
@@ -2303,18 +2860,24 @@ async function loadMessages(){
  const parentMessages=parentResult.error?[]:(parentResult.data||[]);
  const messageById=new Map([...msgs,...parentMessages].map(x=>[x.id,x]));
  const authors=[...new Set([...msgs,...parentMessages].map(x=>x.author_id))];
- const [attachmentResult,reactionResult,pinResult]=ids.length?await Promise.all([
+ const [attachmentResult,reactionResult,pinResult,receiptResult,starResult]=ids.length?await Promise.all([
   db.from("dcds_community_message_attachments").select("id,message_id,room_id,uploader_id,object_key,media_kind,file_name,content_type,file_size_bytes").eq("room_id",currentRoom.id).in("message_id",ids),
   db.from("dcds_community_message_reactions").select("message_id,user_id,emoji").eq("room_id",currentRoom.id).in("message_id",ids),
   db.from("dcds_community_message_pins").select("message_id,duration,expires_at,removed_at").eq("room_id",currentRoom.id).is("removed_at",null)
-    .or("expires_at.is.null,expires_at.gt."+new Date().toISOString())
- ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null}];
+    .or("expires_at.is.null,expires_at.gt."+new Date().toISOString()),
+  db.from("dcds_community_message_receipts").select("message_id,user_id,delivered_at,read_at").in("message_id",ids),
+  db.from("dcds_community_message_stars").select("message_id").eq("user_id",user.id).in("message_id",ids)
+ ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null}];
  if(attachmentResult.error){showNotice(root,"Chat attachments could not be loaded: "+attachmentResult.error.message);return;}
  if(reactionResult.error){showNotice(root,"Chat reactions could not be loaded: "+reactionResult.error.message);return;}
- const attachments=new Map(),reactions=new Map(),pins=new Map();
+ if(receiptResult.error)console.warn("Message delivery indicators unavailable:",receiptResult.error.message);
+ if(starResult.error)console.warn("Personal message stars unavailable:",starResult.error.message);
+ const attachments=new Map(),reactions=new Map(),pins=new Map(),receipts=new Map();
+ const starred=new Set((starResult.data||[]).map(item=>item.message_id));
  (attachmentResult.data||[]).forEach(x=>{if(!attachments.has(x.message_id))attachments.set(x.message_id,[]);attachments.get(x.message_id).push(x);});
  (reactionResult.data||[]).forEach(x=>{if(!reactions.has(x.message_id))reactions.set(x.message_id,[]);reactions.get(x.message_id).push(x);});
  (pinResult.data||[]).forEach(x=>pins.set(x.message_id,x));
+ (receiptResult.data||[]).forEach(x=>{if(!receipts.has(x.message_id))receipts.set(x.message_id,[]);receipts.get(x.message_id).push(x);});
  const otherAuthors=authors.filter(x=>x!==user.id);let names=new Map(),messageProfiles=new Map();
  if(otherAuthors.length){
   const p=await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",otherAuthors);
@@ -2323,8 +2886,13 @@ async function loadMessages(){
  const staffIds=await getOfficialStaffIds(authors);
  root.replaceChildren();
  if(!msgs.length){showNotice(root,"No messages in this room yet. Be the first to share a helpful message.");return;}
+ const receiptRoomId=currentRoom.id;
+ void dcdsMarkRoomMessagesDelivered(msgs,receiptRoomId).then(changed=>{
+  if(changed&&currentRoom?.id===receiptRoomId)void loadMessages();
+ });
  msgs.forEach(m=>{
   const box=document.createElement("article");box.className="chat-message"+(m.author_id===user.id?" mine":"");
+  box.dataset.messageId=m.id;
   const displayName=m.author_id===user.id?"You":(names.get(m.author_id)||"DCDS learner");
   const who=document.createElement("div");who.className="who";
   const avatar=document.createElement("span");avatar.className="chat-avatar";avatar.textContent=(displayName.trim().charAt(0)||"D").toUpperCase();avatar.setAttribute("aria-hidden","true");
@@ -2365,7 +2933,16 @@ async function loadMessages(){
   const body=document.createElement("div");body.className="body";
   body.textContent=m.status==="removed"?(m.author_id===user.id?"You deleted this message":"Message removed by DCDS"):(isVoicePlaceholder?"Voice note":m.body);
   body.hidden=m.status==="visible"&&isImagePlaceholder;
-  const when=document.createElement("div");when.className="when";when.textContent=timeText(m.created_at)+(m.edited_at?" · edited":"");
+  const when=document.createElement("div");when.className="when";
+  when.textContent=timeText(m.created_at)+(m.edited_at?" · edited":"");
+  if(m.author_id===user.id){
+   const ownReceipts=receipts.get(m.id)||[];
+   const readCount=ownReceipts.filter(item=>item.read_at).length;
+   const deliveredCount=ownReceipts.filter(item=>item.delivered_at).length;
+   const state=document.createElement("span");state.className="dcds-message-delivery-state";
+   state.textContent=readCount?"✓✓ Seen "+readCount:deliveredCount?"✓✓ Delivered "+deliveredCount:"✓ Sent";
+   state.setAttribute("aria-label",state.textContent);when.append(state);
+  }
   box.append(who);
   if(m.reply_to_message_id){
    const parent=messageById.get(m.reply_to_message_id);
@@ -2381,7 +2958,7 @@ async function loadMessages(){
    if(!grouped.has(x.emoji))grouped.set(x.emoji,{count:0,mine:false});
    const item=grouped.get(x.emoji);item.count++;if(x.user_id===user.id)item.mine=true;
   });
-  const canReact=currentRoom.posting_mode!=="admin_only"||isCommunityAdmin;
+  const canReact=currentRoom.reactions_enabled!==false&&(currentRoom.posting_mode!=="admin_only"||isCommunityAdmin);
   grouped.forEach((item,emoji)=>{
    const chip=document.createElement(canReact?"button":"span");
    if(canReact){
@@ -2396,10 +2973,18 @@ async function loadMessages(){
   if(canReact){const picker=document.createElement("details");picker.className="chat-reaction-picker";const summary=document.createElement("summary");summary.textContent="＋ React";picker.append(summary);const choices=document.createElement("div");choices.className="chat-reaction-row";DCDS_CHAT_REACTIONS.forEach(emoji=>{const chip=document.createElement("button");chip.type="button";chip.className="chat-reaction-chip";chip.textContent=emoji;chip.setAttribute("aria-label","React with "+emoji);chip.addEventListener("click",()=>{picker.open=false;toggleChatReaction(m.id,emoji);});choices.append(chip);});picker.append(choices);reactionArea.append(picker);}
   box.append(reactionArea,when);
   if(m.status==="visible"){
-   const actions=document.createElement("div");actions.className="actions";
+   const actions=document.createElement("div");actions.className="actions dcds-message-action-row";
    const reply=document.createElement("button");reply.className="btn secondary";reply.type="button";reply.textContent="Reply";
    reply.addEventListener("click",()=>beginChatReply(m,m.author_id===user.id?"your message":(names.get(m.author_id)||"DCDS learner")));
    actions.appendChild(reply);
+   const star=document.createElement("button");star.className="btn secondary";star.type="button";
+   star.textContent=starred.has(m.id)?"★ Saved":"☆ Save";star.setAttribute("aria-pressed",String(starred.has(m.id)));
+   star.addEventListener("click",()=>dcdsToggleMessageStar(m.id,m.room_id,star));
+   actions.appendChild(star);
+   if(m.author_id===user.id){
+    const info=document.createElement("button");info.className="btn secondary";info.type="button";info.textContent="Info";
+    info.addEventListener("click",()=>void dcdsOpenMessageInfo(m));actions.appendChild(info);
+   }
    if(m.author_id===user.id&&messageAttachments.length===0&&Date.now()-new Date(m.created_at).getTime()<=15*60*1000){
     const edit=document.createElement("button");edit.className="btn secondary";edit.type="button";edit.textContent="Edit";
     edit.addEventListener("click",()=>openChatMessageEditor(box,m));
@@ -2431,6 +3016,7 @@ async function loadMessages(){
  applyChatMessageSearch();
  if(keepAtBottom)root.scrollTop=root.scrollHeight;
  else root.scrollTop=previousScrollTop;
+ dcdsObserveReadMessages(msgs,root);
 }
 function openChatMessageEditor(card,message){
  if(card.querySelector(".chat-edit-form"))return;
@@ -3753,6 +4339,126 @@ window.addEventListener("pagehide",()=>{
 }
 @media(prefers-reduced-motion:reduce){
   .dcds-call-participant-visual.is-speaking{animation:none!important;filter:brightness(1.32) saturate(1.2)}
+}
+</style>
+
+<style id="dcds-community-overview-whatsapp-ux-20261206">
+.dcds-community-home{display:grid;gap:9px;margin:0 0 9px}
+.dcds-community-identity{display:grid;grid-template-columns:48px minmax(0,1fr) 18px;align-items:center;gap:10px;width:100%;min-width:0;padding:12px;border:1px solid #e5d8f1;border-radius:16px;background:linear-gradient(120deg,#fff,#faf6ff 60%,#f4ebfc);color:#32134e;text-align:left;box-shadow:0 4px 13px rgba(54,20,92,.055);cursor:pointer}
+.dcds-community-identity:focus-visible{outline:3px solid #b28ad4;outline-offset:2px}
+.dcds-community-mark{display:block;width:46px;height:46px;flex:0 0 46px;border:1px solid #e8cf8c;border-radius:14px;background:#451078;object-fit:cover;box-shadow:0 4px 12px #54168e24}
+.dcds-community-identity-copy{display:grid;gap:3px;min-width:0}
+.dcds-community-kicker{color:#8b6a31;font-size:8px;font-weight:950;letter-spacing:.12em}
+.dcds-community-identity-copy strong{overflow:hidden;color:#32134e;font-size:14px;line-height:1.25;text-overflow:ellipsis;white-space:nowrap}
+.dcds-community-identity-copy small{color:#655575;font-size:10px;font-weight:800}
+#dcdsCommunityMemberCount{font-variant-numeric:tabular-nums}
+.dcds-community-identity-copy>span:last-child{display:-webkit-box;overflow:hidden;color:#746780;font-size:10px;line-height:1.4;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dcds-community-chevron{color:#8158a0;font-size:25px;font-weight:500}
+.dcds-community-quick-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.dcds-community-quick-actions button{display:grid;justify-items:center;gap:4px;min-width:0;min-height:56px;padding:7px 4px;border:1px solid #e9dff2;border-radius:12px;background:#fff;color:#542078;cursor:pointer}
+.dcds-community-quick-actions button>span{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#f2e9f8;color:#5c2882;font-size:18px;font-weight:800}
+.dcds-community-quick-actions button small{color:#4c2469;font-size:9px;font-weight:850}
+.dcds-community-quick-actions button:active{transform:scale(.98);background:#f7f0fc}
+.dcds-community-safety-copy{margin:0 0 8px!important;font-size:10px!important;line-height:1.45!important}
+.dcds-community-rooms-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:5px 1px 0;color:#4b2668}
+.dcds-community-rooms-heading strong{font-size:10px;font-weight:900}
+.dcds-community-rooms-heading span{color:#887991;font-size:8px}
+.dcds-community-detail-dialog{width:min(620px,calc(100vw - 22px));max-height:88dvh}
+.dcds-community-details-dialog .dcds-member-group-body{gap:10px;max-height:calc(88dvh - 100px);padding:11px}
+.dcds-community-details-summary{display:grid;gap:6px}
+.dcds-community-summary-meta{display:flex;gap:8px;flex-wrap:wrap;color:#6e5a7d;font-size:10px;font-weight:850}
+.dcds-community-summary-meta span{padding:4px 8px;border-radius:99px;background:#f2eaf8}
+.dcds-community-detail-tabs{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:4px;border:1px solid #e7ddef;border-radius:12px;background:#f8f4fb}
+.dcds-community-detail-tabs button{min-width:0;padding:9px 5px;border:0;border-bottom:2px solid transparent;border-radius:8px;background:transparent;color:#766781;font-size:11px;font-weight:850}
+.dcds-community-detail-tabs button[aria-selected=true]{border-bottom-color:#7c32b2;background:#fff;color:#48196c;box-shadow:0 2px 7px #32105f0a}
+.dcds-community-detail-panel{display:grid;gap:9px;min-width:0}
+.dcds-community-detail-toolbar{display:flex;justify-content:space-between;align-items:center;gap:9px}
+.dcds-community-detail-toolbar strong{color:#421a63;font-size:12px;font-weight:900}
+.dcds-community-detail-toolbar span{color:#81748d;font-size:9px}
+.dcds-community-member-search{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e6dced;border-radius:11px;background:#faf8fc;color:#725b87}
+.dcds-community-invite-members{justify-self:start;min-height:32px;padding:7px 11px;font-size:9px}
+.dcds-community-member-search input{width:100%;min-width:0;border:0;outline:none;background:transparent;color:#32134e;font:500 12px 'DM Sans',sans-serif}
+.dcds-community-member-list{display:grid;gap:4px}
+.dcds-community-member-row{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 4px;border-bottom:1px solid #f0eaf5}
+.dcds-community-member-identity{display:flex;align-items:center;gap:9px;flex:1;min-width:0}
+.dcds-community-member-avatar{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;overflow:hidden;border:1px solid #e5d7f0;border-radius:50%;background:#f1e9f8;color:#55217b;font:850 12px 'DM Sans',sans-serif;object-fit:cover}
+.dcds-community-member-copy{display:grid;gap:2px;min-width:0}
+.dcds-community-member-copy strong{overflow:hidden;color:#2e1942;font-size:12px;font-weight:850;text-overflow:ellipsis;white-space:nowrap}
+.dcds-community-member-copy small{overflow:hidden;color:#897b93;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.dcds-community-member-copy .dcds-admin-identity-badge{justify-self:start}
+.dcds-community-member-username{color:#8a6e9f!important}
+.dcds-community-leader-tag{justify-self:start;padding:3px 6px;border-radius:99px;background:#f2e7f8;color:#5c287f;font-size:8px;font-weight:850}
+.dcds-community-member-open{flex:0 0 auto;padding:6px 9px;border:1px solid #e7daef;border-radius:99px;color:#5c287f;font-size:9px;font-weight:850;text-decoration:none}
+.dcds-community-load-more{width:100%}
+.dcds-community-media-filters{display:flex;gap:5px;overflow-x:auto;padding:2px 0 5px;scrollbar-width:none}
+.dcds-community-media-filters::-webkit-scrollbar{display:none}
+.dcds-community-media-filters button{flex:0 0 auto;padding:6px 10px;border:1px solid #e7ddef;border-radius:99px;background:#fff;color:#6a567d;font-size:9px;font-weight:850}
+.dcds-community-media-filters button[aria-pressed=true]{border-color:#6d2c9e;background:#f1e6fa;color:#4e1d73}
+.dcds-community-media-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dcds-community-media-card{display:grid;align-content:start;gap:6px;min-width:0;padding:7px;border:1px solid #e9e1f0;border-radius:12px;background:#fff}
+.dcds-community-media-meta{display:grid;gap:2px;min-width:0}
+.dcds-community-media-meta strong{overflow:hidden;color:#512674;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.dcds-community-media-meta small{color:#8a7c94;font-size:8px}
+.dcds-community-media-card .chat-attachment{margin:0;padding:6px;border:0;background:#faf8fc}
+.dcds-community-media-card .chat-attachment img,.dcds-community-media-card .chat-attachment video{width:100%;max-height:170px;object-fit:cover}
+.dcds-community-media-card .dcds-admin-chat-photo-open,.dcds-community-media-card .dcds-chat-photo-open{width:100%;max-width:100%}
+.dcds-community-media-card .dcds-chat-inline-photo{width:100%;max-height:170px;object-fit:cover}
+.dcds-community-starred-list{display:grid;gap:6px}
+.dcds-community-starred-item{display:grid;gap:3px;width:100%;padding:9px;border:1px solid #eadff2;border-radius:10px;background:#fff;color:#482267;text-align:left}
+.dcds-community-starred-item strong{display:-webkit-box;overflow:hidden;font-size:10px;line-height:1.4;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dcds-community-starred-item small{color:#86778f;font-size:8px}
+.dcds-community-status-dialog .dcds-member-group-body{max-height:calc(88dvh - 100px)}
+.dcds-community-status-form{display:grid;gap:7px;padding:11px;border:1px solid #e7ddef;border-radius:12px;background:#faf7fd}
+.dcds-community-status-form label{font-size:10px;font-weight:850;color:#4a2169}
+.dcds-community-status-form textarea{width:100%;min-height:72px;padding:9px;border:1px solid #e3d8ec;border-radius:10px;font:500 12px 'DM Sans',sans-serif;resize:vertical}
+.dcds-community-status-list{display:grid;gap:8px}
+.dcds-community-status-card{display:grid;gap:7px;padding:11px;border:1px solid #eadff2;border-radius:12px;background:linear-gradient(135deg,#fff,#faf6ff)}
+.dcds-community-status-author{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.dcds-community-status-author strong{color:#4c206c;font-size:10px}
+.dcds-community-status-author small,.dcds-community-status-card>small{color:#877990;font-size:8px}
+.dcds-community-status-card p{margin:0;color:#31203f;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.dcds-message-info-dialog .dcds-message-info-list{display:grid;gap:12px}
+.dcds-message-info-section{display:grid;gap:6px;padding:10px;border:1px solid #e8def0;border-radius:12px;background:#fff}
+.dcds-message-info-section>strong{color:#4d206d;font-size:11px}
+.dcds-message-info-section>small{color:#897d93;font-size:9px}
+.dcds-message-info-person{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #f1ecf5}
+.dcds-message-info-person span{color:#362048;font-size:10px;font-weight:750}
+.dcds-message-info-person small{color:#82748c;font-size:8px;text-align:right}
+.dcds-message-action-row{gap:5px}
+.dcds-message-action-row .btn{min-height:26px;padding:5px 8px;font-size:8px}
+.chat-message .body{font-size:11px!important;line-height:1.45!important}
+.chat-message{padding:8px 10px!important;max-width:min(94%,620px)!important;gap:3px}
+.chat-message .who{font-size:9px!important;gap:5px!important}
+.chat-message .when{font-size:8px!important}
+.dcds-message-delivery-state{margin-left:5px;color:#68418a;font-size:8px;font-weight:850}
+.chat-message.dcds-message-star-target{outline:3px solid #d2ac4f;outline-offset:3px}
+@media(max-width:600px){
+ #tab-chat.panel{padding:8px!important}
+ .dcds-community-identity{grid-template-columns:42px minmax(0,1fr) 14px;padding:9px;gap:8px}
+ .dcds-community-mark{width:40px;height:40px;flex-basis:40px}
+ .dcds-community-identity-copy strong{font-size:13px}
+ .dcds-community-identity-copy>span:last-child{font-size:9px}
+ .dcds-community-quick-actions{gap:5px}
+ .dcds-community-quick-actions button{min-height:52px;padding:6px 2px}
+ .dcds-community-quick-actions button small{font-size:8px}
+ .dcds-community-safety-copy{font-size:9px!important}
+ .dcds-community-rooms-heading span{font-size:7px}
+ #chatComposer{height:min(82dvh,760px)!important;min-height:min(68dvh,560px)!important;max-height:760px}
+ #chatComposer .dcds-chat-feed{min-height:0!important;padding:8px 6px!important;gap:6px!important}
+ .chat-message{max-width:97%!important;padding:7px 8px!important}
+ .chat-message .body{font-size:11px!important;line-height:1.4!important}
+ .dcds-community-details-dialog{width:calc(100vw - 14px);max-height:90dvh}
+ .dcds-community-details-dialog .dcds-member-group-body{max-height:calc(90dvh - 92px);padding:8px}
+ .dcds-community-detail-tabs button{font-size:10px;padding:8px 4px}
+ .dcds-community-media-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .dcds-community-member-row{gap:5px;padding:7px 2px}
+ .dcds-community-member-avatar{width:38px;height:38px;flex-basis:38px}
+ .dcds-community-member-copy strong{font-size:11px}
+ .dcds-community-member-open{padding:5px 7px;font-size:8px}
+ .dcds-community-status-card p{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ .dcds-community-quick-actions button{transition:none!important}
 }
 </style>
 </body></html>
