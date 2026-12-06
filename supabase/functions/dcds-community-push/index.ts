@@ -3,6 +3,7 @@ import webpush from "npm:web-push@3.6.7";
 
 const ALLOWED_ORIGINS = new Set([
   "https://dechampions03-leader.github.io",
+  "https://dcds-dev-auth-preview.pages.dev",
   "http://localhost",
   "http://localhost:5173",
   "https://localhost",
