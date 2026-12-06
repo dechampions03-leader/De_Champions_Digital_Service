@@ -2106,16 +2106,29 @@ async function subscribeCommunityFeed(){
    .on("postgres_changes",{event:"UPDATE",schema:"public",table:"dcds_community_rooms"},payload=>{
      const updated=payload?.new;
      const room=updated?.id?rooms.find(item=>item.id===updated.id):null;
-     if(!room||!["members","admin_only"].includes(updated.posting_mode))return;
-     room.posting_mode=updated.posting_mode;
+     if(!room)return;
+     const modeChanged=["members","admin_only"].includes(updated.posting_mode)&&room.posting_mode!==updated.posting_mode;
+     const reactionsChanged=typeof updated.reactions_enabled==="boolean"&&room.reactions_enabled!==updated.reactions_enabled;
+     if(!modeChanged&&!reactionsChanged)return;
+     if(modeChanged)room.posting_mode=updated.posting_mode;
+     if(reactionsChanged)room.reactions_enabled=updated.reactions_enabled;
      if(currentRoom?.id===room.id){
-      currentRoom.posting_mode=updated.posting_mode;
-      setChatComposerState();
+      if(modeChanged){
+       currentRoom.posting_mode=updated.posting_mode;
+       setChatComposerState();
+      }
+      if(reactionsChanged){
+       currentRoom.reactions_enabled=updated.reactions_enabled;
+       const state=$("dcdsCommunityReactionsSetting"),toggle=$("dcdsCommunityReactionsToggle");
+       if(state)state.textContent=updated.reactions_enabled?"Reactions are enabled for this room.":"Reactions are paused by a DCDS administrator. Existing reactions remain visible.";
+       if(toggle)toggle.textContent=updated.reactions_enabled?"Pause reactions":"Enable reactions";
+       void loadMessages();
+      }
      }
      refreshRoomButtons();
-     updateStudentLoungePostControls();
-   })
-   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages"},payload=>{
+     if(modeChanged)updateStudentLoungePostControls();
+    })
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages"},payload=>{
      const message=payload.new;
      if(!message||message.author_id===user?.id||!rooms.some(room=>room.id===message.room_id))return;
      if(currentRoom?.id===message.room_id&&document.visibilityState==="visible"&&document.hasFocus())return;
