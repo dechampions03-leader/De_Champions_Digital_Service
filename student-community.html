@@ -271,7 +271,7 @@ hr{border:0;border-top:1px solid var(--line);margin:16px 0}
 .dcds-mic-button{width:42px;height:42px;flex:0 0 42px;border:2px solid #e7d18b;border-radius:50%;background:linear-gradient(145deg,#8036c6,#4c147b);color:#fff;box-shadow:0 4px 11px #54168e28}
 .dcds-mic-button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dcds-send-message{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border:0;border-radius:50%;background:linear-gradient(145deg,#8036c6,#4c147b);color:#fff;box-shadow:0 4px 11px #54168e25;cursor:pointer}
-.dcds-send-message svg{width:20px;height:20px}
+.dcds-send-message svg{width:20px;height:20px}.dcds-send-message:disabled{opacity:.42;filter:saturate(.45);cursor:not-allowed;box-shadow:none}
 .dcds-composer-footnote{padding:0 3px;color:#887b91;font-size:9px;line-height:1.4}
 .dcds-chat-attachment-preview{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 9px;border:1px solid #e6d9f0;border-radius:11px;background:linear-gradient(110deg,#faf6ff,#fff);color:#512572;font-size:10px}
 .dcds-chat-attachment-preview[hidden]{display:none!important}
@@ -1182,7 +1182,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
   <span id="chatMessageSearchCount" class="dcds-chat-search-count" aria-live="polite">Latest messages</span>
 </div>
 <div id="chatMessages" class="chatbox dcds-chat-feed" role="log" aria-live="polite"><div class="notice">Choose a group room to begin.</div></div>
-<form id="messageForm" class="form dcds-chat-composer-form">
+<form id="messageForm" class="form dcds-chat-composer-form" hidden>
 <div id="replyContext" class="chat-reply-context" hidden aria-live="polite">
 <div class="chat-reply-context-copy"><strong id="replyContextTitle">Replying to a group message</strong><span id="replyContextBody"></span></div>
 <button class="btn secondary" id="cancelReply" type="button">Cancel</button>
@@ -1210,7 +1210,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 </div>
 <div id="chatAttachmentPreview" class="dcds-chat-attachment-preview" hidden></div>
 <div class="dcds-composer-footnote">Be kind, useful and respectful. Teen messages are reviewed before classmates can see them.</div>
-<div id="chatMediaTools" class="chat-media-tools">
+<div id="chatMediaTools" class="chat-media-tools" hidden>
   <div id="voiceRecordingLive" class="dcds-recording-live" hidden aria-live="off"><span class="dcds-rec-dot" aria-hidden="true"></span><span class="dcds-rec-label">REC</span><span id="voiceTimer" class="dcds-rec-time">00:00</span><div id="voiceWaveform" class="dcds-live-waveform" role="img" aria-label="Live microphone waveform"></div></div>
   <div class="chat-media-actions">
     <button class="btn secondary" id="pauseVoice" type="button" hidden>Pause</button>
@@ -1223,7 +1223,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
     <strong>Preview your voice note before sending</strong>
     <audio id="voicePreviewAudio" controls preload="metadata"></audio>
   </div>
-  <div id="chatFileHint" class="small">Members can send voice notes. Group attachments are available to administrators.</div>
+  <div id="chatFileHint" class="small">Choose an approved group to begin. In rooms where member posting is open, students can send text, images, voice notes and supported attachments.</div>
 </div>
 </form>
 <div id="chatStatus" class="status-line" role="status" aria-live="polite"></div>
@@ -2072,12 +2072,29 @@ async function initializeCommunity(){
  const requestedTab=new URLSearchParams(window.location.search).get("tab");
  setTab(requestedTab==="profile"?"profile":requestedTab==="highlights"?"highlights":"chat");
  if(requestedTab==="highlights")await loadCommunityHighlights();
- const membershipRows=await db.from("dcds_community_memberships").select("room_id").eq("user_id",user.id).eq("status","active");
- if(membershipRows.error)throw membershipRows.error;
- const roomIds=(membershipRows.data||[]).map(x=>x.room_id);
- const adminCheck=await db.rpc("is_dcds_admin");isCommunityAdmin=!adminCheck.error&&adminCheck.data===true;
- const q=roomIds.length?await db.from("dcds_community_rooms").select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode").eq("cohort",access.cohort).eq("is_active",true).in("id",roomIds).order("sort_order"):{data:[],error:null};
- if(q.error)throw q.error;rooms=q.data||[];
+ const adminCheck=await db.rpc("is_dcds_admin");
+ if(adminCheck.error)throw adminCheck.error;
+ isCommunityAdmin=adminCheck.data===true;
+ let roomQuery;
+ if(isCommunityAdmin){
+  // Administrators manage the cohort's rooms; they do not need a duplicate
+  // student membership row in every room just to open the admin/student chat.
+  roomQuery=await db.from("dcds_community_rooms")
+   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode")
+   .eq("cohort",access.cohort).eq("is_active",true).order("sort_order");
+ }else{
+  // Student access stays restricted to active, individually approved room memberships.
+  const membershipRows=await db.from("dcds_community_memberships")
+   .select("room_id").eq("user_id",user.id).eq("status","active");
+  if(membershipRows.error)throw membershipRows.error;
+  const roomIds=(membershipRows.data||[]).map(x=>x.room_id);
+  roomQuery=roomIds.length?await db.from("dcds_community_rooms")
+   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode")
+   .eq("cohort",access.cohort).eq("is_active",true).in("id",roomIds).order("sort_order")
+   :{data:[],error:null};
+ }
+ if(roomQuery.error)throw roomQuery.error;
+ rooms=roomQuery.data||[];
  const courseSelect=$("postCourseRoom");courseSelect.replaceChildren();
  const general=document.createElement("option");general.value="";general.textContent="General Study Help";courseSelect.append(general);
  rooms.filter(x=>x.room_type==="course_qna").forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title;courseSelect.append(o);});
@@ -2089,10 +2106,29 @@ async function initializeCommunity(){
  void refreshCommunityLiveCalls().catch(error=>console.warn("DCDS initial live-call lookup failed:",error));
   startCommunityLiveCallDiscovery();
 
- if(rooms.length){const requestedRoom=new URLSearchParams(window.location.search).get("room");const selected=rooms.find(room=>room.id===requestedRoom||room.slug===requestedRoom)||rooms[0];await selectRoom(selected.id);if(requestedTab==="chat"||new URLSearchParams(window.location.search).get("open")==="group")requestAnimationFrame(()=>$("chatComposer")?.scrollIntoView({behavior:"auto",block:"start"}));}
+ if(rooms.length){
+  const requestedRoom=new URLSearchParams(window.location.search).get("room");
+  const selected=rooms.find(room=>room.id===requestedRoom||room.slug===requestedRoom)
+   ||rooms.find(room=>room.room_type==="general")||rooms[0];
+  await selectRoom(selected.id);
+  if(requestedTab==="chat"||new URLSearchParams(window.location.search).get("open")==="group")
+   requestAnimationFrame(()=>$("chatComposer")?.scrollIntoView({behavior:"auto",block:"start"}));
+ }else{
+  setChatComposerState();
+ }
 }
 function renderRooms(){
  const root=$("roomList");root.replaceChildren();
+ if(!rooms.length){
+  const empty=document.createElement("div");
+  empty.className="notice";
+  empty.textContent=isCommunityAdmin
+   ?"No active rooms are available in your approved DCDS community cohort."
+   :"No approved group rooms are assigned to this account yet. Your age review is unchanged. Please contact a DCDS administrator to complete your room membership.";
+  root.appendChild(empty);
+  showNotice($("chatMessages"),"Your group conversation will appear here once an approved room is available.");
+  return;
+ }
  rooms.forEach(r=>{
   const b=document.createElement("button");b.className="room-btn";b.type="button";
   const unread=unreadCommunityMessages.get(r.id)||0;
@@ -2145,10 +2181,10 @@ function setChatComposerState(){
  $("chatCameraButton").hidden=!roomOpen;
  $("sendAttachment").hidden=true;
  $("chatFileHint").textContent=!currentRoom
-  ?"Choose a group to begin contributing."
+  ?(rooms.length?"Choose an approved group to begin contributing.":"No approved group is available yet. Contact DCDS to complete room membership.")
   :locked
-   ?"Member posting is paused by the DCDS administrator. Messages and media uploads are temporarily read-only."
-   :"Member posting is open. Students can send text, voice notes, images, videos and PDF documents. DCDS reviews Lounge posts before publication.";
+   ?"Member posting is paused by the DCDS administrator. Students can still read published messages, but cannot send text or upload media."
+   :"Member posting is open. Students can send text, JPEG/PNG/WebP images, voice notes, supported videos and PDF documents. DCDS reviews teen contributions before classmates can see them.";
  updateChatComposerActions();
  if(closedNotice&&currentRoom&&currentRoom.posting_mode==="admin_only"){
   closedNotice.textContent=isCommunityAdmin
@@ -2641,8 +2677,12 @@ async function sendChatMedia(file,forcedKind,bodyText){
 function updateChatComposerActions(){
  const hasDraft=!!String($("messageBody")?.value||"").trim()||!!dcdsChatSelectedFile;
  const voiceBusy=!!dcdsVoiceRecorder||!!dcdsVoicePreviewBlob;
- $("sendMessage").hidden=!hasDraft;
- $("recordVoice").hidden=hasDraft||voiceBusy;
+ const roomOpen=!!currentRoom&&(isCommunityAdmin||currentRoom.posting_mode==="members");
+ const send=$("sendMessage"),mic=$("recordVoice");
+ // Keep the arrow visible like a familiar messenger; disable it until a draft
+ // exists. The microphone remains a separate, predictable voice-note action.
+ if(send){send.hidden=false;send.disabled=!roomOpen||!hasDraft||voiceBusy;}
+ if(mic){mic.hidden=voiceBusy;mic.disabled=!roomOpen||hasDraft;}
 }
 function dcdsFitMessageComposer(){
  const field=$("messageBody");if(!field)return;
