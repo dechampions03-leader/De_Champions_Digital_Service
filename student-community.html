@@ -3497,7 +3497,7 @@ async function loadPosts(){
     if(staffIds.has(x.author_id))appendOfficialBadge(row,x.author_id);
     addText(row,"span",x.status==="visible"?"Published":"Awaiting review","pill "+(x.status==="visible"?"good":"warn"));
     addText(row,"p",x.body);
-    if(x.status==="visible"&&x.author_id!==user.id){
+    if(x.status==="visible"&&x.author_id!==user.id&&!staffIds.has(x.author_id)){
      const report=document.createElement("button");report.className="btn secondary";report.textContent="Report comment";
      report.addEventListener("click",()=>reportContent({type:"reply",id:x.id,user:x.author_id,roomId:p.room_id}));
      row.appendChild(report);
@@ -3523,7 +3523,7 @@ async function loadPosts(){
     await loadPosts();
    });
    card.appendChild(form);
-   if(p.author_id!==user.id){
+   if(p.author_id!==user.id&&!staffIds.has(p.author_id)){
     const reportPost=document.createElement("button");reportPost.className="btn secondary";reportPost.textContent="Report post";
     reportPost.addEventListener("click",()=>reportContent({type:"post",id:p.id,user:p.author_id,roomId:p.room_id}));
     card.appendChild(reportPost);
