@@ -1608,6 +1608,10 @@ async function loadAgeState(){
   if(access?.status==="active"){
    $("gatePanel").hidden=true;
    $("communityArea").hidden=false;
+   // The saved approval is confirmed. Remove the account-restoration screen
+   // now, before the workspace's slower profile, posts, events and room queries.
+   $("status").hidden=true;
+   $("status").textContent="";
    await initializeCommunity();
    return;
   }
