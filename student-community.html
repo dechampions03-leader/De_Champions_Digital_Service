@@ -1314,6 +1314,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
   <section class="dcds-member-group-card dcds-community-details-summary">
    <strong id="dcdsMemberGroupName">DCDS Community</strong>
    <p id="dcdsMemberGroupDescription">A supervised space for DCDS learners to share work, learn together and connect.</p>
+   <p id="dcdsMemberGroupMeta" class="small">Approved member information</p>
    <div class="dcds-community-summary-meta"><span id="dcdsCommunityDetailsCount">— approved members</span><span id="dcdsCommunityDetailsCohort">Age-separated access</span></div>
    <button type="button" class="btn secondary" id="dcdsCommunityInviteButton">Share community invite ↗</button>
    <p class="small">Invitations never approve an account. Every new member must complete DCDS sign-in, age review, required guardian consent and administrator approval.</p>
@@ -2201,9 +2202,9 @@ async function initializeCommunity(){
  }else{
   setChatComposerState();
  }
+  void dcdsLoadCommunityOverview();
+  dcdsConnectCommunityStatusRealtime();
 }
- void dcdsLoadCommunityOverview();
- dcdsConnectCommunityStatusRealtime();
 function renderRooms(){
  const root=$("roomList");root.replaceChildren();
  if(!rooms.length){
