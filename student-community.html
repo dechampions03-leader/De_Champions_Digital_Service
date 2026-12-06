@@ -2352,6 +2352,7 @@ $("dcdsMemberRoomSwitch")?.addEventListener("change",async event=>{const id=even
 // DCDS Community details, member-safe directory, shared media and status.
 let dcdsCommunityMemberRows=[];
 let dcdsCommunityMemberOffset=0;
+let dcdsCommunityHasMoreMembers=false;
 let dcdsCommunityMemberSummary=null;
 let dcdsCommunityMediaRows=[];
 let dcdsCommunityMediaFilter="all";
@@ -2467,7 +2468,7 @@ function dcdsRenderCommunityMembers(){
    root.append(card);
   });
  }
- $("dcdsCommunityLoadMore").hidden=dcdsCommunityMemberRows.length<dcdsCommunityMemberOffset||dcdsCommunityMemberRows.length===0||dcdsCommunityMemberRows.length%40!==0;
+ $("dcdsCommunityLoadMore").hidden=!dcdsCommunityHasMoreMembers;
 }
 async function dcdsLoadCommunityMembers(reset=false){
  if(reset){dcdsCommunityMemberRows=[];dcdsCommunityMemberOffset=0;}
@@ -2481,6 +2482,7 @@ async function dcdsLoadCommunityMembers(reset=false){
  const incoming=result.data||[];
  dcdsCommunityMemberRows=reset?incoming:[...dcdsCommunityMemberRows,...incoming];
  dcdsCommunityMemberOffset=dcdsCommunityMemberRows.length;
+ dcdsCommunityHasMoreMembers=incoming.length===40;
  renderMemberRows();
 }
 function renderMemberRows(){dcdsRenderCommunityMembers();}
