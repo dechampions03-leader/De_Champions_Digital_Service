@@ -55,6 +55,8 @@ self.addEventListener("push", event => {
     const title = String(payload.title || (isCall ? "Incoming DCDS call" : "New DCDS group message"));
     const body = String(payload.body || (isCall ? "A DCDS group call is waiting for you." : "A group has a new message."));
     const data = payload.data && typeof payload.data === "object" ? payload.data : payload;
+    const openWindows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    if (openWindows.some(client => client.visibilityState === "visible")) return;
     const actions = isCall
       ? [
           { action: "answer", title: "Answer" },
