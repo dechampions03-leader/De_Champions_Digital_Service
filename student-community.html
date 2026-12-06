@@ -1358,7 +1358,23 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
     <strong>Media visibility</strong><p>Shared photos, videos, voice notes and documents are visible only to approved members of the room where they were posted. DCDS does not create public media links.</p>
    </section>
    <section class="dcds-member-group-card">
-    <strong>Notifications</strong><p>Set browser notifications for group messages and live-call alerts on this device.</p>
+    <strong>Community sounds</strong>
+    <p>Choose the DCDS message tones, incoming-call ringtone and vibration for this device.</p>
+    <div class="dcds-sound-settings">
+     <label class="dcds-sound-setting"><span>Enable DCDS sounds</span><input type="checkbox" data-dcds-sound-pref="enabled" checked></label>
+     <label class="dcds-sound-setting"><span>Message sent tone</span><input type="checkbox" data-dcds-sound-pref="outgoing" checked></label>
+     <label class="dcds-sound-setting"><span>Message received tone</span><input type="checkbox" data-dcds-sound-pref="incoming" checked></label>
+     <label class="dcds-sound-setting"><span>Incoming call ringtone</span><input type="checkbox" data-dcds-sound-pref="calls" checked></label>
+     <label class="dcds-sound-setting"><span>Vibration</span><input type="checkbox" data-dcds-sound-pref="vibrate" checked></label>
+     <div class="dcds-sound-tests">
+      <button type="button" data-dcds-sound-test="sent">Preview sent tone</button>
+      <button type="button" data-dcds-sound-test="received">Preview received tone</button>
+      <button type="button" data-dcds-sound-test="ring">Preview ringtone</button>
+     </div>
+    </div>
+   </section>
+   <section class="dcds-member-group-card">
+    <strong>Notifications</strong><p>Enable device notifications for group messages and live-call alerts. Background call alerts also require push delivery to be configured for this installation.</p>
     <button id="dcdsMemberGroupAlerts" class="btn secondary" type="button">Enable group alerts</button>
    </section>
    <section class="dcds-member-group-card">
@@ -2132,6 +2148,9 @@ async function subscribeCommunityFeed(){
     .on("postgres_changes",{event:"INSERT",schema:"public",table:"dcds_community_messages"},payload=>{
      const message=payload.new;
      if(!message||message.author_id===user?.id||!rooms.some(room=>room.id===message.room_id))return;
+     // Play the incoming DCDS message signature while this app is foregrounded,
+     // even when the member is already viewing the active conversation.
+     if(document.visibilityState==="visible")window.DCDSCommunitySound?.play("received");
      if(currentRoom?.id===message.room_id&&document.visibilityState==="visible"&&document.hasFocus())return;
      unreadCommunityMessages.set(message.room_id,(unreadCommunityMessages.get(message.room_id)||0)+1);
      refreshRoomButtons();
@@ -2149,12 +2168,33 @@ async function subscribeCommunityFeed(){
     // Re-query the active rows on every start/end/update so the invitation appears
     // for live calls and disappears as soon as the administrator ends one.
     void refreshCommunityLiveCalls();
-    if(payload.eventType!=="INSERT"||call.status!=="active"||call.room_id===currentRoom?.id)return;
+    if(payload.eventType==="UPDATE"&&call.status==="ended"){
+     window.DCDSCommunitySound?.hideIncomingCall(call.id);
+     return;
+    }
+    if(payload.eventType!=="INSERT"||call.status!=="active"||call.created_by===user?.id)return;
     const room=rooms.find(item=>item.id===call.room_id);
     if(!room)return;
-    if("Notification" in window&&Notification.permission==="granted"){
+    const answerIncomingCall=async()=>{
+     await selectRoom(room.id);
+     for(let attempt=0;attempt<60&&typeof window.dcdsCommunityJoinLiveCall!=="function";attempt++)
+      await new Promise(resolve=>window.setTimeout(resolve,250));
+     if(typeof window.dcdsCommunityJoinLiveCall!=="function")throw new Error("The DCDS meeting controls are still loading. Please tap Answer again.");
+     await window.dcdsCommunityJoinLiveCall(room.id,call.id);
+    };
+    if(document.visibilityState==="visible"){
+     window.DCDSCommunitySound?.showIncomingCall({
+      callId:call.id,roomId:room.id,roomTitle:room.title,callType:call.call_type,onAnswer:answerIncomingCall
+     });
+    }else if("Notification" in window&&Notification.permission==="granted"){
      try{
-      const notice=new Notification("DCDS group call",{body:(call.call_type==="video"?"A video call":"An audio call")+" is live in "+room.title+"."});
+      const route=new URL("student-community.html",window.location.href);
+      route.searchParams.set("tab","chat");route.searchParams.set("room",room.id);
+      route.searchParams.set("open","group");route.searchParams.set("answerCall",call.id);
+      const notice=new Notification("DCDS incoming "+(call.call_type==="video"?"video":"voice")+" call",{
+       body:"Join the live call in "+room.title+".",tag:"dcds-call-"+call.id,
+       data:{url:route.href,roomId:room.id,callId:call.id,kind:"call"}
+      });
       notice.onclick=()=>{window.focus();if(window.dcdsCommunitySelectRoom)void window.dcdsCommunitySelectRoom(call.room_id);};
      }catch(_){}
     }
@@ -2218,6 +2258,15 @@ async function initializeCommunity(){
   const selected=rooms.find(room=>room.id===requestedRoom||room.slug===requestedRoom)
    ||rooms.find(room=>room.room_type==="general")||rooms[0];
   await selectRoom(selected.id);
+  const answerCallId=new URLSearchParams(window.location.search).get("answerCall");
+  if(answerCallId){
+   for(let attempt=0;attempt<60&&typeof window.dcdsCommunityJoinLiveCall!=="function";attempt++)
+    await new Promise(resolve=>window.setTimeout(resolve,250));
+   if(typeof window.dcdsCommunityJoinLiveCall==="function"){
+    try{await window.dcdsCommunityJoinLiveCall(selected.id,answerCallId);}
+    catch(error){setMsg("chatStatus","Could not answer the incoming call automatically: "+error.message);}
+   }else setMsg("chatStatus","The call controls are still loading. Open the live call invitation and tap Join.");
+  }
   if(requestedTab==="chat"||new URLSearchParams(window.location.search).get("open")==="group")
    requestAnimationFrame(()=>$("chatComposer")?.scrollIntoView({behavior:"auto",block:"start"}));
  }else{
@@ -3294,6 +3343,7 @@ $("messageForm").addEventListener("submit",async e=>{
   const r=await db.from("dcds_community_messages").insert(payload);
   if(r.error)throw r.error;
   $("messageBody").value="";updateChatComposerActions();clearChatReply();
+  window.DCDSCommunitySound?.play("sent");
   setMsg("chatStatus",access.cohort==="teen_13_17"?"✓ Submitted for DCDS moderator review.":"✓ Message sent to your group.");
   await loadMessages();
  }catch(error){setMsg("chatStatus","Message was not sent: "+error.message);}
@@ -4277,6 +4327,7 @@ window.addEventListener("pagehide",()=>{
 });
 </script>
 
+<script src="assets/dcds-community-sound.js?v=20261206-1"></script>
 <script type="module" src="assets/dcds-community-calls.js"></script>
 <style id="dcds-community-room-size-and-admin-press-delete-20261205">
 /* Long-press menu for secure administrator-only permanent message deletion. */
