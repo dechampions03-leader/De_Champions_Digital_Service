@@ -79,6 +79,24 @@ a.toplink{padding:9px 11px;border:1px solid var(--line);border-radius:10px;backg
 .form textarea{min-height:76px;resize:vertical;line-height:1.55}
 .form .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .check{display:flex!important;align-items:center;gap:9px!important;font-weight:700!important}.check input{width:auto!important}
+.community-rules-acceptance{
+ display:flex!important;align-items:flex-start!important;gap:13px!important;
+ width:100%;margin:16px 0!important;padding:15px!important;
+ border:1px solid #dfcdef;border-radius:14px;background:#fbf7ff;
+ color:#28183a;font-size:14px!important;font-weight:750!important;
+ line-height:1.55;cursor:pointer;touch-action:manipulation;
+}
+.community-rules-acceptance input{
+ appearance:auto;-webkit-appearance:checkbox;
+ display:block;flex:0 0 28px;width:28px!important;height:28px!important;
+ min-width:28px;margin:2px 0 0;accent-color:#7628d8;cursor:pointer;
+}
+#acceptCommunityRulesBtn:disabled{opacity:.48;cursor:not-allowed}
+#communityRulesMessage{font-size:12px;line-height:1.6;min-height:22px}
+@media(max-width:560px){
+ .community-rules-acceptance{font-size:14px!important;padding:14px!important;gap:12px!important}
+ .community-rules-acceptance input{flex-basis:30px;width:30px!important;height:30px!important;min-width:30px}
+}
 .btn{border:0;border-radius:10px;padding:10px 13px;background:linear-gradient(110deg,#8d3bdb,#54168e);color:#fff;font:800 11px 'DM Sans',sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;justify-content:center;align-items:center}
 .btn.secondary{background:#f1e5ff;color:var(--dark);border:1px solid #e2d2f3}
 .btn.good{background:#e8f7ed;color:var(--good);border:1px solid #cbe9d5}
@@ -985,9 +1003,9 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
 <li>DCDS may hide content or suspend community access while a safety concern is reviewed. Students may contact DCDS to appeal a decision.</li>
 </ul>
 </div>
-<label class="check" style="margin:14px 0"><input id="acceptCommunityRules" type="checkbox"> I have read and agree to follow the DCDS Community Rules and understand that my access may be restricted for safety reasons.</label>
-<button class="btn" id="acceptCommunityRulesBtn" type="button">Accept rules and enter community</button>
-<div id="communityRulesMessage" class="status-line" role="status"></div>
+<label class="community-rules-acceptance" for="acceptCommunityRules"><input id="acceptCommunityRules" type="checkbox" aria-describedby="communityRulesMessage"> <span>I have read and agree to follow the DCDS Community Rules and understand that my access may be restricted for safety reasons.</span></label>
+<button class="btn" id="acceptCommunityRulesBtn" type="button" disabled>Accept rules and enter community</button>
+<div id="communityRulesMessage" class="status-line" role="status" aria-live="polite">Tick the clearly marked box above to confirm your agreement.</div>
 </section>
 <nav class="tabs" id="communityTabs" aria-label="Community sections">
 <button type="button" data-tab="lounge" aria-selected="true">📚 Community Lounge</button>
@@ -1981,14 +1999,37 @@ $("requestCommunity").addEventListener("click",async()=>{
  setMsg("accessMessage","✓ Request sent. Your rooms will appear after DCDS approval.");await loadAgeState();
 });
 
-$("acceptCommunityRulesBtn").addEventListener("click",async()=>{
- if(!$("acceptCommunityRules").checked){setMsg("communityRulesMessage","Please tick the agreement box after reading the rules.");return;}
- const btn=$("acceptCommunityRulesBtn");btn.disabled=true;setMsg("communityRulesMessage","Recording your acceptance…");
- const r=await db.from("dcds_community_rule_acceptances").insert({user_id:user.id,rules_version:"2026-11-17-v1"});
- btn.disabled=false;
- if(r.error){setMsg("communityRulesMessage","Acceptance could not be recorded: "+r.error.message);return;}
- setMsg("communityRulesMessage","✓ Rules accepted. Opening your community…");
- await initializeCommunity();
+const communityRulesCheckbox=$("acceptCommunityRules");
+const communityRulesButton=$("acceptCommunityRulesBtn");
+communityRulesCheckbox.addEventListener("change",()=>{
+ communityRulesButton.disabled=!communityRulesCheckbox.checked;
+ setMsg("communityRulesMessage",communityRulesCheckbox.checked
+  ?"✓ Agreement selected. Tap “Accept rules and enter community” to continue."
+  :"Tick the clearly marked box above to confirm your agreement.");
+});
+communityRulesButton.addEventListener("click",async()=>{
+ if(!communityRulesCheckbox.checked){
+  setMsg("communityRulesMessage","Please tick the agreement box after reading the rules.");
+  return;
+ }
+ communityRulesButton.disabled=true;
+ setMsg("communityRulesMessage","Recording your acceptance…");
+ try{
+  const r=await db.from("dcds_community_rule_acceptances").insert({
+   user_id:user.id,rules_version:"2026-11-17-v1"
+  });
+  if(r.error)throw r.error;
+  setMsg("communityRulesMessage","✓ Rules accepted. Opening your community…");
+  await initializeCommunity();
+  const status=$("status");
+  if(status){
+   status.hidden=false;
+   status.textContent="✓ DCDS Community rules accepted. Your approved community is ready.";
+  }
+ }catch(error){
+  communityRulesButton.disabled=false;
+  setMsg("communityRulesMessage","Acceptance could not be completed: "+error.message);
+ }
 });
 async function getOfficialStaffIds(ids){
  const values=[...new Set((ids||[]).filter(Boolean))];
@@ -2454,8 +2495,9 @@ async function requestCommunityAlerts(){
  }
  const notificationApi=dcdsNotificationApi();
  if(!notificationApi||!dcdsPushApiAvailable()){
-  updateCommunityAlertButton();
-  setMsg("chatStatus","This browser cannot register background DCDS notifications. Use a supported, updated browser or install DCDS on your iPhone Home Screen first.");
+  const message="This browser cannot register background DCDS notifications. Use a supported, updated browser or install DCDS on your iPhone Home Screen first.";
+  updateCommunityAlertButton();dcdsSetAlertHelp(message);
+  setMsg("chatStatus",message);
   return;
  }
  if(button)button.disabled=true;
@@ -2463,15 +2505,22 @@ async function requestCommunityAlerts(){
   const permission=await notificationApi.requestPermission();
   if(permission!=="granted"){
    updateCommunityAlertButton();
-   setMsg("chatStatus",permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission was not granted.");
+   const message=permission==="denied"
+    ?"Notifications are blocked for DCDS on this iPhone. Open iPhone Settings → Notifications → DCDS and allow notifications, then try again."
+    :"iPhone notification permission was not granted. Tap Enable message & call alerts again when you're ready.";
+   dcdsSetAlertHelp(message);setMsg("chatStatus",message);
    return;
   }
+  dcdsSetAlertHelp("Permission granted. Saving this iPhone's secure DCDS alert subscription…");
   const result=await configureCommunityPush();
   updateCommunityAlertButton();
+  dcdsSetAlertHelp(result.message);
   setMsg("chatStatus",result.message);
+  if(!result.success&&button)button.disabled=false;
  }catch(error){
+  const message="DCDS alerts were not enabled: "+(error?.message||"Please try again.");
   if(button)button.disabled=false;
-  setMsg("chatStatus","Device alerts could not be enabled: "+error.message);
+  dcdsSetAlertHelp(message);setMsg("chatStatus",message);
  }
 }
 $("enableCommunityAlerts")?.addEventListener("click",requestCommunityAlerts);
