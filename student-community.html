@@ -2413,7 +2413,7 @@ function dcdsSetAlertHelp(message){
  if(help)help.textContent=message;
 }
 function dcdsDecodeVapidBase64(value){
- const compact=String(value??"").replace(/\\s+/g,"");
+ const compact=String(value??"").replace(/\s+/g,"");
  if(!compact||!/^[A-Za-z0-9+/_=-]+$/.test(compact)){
   throw new Error("The Production VAPID public key contains unsupported characters. Check that the complete public key was copied, not the private key or a file header.");
  }
@@ -2434,11 +2434,11 @@ function dcdsVapidPublicKeyBytes(value){
   }catch(_){}
  }
  // Support environment-variable labels copied together with the value.
- source=source.replace(/^(?:DCDS_WEBPUSH_PUBLIC_KEY|VAPID_PUBLIC_KEY|PUBLIC_KEY|PUBLIC\\s+KEY)\\s*[:=]\\s*/i,"");
+ source=source.replace(/^(?:DCDS_WEBPUSH_PUBLIC_KEY|VAPID_PUBLIC_KEY|PUBLIC_KEY|PUBLIC\s+KEY)\s*[:=]\s*/i,"");
  source=source.replace(/^["']|["']$/g,"").trim();
  // Some secret managers preserve escaped line breaks when a value is pasted from an .env file.
- source=source.replace(/\\\\r\\\\n|\\\\n|\\\\r/g,"");
- const pemMatch=source.match(/-----BEGIN (?:PUBLIC KEY|EC PUBLIC KEY)-----([\\s\\S]*?)-----END (?:PUBLIC KEY|EC PUBLIC KEY)-----/i);
+ source=source.replaceAll("\\r\\n","").replaceAll("\\n","").replaceAll("\\r","");
+ const pemMatch=source.match(/-----BEGIN (?:PUBLIC KEY|EC PUBLIC KEY)-----([\s\S]*?)-----END (?:PUBLIC KEY|EC PUBLIC KEY)-----/i);
  let bytes;
  if(pemMatch){
   // SPKI PEM is DER-encoded; Web Push needs the uncompressed 65-byte P-256 point
@@ -2448,7 +2448,7 @@ function dcdsVapidPublicKeyBytes(value){
  }else{
   source=source.replace(/^data:[^,]*;base64,/i,"");
   source=source.replace(/^(?:base64url|base64)[:=]/i,"");
-  source=source.replace(/\\s+/g,"");
+  source=source.replace(/\s+/g,"");
   // Also accept a raw uncompressed P-256 point expressed as 130 hex characters.
   const hex=source.replace(/^0x/i,"");
   if(/^04[0-9a-f]{128}$/i.test(hex)){
