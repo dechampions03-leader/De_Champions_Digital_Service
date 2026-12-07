@@ -76,7 +76,7 @@ function encodeBase64UrlKey(bytes: Uint8Array): string {
 function decodeVapidPublicKey(value: string): Uint8Array {
   let source = cleanSecretInput(
     value,
-    /^(?:(?:DCDS_WEBPUSH_)?(?:VAPID(?:_|\\s+))?PUBLIC(?:_SERVER)?(?:\s+|_)KEY)(?:\s*\([^)]*\))?\s*[:=]\s*/i,
+    /^(?:(?:DCDS_WEBPUSH_)?(?:VAPID(?:_|\s+))?PUBLIC(?:_SERVER)?(?:\s+|_)KEY)(?:\s*\([^)]*\))?\s*[:=]\s*/i,
     "publicKey",
   );
   const pem = source.match(/-----BEGIN (?:PUBLIC KEY|EC PUBLIC KEY)-----([\s\S]*?)-----END (?:PUBLIC KEY|EC PUBLIC KEY)-----/i);
@@ -101,7 +101,7 @@ function decodeVapidPublicKey(value: string): Uint8Array {
 function decodeVapidPrivateKey(value: string): Uint8Array {
   let source = cleanSecretInput(
     value,
-    /^(?:(?:DCDS_WEBPUSH_)?(?:VAPID(?:_|\\s+))?PRIVATE(?:\s+|_)KEY)(?:\s*\([^)]*\))?\s*[:=]\s*/i,
+    /^(?:(?:DCDS_WEBPUSH_)?(?:VAPID(?:_|\s+))?PRIVATE(?:\s+|_)KEY)(?:\s*\([^)]*\))?\s*[:=]\s*/i,
     "privateKey",
   );
   const pem = source.match(/-----BEGIN (?:PRIVATE KEY|EC PRIVATE KEY)-----([\s\S]*?)-----END (?:PRIVATE KEY|EC PRIVATE KEY)-----/i);
