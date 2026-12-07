@@ -164,7 +164,7 @@ let callOutputMediaSource = null;
 let callOutputGainNode = null;
 let callOutputLimiterNode = null;
 let callOutputGain = 1;
-let lastCallOutputBoostGain = 1.75;
+let lastCallOutputBoostGain = 2;
 let callOutputUnavailableReason = "";
 const CALL_OUTPUT_GAIN_MIN = 1;
 const CALL_OUTPUT_GAIN_MAX = 2;
@@ -300,8 +300,8 @@ function setSpeakerButtonState(isBoosted){
   if(label)label.textContent=boosted?"Boost on":"Speaker";
   button.setAttribute("aria-pressed",boosted?"true":"false");
   button.title=boosted
-    ? "Incoming call volume boost is "+percent+"%. Tap to return to normal."
-    : "Boost incoming call volume";
+    ? "Incoming call software boost is "+percent+"%. Your phone volume buttons still control final loudness."
+    : "Boost incoming call volume to 200%";
   button.setAttribute("aria-label",button.title);
 }
 function updateCallVolumeBoostControls(){
@@ -345,11 +345,11 @@ function ensureCallAudioAmplifier(){
     source=context.createMediaElementSource(audio);
     gain=context.createGain();
     limiter=context.createDynamicsCompressor();
-    limiter.threshold.setValueAtTime(-1.5,context.currentTime);
-    limiter.knee.setValueAtTime(2,context.currentTime);
-    limiter.ratio.setValueAtTime(20,context.currentTime);
-    limiter.attack.setValueAtTime(0.004,context.currentTime);
-    limiter.release.setValueAtTime(0.16,context.currentTime);
+    limiter.threshold.setValueAtTime(-3,context.currentTime);
+    limiter.knee.setValueAtTime(8,context.currentTime);
+    limiter.ratio.setValueAtTime(12,context.currentTime);
+    limiter.attack.setValueAtTime(0.003,context.currentTime);
+    limiter.release.setValueAtTime(0.18,context.currentTime);
     source.connect(gain);
     gain.connect(limiter);
     limiter.connect(context.destination);
@@ -417,17 +417,19 @@ function bindCallVolumeBoostControl(){
   const slider=$call("dcdsCallVolumeBoost");
   if(!slider||slider.dataset.dcdsBound==="1")return;
   slider.dataset.dcdsBound="1";
-  slider.addEventListener("input",()=>{
+  slider.addEventListener("input",async()=>{
     if(!ensureCallAudioAmplifier()){
       slider.value="100";
       updateCallVolumeBoostControls();
       showCallActionNotice(callOutputUnavailableReason||"Volume boost is not supported by this browser.",true);
       return;
     }
-    const next=Number(slider.value)/100;
-    if(!applyCallOutputGain(next)){
-      showCallActionNotice("The call-volume control could not be applied. Your normal call audio is unchanged.",true);
-    }
+    try{
+      if(callOutputAudioContext&&callOutputAudioContext.state==="suspended")await callOutputAudioContext.resume();
+      if(!callOutputAudioContext||callOutputAudioContext.state!=="running")throw new Error("The software audio booster is not active yet. Tap Speaker once, then adjust the slider.");
+      const next=Number(slider.value)/100;
+      if(!applyCallOutputGain(next))throw new Error("The call-volume control could not be applied.");
+    }catch(error){showCallActionNotice(friendlyCallError(error),true);updateCallVolumeBoostControls();}
   });
 }
 let dcdsNativeCallAudioRouter=null;
@@ -1791,8 +1793,14 @@ async function toggleCallSpeaker(){
       showCallActionNotice(callOutputUnavailableReason||"Software volume boost is unavailable in this browser.",true);
       return;
     }
+    // Resume inside the user's tap. This changes software gain only; the phone's
+    // hardware/media volume is untouched and remains controlled by its buttons.
+    if(callOutputAudioContext&&callOutputAudioContext.state==="suspended")await callOutputAudioContext.resume();
+    if(!callOutputAudioContext||callOutputAudioContext.state!=="running"){
+      throw new Error("The software speaker booster could not start. Normal call audio remains available.");
+    }
     const enableBoost=callOutputGain<=1.01;
-    const nextGain=enableBoost?Math.max(1.6,lastCallOutputBoostGain):1;
+    const nextGain=enableBoost?Math.max(2,lastCallOutputBoostGain):1;
     if(!applyCallOutputGain(nextGain)){
       throw new Error("The incoming call volume could not be changed.");
     }
