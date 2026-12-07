@@ -43,16 +43,116 @@ function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+function cleanSecretInput(value: string, labels: RegExp, jsonField: string): string {
+  let source = String(value || "").trim();
+  if (source.startsWith("{") && source.endsWith("}")) {
+    try {
+      const parsed = JSON.parse(source);
+      source = String(parsed[jsonField] ?? (jsonField === "publicKey" ? parsed.DCDS_WEBPUSH_PUBLIC_KEY : parsed.DCDS_WEBPUSH_PRIVATE_KEY) ?? source);
+    } catch (_) {}
+  }
+  source = source.replace(labels, "");
+  source = source.replace(/^["']|["']$/g, "").trim();
+  return source.replaceAll("\\r\\n", "").replaceAll("\\n", "").replaceAll("\\r", "");
+}
+
+function decodeBase64KeyBytes(value: string): Uint8Array {
+  const compact = String(value || "").replace(/\s+/g, "");
+  if (!compact || !/^[A-Za-z0-9+/_=-]+$/.test(compact)) {
+    throw new Error("The configured VAPID key contains unsupported characters or an unrecognized format.");
+  }
+  const base64 = compact.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/g, "");
+  const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+  const raw = atob(padded);
+  return Uint8Array.from(raw, (character) => character.charCodeAt(0));
+}
+
+function encodeBase64UrlKey(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function decodeVapidPublicKey(value: string): Uint8Array {
+  let source = cleanSecretInput(
+    value,
+    /^(?:(?:DCDS_WEBPUSH_)?(?:VAPID(?:_|\s+))?PUBLIC(?:_SERVER)?(?:\s+|_)KEY)(?:\s*\([^)]*\))?\s*[:=]\s*/i,
+    "publicKey",
+  );
+  const pem = source.match(/-----BEGIN (?:PUBLIC KEY|EC PUBLIC KEY)-----([\s\S]*?)-----END (?:PUBLIC KEY|EC PUBLIC KEY)-----/i);
+  let bytes: Uint8Array;
+  if (pem) {
+    bytes = decodeBase64KeyBytes(pem[1]).slice(-65);
+  } else {
+    source = source.replace(/^data:[^,]*;base64,/i, "").replace(/^(?:base64url|base64)[:=]/i, "");
+    const hex = source.replace(/^0x/i, "");
+    if (/^04[0-9a-f]{128}$/i.test(hex)) {
+      bytes = Uint8Array.from(hex.match(/../g) || [], (pair) => parseInt(pair, 16));
+    } else {
+      bytes = decodeBase64KeyBytes(source);
+    }
+  }
+  if (bytes.length !== 65 || bytes[0] !== 4) {
+    throw new Error("DCDS_WEBPUSH_PUBLIC_KEY must be a 65-byte uncompressed P-256 Web Push public key.");
+  }
+  return bytes;
+}
+
+function decodeVapidPrivateKey(value: string): Uint8Array {
+  let source = cleanSecretInput(
+    value,
+    /^(?:(?:DCDS_WEBPUSH_)?(?:VAPID(?:_|\s+))?PRIVATE(?:\s+|_)KEY)(?:\s*\([^)]*\))?\s*[:=]\s*/i,
+    "privateKey",
+  );
+  const pem = source.match(/-----BEGIN (?:PRIVATE KEY|EC PRIVATE KEY)-----([\s\S]*?)-----END (?:PRIVATE KEY|EC PRIVATE KEY)-----/i);
+  let bytes: Uint8Array;
+  if (pem) {
+    const der = decodeBase64KeyBytes(pem[1]);
+    let scalar: Uint8Array | null = null;
+    // SEC1 ECPrivateKey (also nested inside PKCS#8 PrivateKeyInfo) stores the
+    // P-256 private scalar in an OCTET STRING of exactly 32 bytes.
+    for (let i = 0; i + 34 <= der.length; i++) {
+      if (der[i] === 0x04 && der[i + 1] === 0x20) scalar = der.slice(i + 2, i + 34);
+    }
+    if (!scalar) throw new Error("DCDS_WEBPUSH_PRIVATE_KEY PEM does not contain a P-256 private scalar.");
+    bytes = scalar;
+  } else {
+    const hex = source.replace(/^0x/i, "");
+    if (/^[0-9a-f]{64}$/i.test(hex)) {
+      bytes = Uint8Array.from(hex.match(/../g) || [], (pair) => parseInt(pair, 16));
+    } else {
+      bytes = decodeBase64KeyBytes(source);
+    }
+  }
+  if (bytes.length !== 32) {
+    throw new Error("DCDS_WEBPUSH_PRIVATE_KEY must decode to a 32-byte P-256 private key.");
+  }
+  return bytes;
+}
+
 function vapidConfig() {
-  const publicKey = Deno.env.get("DCDS_WEBPUSH_PUBLIC_KEY") || "";
-  const privateKey = Deno.env.get("DCDS_WEBPUSH_PRIVATE_KEY") || "";
-  const subject = Deno.env.get("DCDS_WEBPUSH_SUBJECT") || "";
-  return { publicKey, privateKey, subject, enabled: !!(publicKey && privateKey && subject) };
+  const rawPublicKey = Deno.env.get("DCDS_WEBPUSH_PUBLIC_KEY") || "";
+  const rawPrivateKey = Deno.env.get("DCDS_WEBPUSH_PRIVATE_KEY") || "";
+  const subject = String(Deno.env.get("DCDS_WEBPUSH_SUBJECT") || "").trim().replace(/^["']|["']$/g, "");
+  let publicKey = "";
+  let privateKey = "";
+  let configError = "";
+  try {
+    if (rawPublicKey) publicKey = encodeBase64UrlKey(decodeVapidPublicKey(rawPublicKey));
+    if (rawPrivateKey) privateKey = encodeBase64UrlKey(decodeVapidPrivateKey(rawPrivateKey));
+  } catch (error) {
+    configError = String((error as Error)?.message || "The Production VAPID keys are invalid.");
+  }
+  return {
+    publicKey, privateKey, subject,
+    enabled: !!(publicKey && privateKey && subject && !configError),
+    configError,
+  };
 }
 
 function configureWebPush() {
   const config = vapidConfig();
-  if (!config.enabled) throw new Error("Background push is not configured on this DCDS deployment.");
+  if (!config.enabled) throw new Error(config.configError || "Background push is not configured on this DCDS deployment.");
   webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
   return config;
 }
@@ -151,12 +251,12 @@ Deno.serve(async (req: Request) => {
         success: true,
         enabled: vapid.enabled,
         publicKey: vapid.enabled ? vapid.publicKey : null,
-        message: vapid.enabled ? "Background push is ready." : "Web Push keys have not been configured for this deployment yet.",
+        message: vapid.enabled ? "Background push is ready." : (vapid.configError || "Web Push keys have not been configured for this deployment yet."),
       });
     }
 
     if (action === "register") {
-      if (!vapid.enabled) return respond(req, { success: false, error: "DCDS background push has not been configured yet." }, 503);
+      if (!vapid.enabled) return respond(req, { success: false, error: vapid.configError || "DCDS background push has not been configured yet." }, 503);
       const subscription = (body as Record<string, unknown>).subscription as Record<string, unknown> | undefined;
       const keys = subscription?.keys as Record<string, unknown> | undefined;
       const endpoint = cleanText(subscription?.endpoint, 2048);
