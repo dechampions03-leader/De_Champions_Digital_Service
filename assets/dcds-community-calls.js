@@ -189,6 +189,7 @@ let refreshQueued = false;
 let speakerRefreshTimer = null;
 let speakerChoicesRenderVersion = 0;
 let speakerApprovalBusy = false;
+let speakerPresetRefreshBusy = false;
 let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
 let callParticipantRenderBusy = false;
@@ -888,15 +889,23 @@ async function updatePanel() {
     updateCallReactionUI();
   }
   if (latest && meeting && !isAdmin() && context.userId) {
+    const wasApproved=!!(localCallAccess&&(localCallAccess.speaker_approved||localCallAccess.speaking_mode==="all"));
     const own = await context.db.from("dcds_community_call_participants")
       .select("speaker_approved,speaker_requested_at")
       .eq("call_id", latest.id).eq("user_id", context.userId).maybeSingle();
-    if (!own.error && own.data) localCallAccess = {
-      is_admin: false,
-      speaker_approved: !!own.data.speaker_approved,
-      speaker_requested_at: own.data.speaker_requested_at,
-      speaking_mode: latest.speaking_mode
-    };
+    if (!own.error && own.data) {
+      localCallAccess = {
+        is_admin: false,
+        speaker_approved: !!own.data.speaker_approved,
+        speaker_requested_at: own.data.speaker_requested_at,
+        speaking_mode: latest.speaking_mode
+      };
+      const nowApproved=!!(localCallAccess.speaker_approved||localCallAccess.speaking_mode==="all");
+      if(nowApproved&&!wasApproved){
+        const roomId=String(room.id),callId=String(latest.id);
+        window.setTimeout(()=>{void refreshApprovedSpeakerPreset(roomId,callId);},0);
+      }
+    }
   }
   setHidden("dcdsCallStartControls", !!latest);
   setHidden("dcdsCallActiveControls", !latest);
@@ -1560,11 +1569,11 @@ function updateCallControlButtons(){
     const enabled=!!(self&&self.audioEnabled===true);
     mic.classList.toggle("is-on",enabled);
     mic.classList.toggle("is-off",!enabled);
-    mic.disabled=!self||(!approved&&!enabled);
-    mic.setAttribute("aria-label",enabled?"Mute microphone":approved?"Turn microphone on":"Microphone locked until approval");
-    mic.title=enabled?"Mute microphone":approved?"Turn microphone on":"Request permission before speaking";
+    mic.disabled=!self||(!approved&&!enabled)||speakerPresetRefreshBusy;
+    mic.setAttribute("aria-label",speakerPresetRefreshBusy?"Refreshing microphone access":enabled?"Mute microphone":approved?"Turn microphone on":"Microphone locked until approval");
+    mic.title=speakerPresetRefreshBusy?"Refreshing your approved speaker access":enabled?"Mute microphone":approved?"Turn microphone on":"Request permission before speaking";
     const label=mic.querySelector("span");
-    if(label)label.textContent=enabled?"Mic on":approved?"Mic off":"Mic locked";
+    if(label)label.textContent=speakerPresetRefreshBusy?"Updating…":enabled?"Mic on":approved?"Mic off":"Mic locked";
   }
   if(camera){
     const enabled=!!(self&&self.videoEnabled===true);
@@ -1795,24 +1804,108 @@ async function toggleCallSpeaker(){
     if(button)button.disabled=false;
   }
 }
+async function refreshApprovedSpeakerPreset(roomId,callId){
+  if(speakerPresetRefreshBusy)return false;
+  if(!meeting||!activeCall||String(activeCall.id)!==String(callId))return false;
+  const allowed=!!(localCallAccess&&(localCallAccess.is_admin||localCallAccess.speaker_approved||localCallAccess.speaking_mode==="all"))||
+    activeCall.speaking_mode==="all";
+  if(!allowed)return false;
+  const room=currentRoom();
+  if(!room||String(room.id)!==String(roomId))return false;
+  const currentMeeting=meeting;
+  speakerPresetRefreshBusy=true;
+  updateCallControlButtons();
+  callMessage("Your speaking permission is approved. Refreshing your microphone access…",false);
+  try{
+    // Re-issue the participant token after the approved speaker preset has been
+    // written. The live SDK session can still hold the member preset from join.
+    const refreshed=await callApi("/calls/join",{room_id:roomId,call_id:callId});
+    if(!refreshed||refreshed.speaker_approved!==true){
+      throw new Error("DCDS has not yet confirmed speaking access for this account.");
+    }
+    if(!meeting||meeting!==currentMeeting||!activeCall||String(activeCall.id)!==String(callId))return false;
+    await initMeeting(refreshed.auth_token,refreshed);
+    const freshSelf=meeting&&meeting.self;
+    if(freshSelf&&freshSelf.permissions&&freshSelf.permissions.canProduceAudio===false){
+      throw new Error("DCDS approval is saved, but RealtimeKit has not granted microphone publishing to the speaker preset. The call administrator must check the DCDS audio-speaker preset.");
+    }
+    callMessage("✓ Your microphone access is ready. Tap the microphone to speak.",false);
+    return true;
+  }catch(error){
+    callMessage(friendlyCallError(error),true);
+    return false;
+  }finally{
+    speakerPresetRefreshBusy=false;
+    updateCallControlButtons();
+    updateLocalMediaIndicators();
+  }
+}
 async function toggleCallMicrophone(){
-  if(!meeting||!meeting.self)return;
+  if(!meeting||!meeting.self||speakerPresetRefreshBusy)return;
   const self=meeting.self;
   const enabled=self.audioEnabled===true;
   if(!enabled){
-    const admin=!!(localCallAccess&&localCallAccess.is_admin)||isAdmin();
-    const approved=admin||!!(localCallAccess&&(localCallAccess.speaker_approved||localCallAccess.speaking_mode==="all"));
+    let admin=!!(localCallAccess&&localCallAccess.is_admin)||isAdmin();
+    let approved=admin||!!(localCallAccess&&(localCallAccess.speaker_approved||localCallAccess.speaking_mode==="all"))||
+      !!(activeCall&&activeCall.speaking_mode==="all");
+
+    // Re-check the member's own server-side permission on tap. This recovers
+    // cleanly if the realtime participant update was delayed or missed.
+    if(!approved){
+      const context=ctx();
+      if(context&&context.db&&context.userId&&activeCall){
+        try{
+          const own=await context.db.from("dcds_community_call_participants")
+            .select("speaker_approved,speaker_requested_at")
+            .eq("call_id",activeCall.id).eq("user_id",context.userId).maybeSingle();
+          if(!own.error&&own.data){
+            localCallAccess={
+              ...(localCallAccess||{}),
+              is_admin:false,
+              speaker_approved:!!own.data.speaker_approved,
+              speaker_requested_at:own.data.speaker_requested_at,
+              speaking_mode:activeCall.speaking_mode
+            };
+            approved=!!own.data.speaker_approved||activeCall.speaking_mode==="all";
+          }
+        }catch(error){
+          console.warn("DCDS could not refresh the student's speaking permission:",error);
+        }
+      }
+    }
     if(!approved){
       callMessage("Your microphone is locked until the DCDS administrator approves your request.",true);
       setHidden("dcdsRequestSpeak",false);
+      updateCallControlButtons();
+      return;
+    }
+    // A database approval does not retroactively replace the permission preset
+    // carried by an already-joined SDK session. Refresh that participant token
+    // and reconnect before attempting to publish audio.
+    if(self.permissions&&self.permissions.canProduceAudio===false){
+      await refreshApprovedSpeakerPreset(String(currentRoom()?.id||""),String(activeCall.id));
       return;
     }
   }
   setDisabled("dcdsCallMicToggle",true);
   try{
     if(enabled)await self.disableAudio();else await self.enableAudio();
-  }catch(error){callMessage(friendlyCallError(error),true);}
-  finally{setDisabled("dcdsCallMicToggle",false);updateCallControlButtons();updateLocalMediaIndicators();}
+  }catch(error){
+    const code=Number(error&&error.code);
+    const message=String(error&&error.message||"");
+    if(!enabled&&(code===1101||code===2100||/no permission to share audio|permission denied/i.test(message))){
+      const refreshed=await refreshApprovedSpeakerPreset(String(currentRoom()?.id||""),String(activeCall&&activeCall.id||""));
+      if(refreshed){
+        callMessage("✓ Your approved speaker access has been refreshed. Tap the microphone once more to start speaking.",false);
+        return;
+      }
+    }
+    callMessage(friendlyCallError(error),true);
+  }finally{
+    setDisabled("dcdsCallMicToggle",false);
+    updateCallControlButtons();
+    updateLocalMediaIndicators();
+  }
 }
 async function toggleCallCamera(){
   if(!meeting||!meeting.self||!activeCall||activeCall.call_type!=="video")return;
