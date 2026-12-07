@@ -2412,11 +2412,32 @@ function dcdsSetAlertHelp(message){
  const help=$("dcdsCommunityAlertsHelp");
  if(help)help.textContent=message;
 }
-function dcdsPushKeyBytes(base64Url){
+function dcdsNormalizeVapidPublicKey(value){
+ let key=String(value??"").trim();
+ // Accept a pasted key with a label, wrapping quotes, line breaks or standard Base64
+ // characters, while keeping the actual key material unchanged.
+ key=key.replace(/^public\s+key\s*[:=]\s*/i,"");
+ key=key.replace(/^["']|["']$/g,"");
+ key=key.replace(/\s+/g,"").replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+ if(!key||!/^[A-Za-z0-9_-]+$/.test(key)){
+  throw new Error("The Production VAPID public key contains invalid characters. Check that the complete Public Key value was copied without its label or PEM header.");
+ }
+ return key;
+}
+function dcdsPushKeyBytes(value){
+ const base64Url=dcdsNormalizeVapidPublicKey(value);
  const padding="=".repeat((4-base64Url.length%4)%4);
  const base64=(base64Url+padding).replace(/-/g,"+").replace(/_/g,"/");
- const raw=window.atob(base64);
- return Uint8Array.from(raw,char=>char.charCodeAt(0));
+ let raw;
+ try{raw=window.atob(base64);}
+ catch(_){
+  throw new Error("DCDS could not decode the Production Web Push public key. Check its format in the Supabase Edge Function secrets.");
+ }
+ const bytes=Uint8Array.from(raw,char=>char.charCodeAt(0));
+ if(bytes.length!==65||bytes[0]!==4){
+  throw new Error("The Production Web Push public key is not a valid P-256 application-server key. Use the Public Key generated with the matching VAPID Private Key.");
+ }
+ return bytes;
 }
 async function refreshCommunityPushState(){
  try{
