@@ -43,11 +43,79 @@ function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
+function decodeVapidPublicKey(value: string): Uint8Array {
+  let source = String(value || "").trim();
+  if (source.startsWith("{") && source.endsWith("}")) {
+    try {
+      const parsed = JSON.parse(source);
+      source = String(parsed.publicKey ?? parsed.public_key ?? parsed.DCDS_WEBPUSH_PUBLIC_KEY ?? source);
+    } catch (_) {}
+  }
+  source = source.replace(/^(?:DCDS_WEBPUSH_PUBLIC_KEY|VAPID_PUBLIC_KEY|PUBLIC_KEY|PUBLIC\\s+KEY)\\s*[:=]\\s*/i, "");
+  source = source.replace(/^["']|["']$/g, "").trim();
+  source = source.replaceAll("\\\\r\\\\n", "").replaceAll("\\\\n", "").replaceAll("\\\\r", "");
+
+  const pem = source.match(/-----BEGIN (?:PUBLIC KEY|EC PUBLIC KEY)-----([\\s\\S]*?)-----END (?:PUBLIC KEY|EC PUBLIC KEY)-----/i);
+  let bytes: Uint8Array;
+  if (pem) {
+    const body = pem[1].replace(/\\s+/g, "");
+    const base64 = body.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/g, "");
+    const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+    const raw = atob(padded);
+    bytes = Uint8Array.from(raw, (character) => character.charCodeAt(0)).slice(-65);
+  } else {
+    source = source.replace(/^data:[^,]*;base64,/i, "").replace(/^(?:base64url|base64)[:=]/i, "").replace(/\\s+/g, "");
+    const hex = source.replace(/^0x/i, "");
+    if (/^04[0-9a-f]{128}$/i.test(hex)) {
+      bytes = Uint8Array.from(hex.match(/../g) || [], (pair) => parseInt(pair, 16));
+    } else {
+      const base64 = source.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/g, "");
+      if (!base64 || !/^[A-Za-z0-9+/]+$/.test(base64)) {
+        throw new Error("DCDS_WEBPUSH_PUBLIC_KEY has unsupported characters or an unrecognized format.");
+      }
+      const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+      const raw = atob(padded);
+      bytes = Uint8Array.from(raw, (character) => character.charCodeAt(0));
+    }
+  }
+  if (bytes.length !== 65 || bytes[0] !== 4) {
+    throw new Error("DCDS_WEBPUSH_PUBLIC_KEY must be a 65-byte uncompressed P-256 Web Push public key.");
+  }
+  return bytes;
+}
+
+function encodeVapidPublicKey(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+}
+
+function cleanVapidPrivateKey(value: string): string {
+  return String(value || "").trim()
+    .replace(/^(?:DCDS_WEBPUSH_PRIVATE_KEY|VAPID_PRIVATE_KEY|PRIVATE_KEY|PRIVATE\\s+KEY)\\s*[:=]\\s*/i, "")
+    .replace(/^["']|["']$/g, "")
+    .replaceAll("\\\\r\\\\n", "").replaceAll("\\\\n", "").replaceAll("\\\\r", "")
+    .replace(/\\s+/g, "");
+}
+
 function vapidConfig() {
-  const publicKey = Deno.env.get("DCDS_WEBPUSH_PUBLIC_KEY") || "";
-  const privateKey = Deno.env.get("DCDS_WEBPUSH_PRIVATE_KEY") || "";
-  const subject = Deno.env.get("DCDS_WEBPUSH_SUBJECT") || "";
-  return { publicKey, privateKey, subject, enabled: !!(publicKey && privateKey && subject) };
+  const rawPublicKey = Deno.env.get("DCDS_WEBPUSH_PUBLIC_KEY") || "";
+  const privateKey = cleanVapidPrivateKey(Deno.env.get("DCDS_WEBPUSH_PRIVATE_KEY") || "");
+  const subject = String(Deno.env.get("DCDS_WEBPUSH_SUBJECT") || "").trim().replace(/^["']|["']$/g, "");
+  let publicKey = "";
+  let configError = "";
+  if (rawPublicKey) {
+    try {
+      publicKey = encodeVapidPublicKey(decodeVapidPublicKey(rawPublicKey));
+    } catch (error) {
+      configError = String((error as Error)?.message || "The Production VAPID public key is invalid.");
+    }
+  }
+  return {
+    publicKey, privateKey, subject,
+    enabled: !!(publicKey && privateKey && subject),
+    configError,
+  };
 }
 
 function configureWebPush() {
@@ -151,7 +219,7 @@ Deno.serve(async (req: Request) => {
         success: true,
         enabled: vapid.enabled,
         publicKey: vapid.enabled ? vapid.publicKey : null,
-        message: vapid.enabled ? "Background push is ready." : "Web Push keys have not been configured for this deployment yet.",
+        message: vapid.enabled ? "Background push is ready." : (vapid.configError || "Web Push keys have not been configured for this deployment yet."),
       });
     }
 
