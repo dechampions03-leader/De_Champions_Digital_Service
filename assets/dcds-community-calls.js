@@ -190,6 +190,10 @@ let speakerRefreshTimer = null;
 let speakerChoicesRenderVersion = 0;
 let speakerApprovalBusy = false;
 let speakerStageJoinBusy = false;
+let speakerStageAutoJoinPromise = null;
+let speakerStageAutoJoinMeeting = null;
+let speakerStageRequestGrantBusy = false;
+const dcdsStageEventsBound = new WeakSet();
 let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
 let callParticipantRenderBusy = false;
@@ -999,6 +1003,20 @@ async function refreshCallPanel() {
 function callParticipantAppId(person){
   return String(person&&(person.customParticipantId||person.userId)||"");
 }
+function callParticipantStageUserId(person){
+  return String(person&&person.userId||"");
+}
+function stageUserIdsForAppUsers(appUserIds){
+  const wanted=new Set((appUserIds||[]).map(String));
+  const people=remoteParticipants().filter(person=>wanted.has(callParticipantAppId(person)));
+  return {userIds:people.map(callParticipantStageUserId).filter(Boolean),
+    missing:people.filter(person=>!callParticipantStageUserId(person)).map(callParticipantAppId)};
+}
+function stageUserIdsForAllRemoteParticipants(){
+  const people=remoteParticipants();
+  return {userIds:people.map(callParticipantStageUserId).filter(Boolean),
+    missing:people.filter(person=>!callParticipantStageUserId(person)).map(callParticipantAppId)};
+}
 function remoteParticipants(){
   if(!meeting||!meeting.participants)return [];
   const joined=meeting.participants.joined;
@@ -1804,6 +1822,59 @@ async function toggleCallSpeaker(){
     if(button)button.disabled=false;
   }
 }
+async function joinAcceptedCallStage(currentMeeting=meeting){
+  if(!currentMeeting||currentMeeting!==meeting||!currentMeeting.stage)return false;
+  const stage=currentMeeting.stage,status=String(currentMeeting.stage.status||"").toUpperCase();
+  if(status==="ON_STAGE")return true;
+  if(status!=="ACCEPTED_TO_JOIN_STAGE")return false;
+  if(speakerStageAutoJoinPromise&&speakerStageAutoJoinMeeting===currentMeeting)return await speakerStageAutoJoinPromise;
+  speakerStageAutoJoinMeeting=currentMeeting;speakerStageJoinBusy=true;updateCallControlButtons();
+  const pending=(async()=>{
+    try{
+      callMessage("Your speaking access is approved. Connecting you to the stage…",false);
+      await stage.join();
+      const joined=String(stage.status||"").toUpperCase()==="ON_STAGE";
+      callMessage(joined?"✓ You are on the speaking stage. Your microphone is still off; tap Mic when ready.":"Your stage invitation was accepted, but the connection is still settling. Tap Mic again in a moment.",false);
+      return joined;
+    }catch(error){callMessage(friendlyCallError(error),true);return false;}
+    finally{
+      if(meeting===currentMeeting){speakerStageJoinBusy=false;updateCallControlButtons();updateLocalMediaIndicators();}
+      if(speakerStageAutoJoinMeeting===currentMeeting){speakerStageAutoJoinMeeting=null;speakerStageAutoJoinPromise=null;}
+    }
+  })();
+  speakerStageAutoJoinPromise=pending;return await pending;
+}
+async function grantAlreadyApprovedStageRequests(currentMeeting){
+  if(speakerStageRequestGrantBusy||!currentMeeting||currentMeeting!==meeting||!isAdmin()||!activeCall||!currentMeeting.stage)return;
+  const stage=currentMeeting.stage,context=ctx();
+  if(typeof stage.getAccessRequests!=="function"||typeof stage.grantAccess!=="function"||!context?.db)return;
+  speakerStageRequestGrantBusy=true;
+  try{
+    const response=await stage.getAccessRequests();
+    const pending=Array.isArray(response)?response:(Array.isArray(response?.data)?response.data:(Array.isArray(response?.participants)?response.participants:(response&&typeof response.toArray==="function"?response.toArray():[])));
+    if(!pending.length||!activeCall||currentMeeting!==meeting)return;
+    const appIds=[...new Set(pending.map(callParticipantAppId).filter(Boolean))];if(!appIds.length)return;
+    const result=await context.db.from("dcds_community_call_participants").select("user_id").eq("call_id",activeCall.id).eq("speaker_approved",true).in("user_id",appIds);
+    if(result.error)throw result.error;
+    const approved=new Set((result.data||[]).map(row=>String(row.user_id)));
+    const stageIds=[...new Set(pending.filter(person=>approved.has(callParticipantAppId(person))).map(callParticipantStageUserId).filter(Boolean))];
+    if(stageIds.length&&currentMeeting===meeting)await stage.grantAccess(stageIds);
+  }catch(error){console.warn("DCDS stage-request reconciliation failed:",error);}
+  finally{speakerStageRequestGrantBusy=false;}
+}
+function bindCallStageEvents(currentMeeting){
+  const stage=currentMeeting&&currentMeeting.stage;
+  if(!stage||typeof stage.on!=="function"||dcdsStageEventsBound.has(stage))return;
+  dcdsStageEventsBound.add(stage);
+  const onStatus=()=>{
+    if(meeting!==currentMeeting)return;
+    updateCallControlButtons();
+    if(String(stage.status||"").toUpperCase()==="ACCEPTED_TO_JOIN_STAGE")void joinAcceptedCallStage(currentMeeting);
+  };
+  stage.on("stageStatusUpdate",onStatus);stage.on("stageRequestApproved",onStatus);
+  if(isAdmin()){const reconcile=()=>void grantAlreadyApprovedStageRequests(currentMeeting);stage.on("newStageRequest",reconcile);stage.on("stageAccessRequestUpdate",reconcile);}
+}
+
 async function toggleCallMicrophone(){
   if(!meeting||!meeting.self||speakerStageJoinBusy)return;
   const currentMeeting=meeting;
