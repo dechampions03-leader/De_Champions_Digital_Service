@@ -2412,32 +2412,58 @@ function dcdsSetAlertHelp(message){
  const help=$("dcdsCommunityAlertsHelp");
  if(help)help.textContent=message;
 }
-function dcdsNormalizeVapidPublicKey(value){
- let key=String(value??"").trim();
- // Accept a pasted key with a label, wrapping quotes, line breaks or standard Base64
- // characters, while keeping the actual key material unchanged.
- key=key.replace(/^public\s+key\s*[:=]\s*/i,"");
- key=key.replace(/^["']|["']$/g,"");
- key=key.replace(/\s+/g,"").replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
- if(!key||!/^[A-Za-z0-9_-]+$/.test(key)){
-  throw new Error("The Production VAPID public key contains invalid characters. Check that the complete Public Key value was copied without its label or PEM header.");
+function dcdsDecodeVapidBase64(value){
+ const compact=String(value??"").replace(/\\s+/g,"");
+ if(!compact||!/^[A-Za-z0-9+/_=-]+$/.test(compact)){
+  throw new Error("The Production VAPID public key contains unsupported characters. Check that the complete public key was copied, not the private key or a file header.");
  }
- return key;
-}
-function dcdsPushKeyBytes(value){
- const base64Url=dcdsNormalizeVapidPublicKey(value);
- const padding="=".repeat((4-base64Url.length%4)%4);
- const base64=(base64Url+padding).replace(/-/g,"+").replace(/_/g,"/");
+ const base64=compact.replace(/-/g,"+").replace(/_/g,"/").replace(/=+$/g,"");
+ const padded=base64+"=".repeat((4-base64.length%4)%4);
  let raw;
- try{raw=window.atob(base64);}
- catch(_){
-  throw new Error("DCDS could not decode the Production Web Push public key. Check its format in the Supabase Edge Function secrets.");
+ try{raw=window.atob(padded);}
+ catch(_){throw new Error("DCDS could not decode the Production Web Push public key. Check that the full key was copied correctly.");}
+ return Uint8Array.from(raw,char=>char.charCodeAt(0));
+}
+function dcdsVapidPublicKeyBytes(value){
+ let source=String(value??"").trim();
+ // Support a JSON object pasted into the secret field, without logging or returning its contents.
+ if(source.startsWith("{")&&source.endsWith("}")){
+  try{
+   const parsed=JSON.parse(source);
+   source=String(parsed.publicKey??parsed.public_key??parsed.DCDS_WEBPUSH_PUBLIC_KEY??source);
+  }catch(_){}
  }
- const bytes=Uint8Array.from(raw,char=>char.charCodeAt(0));
+ // Support environment-variable labels copied together with the value.
+ source=source.replace(/^(?:DCDS_WEBPUSH_PUBLIC_KEY|VAPID_PUBLIC_KEY|PUBLIC_KEY|PUBLIC\\s+KEY)\\s*[:=]\\s*/i,"");
+ source=source.replace(/^["']|["']$/g,"").trim();
+ // Some secret managers preserve escaped line breaks when a value is pasted from an .env file.
+ source=source.replace(/\\\\r\\\\n|\\\\n|\\\\r/g,"");
+ const pemMatch=source.match(/-----BEGIN (?:PUBLIC KEY|EC PUBLIC KEY)-----([\\s\\S]*?)-----END (?:PUBLIC KEY|EC PUBLIC KEY)-----/i);
+ let bytes;
+ if(pemMatch){
+  // SPKI PEM is DER-encoded; Web Push needs the uncompressed 65-byte P-256 point
+  // contained at the end of that public-key structure.
+  const der=dcdsDecodeVapidBase64(pemMatch[1]);
+  bytes=der.slice(-65);
+ }else{
+  source=source.replace(/^data:[^,]*;base64,/i,"");
+  source=source.replace(/^(?:base64url|base64)[:=]/i,"");
+  source=source.replace(/\\s+/g,"");
+  // Also accept a raw uncompressed P-256 point expressed as 130 hex characters.
+  const hex=source.replace(/^0x/i,"");
+  if(/^04[0-9a-f]{128}$/i.test(hex)){
+   bytes=Uint8Array.from(hex.match(/../g),pair=>parseInt(pair,16));
+  }else{
+   bytes=dcdsDecodeVapidBase64(source);
+  }
+ }
  if(bytes.length!==65||bytes[0]!==4){
-  throw new Error("The Production Web Push public key is not a valid P-256 application-server key. Use the Public Key generated with the matching VAPID Private Key.");
+  throw new Error("The Production public key is not a valid 65-byte P-256 Web Push key. Check that DCDS_WEBPUSH_PUBLIC_KEY contains the VAPID Public Key that matches the configured VAPID Private Key.");
  }
  return bytes;
+}
+function dcdsPushKeyBytes(value){
+ return dcdsVapidPublicKeyBytes(value);
 }
 async function refreshCommunityPushState(){
  try{
