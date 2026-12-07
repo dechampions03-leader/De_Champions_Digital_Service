@@ -187,6 +187,7 @@ let callSetupBusy = false;
 let refreshing = false;
 let refreshQueued = false;
 let speakerRefreshTimer = null;
+let speakerChoicesRenderVersion = 0;
 let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
 let callParticipantRenderBusy = false;
@@ -1826,37 +1827,99 @@ async function renderSpeakerChoices() {
   const root = $call("dcdsCallSpeakerChoices");
   const context = ctx();
   if (!root || !meeting || !isAdmin() || !activeCall || !context) return;
-  root.replaceChildren();
+
+  const callId = String(activeCall.id);
+  const renderVersion = ++speakerChoicesRenderVersion;
   const people = remoteParticipants();
   const statusResult = await context.db.from("dcds_community_call_participants")
-    .select("user_id,speaker_approved,speaker_requested_at").eq("call_id", activeCall.id);
-  const statusByUser = new Map((!statusResult.error && statusResult.data || []).map(item => [item.user_id, item]));
-  if(!people.length){
-    const empty=document.createElement("p");
-    empty.className="small";
-    empty.textContent="No other members are connected yet. Their names and approval status will appear here when they join.";
-    root.append(empty);
-    setDisabled("dcdsApproveSelected",true);
-    setDisabled("dcdsRevokeSelected",true);
+    .select("user_id,speaker_approved,speaker_requested_at").eq("call_id", callId);
+
+  // A slower request must never overwrite a newer call or participant snapshot.
+  if (renderVersion !== speakerChoicesRenderVersion ||
+      !root.isConnected || !meeting || !activeCall ||
+      String(activeCall.id) !== callId) return;
+
+  const statusByUser = new Map((!statusResult.error && statusResult.data || [])
+    .map(item => [item.user_id, item]));
+  const existingLabels = new Map();
+  root.querySelectorAll(".dcds-call-speaker-choice").forEach(label => {
+    const input = label.querySelector('input[type="checkbox"]');
+    if (input && input.value) existingLabels.set(input.value, label);
+  });
+  const existingIds = Array.from(root.querySelectorAll('input[type="checkbox"]'))
+    .map(input => input.value);
+  const nextIds = people.map(person => callParticipantAppId(person)).filter(Boolean);
+
+  if (!nextIds.length) {
+    if (root.dataset.dcdsSpeakerEmpty !== "1") {
+      const empty = document.createElement("p");
+      empty.className = "small";
+      empty.textContent = "No other members are connected yet. Their names and approval status will appear here when they join.";
+      root.replaceChildren(empty);
+      root.dataset.dcdsSpeakerEmpty = "1";
+    }
+    setDisabled("dcdsApproveSelected", true);
+    setDisabled("dcdsRevokeSelected", true);
     return;
   }
-  setDisabled("dcdsApproveSelected",false);
-  setDisabled("dcdsRevokeSelected",false);
-  for (const person of people) {
-    const label = document.createElement("label");
-    label.className = "dcds-call-speaker-choice";
-    const appUserId = callParticipantAppId(person);
-    const box = document.createElement("input");
-    box.type = "checkbox";
-    box.value = appUserId;
-    box.dataset.speakerId = appUserId;
-    const name = document.createElement("span");
-    const status = statusByUser.get(appUserId);
-    const statusText = status?.speaker_approved ? "Approved to speak" : status?.speaker_requested_at ? "Requested to speak" : person.stageStatus === "REQUESTED_TO_JOIN_STAGE" ? "Requested to speak" : "Waiting for approval";
-    name.textContent = String(person.name || person.displayName || "Group member") + " · " + statusText;
-    label.append(box, name);
-    root.append(label);
+
+  setDisabled("dcdsApproveSelected", false);
+  setDisabled("dcdsRevokeSelected", false);
+  root.dataset.dcdsSpeakerEmpty = "0";
+
+  const sameParticipants = existingIds.length === nextIds.length &&
+    existingIds.every((id, index) => id === nextIds[index]);
+
+  // The usual 1.5-second refresh only updates labels in place. It never
+  // replaces checkbox nodes, so taps, focus and selected members stay stable.
+  if (sameParticipants) {
+    people.forEach(person => {
+      const appUserId = callParticipantAppId(person);
+      const label = existingLabels.get(appUserId);
+      if (!label) return;
+      const status = statusByUser.get(appUserId);
+      const statusText = status?.speaker_approved ? "Approved to speak"
+        : status?.speaker_requested_at ? "Requested to speak"
+        : person.stageStatus === "REQUESTED_TO_JOIN_STAGE" ? "Requested to speak"
+        : "Waiting for approval";
+      const name = label.querySelector("span");
+      const nextText = String(person.name || person.displayName || "Group member") + " · " + statusText;
+      if (name && name.textContent !== nextText) name.textContent = nextText;
+    });
+    return;
   }
+
+  // Only rebuild when the actual participant list changes. Reuse existing
+  // labels for members who remain connected, preserving their checkbox state.
+  const selectedIds = new Set(Array.from(root.querySelectorAll('input[type="checkbox"]:checked'))
+    .map(input => input.value));
+  const fragment = document.createDocumentFragment();
+  people.forEach(person => {
+    const appUserId = callParticipantAppId(person);
+    if (!appUserId) return;
+    let label = existingLabels.get(appUserId);
+    if (!label) {
+      label = document.createElement("label");
+      label.className = "dcds-call-speaker-choice";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = appUserId;
+      box.dataset.speakerId = appUserId;
+      const name = document.createElement("span");
+      label.append(box, name);
+    }
+    const box = label.querySelector('input[type="checkbox"]');
+    const name = label.querySelector("span");
+    if (box) box.checked = selectedIds.has(appUserId);
+    const status = statusByUser.get(appUserId);
+    const statusText = status?.speaker_approved ? "Approved to speak"
+      : status?.speaker_requested_at ? "Requested to speak"
+      : person.stageStatus === "REQUESTED_TO_JOIN_STAGE" ? "Requested to speak"
+      : "Waiting for approval";
+    if (name) name.textContent = String(person.name || person.displayName || "Group member") + " · " + statusText;
+    fragment.append(label);
+  });
+  root.replaceChildren(fragment);
 }
 function selectedSpeakerIds() {
   const root = $call("dcdsCallSpeakerChoices");
@@ -2325,6 +2388,15 @@ async function init() {
   document.querySelectorAll("#dcdsCallQuickReactions [data-call-reaction]").forEach(button=>{
     button.addEventListener("click",()=>void toggleCallQuickReaction(button.dataset.callReaction));
   });
+  const hostTools=$call("dcdsCallHostTools");
+  if(hostTools&&!hostTools.dataset.dcdsScrollResetBound){
+    hostTools.dataset.dcdsScrollResetBound="1";
+    hostTools.addEventListener("toggle",()=>{
+      if(!hostTools.open)return;
+      const sheet=hostTools.querySelector(".dcds-call-host-tools-panel");
+      if(sheet)sheet.scrollTop=0;
+    });
+  }
   const closeHostTools=()=>{const details=$call("dcdsCallHostTools");if(details)details.open=false;};
   bind("dcdsCallHostToolsClose",closeHostTools);
   bind("dcdsCallHostToolsBackdrop",closeHostTools);
