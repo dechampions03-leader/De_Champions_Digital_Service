@@ -1533,8 +1533,15 @@ async function dcdsPrivateMediaUrl(path,legacyBucket){
  }catch(error){
   workerFailure=error instanceof Error?error:new Error("Cloudflare private media could not be reached.");
  }
+ // Do not turn a Cloudflare outage, authorization error, or network failure
+ // into a Supabase Storage download. That can silently restore repeated
+ // Supabase egress. The private Supabase fallback is reserved for an explicit
+ // R2 404 so genuine legacy files can still be migrated safely.
+ if(!response||response.status!==404){
+  throw workerFailure||new Error("Cloudflare private media is unavailable. Please try again.");
+ }
  // Supabase Storage is still private. Its signed-URL policy rechecks the
- // current user's permission before any legacy image bytes are returned.
+ // current user's permission before any confirmed legacy image bytes are returned.
  let legacyBlob;
  try{
   const legacy=await db.storage.from(legacyBucket).createSignedUrl(path,300);
