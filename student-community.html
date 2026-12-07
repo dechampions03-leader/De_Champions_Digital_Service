@@ -2416,9 +2416,9 @@ function dcdsNormalizeVapidPublicKey(value){
  let key=String(value??"").trim();
  // Accept a pasted key with a label, wrapping quotes, line breaks or standard Base64
  // characters, while keeping the actual key material unchanged.
- key=key.replace(/^public\\s+key\\s*[:=]\\s*/i,"");
+ key=key.replace(/^public\s+key\s*[:=]\s*/i,"");
  key=key.replace(/^["']|["']$/g,"");
- key=key.replace(/\\s+/g,"").replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+ key=key.replace(/\s+/g,"").replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
  if(!key||!/^[A-Za-z0-9_-]+$/.test(key)){
   throw new Error("The Production VAPID public key contains invalid characters. Check that the complete Public Key value was copied without its label or PEM header.");
  }
