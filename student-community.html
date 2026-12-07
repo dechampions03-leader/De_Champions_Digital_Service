@@ -2330,9 +2330,14 @@ function dcdsIsAppleMobileDevice(){
  const platform=navigator.platform||"";
  return /iPhone|iPad|iPod/i.test(ua)||(platform==="MacIntel"&&Number(navigator.maxTouchPoints||0)>1);
 }
+function dcdsPushHostWindow(){
+ try{
+  if(window.top&&window.top!==window&&window.top.location.origin===window.location.origin)return window.top;
+ }catch(_){}
+ return window;
+}
 function dcdsIsStandaloneInstallation(){
- const contexts=[window];
- try{if(window.top&&window.top!==window)contexts.push(window.top);}catch(_){}
+ const contexts=[window,dcdsPushHostWindow()];
  return contexts.some(context=>{
   try{
    return context.navigator?.standalone===true||
@@ -2340,6 +2345,18 @@ function dcdsIsStandaloneInstallation(){
     context.matchMedia?.("(display-mode: fullscreen)").matches===true;
   }catch(_){return false;}
  });
+}
+function dcdsNotificationApi(){
+ const host=dcdsPushHostWindow();
+ return host.Notification||window.Notification||null;
+}
+function dcdsPushServiceWorker(){
+ const host=dcdsPushHostWindow();
+ return host.navigator?.serviceWorker||navigator.serviceWorker||null;
+}
+function dcdsPushApiAvailable(){
+ const host=dcdsPushHostWindow();
+ return !!((host.PushManager||window.PushManager)&&dcdsPushServiceWorker()&&(host.isSecureContext||window.isSecureContext));
 }
 function dcdsSetAlertHelp(message){
  const help=$("dcdsCommunityAlertsHelp");
@@ -2353,8 +2370,9 @@ function dcdsPushKeyBytes(base64Url){
 }
 async function refreshCommunityPushState(){
  try{
-  if(!("serviceWorker" in navigator)||!("PushManager" in window))return;
-  const registration=await navigator.serviceWorker.ready;
+  const serviceWorker=dcdsPushServiceWorker();
+  if(!serviceWorker||!dcdsPushApiAvailable()){updateCommunityAlertButton();return;}
+  const registration=await serviceWorker.ready;
   dcdsCommunityPushReady=!!(await registration.pushManager.getSubscription());
  }catch(error){
   console.warn("DCDS background push subscription could not be checked:",error);
@@ -2363,15 +2381,16 @@ async function refreshCommunityPushState(){
  updateCommunityAlertButton();
 }
 async function configureCommunityPush(){
- if(!("serviceWorker" in navigator)||!("PushManager" in window)||!window.isSecureContext){
-  return {success:false,message:"This browser cannot register background push alerts. You can still receive supported browser notifications while DCDS is open."};
+ const serviceWorker=dcdsPushServiceWorker();
+ if(!dcdsPushApiAvailable()||!serviceWorker){
+  return {success:false,message:"This browser cannot register background push alerts. Open DCDS from its installed Home Screen app or use a supported browser."};
  }
  const publicKeyResult=await db.functions.invoke("dcds-community-push",{body:{action:"get_public_key"}});
  if(publicKeyResult.error)throw publicKeyResult.error;
  if(!publicKeyResult.data?.enabled||!publicKeyResult.data?.publicKey){
   return {success:false,message:"Browser alerts are allowed, but DCDS background push keys have not been configured on this deployment yet."};
  }
- const registration=await navigator.serviceWorker.ready;
+ const registration=await serviceWorker.ready;
  let subscription=await registration.pushManager.getSubscription();
  if(!subscription){
   subscription=await registration.pushManager.subscribe({
@@ -2392,8 +2411,9 @@ function updateCommunityAlertButton(){
  if(!buttons.length)return;
  const isAppleMobile=dcdsIsAppleMobileDevice();
  const isStandalone=dcdsIsStandaloneInstallation();
- const hasNotification=("Notification" in window);
- const hasPush=("PushManager" in window)&&("serviceWorker" in navigator)&&window.isSecureContext;
+ const notificationApi=dcdsNotificationApi();
+ const hasNotification=!!notificationApi;
+ const hasPush=dcdsPushApiAvailable();
  buttons.forEach(button=>{
   button.hidden=false;
   if(isAppleMobile&&!isStandalone){
@@ -2402,10 +2422,10 @@ function updateCommunityAlertButton(){
   }else if(!hasNotification||!hasPush){
    button.textContent="Background alerts unavailable";
    button.disabled=true;
-  }else if(Notification.permission==="granted"){
+  }else if(notificationApi?.permission==="granted"){
    button.textContent=dcdsCommunityPushReady?"✓ Background alerts enabled":"Enable message & call alerts";
    button.disabled=dcdsCommunityPushReady;
-  }else if(Notification.permission==="denied"){
+  }else if(notificationApi?.permission==="denied"){
    button.textContent="Browser alerts blocked";button.disabled=true;
   }else{
    button.textContent="Enable message & call alerts";button.disabled=false;
@@ -2417,7 +2437,7 @@ function updateCommunityAlertButton(){
   dcdsSetAlertHelp(isAppleMobile
    ?"Update iOS to version 16.4 or later, then open DCDS from its Home Screen icon to enable notifications."
    :"This browser does not support background push notifications. Open DCDS in a supported, up-to-date browser.");
- }else if(Notification.permission==="denied"){
+ }else if(notificationApi?.permission==="denied"){
   dcdsSetAlertHelp("Notifications are blocked for DCDS in this browser or device. Allow them in your browser or system notification settings, then return here.");
  }else if(dcdsCommunityPushReady){
   dcdsSetAlertHelp("✓ This device is registered for DCDS background message and call alerts.");
@@ -2432,14 +2452,15 @@ async function requestCommunityAlerts(){
   dcdsSetAlertHelp("To enable DCDS notifications on iPhone, use your browser’s Share or menu button → “Add to Home Screen” → “Add”. Then launch DCDS from the new Home Screen icon and tap “Enable message & call alerts” here. Requires iOS 16.4 or later.");
   return;
  }
- if(!("Notification" in window)||!("PushManager" in window)||!("serviceWorker" in navigator)){
+ const notificationApi=dcdsNotificationApi();
+ if(!notificationApi||!dcdsPushApiAvailable()){
   updateCommunityAlertButton();
   setMsg("chatStatus","This browser cannot register background DCDS notifications. Use a supported, updated browser or install DCDS on your iPhone Home Screen first.");
   return;
  }
  if(button)button.disabled=true;
  try{
-  const permission=await Notification.requestPermission();
+  const permission=await notificationApi.requestPermission();
   if(permission!=="granted"){
    updateCommunityAlertButton();
    setMsg("chatStatus",permission==="denied"?"Notifications are blocked in browser settings.":"Notification permission was not granted.");
