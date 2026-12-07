@@ -1877,78 +1877,67 @@ function bindCallStageEvents(currentMeeting){
 
 async function toggleCallMicrophone(){
   if(!meeting||!meeting.self||speakerStageJoinBusy)return;
-  const currentMeeting=meeting;
-  const self=currentMeeting.self;
-  const enabled=self.audioEnabled===true;
+  const currentMeeting=meeting,self=currentMeeting.self,enabled=self.audioEnabled===true;
   if(!enabled){
     let admin=!!(localCallAccess&&localCallAccess.is_admin)||isAdmin();
     let approved=admin||!!(localCallAccess&&(localCallAccess.speaker_approved||localCallAccess.speaking_mode==="all"))||
       !!(activeCall&&activeCall.speaking_mode==="all");
     if(!approved){
       const context=ctx();
-      if(context&&context.db&&context.userId&&activeCall){
+      if(context?.db&&context.userId&&activeCall){
         try{
-          const own=await context.db.from("dcds_community_call_participants")
-            .select("speaker_approved,speaker_requested_at")
+          const own=await context.db.from("dcds_community_call_participants").select("speaker_approved,speaker_requested_at")
             .eq("call_id",activeCall.id).eq("user_id",context.userId).maybeSingle();
           if(!own.error&&own.data){
-            localCallAccess={
-              ...(localCallAccess||{}),
-              is_admin:false,
-              speaker_approved:!!own.data.speaker_approved,
-              speaker_requested_at:own.data.speaker_requested_at,
-              speaking_mode:activeCall.speaking_mode
-            };
+            localCallAccess={...(localCallAccess||{}),is_admin:false,speaker_approved:!!own.data.speaker_approved,
+              speaker_requested_at:own.data.speaker_requested_at,speaking_mode:activeCall.speaking_mode};
             approved=!!own.data.speaker_approved||activeCall.speaking_mode==="all";
           }
-        }catch(error){
-          console.warn("DCDS could not refresh the student's speaking permission:",error);
-        }
+        }catch(error){console.warn("DCDS could not refresh the student's speaking permission:",error);}
       }
     }
     if(!approved){
       callMessage("Your microphone is locked until the DCDS administrator approves your request.",true);
-      setHidden("dcdsRequestSpeak",false);
-      updateCallControlButtons();
-      return;
+      setHidden("dcdsRequestSpeak",false);updateCallControlButtons();return;
     }
-
     const stage=currentMeeting.stage;
-    if(stage&&typeof stage.join==="function"&&String(stage.status||"").toUpperCase()!=="ON_STAGE"){
-      speakerStageJoinBusy=true;
-      updateCallControlButtons();
-      callMessage("✓ Your speaking access is approved. Connecting your microphone…",false);
-      try{
-        // Join the already-approved live stage in the existing meeting.
-        // This does not restart the call or turn the microphone on.
-        await stage.join();
-      }catch(error){
-        callMessage(friendlyCallError(error),true);
-        return;
-      }finally{
-        speakerStageJoinBusy=false;
-        updateCallControlButtons();
+    if(stage){
+      let status=String(stage.status||"").toUpperCase();
+      if(status==="OFF_STAGE"){
+        if(typeof stage.requestAccess!=="function"){
+          callMessage("Your DCDS approval is saved, but RealtimeKit stage access is unavailable. Please rejoin the call.",true);
+          return;
+        }
+        try{
+          callMessage("Your DCDS approval is saved. Confirming your live stage access…",false);
+          await stage.requestAccess();
+          status=String(stage.status||"").toUpperCase();
+        }catch(error){callMessage(friendlyCallError(error),true);return;}
       }
-      if(!meeting||meeting!==currentMeeting)return;
+      if(status==="ACCEPTED_TO_JOIN_STAGE"){
+        if(!await joinAcceptedCallStage(currentMeeting))return;
+      }else if(status==="REQUESTED_TO_JOIN_STAGE"){
+        callMessage("Your stage request has been sent. Waiting for RealtimeKit to confirm access; your microphone remains off.",false);
+        return;
+      }else if(status==="OFF_STAGE"){
+        callMessage("Your DCDS approval is saved, but RealtimeKit has not accepted stage access yet. Your stage request has been sent; please wait for the approval update.",false);
+        return;
+      }else if(status&&status!=="ON_STAGE"){
+        callMessage("Your speaking-stage status is "+status+". Please wait for stage access before turning on your microphone.",false);
+        return;
+      }
     }
-
+    if(meeting!==currentMeeting)return;
     const permission=self.permissions&&self.permissions.canProduceAudio;
     if(permission===false||permission==="NOT_ALLOWED"||permission==="CAN_REQUEST"){
-      callMessage("Your DCDS approval is saved, but RealtimeKit has not confirmed live microphone access yet. Ask the administrator to retry approval.",true);
-      updateCallControlButtons();
-      return;
+      callMessage("Your DCDS approval is saved, but RealtimeKit has not enabled audio publishing for this session yet. Ask the administrator to approve your stage access again.",true);
+      updateCallControlButtons();return;
     }
   }
   setDisabled("dcdsCallMicToggle",true);
-  try{
-    if(enabled)await self.disableAudio();else await self.enableAudio();
-  }catch(error){
-    callMessage(friendlyCallError(error),true);
-  }finally{
-    setDisabled("dcdsCallMicToggle",false);
-    updateCallControlButtons();
-    updateLocalMediaIndicators();
-  }
+  try{if(enabled)await self.disableAudio();else await self.enableAudio();}
+  catch(error){callMessage(friendlyCallError(error),true);}
+  finally{setDisabled("dcdsCallMicToggle",false);updateCallControlButtons();updateLocalMediaIndicators();}
 }
 
 async function toggleCallCamera(){
@@ -2146,6 +2135,8 @@ async function initMeeting(authToken, callInfo) {
     throw new Error("The group call could not connect: " + detail);
   }
 
+  bindCallStageEvents(meeting);
+  if(String(meeting.stage&&meeting.stage.status||"").toUpperCase()==="ACCEPTED_TO_JOIN_STAGE")void joinAcceptedCallStage(meeting);
   // RealtimeKit supplies remote audio and the DCDS page owns the visible participant layout and controls.
   try{
     if(meeting.participants&&typeof meeting.participants.setViewMode==="function"){
@@ -2279,67 +2270,67 @@ async function approveAll(){
   if(!activeCall){showCallActionNotice("There is no active group call to approve.");return;}
   setDisabled("dcdsApproveAll",true);
   try{
-    const ids=remoteParticipants().map(callParticipantAppId).filter(Boolean);
+    const stageMatch=stageUserIdsForAllRemoteParticipants(),count=remoteParticipants().length;
+    if(stageMatch.userIds.length!==count)throw new Error("DCDS could not match every connected member to a RealtimeKit stage identity. Refresh the participant list and try again.");
     await callApi("/calls/speaking-mode",{call_id:activeCall.id,mode:"all"});
-    if(ids.length){
-      if(!meeting?.stage||typeof meeting.stage.grantAccess!=="function")throw new Error("Live speaker approval is unavailable in this call. Please retry call setup.");
-      await meeting.stage.grantAccess(ids);
+    if(stageMatch.userIds.length){
+      if(!meeting?.stage||typeof meeting.stage.grantAccess!=="function")throw new Error("RealtimeKit stage approval is unavailable. Please retry call setup.");
+      await meeting.stage.grantAccess(stageMatch.userIds);
     }
     await refreshCallPanel();
-    showCallActionNotice(ids.length
-      ?"✓ Speaking access granted immediately. Microphones remain off until each member taps Mic."
+    showCallActionNotice(count
+      ?"✓ RealtimeKit speaking access granted to everyone. Microphones remain off until each person taps Mic."
       :"✓ Open-speaking mode is now active. New members can speak when they join the call.");
-  }catch(error){
-    showCallActionNotice(friendlyCallError(error),true);
-  }finally{setDisabled("dcdsApproveAll",false);}
+  }catch(error){showCallActionNotice(friendlyCallError(error),true);}
+  finally{setDisabled("dcdsApproveAll",false);}
 }
 
 async function requireApproval(){
   if(!activeCall){showCallActionNotice("There is no active group call to change.");return;}
   setDisabled("dcdsRequireApproval",true);
   try{
-    const ids=remoteParticipants().map(callParticipantAppId).filter(Boolean);
+    const stageMatch=stageUserIdsForAllRemoteParticipants(),count=remoteParticipants().length;
+    if(stageMatch.userIds.length!==count)throw new Error("DCDS could not match every connected member to a RealtimeKit stage identity. Refresh the participant list and try again.");
     await callApi("/calls/speaking-mode",{call_id:activeCall.id,mode:"approval"});
-    if(ids.length&&meeting?.stage&&typeof meeting.stage.kick==="function")await meeting.stage.kick(ids);
+    if(stageMatch.userIds.length&&meeting?.stage&&typeof meeting.stage.kick==="function"){
+      await meeting.stage.kick(stageMatch.userIds);
+    }
     await refreshCallPanel();
-    showCallActionNotice(ids.length
+    showCallActionNotice(count
       ?"✓ Approval-required mode is active. Connected members have been removed from the speaking stage."
       :"✓ Approval-required mode is now active. Members joining this call will need administrator approval before speaking.");
-  }catch(error){
-    showCallActionNotice(friendlyCallError(error),true);
-  }finally{setDisabled("dcdsRequireApproval",false);}
+  }catch(error){showCallActionNotice(friendlyCallError(error),true);}
+  finally{setDisabled("dcdsRequireApproval",false);}
 }
 
 async function updateSelectedSpeakers(approved){
   if(!meeting||!activeCall||speakerApprovalBusy)return;
-  const ids=selectedSpeakerIds();
-  if(!ids.length){showCallActionNotice("Select one or more connected members first.",true);return;}
-  const callId=String(activeCall.id);
-  const currentMeeting=meeting;
-  speakerApprovalBusy=true;
-  setDisabled("dcdsApproveSelected",true);
-  setDisabled("dcdsRevokeSelected",true);
+  const appUserIds=selectedSpeakerIds();
+  if(!appUserIds.length){showCallActionNotice("Select one or more connected members first.",true);return;}
+  const stageMatch=stageUserIdsForAppUsers(appUserIds);
+  if(stageMatch.userIds.length!==appUserIds.length){
+    showCallActionNotice("DCDS could not match every selected member to a RealtimeKit stage identity. Refresh the participant list and try again.",true);
+    return;
+  }
+  const callId=String(activeCall.id),currentMeeting=meeting;
+  speakerApprovalBusy=true;setDisabled("dcdsApproveSelected",true);setDisabled("dcdsRevokeSelected",true);
   try{
-    await callApi("/calls/approvals",{call_id:callId,user_ids:ids,approved});
-    if(!meeting||meeting!==currentMeeting||!activeCall||String(activeCall.id)!==callId)throw new Error("The group call changed while approval was being saved.");
+    await callApi("/calls/approvals",{call_id:callId,user_ids:appUserIds,approved});
+    if(meeting!==currentMeeting||!activeCall||String(activeCall.id)!==callId)throw new Error("The group call changed while approval was being saved.");
     const stage=currentMeeting.stage;
     if(approved){
-      if(!stage||typeof stage.grantAccess!=="function")throw new Error("Live speaker approval is unavailable in this call. Please retry call setup.");
-      await stage.grantAccess(ids);
-    }else if(stage&&typeof stage.kick==="function"){
-      await stage.kick(ids);
-    }
+      if(!stage||typeof stage.grantAccess!=="function")throw new Error("RealtimeKit stage approval is unavailable. Please retry call setup.");
+      await stage.grantAccess(stageMatch.userIds);
+    }else if(stage&&typeof stage.kick==="function")await stage.kick(stageMatch.userIds);
     if(activeCall&&String(activeCall.id)===callId)await renderSpeakerChoices();
     showCallActionNotice(approved
-      ?"✓ Speaking access granted. Members can tap their microphone immediately when ready."
-      :"✓ Speaking access revoked and selected members muted.");
-  }catch(error){
-    showCallActionNotice(friendlyCallError(error),true);
-  }finally{
+      ?"✓ RealtimeKit stage access granted. Members can tap their own microphone when ready."
+      :"✓ Speaking access revoked and selected members removed from the speaking stage.");
+  }catch(error){showCallActionNotice(friendlyCallError(error),true);}
+  finally{
     speakerApprovalBusy=false;
     const hasMembers=remoteParticipants().length>0;
-    setDisabled("dcdsApproveSelected",!hasMembers);
-    setDisabled("dcdsRevokeSelected",!hasMembers);
+    setDisabled("dcdsApproveSelected",!hasMembers);setDisabled("dcdsRevokeSelected",!hasMembers);
   }
 }
 
