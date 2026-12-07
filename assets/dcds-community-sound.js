@@ -224,51 +224,12 @@
     const value = options && typeof options === "object" ? options : {};
     const callId = String(value.callId || "");
     if (!callId || !settings.enabled || !settings.calls) return;
-    if (activeOverlayCallId === callId && activeOverlay) return;
+    // Keep the live-call invitation in the room header as the only in-page
+    // call entry point. Do not create a second floating Answer/Dismiss card.
+    // The ringtone remains active and is stopped by Join or when the call ends.
+    if (ringtoneCallId === callId && ringtoneTimer) return;
     hideIncomingCall();
-    ensureSettingsStyle();
-    const card = document.createElement("section");
-    card.className = "dcds-incoming-call-card";
-    card.setAttribute("role", "alertdialog");
-    card.setAttribute("aria-label", "Incoming DCDS group call");
-    card.innerHTML = [
-      '<div class="dcds-incoming-call-top">',
-      '<span class="dcds-incoming-call-mark" aria-hidden="true">D</span>',
-      '<span class="dcds-incoming-call-copy">',
-      '<span class="dcds-incoming-call-kicker">DCDS · INCOMING GROUP CALL</span>',
-      '<strong class="dcds-incoming-call-title"></strong>',
-      '<span class="dcds-incoming-call-subtitle"></span>',
-      '</span></div>',
-      '<div class="dcds-incoming-call-actions">',
-      '<button type="button" class="dcds-incoming-answer">Answer call</button>',
-      '<button type="button" class="dcds-incoming-decline">Dismiss</button>',
-      '</div>',
-      '<p class="dcds-incoming-call-note" aria-live="polite">Your microphone and camera remain off until you choose to enable them.</p>'
-    ].join("");
-    card.querySelector(".dcds-incoming-call-title").textContent =
-      value.callType === "video" ? "Incoming video call" : "Incoming voice call";
-    card.querySelector(".dcds-incoming-call-subtitle").textContent = String(value.roomTitle || "Your DCDS group");
-    const answer = card.querySelector(".dcds-incoming-answer");
-    const dismiss = card.querySelector(".dcds-incoming-decline");
-    answer.addEventListener("click", async () => {
-      answer.disabled = true;
-      dismiss.disabled = true;
-      const noteEl = card.querySelector(".dcds-incoming-call-note");
-      noteEl.textContent = "Opening your DCDS call…";
-      stopRingtone(callId);
-      try {
-        if (typeof value.onAnswer === "function") await value.onAnswer();
-        hideIncomingCall(callId);
-      } catch (error) {
-        answer.disabled = false;
-        dismiss.disabled = false;
-        noteEl.textContent = String(error && error.message || "The call could not be opened. Tap Answer to try again.");
-        startRingtone(callId);
-      }
-    });
-    dismiss.addEventListener("click", () => hideIncomingCall(callId));
-    document.body.appendChild(card);
-    activeOverlay = card;
+    activeOverlay = null;
     activeOverlayCallId = callId;
     startRingtone(callId);
   }
