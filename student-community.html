@@ -2485,7 +2485,7 @@ async function configureCommunityPush(){
  const publicKeyResult=await db.functions.invoke("dcds-community-push",{body:{action:"get_public_key"}});
  if(publicKeyResult.error)throw publicKeyResult.error;
  if(!publicKeyResult.data?.enabled||!publicKeyResult.data?.publicKey){
-  return {success:false,message:"Browser alerts are allowed, but DCDS background push keys have not been configured on this deployment yet."};
+  return {success:false,message:publicKeyResult.data?.message||"DCDS background push keys are not ready on this deployment yet."};
  }
  const registration=await serviceWorker.ready;
  let subscription=await registration.pushManager.getSubscription();
