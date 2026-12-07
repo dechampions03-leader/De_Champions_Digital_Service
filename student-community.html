@@ -2434,7 +2434,7 @@ function dcdsVapidPublicKeyBytes(value){
   }catch(_){}
  }
  // Support environment-variable labels copied together with the value.
- source=source.replace(/^(?:(?:DCDS_WEBPUSH_)?(?:VAPID_)?PUBLIC(?:_SERVER)?(?:\s+|_)KEY)(?:\s*\([^)]*\))?\s*[:=]\s*/i,"");
+ source=source.replace(/^(?:(?:DCDS_WEBPUSH_)?(?:VAPID(?:_|\\s+))?PUBLIC(?:_SERVER)?(?:\s+|_)KEY)(?:\s*\([^)]*\))?\s*[:=]\s*/i,"");
  source=source.replace(/^["']|["']$/g,"").trim();
  // Some secret managers preserve escaped line breaks when a value is pasted from an .env file.
  source=source.replaceAll("\\r\\n","").replaceAll("\\n","").replaceAll("\\r","");
