@@ -152,7 +152,7 @@ function vapidConfig() {
 
 function configureWebPush() {
   const config = vapidConfig();
-  if (!config.enabled) throw new Error("Background push is not configured on this DCDS deployment.");
+  if (!config.enabled) throw new Error(config.configError || "Background push is not configured on this DCDS deployment.");
   webpush.setVapidDetails(config.subject, config.publicKey, config.privateKey);
   return config;
 }
@@ -256,7 +256,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "register") {
-      if (!vapid.enabled) return respond(req, { success: false, error: "DCDS background push has not been configured yet." }, 503);
+      if (!vapid.enabled) return respond(req, { success: false, error: vapid.configError || "DCDS background push has not been configured yet." }, 503);
       const subscription = (body as Record<string, unknown>).subscription as Record<string, unknown> | undefined;
       const keys = subscription?.keys as Record<string, unknown> | undefined;
       const endpoint = cleanText(subscription?.endpoint, 2048);
