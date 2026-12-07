@@ -43,39 +43,53 @@ function isUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-function decodeVapidPublicKey(value: string): Uint8Array {
+function cleanSecretInput(value: string, labels: RegExp, jsonField: string): string {
   let source = String(value || "").trim();
   if (source.startsWith("{") && source.endsWith("}")) {
     try {
       const parsed = JSON.parse(source);
-      source = String(parsed.publicKey ?? parsed.public_key ?? parsed.DCDS_WEBPUSH_PUBLIC_KEY ?? source);
+      source = String(parsed[jsonField] ?? source);
     } catch (_) {}
   }
-  source = source.replace(/^(?:DCDS_WEBPUSH_PUBLIC_KEY|VAPID_PUBLIC_KEY|PUBLIC_KEY|PUBLIC\\s+KEY)\\s*[:=]\\s*/i, "");
+  source = source.replace(labels, "");
   source = source.replace(/^["']|["']$/g, "").trim();
-  source = source.replaceAll("\\\\r\\\\n", "").replaceAll("\\\\n", "").replaceAll("\\\\r", "");
+  return source.replaceAll("\\r\\n", "").replaceAll("\\n", "").replaceAll("\\r", "");
+}
 
-  const pem = source.match(/-----BEGIN (?:PUBLIC KEY|EC PUBLIC KEY)-----([\\s\\S]*?)-----END (?:PUBLIC KEY|EC PUBLIC KEY)-----/i);
+function decodeBase64KeyBytes(value: string): Uint8Array {
+  const compact = String(value || "").replace(/\s+/g, "");
+  if (!compact || !/^[A-Za-z0-9+/_=-]+$/.test(compact)) {
+    throw new Error("The configured VAPID key contains unsupported characters or an unrecognized format.");
+  }
+  const base64 = compact.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/g, "");
+  const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+  const raw = atob(padded);
+  return Uint8Array.from(raw, (character) => character.charCodeAt(0));
+}
+
+function encodeBase64UrlKey(bytes: Uint8Array): string {
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+function decodeVapidPublicKey(value: string): Uint8Array {
+  let source = cleanSecretInput(
+    value,
+    /^(?:DCDS_WEBPUSH_PUBLIC_KEY|VAPID_PUBLIC_KEY|PUBLIC_KEY|PUBLIC\s+KEY)\s*[:=]\s*/i,
+    "publicKey",
+  );
+  const pem = source.match(/-----BEGIN (?:PUBLIC KEY|EC PUBLIC KEY)-----([\s\S]*?)-----END (?:PUBLIC KEY|EC PUBLIC KEY)-----/i);
   let bytes: Uint8Array;
   if (pem) {
-    const body = pem[1].replace(/\\s+/g, "");
-    const base64 = body.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/g, "");
-    const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
-    const raw = atob(padded);
-    bytes = Uint8Array.from(raw, (character) => character.charCodeAt(0)).slice(-65);
+    bytes = decodeBase64KeyBytes(pem[1]).slice(-65);
   } else {
-    source = source.replace(/^data:[^,]*;base64,/i, "").replace(/^(?:base64url|base64)[:=]/i, "").replace(/\\s+/g, "");
+    source = source.replace(/^data:[^,]*;base64,/i, "").replace(/^(?:base64url|base64)[:=]/i, "");
     const hex = source.replace(/^0x/i, "");
     if (/^04[0-9a-f]{128}$/i.test(hex)) {
       bytes = Uint8Array.from(hex.match(/../g) || [], (pair) => parseInt(pair, 16));
     } else {
-      const base64 = source.replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/g, "");
-      if (!base64 || !/^[A-Za-z0-9+/]+$/.test(base64)) {
-        throw new Error("DCDS_WEBPUSH_PUBLIC_KEY has unsupported characters or an unrecognized format.");
-      }
-      const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
-      const raw = atob(padded);
-      bytes = Uint8Array.from(raw, (character) => character.charCodeAt(0));
+      bytes = decodeBase64KeyBytes(source);
     }
   }
   if (bytes.length !== 65 || bytes[0] !== 4) {
@@ -84,36 +98,54 @@ function decodeVapidPublicKey(value: string): Uint8Array {
   return bytes;
 }
 
-function encodeVapidPublicKey(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
-}
-
-function cleanVapidPrivateKey(value: string): string {
-  return String(value || "").trim()
-    .replace(/^(?:DCDS_WEBPUSH_PRIVATE_KEY|VAPID_PRIVATE_KEY|PRIVATE_KEY|PRIVATE\\s+KEY)\\s*[:=]\\s*/i, "")
-    .replace(/^["']|["']$/g, "")
-    .replaceAll("\\\\r\\\\n", "").replaceAll("\\\\n", "").replaceAll("\\\\r", "")
-    .replace(/\\s+/g, "");
+function decodeVapidPrivateKey(value: string): Uint8Array {
+  let source = cleanSecretInput(
+    value,
+    /^(?:DCDS_WEBPUSH_PRIVATE_KEY|VAPID_PRIVATE_KEY|PRIVATE_KEY|PRIVATE\s+KEY)\s*[:=]\s*/i,
+    "privateKey",
+  );
+  const pem = source.match(/-----BEGIN (?:PRIVATE KEY|EC PRIVATE KEY)-----([\s\S]*?)-----END (?:PRIVATE KEY|EC PRIVATE KEY)-----/i);
+  let bytes: Uint8Array;
+  if (pem) {
+    const der = decodeBase64KeyBytes(pem[1]);
+    let scalar: Uint8Array | null = null;
+    // SEC1 ECPrivateKey (also nested inside PKCS#8 PrivateKeyInfo) stores the
+    // P-256 private scalar in an OCTET STRING of exactly 32 bytes.
+    for (let i = 0; i + 34 <= der.length; i++) {
+      if (der[i] === 0x04 && der[i + 1] === 0x20) scalar = der.slice(i + 2, i + 34);
+    }
+    if (!scalar) throw new Error("DCDS_WEBPUSH_PRIVATE_KEY PEM does not contain a P-256 private scalar.");
+    bytes = scalar;
+  } else {
+    const hex = source.replace(/^0x/i, "");
+    if (/^[0-9a-f]{64}$/i.test(hex)) {
+      bytes = Uint8Array.from(hex.match(/../g) || [], (pair) => parseInt(pair, 16));
+    } else {
+      bytes = decodeBase64KeyBytes(source);
+    }
+  }
+  if (bytes.length !== 32) {
+    throw new Error("DCDS_WEBPUSH_PRIVATE_KEY must decode to a 32-byte P-256 private key.");
+  }
+  return bytes;
 }
 
 function vapidConfig() {
   const rawPublicKey = Deno.env.get("DCDS_WEBPUSH_PUBLIC_KEY") || "";
-  const privateKey = cleanVapidPrivateKey(Deno.env.get("DCDS_WEBPUSH_PRIVATE_KEY") || "");
+  const rawPrivateKey = Deno.env.get("DCDS_WEBPUSH_PRIVATE_KEY") || "";
   const subject = String(Deno.env.get("DCDS_WEBPUSH_SUBJECT") || "").trim().replace(/^["']|["']$/g, "");
   let publicKey = "";
+  let privateKey = "";
   let configError = "";
-  if (rawPublicKey) {
-    try {
-      publicKey = encodeVapidPublicKey(decodeVapidPublicKey(rawPublicKey));
-    } catch (error) {
-      configError = String((error as Error)?.message || "The Production VAPID public key is invalid.");
-    }
+  try {
+    if (rawPublicKey) publicKey = encodeBase64UrlKey(decodeVapidPublicKey(rawPublicKey));
+    if (rawPrivateKey) privateKey = encodeBase64UrlKey(decodeVapidPrivateKey(rawPrivateKey));
+  } catch (error) {
+    configError = String((error as Error)?.message || "The Production VAPID keys are invalid.");
   }
   return {
     publicKey, privateKey, subject,
-    enabled: !!(publicKey && privateKey && subject),
+    enabled: !!(publicKey && privateKey && subject && !configError),
     configError,
   };
 }
