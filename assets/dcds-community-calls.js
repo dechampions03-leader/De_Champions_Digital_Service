@@ -188,6 +188,7 @@ let refreshing = false;
 let refreshQueued = false;
 let speakerRefreshTimer = null;
 let speakerChoicesRenderVersion = 0;
+let speakerApprovalBusy = false;
 let selfMediaHandlers = null;
 let lastAnnouncedCallId = null;
 let callParticipantRenderBusy = false;
@@ -1863,8 +1864,8 @@ async function renderSpeakerChoices() {
     return;
   }
 
-  setDisabled("dcdsApproveSelected", false);
-  setDisabled("dcdsRevokeSelected", false);
+  setDisabled("dcdsApproveSelected", speakerApprovalBusy);
+  setDisabled("dcdsRevokeSelected", speakerApprovalBusy);
   root.dataset.dcdsSpeakerEmpty = "0";
 
   const sameParticipants = existingIds.length === nextIds.length &&
@@ -2166,20 +2167,27 @@ async function requireApproval(){
   }finally{setDisabled("dcdsRequireApproval",false);}
 }
 async function updateSelectedSpeakers(approved){
-  if(!meeting||!activeCall)return;
+  if(!meeting||!activeCall||speakerApprovalBusy)return;
   const ids=selectedSpeakerIds();
   if(!ids.length){showCallActionNotice("Select one or more connected members first.",true);return;}
-  const buttonId=approved?"dcdsApproveSelected":"dcdsRevokeSelected";
-  setDisabled(buttonId,true);
+  const callId=String(activeCall.id);
+  speakerApprovalBusy=true;
+  setDisabled("dcdsApproveSelected",true);
+  setDisabled("dcdsRevokeSelected",true);
   try{
-    await callApi("/calls/approvals",{call_id:activeCall.id,user_ids:ids,approved});
-    await renderSpeakerChoices();
+    await callApi("/calls/approvals",{call_id:callId,user_ids:ids,approved});
+    if(activeCall&&String(activeCall.id)===callId)await renderSpeakerChoices();
     showCallActionNotice(approved
       ?"✓ Speaking permission granted to the selected members. Their microphones remain off until they unmute."
       :"✓ Speaking permission revoked for the selected members. They have been muted.");
   }catch(error){
     showCallActionNotice(friendlyCallError(error),true);
-  }finally{setDisabled(buttonId,false);}
+  }finally{
+    speakerApprovalBusy=false;
+    const hasMembers=remoteParticipants().length>0;
+    setDisabled("dcdsApproveSelected",!hasMembers);
+    setDisabled("dcdsRevokeSelected",!hasMembers);
+  }
 }
 async function muteEveryone(){
   if(!meeting||!activeCall)return;
