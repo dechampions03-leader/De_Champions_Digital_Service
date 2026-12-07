@@ -3573,10 +3573,39 @@ html{scroll-padding-bottom:128px}
 body{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))!important}
 </style>
 
+<style id="dcds-direct-pwa-phone-home-layout-20261207">
+/* Installed PWA starts at ./index.html, so its mobile layout must be local to this page. */
+@media(max-width:650px){
+  .hero{padding:20px 0 16px!important}
+  .hero-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+  .hero .eyebrow{font-size:8px!important;padding:5px 9px!important;gap:6px!important}
+  .hero-overline{margin:8px 0 6px!important;font-size:8px!important;letter-spacing:.16em!important}
+  .hero h1{font-size:clamp(33px,8.7vw,41px)!important;line-height:1!important;letter-spacing:-.048em!important;margin:7px 0 9px!important}
+  .hero-description{font-size:12px!important;line-height:1.36!important;margin-bottom:10px!important}
+  .hero-buttons{gap:6px!important;align-items:stretch!important}
+  .hero-buttons>.button{flex:1 1 calc(50% - 6px)!important;min-width:0!important;min-height:38px!important;padding:7px 9px!important;font-size:10px!important;line-height:1.2!important}
+  .hero-buttons>.button-gold{flex-basis:100%!important;min-height:43px!important}
+  .hero-dashboard-stack{display:contents!important}
+  .hero-dashboard-stack>.hero-community-link{flex:1 1 100%!important;min-height:42px!important;padding:8px 10px!important}
+  .hero-dashboard-stack>.hero-dashboard-link{flex:1 1 calc(50% - 6px)!important;min-height:38px!important}
+  .hero-assurance{display:none!important}
+  .hero-panel{margin-top:12px!important}
+}
+@media(max-width:390px){
+  .hero{padding-top:16px!important;padding-bottom:12px!important}
+  .hero h1{font-size:clamp(31px,8.3vw,36px)!important}
+  .hero-description{font-size:11.5px!important;line-height:1.34!important}
+  .hero-buttons>.button{min-height:36px!important;padding:6px 8px!important;font-size:9.5px!important}
+  .hero-buttons>.button-gold{min-height:41px!important}
+  .hero-dashboard-stack>.hero-community-link{min-height:40px!important}
+}
+</style>
+
+
 
 <script>
 if ("serviceWorker" in navigator && location.protocol === "https:") {
-  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=20261206-community-push").catch(error => console.warn("DCDS app setup:", error)));
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=20261207-direct-phone-home-layout").catch(error => console.warn("DCDS app setup:", error)));
 }
 </script>
 
