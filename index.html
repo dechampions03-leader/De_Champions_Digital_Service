@@ -3533,6 +3533,47 @@ html,body{width:100%;max-width:100%;overflow-x:clip}
 }
 </style>
 
+<style id="dcds-iphone-home-clearance">
+/* iPhone home-screen clearance: tighten the hero controls so the fixed dock
+   does not sit across the primary student actions. Keep existing branding. */
+@media(max-width:650px){
+  .hero{padding-top:50px;padding-bottom:48px}
+  .hero-overline{margin:18px 0 9px;letter-spacing:.21em}
+  .hero h1{
+    font-size:clamp(38px,10.3vw,50px)!important;
+    line-height:1.045;
+    letter-spacing:-.052em;
+    margin:14px 0 15px;
+  }
+  .hero-description{
+    font-size:13.5px;
+    line-height:1.66;
+    margin-bottom:17px;
+  }
+  .hero-buttons{gap:8px}
+  .hero-buttons>.button{
+    min-height:45px;
+    padding:10px 14px;
+    font-size:12px;
+  }
+  .hero-dashboard-stack{gap:7px}
+  .hero-dashboard-stack>.button{
+    min-height:43px;
+    padding:9px 12px;
+  }
+}
+@media(max-width:390px){
+  .hero{padding-top:45px}
+  .hero h1{font-size:clamp(36px,9.8vw,46px)!important}
+  .hero-description{font-size:13px;line-height:1.62}
+  .hero-buttons>.button{padding-inline:12px}
+}
+/* Preserve the five-tab dock and provide a little extra final-scroll clearance. */
+html{scroll-padding-bottom:128px}
+body{padding-bottom:calc(128px + env(safe-area-inset-bottom,0px))!important}
+</style>
+
+
 <script>
 if ("serviceWorker" in navigator && location.protocol === "https:") {
   window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js?v=20261206-community-push").catch(error => console.warn("DCDS app setup:", error)));
