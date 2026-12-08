@@ -191,17 +191,84 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
   assert.ok(html.includes('id="dcdsCallVolumeBoost"'),
     name + " must include the incoming-call software volume control");
   assert.ok(html.includes('id="dcdsEndCall"') && html.includes('aria-label="End call"'),
-    name + " must include the accessible red End call control");
+    name + " must preserve the accessible red End call control");
+  assert.ok(html.includes('.dcds-call-controls>#dcdsLeaveCall[hidden],') &&
+    html.includes('.dcds-call-controls>#dcdsEndCall[hidden]{display:none!important}'),
+    name + " must keep hidden Leave/End controls out of the fixed mobile toolbar");
+  const controlsStart = html.indexOf('<div class="dcds-call-controls">');
+  const menuStart = html.indexOf('id="dcdsCallHostTools"', controlsStart);
+  const speakerStart = html.indexOf('id="dcdsCallSpeakerToggle"', controlsStart);
+  const micStart = html.indexOf('id="dcdsCallMicToggle"', controlsStart);
+  assert.ok(controlsStart >= 0 && menuStart > controlsStart && menuStart < speakerStart && speakerStart < micStart,
+    name + " must keep the four-button bar ordered Menu, Speaker, Microphone, Leave/End");
+  const menuEnd = html.indexOf('</details>', menuStart);
+  const callMenu = html.slice(menuStart, menuEnd);
+  assert.ok(callMenu.includes('id="dcdsCallQuickReactions"') &&
+    callMenu.includes('id="dcdsCallCameraToggle"') && callMenu.includes('id="dcdsRequestSpeak"'),
+    name + " must place reactions, camera and raise-hand actions inside the call menu");
+  assert.ok(html.includes('id="dcds-call-whatsapp-controlbar-20261208"'),
+    name + " must apply the compact WhatsApp-inspired call toolbar");
+  assert.ok(html.includes('id="dcdsCallVolumeBoost" type="range" min="100" max="250"'),
+    name + " must allow the software speaker booster to reach 250%");
   assert.ok(html.includes('id="dcds-community-signature-wallpaper-20261205"') &&
-    html.includes('./assets/dcds-community-doodle-pattern.svg'),
+    html.includes('./assets/dcds-community-brand-wallpaper-v3.svg'),
     name + " must include the DCDS learning and communication wallpaper");
 }
 const communityWallpaper = await readFile(
-  path.join(outputDirectory, "assets", "dcds-community-doodle-pattern.svg"),
+  path.join(outputDirectory, "assets", "dcds-community-brand-wallpaper-v3.svg"),
   "utf8"
 );
-assert.ok(communityWallpaper.includes("<svg") && communityWallpaper.includes("CREATE • LEARN • INNOVATE • EARN"),
-  "The DCDS community wallpaper asset must be copied into the mobile web bundle");
+assert.ok(communityWallpaper.includes("<svg") &&
+  communityWallpaper.includes("DCDS") &&
+  communityWallpaper.includes('id="dcds-seal"') &&
+  communityWallpaper.includes("CREATE • LEARN") &&
+  communityWallpaper.includes("#bd9d5c"),
+  "The repeating community wallpaper must use DCDS brand seals, monograms, tagline and purple/gold details");
+for (const motif of ["dcds-open-book", "dcds-cap", "dcds-megaphone", "dcds-growth-chart", "dcds-learning-screen", "dcds-pencil"]) {
+  assert.ok(communityWallpaper.includes('id="' + motif + '"'),
+    "The DCDS wallpaper must include its learning and digital-marketing illustration: " + motif);
+}
+assert.ok(communityWallpaper.includes("digital marketing") &&
+  communityWallpaper.includes("graduation caps") &&
+  communityWallpaper.includes("marketing megaphones"),
+  "The DCDS community wallpaper must describe learning and marketing artwork for maintenance clarity");
+for (const [name, html] of [["student-community.html", studentCommunity], ["admin-community.html", adminCommunity]]) {
+  assert.ok(html.includes(".dcds-call-stage{") &&
+    html.includes("linear-gradient(145deg,rgba(33,21,45,.86),rgba(23,17,31,.90))") &&
+    html.includes("var(--dcds-community-wallpaper)"),
+    name + " must apply the DCDS branded wallpaper to compact call stages");
+  assert.ok(html.includes("linear-gradient(rgba(250,247,253,.80),rgba(250,247,253,.80))"),
+    name + " must retain a readable light chat wallpaper with visible DCDS identity");
+}
+const adminStyleOpenCount = (adminCommunity.match(/<style\b/gi) || []).length;
+const adminStyleCloseCount = (adminCommunity.match(/<\/style>/gi) || []).length;
+assert.ok(adminStyleOpenCount === adminStyleCloseCount &&
+  adminCommunity.includes('<style id="dcds-community-safety-title-override-20261208">') &&
+  !adminCommunity.includes('</style>\n/* Explicitly reflow'),
+  "Community Safety responsive CSS must remain inside balanced style tags and never render as page text");
+assert.ok(adminCommunity.includes('id="dcdsCommunityTitle"') &&
+  adminCommunity.includes('class="dcds-community-title-mobile-break"') &&
+  adminCommunity.includes("#dcdsCommunityTitle") &&
+  adminCommunity.includes("@media(max-width:800px)") &&
+  adminCommunity.includes("display:block"),
+  "The Community & Safety Centre hero heading must use an explicit safe two-line mobile layout");
+assert.ok(adminCommunity.includes(".hero p{") &&
+  adminCommunity.includes("max-width:100%") &&
+  adminCommunity.includes("white-space:normal!important"),
+  "The Community & Safety Centre hero description must stay within the card width");
+assert.ok(adminCommunity.includes("padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))") &&
+  adminCommunity.includes("min-height:68px") &&
+  adminCommunity.includes("overflow-x:auto") &&
+  adminCommunity.includes(".tabs button{flex:0 0 auto;min-width:max-content}"),
+  "Community Safety metrics and tab controls must remain compact and reachable above mobile safe-area insets");
+assert.ok(adminCommunity.includes('<style id="dcds-community-safety-sample-match-20261208">') &&
+  adminCommunity.includes("main.wrap > .hero{") &&
+  adminCommunity.includes("padding:20px!important") &&
+  adminCommunity.includes("font-size:13px!important") &&
+  adminCommunity.includes("line-height:1.7!important") &&
+  adminCommunity.includes("margin-left:auto!important") &&
+  adminCommunity.includes("margin-right:auto!important"),
+  "Community Safety hero must match the working Student Community sample's inset card, internal padding and readable body copy");
 const communityCallWorker = await readFile(path.join(repositoryRoot, "workers", "community-calls", "worker.js"), "utf8");
 const startCallWorker = communityCallWorker.slice(
   communityCallWorker.indexOf("async function startCall"),
@@ -235,6 +302,14 @@ assert.ok(
   callController.includes('capacitor.registerPlugin("CallAudioRouter")'),
   "The DCDS call controller must register the native Android speaker router"
 );
+const androidCallAudioRouter = await readFile(
+  path.join(mobileDirectory, "native-plugins", "android", "CallAudioRouterPlugin.java"),
+  "utf8"
+);
+assert.ok(androidCallAudioRouter.includes("setVolumeControlStream(AudioManager.STREAM_VOICE_CALL)") &&
+  androidCallAudioRouter.includes("originalVolumeControlStream") &&
+  androidCallAudioRouter.includes("activity.setVolumeControlStream(originalVolumeControlStream)"),
+  "The native Android call UI must route hardware volume keys to call audio and restore the previous stream afterwards");
 for (const requiredAudioFeature of [
   "createMediaElementSource",
   "createDynamicsCompressor",
@@ -245,6 +320,32 @@ for (const requiredAudioFeature of [
   assert.ok(callController.includes(requiredAudioFeature),
     "The DCDS call audio pipeline is missing " + requiredAudioFeature);
 }
+assert.ok(callController.includes('setHidden("dcdsLeaveCall", !joined || isAdmin())') &&
+  callController.includes('setHidden("dcdsLeaveCall", !!callInfo.is_admin)') &&
+  callController.includes('setHidden("dcdsEndCall", !joined || !isAdmin())'),
+  "Administrators must see End Call instead of an extra Leave button, while members keep Leave");
+const stageJoinStart = callController.indexOf("async function joinAcceptedCallStage");
+const stageGrantStart = callController.indexOf("async function grantAlreadyApprovedStageRequests", stageJoinStart);
+const stageJoinBlock = callController.slice(stageJoinStart, stageGrantStart);
+assert.ok(stageJoinBlock.includes("waitForApprovedLocalStage") &&
+  stageJoinBlock.indexOf('if(status!=="ACCEPTED_TO_JOIN_STAGE")') < stageJoinBlock.indexOf("await currentMeeting.stage.join()"),
+  "The client must wait for confirmed RealtimeKit approval before joining a speaker stage");
+assert.ok(callController.includes('stage.on("stageStatusUpdate",onStatus)') &&
+  callController.includes('stage.on("stageRequestApproved",()=>onStatus("ACCEPTED_TO_JOIN_STAGE"))'),
+  "Stage approval must reconcile both status updates and approval events");
+const autoMicStart = callController.indexOf("async function enableMicrophoneAfterApprovedRequest");
+const autoMicEnd = callController.indexOf("async function requestToSpeak", autoMicStart);
+const autoMicBlock = callController.slice(autoMicStart, autoMicEnd);
+assert.ok(autoMicBlock.includes("hasSpeakerAutoUnmutePending") &&
+  autoMicBlock.includes('"ON_STAGE"') && autoMicBlock.includes("self.enableAudio()"),
+  "Auto-unmute must require the member's pending hand raise and confirmed ON_STAGE state");
+assert.ok(callController.includes("dcds-call-muted-mic-badge") &&
+  callController.includes("tile.mutedBadge.hidden=micOn"),
+  "Participant tiles must show a microphone-muted badge while mic is off");
+assert.ok(callController.includes("const CALL_OUTPUT_GAIN_MAX = 2.5") &&
+  callController.includes("Math.max(2.5,lastCallOutputBoostGain)"),
+  "The software speaker control must support the 250% boosted output ceiling");
+
 const nativeRouterSource = await readFile(
   path.join(mobileDirectory, "native-plugins", "android", "CallAudioRouterPlugin.java"),
   "utf8"

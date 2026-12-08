@@ -1,5 +1,6 @@
 package __APP_PACKAGE__.callaudio;
 
+import android.app.Activity;
 import android.content.Context;
 import android.media.AudioDeviceInfo;
 import android.media.AudioManager;
@@ -24,6 +25,7 @@ public class CallAudioRouterPlugin extends Plugin {
     private Integer originalAudioMode = null;
     private Boolean originalLegacySpeakerphone = null;
     private AudioDeviceInfo originalCommunicationDevice = null;
+    private Integer originalVolumeControlStream = null;
     private boolean originalStateCaptured = false;
 
     private AudioManager audioManager() {
@@ -35,6 +37,10 @@ public class CallAudioRouterPlugin extends Plugin {
             return;
         }
         originalAudioMode = manager.getMode();
+        Activity activity = getActivity();
+        if (activity != null) {
+            originalVolumeControlStream = activity.getVolumeControlStream();
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             originalCommunicationDevice = manager.getCommunicationDevice();
         } else {
@@ -125,6 +131,12 @@ public class CallAudioRouterPlugin extends Plugin {
         try {
             captureOriginalState(manager);
             manager.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            Activity activity = getActivity();
+            if (activity != null) {
+                // Route the device's physical volume keys to the active call stream
+                // while DCDS is using Android's communication audio mode.
+                activity.setVolumeControlStream(AudioManager.STREAM_VOICE_CALL);
+            }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 AudioDeviceInfo target;
@@ -202,12 +214,17 @@ public class CallAudioRouterPlugin extends Plugin {
                 manager.setSpeakerphoneOn(originalLegacySpeakerphone);
             }
         } finally {
+            Activity activity = getActivity();
+            if (activity != null && originalVolumeControlStream != null) {
+                activity.setVolumeControlStream(originalVolumeControlStream);
+            }
             if (originalAudioMode != null) {
                 manager.setMode(originalAudioMode);
             }
             originalAudioMode = null;
             originalLegacySpeakerphone = null;
             originalCommunicationDevice = null;
+            originalVolumeControlStream = null;
             originalStateCaptured = false;
         }
     }

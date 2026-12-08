@@ -90,9 +90,9 @@ Do not commit signing keys, passwords, provisioning credentials, local SDK paths
 
 The Android build installs the local `CallAudioRouter` Capacitor plugin and includes the DCDS student/admin community call pages in the packaged web bundle. During a native Android call, the DCDS Speaker control can select the built-in phone loudspeaker and restore the previous communication route when the user turns Speaker off or leaves/ends the call.
 
-The browser-based Pages preview cannot access Android's communication-device routing API. In a normal browser, the Speaker control can only use audio outputs exposed by that browser; the native route requires the installed DCDS Android app.
+The browser-based Pages preview cannot access Android's communication-device routing API. In a normal browser or iPhone PWA, the Speaker control can boost the incoming call stream in software, but the final audio route remains controlled by the phone/browser. Native Android can also select the built-in loudspeaker through this plugin. A native iOS speaker-routing plugin is not currently included.
 
-This is a **speaker-route switch**, not a digital volume booster. The device's media/call volume keys still control loudness. The plugin uses Android's communication-device API on Android 12+ and the legacy speakerphone switch on earlier supported versions. It restores the audio route when the call ends or the native activity is destroyed.
+The shared call UI applies a compressed software gain boost of up to 250%. In the native Android app, the call-audio plugin assigns the physical volume keys to Android's `STREAM_VOICE_CALL` while a call is active, then restores the previous volume-control stream and audio route when the call ends or the native activity is destroyed. In the browser/PWA preview, the website cannot select Android's hardware volume stream; the keys adjust whichever stream Android currently considers active. Android documents that the active stream is adjusted by default and that native apps can select a stream using `setVolumeControlStream()`. The Android plugin handles speaker routing with Android's communication-device API on Android 12+ and the legacy speakerphone switch on earlier supported versions.
 
 The Android workflow compiles a debug APK and packages the generated native project for testing. It is not a signed release build.
 

@@ -164,10 +164,10 @@ let callOutputMediaSource = null;
 let callOutputGainNode = null;
 let callOutputLimiterNode = null;
 let callOutputGain = 1;
-let lastCallOutputBoostGain = 2;
+let lastCallOutputBoostGain = 2.5;
 let callOutputUnavailableReason = "";
 const CALL_OUTPUT_GAIN_MIN = 1;
-const CALL_OUTPUT_GAIN_MAX = 2;
+const CALL_OUTPUT_GAIN_MAX = 2.5;
 let callAudioSessionOriginalType = null;
 let localVoiceMonitor = null;
 let localVoiceSpeaking = false;
@@ -366,7 +366,7 @@ function setSpeakerButtonState(isBoosted){
   button.setAttribute("aria-pressed",boosted?"true":"false");
   button.title=boosted
     ? "Incoming call software boost is "+percent+"%. Your phone volume buttons still control final loudness."
-    : "Boost incoming call volume to 200%";
+    : "Boost incoming call volume to 250%";
   button.setAttribute("aria-label",button.title);
 }
 function updateCallVolumeBoostControls(){
@@ -1034,7 +1034,7 @@ async function updatePanel() {
   setHidden("dcdsJoinCall", joined);
   setHidden("dcdsRemindEveryone",joined);
   setDisabled("dcdsJoinCall", !callUiReady);
-  setHidden("dcdsLeaveCall", !joined);
+  setHidden("dcdsLeaveCall", !joined || isAdmin());
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
   setHidden("dcdsAdminCallControls", !joined || !isAdmin());
   setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
@@ -1295,6 +1295,11 @@ function ensureCallParticipantTile(person,profile,context){
     image.addEventListener("load",()=>setParticipantAvatarAccent({image,visual}));
     const initial=document.createElement("span");
     initial.className="dcds-call-participant-initial";
+    const mutedBadge=document.createElement("span");
+    mutedBadge.className="dcds-call-muted-mic-badge";
+    mutedBadge.textContent="🎙";
+    mutedBadge.setAttribute("aria-label","Microphone muted");
+    mutedBadge.title="Microphone muted";
     const raisedHand=document.createElement("span");
     raisedHand.className="dcds-call-raised-hand";
     raisedHand.textContent="✋";
@@ -1304,7 +1309,7 @@ function ensureCallParticipantTile(person,profile,context){
     reactionBadge.className="dcds-call-reaction-badge";
     reactionBadge.hidden=true;
     reactionBadge.setAttribute("aria-live","polite");
-    visual.append(raisedHand,reactionBadge);
+    visual.append(raisedHand,reactionBadge,mutedBadge);
     const video=document.createElement("video");
     video.className="dcds-call-participant-video";
     video.autoplay=true;
@@ -1321,7 +1326,7 @@ function ensureCallParticipantTile(person,profile,context){
     const stateText=document.createElement("span");
     state.append(dot,stateText);
     card.append(visual,name,state);
-    tile={key,card,visual,image,initial,video,name,state,dot,stateText,raisedHand,reactionBadge,person:null,videoOwner:null,videoRegistered:false,handlers:null,avatarPath:""};
+    tile={key,card,visual,image,initial,video,name,state,dot,stateText,raisedHand,reactionBadge,mutedBadge,person:null,videoOwner:null,videoRegistered:false,handlers:null,avatarPath:""};
     callParticipantTiles.set(key,tile);
   }
   tile.person=person;
@@ -1367,6 +1372,9 @@ function ensureCallParticipantTile(person,profile,context){
   }
   tile.name.textContent=displayName+(isSelf?" (You)":"");
   const micOn=person.audioEnabled===true;
+  tile.mutedBadge.hidden=micOn;
+  tile.mutedBadge.setAttribute("aria-label",micOn?"Microphone on":"Microphone muted");
+  tile.mutedBadge.title=micOn?"Microphone on":"Microphone muted";
   const cameraOn=mediaPerson.videoEnabled===true||person.videoEnabled===true;
   tile.dot.classList.toggle("muted",!micOn);
   tile.stateText.textContent=(micOn?"Mic on":"Muted")+(cameraOn?" · Camera on":"");
@@ -1826,7 +1834,7 @@ async function refreshCallSpeakerDevices(){
     const note=$call("dcdsCallSpeakerHelp");
     if(note)note.textContent=callSpeakerDevices.length
       ?"Choose an available audio output here. Speaker applies software volume boost; it does not override your phone's hardware volume limit."
-      :"Speaker applies software volume boost to incoming call audio. This browser keeps its current output; use Android's media-output controls to choose the phone speaker.";
+      :"Speaker applies software volume boost to incoming call audio. This browser keeps the output route selected by your phone; use its audio-output controls to change routes.";
   }catch(error){
     console.warn("DCDS speaker devices could not be listed:",error);
     if(button)button.title="Use your phone's media-output controls";
@@ -1865,7 +1873,7 @@ async function toggleCallSpeaker(){
       throw new Error("The software speaker booster could not start. Normal call audio remains available.");
     }
     const enableBoost=callOutputGain<=1.01;
-    const nextGain=enableBoost?Math.max(2,lastCallOutputBoostGain):1;
+    const nextGain=enableBoost?Math.max(2.5,lastCallOutputBoostGain):1;
     if(!applyCallOutputGain(nextGain)){
       throw new Error("The incoming call volume could not be changed.");
     }
@@ -1895,33 +1903,64 @@ async function toggleCallSpeaker(){
     if(button)button.disabled=false;
   }
 }
-async function joinAcceptedCallStage(currentMeeting=meeting){
-  if(!currentMeeting||currentMeeting!==meeting||!currentMeeting.stage)return false;
-  const stage=currentMeeting.stage,status=String(stage.status||"").toUpperCase();
-  if(status==="ON_STAGE"){
-    await enableMicrophoneAfterApprovedRequest(currentMeeting);
-    return true;
+async function waitForApprovedLocalStage(currentMeeting,timeoutMs=4200){
+  const stage=currentMeeting&&currentMeeting.stage;
+  if(!stage)return "";
+  const deadline=Date.now()+timeoutMs;
+  while(Date.now()<deadline){
+    if(meeting!==currentMeeting)return "";
+    const status=String(stage.status||"").toUpperCase();
+    if(status==="ACCEPTED_TO_JOIN_STAGE"||status==="ON_STAGE")return status;
+    await new Promise(resolve=>window.setTimeout(resolve,100));
   }
-  if(status!=="ACCEPTED_TO_JOIN_STAGE")return false;
+  return String(stage.status||"").toUpperCase();
+}
+async function joinAcceptedCallStage(currentMeeting=meeting,announcedStatus=""){
+  if(!currentMeeting||currentMeeting!==meeting||!currentMeeting.stage)return false;
   if(speakerStageAutoJoinPromise&&speakerStageAutoJoinMeeting===currentMeeting)return await speakerStageAutoJoinPromise;
   speakerStageAutoJoinMeeting=currentMeeting;speakerStageJoinBusy=true;updateCallControlButtons();
   const pending=(async()=>{
     try{
+      let status=String(currentMeeting.stage.status||"").toUpperCase();
+      // RealtimeKit can emit the approval event just before its local status
+      // property catches up. Wait for the SDK state instead of calling join()
+      // while still OFF_STAGE (which produces ERR2006).
+      if(status!=="ACCEPTED_TO_JOIN_STAGE"&&status!=="ON_STAGE"&&String(announcedStatus||"").toUpperCase()==="ACCEPTED_TO_JOIN_STAGE"){
+        callMessage("Your speaking access is approved. Syncing your stage connection…",false);
+        status=await waitForApprovedLocalStage(currentMeeting);
+      }
+      if(meeting!==currentMeeting)return false;
+      if(status==="ON_STAGE"){
+        await enableMicrophoneAfterApprovedRequest(currentMeeting);
+        return true;
+      }
+      if(status!=="ACCEPTED_TO_JOIN_STAGE"){
+        callMessage("Your DCDS approval is saved. RealtimeKit is still synchronising stage access, so your microphone remains muted. DCDS will retry when the stage confirms approval.",false);
+        return false;
+      }
       callMessage("Your speaking access is approved. Connecting you to the stage…",false);
-      await stage.join();
-      const joined=String(stage.status||"").toUpperCase()==="ON_STAGE";
+      await currentMeeting.stage.join();
+      const joined=String(currentMeeting.stage.status||"").toUpperCase()==="ON_STAGE";
       if(joined){
         if(hasSpeakerAutoUnmutePending(activeCall&&activeCall.id)){
           await enableMicrophoneAfterApprovedRequest(currentMeeting);
         }else{
-          callMessage("✓ You are on the speaking stage. Your microphone remains off because you did not request to speak.",false);
+          callMessage("✓ You are on the speaking stage. Your microphone remains off until you choose to speak.",false);
         }
       }else{
-        callMessage("Your stage invitation was accepted, but the connection is still settling. DCDS will finish activating your microphone when the stage is ready.",false);
+        callMessage("You have stage access. RealtimeKit is finishing the connection; your microphone remains muted until the stage is ready.",false);
       }
       return joined;
-    }catch(error){callMessage(friendlyCallError(error),true);return false;}
-    finally{
+    }catch(error){
+      const detail=error&&error.message?String(error.message):String(error||"");
+      if(/ERR2006|OFF_STAGE|current stage status/i.test(detail)){
+        callMessage("Your approval is saved, but RealtimeKit has not completed the stage transition. Your microphone remains muted while DCDS waits for the stage update.",false);
+      }else{
+        callMessage(friendlyCallError(error),true);
+      }
+      console.warn("DCDS approved-stage join did not complete:",error);
+      return false;
+    }finally{
       if(meeting===currentMeeting){speakerStageJoinBusy=false;updateCallControlButtons();updateLocalMediaIndicators();}
       if(speakerStageAutoJoinMeeting===currentMeeting){speakerStageAutoJoinMeeting=null;speakerStageAutoJoinPromise=null;}
     }
@@ -1951,17 +1990,19 @@ function bindCallStageEvents(currentMeeting){
   const stage=currentMeeting&&currentMeeting.stage;
   if(!stage||typeof stage.on!=="function"||dcdsStageEventsBound.has(stage))return;
   dcdsStageEventsBound.add(stage);
-  const onStatus=()=>{
+  const onStatus=(announcedStatus)=>{
     if(meeting!==currentMeeting)return;
     updateCallControlButtons();
-    const status=String(stage.status||"").toUpperCase();
-    if(status==="ACCEPTED_TO_JOIN_STAGE")void joinAcceptedCallStage(currentMeeting);
+    const eventStatus=String(announcedStatus&&announcedStatus.status||announcedStatus||"").toUpperCase();
+    const status=eventStatus||String(stage.status||"").toUpperCase();
+    if(status==="ACCEPTED_TO_JOIN_STAGE")void joinAcceptedCallStage(currentMeeting,"ACCEPTED_TO_JOIN_STAGE");
     else if(status==="ON_STAGE"&&hasSpeakerAutoUnmutePending(activeCall&&activeCall.id)){
       void enableMicrophoneAfterApprovedRequest(currentMeeting);
     }
   };
   stage.on("stageStatusUpdate",onStatus);
-  stage.on("stageRequestApproved",onStatus);
+  // Approval notifications may precede the local status property update.
+  stage.on("stageRequestApproved",()=>onStatus("ACCEPTED_TO_JOIN_STAGE"));
   if(isAdmin()){
     const reconcile=()=>void grantAlreadyApprovedStageRequests(currentMeeting);
     stage.on("newStageRequest",reconcile);
@@ -2251,7 +2292,7 @@ async function initMeeting(authToken, callInfo) {
   if(notificationElement)notificationElement.meeting=meeting;
   const dialogManager=$call("dcdsCallDialogManager");
   if(dialogManager)dialogManager.meeting=meeting;
-  setHidden("dcdsLeaveCall", false);
+  setHidden("dcdsLeaveCall", !!callInfo.is_admin);
   setHidden("dcdsJoinCall", true);
   setHidden("dcdsRequestSpeak", !!callInfo.is_admin || callInfo.speaking_mode === "all" || !!callInfo.speaker_approved);
   setHidden("dcdsAdminCallControls", !callInfo.is_admin);
@@ -2399,7 +2440,7 @@ async function approveAll(){
     }
     await refreshCallPanel();
     showCallActionNotice(count
-      ?"✓ RealtimeKit speaking access granted to everyone. Microphones remain off until each person taps Mic."
+      ?"✓ RealtimeKit speaking access granted to everyone. Members with a pending hand raise will connect and activate their microphone after stage approval; everyone else remains muted."
       :"✓ Open-speaking mode is now active. New members can speak when they join the call.");
   }catch(error){showCallActionNotice(friendlyCallError(error),true);}
   finally{setDisabled("dcdsApproveAll",false);}
@@ -2444,7 +2485,7 @@ async function updateSelectedSpeakers(approved){
     }else if(stage&&typeof stage.kick==="function")await stage.kick(stageMatch.userIds);
     if(activeCall&&String(activeCall.id)===callId)await renderSpeakerChoices();
     showCallActionNotice(approved
-      ?"✓ RealtimeKit stage access granted. Members can tap their own microphone when ready."
+      ?"✓ RealtimeKit stage access granted. Members who raised their hand will connect and activate their microphone automatically after stage approval; direct approvals stay muted."
       :"✓ Speaking access revoked and selected members removed from the speaking stage.");
   }catch(error){showCallActionNotice(friendlyCallError(error),true);}
   finally{

@@ -1,6 +1,8 @@
 # DCDS Student Community & Professional Network
 
-**Release state:** Development implementation / preview only. Not approved for public launch.
+**Release state:** A restricted, access-gated adult-cohort Production pilot is already active. This does not approve broad public rollout or teen-community launch; both remain subject to the safeguarding gates below.
+
+**Production snapshot (8 December 2026):** Four active non-admin members are in the adult cohort alongside one administrator. No teen memberships are active. The current UI update preserves existing sign-in, independently reviewed age/access approval, active-room-membership and community-rules checks; it does not grant membership or change cohort assignment.
 
 ## Confirmed product decisions
 

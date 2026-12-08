@@ -26,8 +26,9 @@ The Worker CORS allowlist accepts the production GitHub Pages origin and the DCD
 - In a video call, members may turn on their camera manually, but their microphone is blocked by the member preset until the DCDS admin approves them.
 - In an audio-only call, video is disabled for every participant.
 - Member speaking requests are stored in the DCDS call participant record and appear in the admin's approval list.
-- Admin approval changes the participant's server-side preset from microphone blocked to microphone allowed. It does not switch the microphone on.
-- Each participant must press the microphone control themselves. No approval action remotely unmutes a member.
+- A member's explicit Raise hand action is opt-in consent to activate their microphone after the administrator approves them and RealtimeKit confirms `ON_STAGE`. DCDS then joins the member to the stage and automatically enables their microphone, provided the browser/device microphone permission is available (or the member confirms its permission prompt).
+- Approval without a pending Raise hand does not automatically unmute anyone. Directly approved members remain muted until they choose to turn on their own microphone; an administrator cannot bypass the device's microphone permission.
+- Every participant can mute themselves again at any time.
 - Admin can approve all members, approve selected members, revoke approval (which mutes those members), temporarily mute connected members, require admin approval again, and end the call.
 - Admins retain their administrator call permissions; member-management actions exclude DCDS admin identities.
 - Calls remain tied to the existing Community Lounge room and age cohort. Recording, livestreaming, screen sharing, and duplicate call chat are disabled in these presets.
