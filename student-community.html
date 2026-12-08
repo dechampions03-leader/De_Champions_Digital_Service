@@ -17,24 +17,53 @@
 <meta name="theme-color" content="#21083f"><meta name="description" content="DCDS Student Community and Professional Network">
 <title>Student Community | DCDS</title>
 <script>
-function dcdsCommunitySupabaseLoadFailure(script){
- if(!script.dataset.backup){
-  script.dataset.backup="1";
-  script.src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js";
-  return;
+(function(){
+ "use strict";
+ const sources=[
+  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2",
+  "https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"
+ ];
+ function loadCommunitySdk(source){
+  return new Promise((resolve,reject)=>{
+   const script=document.createElement("script");
+   let settled=false;
+   const finish=error=>{
+    if(settled)return;
+    if(!error&&(!window.supabase||typeof window.supabase.createClient!=="function")){
+     error=new Error("The Community library loaded without its client interface.");
+    }
+    settled=true;
+    window.clearTimeout(timer);
+    script.onload=null;
+    script.onerror=null;
+    if(error){
+     script.remove();
+     reject(error);
+    }else resolve(true);
+   };
+   const timer=window.setTimeout(()=>finish(new Error("The secure Community library request timed out.")),9000);
+   script.async=true;
+   script.src=source;
+   script.onload=()=>finish();
+   script.onerror=()=>finish(new Error("Could not reach "+new URL(source).hostname+"."));
+   (document.head||document.documentElement).appendChild(script);
+  });
  }
- const reveal=()=>{
-  const status=document.getElementById("status");
-  if(status){
-   status.hidden=false;
-   status.textContent="DCDS could not load its secure Community connection. Check your internet connection, then refresh this page. Your age review and membership records have not been changed.";
+ window.dcdsCommunitySupabaseReady=(async()=>{
+  let lastError=null;
+  for(const source of sources){
+   try{
+    await loadCommunitySdk(source);
+    return true;
+   }catch(error){
+    lastError=error;
+    console.warn("DCDS Community library source unavailable:",error);
+   }
   }
- };
- if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",reveal,{once:true});
- else reveal();
-}
+  throw lastError||new Error("The secure Community library could not be loaded.");
+ })();
+})();
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" onerror="dcdsCommunitySupabaseLoadFailure(this)"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -1846,7 +1875,7 @@ const DCDS_DEV_PREVIEW_HOST = window.location.hostname.toLowerCase() === "dcds-d
 const IS_DCDS_PRODUCTION = !DCDS_DEV_PREVIEW_HOST;
 const SUPABASE_URL=IS_DCDS_PRODUCTION?"https://qxsenflgaweeadvggnyp.supabase.co":"https://tjgsxbmkpvktlqulbktv.supabase.co";
 const SUPABASE_KEY=IS_DCDS_PRODUCTION?"sb_publishable_pjQHFevEKbynxM710gAHAA_a33-yeNP":"sb_publishable_HHR1gFS6wHvljkTZ0nLWMw_7kfVM3Mn";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+let db=null;
 function withDcdsCommunityTimeout(operation,label,timeoutMs=15000){
  let timer=0;
  return Promise.race([
@@ -5287,6 +5316,27 @@ async function loadEvents(){
  }
 }
 async function init(){
+ const statusNode=$("status");
+ statusNode.hidden=false;
+ statusNode.textContent="Loading secure DCDS Community services…";
+ try{
+  if(!window.dcdsCommunitySupabaseReady)throw new Error("The secure Community library did not start.");
+  await window.dcdsCommunitySupabaseReady;
+  if(!window.supabase||typeof window.supabase.createClient!=="function")throw new Error("The secure Community client is unavailable.");
+  db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ }catch(error){
+  console.error("DCDS Community secure connection could not start:",error);
+  statusNode.hidden=false;
+  statusNode.textContent="DCDS could not load its secure Community connection. Check your internet connection and retry. Your age review and membership records have not been changed.";
+  const retry=document.createElement("button");
+  retry.type="button";
+  retry.className="btn secondary dcds-connection-retry";
+  retry.textContent="Retry connection";
+  retry.addEventListener("click",()=>window.location.reload());
+  statusNode.appendChild(document.createTextNode(" "));
+  statusNode.appendChild(retry);
+  return;
+ }
  // Keep the age gate hidden while DCDS restores the signed-in account and
  // checks its saved age-review and community-membership records.
  $("status").hidden=false;
@@ -5597,5 +5647,51 @@ void refreshCommunityPushState();
 .dcds-call-muted-mic-badge::after{content:"";position:absolute;width:2px;height:22px;border-radius:2px;background:#fff;transform:rotate(-42deg);box-shadow:0 0 1px #21152e}
 .dcds-call-muted-mic-badge[hidden]{display:none!important}
 @media(max-width:380px){.dcds-call-controls{gap:6px!important;grid-template-columns:repeat(4,minmax(0,52px))}.dcds-call-controls>.dcds-call-host-tools{width:52px;height:52px;min-width:52px;flex-basis:52px}.dcds-call-host-tools>summary,.dcds-call-controls>#dcdsCallSpeakerToggle,.dcds-call-controls>#dcdsCallMicToggle,.dcds-call-controls>#dcdsLeaveCall,.dcds-call-controls>#dcdsEndCall{width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important}#dcdsCallMicToggle.is-off::after{top:11px;left:25px;height:29px}}
+</style>
+<style id="dcds-community-mobile-layout-reference-20261208">
+/* Keep the Community page aligned like the approved phone reference.
+   The shared shell stylesheet intentionally targets many generic .hero
+   components, so this page-specific rule restores the side inset here. */
+.dcds-connection-retry{margin-top:8px;min-height:36px;padding:8px 12px;font-size:11px}
+@media(max-width:820px){
+ html.dcds-shell-mobile body > .wrap{
+  box-sizing:border-box;width:calc(100% - 16px)!important;max-width:1160px!important;
+  margin-left:auto!important;margin-right:auto!important;
+ }
+ html.dcds-shell-mobile body > .wrap > header{
+  align-items:center;gap:9px;margin-bottom:14px;
+ }
+ html.dcds-shell-mobile body > .wrap > header .brand{
+  max-width:100%;font-size:12px;line-height:1.45;letter-spacing:.1em;
+  white-space:normal;overflow-wrap:anywhere;
+ }
+ html.dcds-shell-mobile body > .wrap > .hero{
+  padding:24px 22px 25px!important;
+ }
+ html.dcds-shell-mobile body > .wrap > .hero h1{
+  margin:11px 0 13px!important;font-size:clamp(30px,8vw,39px)!important;
+  line-height:1.05!important;letter-spacing:-.035em;
+ }
+ html.dcds-shell-mobile body > .wrap > .hero p{
+  font-size:13px;line-height:1.62;
+ }
+}
+@media(max-width:560px){
+ html.dcds-shell-phone body > .wrap > header .brand{
+  font-size:11px;letter-spacing:.09em;
+ }
+ html.dcds-shell-phone body > .wrap > .hero{
+  padding:23px 20px 24px!important;
+ }
+ html.dcds-shell-phone body > .wrap > .hero .kicker{
+  font-size:9px;letter-spacing:.17em;line-height:1.5;
+ }
+ html.dcds-shell-phone body > .wrap > .hero h1{
+  font-size:clamp(30px,8vw,37px)!important;line-height:1.04!important;
+ }
+ html.dcds-shell-phone body > .wrap > .hero p{
+  font-size:13px;line-height:1.62;
+ }
+}
 </style>
 </body></html>
