@@ -3890,18 +3890,29 @@ async function loadMessages(){
  const parentMessages=parentResult.error?[]:(parentResult.data||[]);
  const messageById=new Map([...msgs,...parentMessages].map(x=>[x.id,x]));
  const authors=[...new Set([...msgs,...parentMessages].map(x=>x.author_id))];
- const [attachmentResult,reactionResult,pinResult,receiptResult,starResult]=ids.length?await Promise.all([
+ const emptyOptionalResult={data:[],error:null};
+ const auxiliaryResults=ids.length?await Promise.allSettled([
   db.from("dcds_community_message_attachments").select("id,message_id,room_id,uploader_id,object_key,media_kind,file_name,content_type,file_size_bytes").eq("room_id",currentRoom.id).in("message_id",ids),
   db.from("dcds_community_message_reactions").select("message_id,user_id,emoji").eq("room_id",currentRoom.id).in("message_id",ids),
   db.from("dcds_community_message_pins").select("message_id,duration,expires_at,removed_at").eq("room_id",currentRoom.id).is("removed_at",null)
     .or("expires_at.is.null,expires_at.gt."+new Date().toISOString()),
   db.from("dcds_community_message_receipts").select("message_id,user_id,delivered_at,read_at").in("message_id",ids),
   db.from("dcds_community_message_stars").select("message_id").eq("user_id",user.id).in("message_id",ids)
- ]):[{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null},{data:[],error:null}];
- if(attachmentResult.error){showNotice(root,"Chat attachments could not be loaded: "+attachmentResult.error.message);return;}
- if(reactionResult.error){showNotice(root,"Chat reactions could not be loaded: "+reactionResult.error.message);return;}
- if(receiptResult.error)console.warn("Message delivery indicators unavailable:",receiptResult.error.message);
- if(starResult.error)console.warn("Personal message stars unavailable:",starResult.error.message);
+ ]):[];
+ const optionalResult=result=>result?.status==="fulfilled"
+  ?result.value
+  :{data:[],error:result?.reason||null};
+ const [attachmentResult,reactionResult,pinResult,receiptResult,starResult]=ids.length
+  ?auxiliaryResults.map(optionalResult)
+  :[emptyOptionalResult,emptyOptionalResult,emptyOptionalResult,emptyOptionalResult,emptyOptionalResult];
+
+ // Message text is the core conversation. Optional attachment/reaction/pin/
+ // receipt/star lookups must never suppress otherwise-readable chat history.
+ if(attachmentResult.error)console.warn("Chat attachments unavailable; displaying message history:",attachmentResult.error.message||attachmentResult.error);
+ if(reactionResult.error)console.warn("Chat reactions unavailable; displaying message history:",reactionResult.error.message||reactionResult.error);
+ if(pinResult.error)console.warn("Chat pins unavailable; displaying message history:",pinResult.error.message||pinResult.error);
+ if(receiptResult.error)console.warn("Message delivery indicators unavailable:",receiptResult.error.message||receiptResult.error);
+ if(starResult.error)console.warn("Personal message stars unavailable:",starResult.error.message||starResult.error);
  const attachments=new Map(),reactions=new Map(),pins=new Map(),receipts=new Map();
  const starred=new Set((starResult.data||[]).map(item=>item.message_id));
  (attachmentResult.data||[]).forEach(x=>{if(!attachments.has(x.message_id))attachments.set(x.message_id,[]);attachments.get(x.message_id).push(x);});
