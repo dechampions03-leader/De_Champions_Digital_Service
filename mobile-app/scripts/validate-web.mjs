@@ -232,6 +232,12 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
   assert.ok(html.includes("linear-gradient(rgba(250,247,253,.80),rgba(250,247,253,.80))"),
     name + " must retain a readable light chat wallpaper with visible DCDS identity");
 }
+const adminStyleOpenCount = (adminCommunity.match(/<style\\b/gi) || []).length;
+const adminStyleCloseCount = (adminCommunity.match(/<\\/style>/gi) || []).length;
+assert.ok(adminStyleOpenCount === adminStyleCloseCount &&
+  adminCommunity.includes('<style id="dcds-community-safety-title-override-20261208">') &&
+  !adminCommunity.includes('</style>\\n/* Explicitly reflow'),
+  "Community Safety responsive CSS must remain inside balanced style tags and never render as page text");
 assert.ok(adminCommunity.includes('id="dcdsCommunityTitle"') &&
   adminCommunity.includes('class="dcds-community-title-mobile-break"') &&
   adminCommunity.includes("#dcdsCommunityTitle") &&
