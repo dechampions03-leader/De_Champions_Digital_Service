@@ -177,8 +177,8 @@ def validate_home_mobile_styles_are_scoped() -> None:
     )
 
     unscoped_home_rules = re.findall(
-        r"html\\.dcds-shell-(?:mobile|phone|small-phone)\\s+"
-        r"\\.(?:hero(?:-[a-z0-9-]+)?|dcds-ticker-[a-z0-9-]+)",
+        r"html[.]dcds-shell-(?:mobile|phone|small-phone)\\s+"
+        r"[.](?:hero(?:-[a-z0-9-]+)?|dcds-ticker-[a-z0-9-]+)",
         css,
         flags=re.IGNORECASE,
     )
@@ -193,7 +193,7 @@ def validate_home_mobile_styles_are_scoped() -> None:
         "A generic phone rule must not override every page's hero padding.",
     )
     require(
-        "html.dcds-shell-phone .panel {\\n  padding: 11px !important;" not in css,
+        "html.dcds-shell-phone .panel {" not in css,
         "A generic phone rule must not override every page's panel padding.",
     )
     require(
