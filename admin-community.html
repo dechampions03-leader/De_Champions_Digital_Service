@@ -918,12 +918,22 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <div class="dcds-admin-call-context"><span class="dcds-admin-call-live-dot" aria-hidden="true"></span><span>Group call</span></div>
       <div class="dcds-admin-call-actions-row">
         <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
+          <button id="dcdsStartAudioCall" class="btn dcds-admin-call-choice" type="button" aria-label="Start an audio call">
+            <span aria-hidden="true">☎</span><span>Audio call</span>
+          </button>
+          <button id="dcdsStartVideoCall" class="btn dcds-admin-call-choice" type="button" aria-label="Start a video call">
+            <span aria-hidden="true">▣</span><span>Video call</span>
+          </button>
+        </div>
         <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
-      </div>
+          <button id="dcdsJoinCall" class="btn dcds-call-join" type="button">Join live call</button>
+          <button id="dcdsRequestSpeak" class="btn secondary" type="button" hidden>Request to speak</button>
+          <button id="dcdsLeaveCall" class="btn secondary" type="button" hidden>Leave call</button>
+        </div>
         <details class="dcds-call-history-details">
-        <summary>History</summary>
-        <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
-      </details>
+          <summary>History</summary>
+          <div id="dcdsCallHistoryList" class="stack"><div class="small">Recent group calls will appear here.</div></div>
+        </details>
       </div>
       <div id="dcdsCallPanelStatus" class="dcds-call-status" role="status" aria-live="polite"></div>
       <button id="dcdsCallRetry" class="dcds-call-retry" type="button" hidden>Retry call setup</button>
@@ -3765,6 +3775,90 @@ main.wrap > .hero > p{
   }
   main.wrap > .hero > #dcdsCommunityTitle .dcds-community-title-mobile-break{display:block}
   main.wrap > .hero > p{font-size:13px!important;line-height:1.7!important}
+}
+</style>
+<style id="dcds-admin-chat-call-toolbar-fix-20261208">
+/* Keep the adult/teen room identity clear; calling actions sit on a separate row. */
+.dcds-admin-chat-header-row{
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-areas:"room" "actions" "feedback" "retry" "network"!important;
+  align-items:stretch;
+  gap:7px;
+}
+.dcds-admin-chat-header-row>.dcds-admin-chat-top{
+  grid-area:room!important;
+  width:100%;
+}
+.dcds-admin-chat-header-row .dcds-admin-group-trigger{
+  display:flex;
+  align-items:center;
+  width:100%;
+  min-width:0;
+}
+.dcds-admin-chat-header-row .dcds-admin-call-actions-row{
+  grid-area:actions!important;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-self:stretch;
+  justify-content:flex-start;
+  width:100%;
+  min-width:0;
+  gap:7px;
+  box-sizing:border-box;
+  padding:7px 9px;
+  border:1px solid #e7daf2;
+  border-radius:13px;
+  background:linear-gradient(145deg,#fff,#faf6ff);
+}
+.dcds-admin-chat-header-row .dcds-admin-call-actions-row #dcdsCallStartControls:not([hidden]),
+.dcds-admin-chat-header-row .dcds-admin-call-actions-row #dcdsCallActiveControls:not([hidden]){
+  display:flex!important;
+  flex:0 1 auto;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:7px;
+  min-width:0;
+  margin:0;
+}
+.dcds-admin-call-choice{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:7px;
+  min-height:39px;
+  padding:8px 12px;
+  border-radius:11px;
+  font:800 10px/1.2 'DM Sans',sans-serif;
+  white-space:nowrap;
+}
+.dcds-admin-call-choice>span:first-child{
+  font-size:15px;
+  line-height:1;
+}
+.dcds-admin-chat-header-row .dcds-call-history-details{
+  position:relative;
+  flex:0 0 auto;
+  margin-left:auto;
+}
+.dcds-admin-chat-header-row .dcds-call-history-details summary{
+  min-height:36px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  padding:7px 11px;
+  font-size:10px;
+}
+.dcds-admin-chat-header-row #dcdsCallPanelStatus{
+  grid-area:feedback!important;
+  width:100%;
+  max-width:100%;
+}
+@media(max-width:600px){
+  .dcds-admin-chat-header-row{gap:6px}
+  .dcds-admin-chat-header-row .dcds-admin-call-actions-row{gap:6px;padding:7px}
+  .dcds-admin-call-choice{min-height:38px;padding:8px 10px;font-size:9px}
+  .dcds-admin-chat-header-row .dcds-call-history-details{margin-left:auto}
 }
 </style>
 </body></html>
