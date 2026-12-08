@@ -167,11 +167,49 @@ def validate_speaker_fade() -> None:
     print("PASS: signature speaker and collision-aware fade remain enabled")
 
 
+def validate_home_mobile_styles_are_scoped() -> None:
+    css = read("assets/dcds-mobile-fit.css")
+    home_html = read("index.html")
+
+    require(
+        'id="home"' in home_html,
+        "The homepage hero anchor #home is missing.",
+    )
+
+    unscoped_home_rules = re.findall(
+        r"html\\.dcds-shell-(?:mobile|phone|small-phone)\\s+"
+        r"\\.(?:hero(?:-[a-z0-9-]+)?|dcds-ticker-[a-z0-9-]+)",
+        css,
+        flags=re.IGNORECASE,
+    )
+    require(
+        not unscoped_home_rules,
+        "Homepage-only hero/ticker rules must be scoped under #home; found: "
+        + ", ".join(unscoped_home_rules[:12]),
+    )
+
+    require(
+        "html.dcds-shell-phone :where(.hero, .hero-panel)" not in css,
+        "A generic phone rule must not override every page's hero padding.",
+    )
+    require(
+        "html.dcds-shell-phone .panel {\\n  padding: 11px !important;" not in css,
+        "A generic phone rule must not override every page's panel padding.",
+    )
+    require(
+        "html.dcds-shell-mobile #home .hero-buttons" in css
+        and "html.dcds-shell-phone #home.hero h1" in css,
+        "The homepage's own mobile hero and action layout must remain scoped and present.",
+    )
+    print("PASS: homepage mobile hero rules are restricted to #home; other pages keep their authored layouts")
+
+
 def main() -> int:
     checks = (
         validate_showcase_motion,
         validate_mobile_hero_layout,
         validate_speaker_fade,
+        validate_home_mobile_styles_are_scoped,
     )
     try:
         for check in checks:
