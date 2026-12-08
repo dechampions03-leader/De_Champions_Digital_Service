@@ -191,7 +191,22 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
   assert.ok(html.includes('id="dcdsCallVolumeBoost"'),
     name + " must include the incoming-call software volume control");
   assert.ok(html.includes('id="dcdsEndCall"') && html.includes('aria-label="End call"'),
-    name + " must include the accessible red End call control");
+    name + " must preserve the accessible red End call control");
+  const controlsStart = html.indexOf('<div class="dcds-call-controls">');
+  const menuStart = html.indexOf('id="dcdsCallHostTools"', controlsStart);
+  const speakerStart = html.indexOf('id="dcdsCallSpeakerToggle"', controlsStart);
+  const micStart = html.indexOf('id="dcdsCallMicToggle"', controlsStart);
+  assert.ok(controlsStart >= 0 && menuStart > controlsStart && menuStart < speakerStart && speakerStart < micStart,
+    name + " must keep the four-button bar ordered Menu, Speaker, Microphone, Leave/End");
+  const menuEnd = html.indexOf('</details>', menuStart);
+  const callMenu = html.slice(menuStart, menuEnd);
+  assert.ok(callMenu.includes('id="dcdsCallQuickReactions"') &&
+    callMenu.includes('id="dcdsCallCameraToggle"') && callMenu.includes('id="dcdsRequestSpeak"'),
+    name + " must place reactions, camera and raise-hand actions inside the call menu");
+  assert.ok(html.includes('id="dcds-call-whatsapp-controlbar-20261208"'),
+    name + " must apply the compact WhatsApp-inspired call toolbar");
+  assert.ok(html.includes('id="dcdsCallVolumeBoost" type="range" min="100" max="250"'),
+    name + " must allow the software speaker booster to reach 250%");
   assert.ok(html.includes('id="dcds-community-signature-wallpaper-20261205"') &&
     html.includes('./assets/dcds-community-doodle-pattern.svg'),
     name + " must include the DCDS learning and communication wallpaper");
@@ -245,6 +260,28 @@ for (const requiredAudioFeature of [
   assert.ok(callController.includes(requiredAudioFeature),
     "The DCDS call audio pipeline is missing " + requiredAudioFeature);
 }
+const stageJoinStart = callController.indexOf("async function joinAcceptedCallStage");
+const stageGrantStart = callController.indexOf("async function grantAlreadyApprovedStageRequests", stageJoinStart);
+const stageJoinBlock = callController.slice(stageJoinStart, stageGrantStart);
+assert.ok(stageJoinBlock.includes("waitForApprovedLocalStage") &&
+  stageJoinBlock.indexOf('if(status!=="ACCEPTED_TO_JOIN_STAGE")') < stageJoinBlock.indexOf("await currentMeeting.stage.join()"),
+  "The client must wait for confirmed RealtimeKit approval before joining a speaker stage");
+assert.ok(callController.includes('stage.on("stageStatusUpdate",onStatus)') &&
+  callController.includes('stage.on("stageRequestApproved",()=>onStatus("ACCEPTED_TO_JOIN_STAGE"))'),
+  "Stage approval must reconcile both status updates and approval events");
+const autoMicStart = callController.indexOf("async function enableMicrophoneAfterApprovedRequest");
+const autoMicEnd = callController.indexOf("async function requestToSpeak", autoMicStart);
+const autoMicBlock = callController.slice(autoMicStart, autoMicEnd);
+assert.ok(autoMicBlock.includes("hasSpeakerAutoUnmutePending") &&
+  autoMicBlock.includes('"ON_STAGE"') && autoMicBlock.includes("self.enableAudio()"),
+  "Auto-unmute must require the member's pending hand raise and confirmed ON_STAGE state");
+assert.ok(callController.includes("dcds-call-muted-mic-badge") &&
+  callController.includes("tile.mutedBadge.hidden=micOn"),
+  "Participant tiles must show a microphone-muted badge while mic is off");
+assert.ok(callController.includes("const CALL_OUTPUT_GAIN_MAX = 2.5") &&
+  callController.includes("Math.max(2.5,lastCallOutputBoostGain)"),
+  "The software speaker control must support the 250% boosted output ceiling");
+
 const nativeRouterSource = await readFile(
   path.join(mobileDirectory, "native-plugins", "android", "CallAudioRouterPlugin.java"),
   "utf8"
