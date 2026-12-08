@@ -473,3 +473,24 @@ html.dcds-shell-small-phone .hero-dashboard-stack .hero-community-link{min-heigh
     min-height: 45px !important;
   }
 }
+
+
+/* Fix the phone-width canvas: main was capped 12px narrower than the iframe,
+   which exposed a white strip at the right edge on Android. */
+@media (max-width: 760px) {
+  html.dcds-shell-phone main {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+
+  /* Keep every hero action in a deliberate row; Affiliate spans both columns. */
+  html.dcds-shell-mobile .hero-buttons > a[href="affiliate-dashboard.html"] {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+}
