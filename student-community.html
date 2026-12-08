@@ -3926,10 +3926,53 @@ function showChatHistoryRetry(root,message){
  });
  notice.append(copy,retry);root.append(notice);
 }
+let dcdsChatHistoryLoadSerial=0;
+function dcdsCreateBasicChatMessage(message){
+ const box=document.createElement("article");
+ box.className="chat-message"+(message.author_id===user.id?" mine":"");
+ box.dataset.messageId=message.id;
+ const sender=message.author_id===user.id?"You":"DCDS learner";
+ const rawBody=String(message.body||"");
+ box.dataset.searchText=sender+" "+rawBody;
+ const who=document.createElement("div");who.className="who";
+ const avatar=document.createElement("span");avatar.className="chat-avatar";
+ avatar.textContent=sender==="You"?"Y":"D";avatar.setAttribute("aria-hidden","true");
+ const name=document.createElement("span");name.className="chat-sender-name";name.textContent=sender;
+ who.append(avatar,name);
+ const body=document.createElement("div");body.className="body";
+ body.textContent=message.status==="removed"
+  ?(message.author_id===user.id?"You deleted this message":"Message removed by DCDS")
+  :rawBody.startsWith("[Voice note · ")&&rawBody.endsWith("]")?"Voice note"
+  :rawBody.trim()==="[Media attachment]"?"Media attachment":rawBody;
+ const when=document.createElement("div");when.className="when";
+ when.textContent=timeText(message.created_at)+(message.edited_at?" · edited":"");
+ box.append(who,body,when);
+ return box;
+}
+function dcdsRenderBasicChatHistory(root,messages){
+ const fragment=document.createDocumentFragment();
+ (messages||[]).forEach(message=>fragment.appendChild(dcdsCreateBasicChatMessage(message)));
+ root.replaceChildren(fragment);
+ applyChatMessageSearch();
+}
+async function dcdsOptionalCommunityQuery(operation,label,timeoutMs=3000){
+ try{
+  const result=await withDcdsCommunityTimeout(operation,label,timeoutMs);
+  if(result?.error){
+   console.warn("DCDS optional "+label+" unavailable:",result.error.message||result.error);
+   return {data:[],error:result.error};
+  }
+  return result||{data:[],error:null};
+ }catch(error){
+  console.warn("DCDS optional "+label+" unavailable; keeping text history visible:",error);
+  return {data:[],error};
+ }
+}
 async function loadMessages(){
  if(!currentRoom)return;
  const root=$("chatMessages");
  const roomId=currentRoom.id;
+ const loadSerial=++dcdsChatHistoryLoadSerial;
  const keepAtBottom=root.scrollHeight-root.scrollTop-root.clientHeight<90;
  const previousScrollTop=root.scrollTop;
  // Load the newest 100 messages, then render them oldest-to-newest so a
@@ -3953,32 +3996,57 @@ async function loadMessages(){
  }
  if(currentRoom?.id!==roomId)return;
  const msgs=candidateMessages.filter(x=>!hiddenMessageIds.has(x.id));
+ if(currentRoom?.id!==roomId||loadSerial!==dcdsChatHistoryLoadSerial)return;
+ if(!msgs.length){
+  root.replaceChildren();
+  showNotice(root,candidateMessages.length
+   ?"No messages are visible here. Messages you hide are removed only from your own DCDS account."
+   :"No messages in this room yet. Be the first to share a helpful message.");
+  return;
+ }
+ // Paint the text conversation as soon as the privacy-critical message and
+ // personal-hide checks finish. Optional metadata must not delay the history.
+ dcdsRenderBasicChatHistory(root,msgs);
+ if(keepAtBottom)root.scrollTop=root.scrollHeight;
+ else root.scrollTop=previousScrollTop;
  const ids=msgs.map(x=>x.id);
  const parentIds=[...new Set(msgs.map(x=>x.reply_to_message_id).filter(x=>x&&!hiddenMessageIds.has(x)))];
  let parentMessages=[];
  if(parentIds.length){
-  try{
-   const parentResult=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").in("id",parentIds);
-   if(!parentResult.error)parentMessages=parentResult.data||[];
-   else console.warn("DCDS reply previews unavailable; keeping the main conversation visible:",parentResult.error.message);
-  }catch(error){console.warn("DCDS reply previews failed; keeping the main conversation visible:",error);}
+  const parentResult=await dcdsOptionalCommunityQuery(
+   ()=>db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").in("id",parentIds),
+   "reply previews"
+  );
+  parentMessages=parentResult.data||[];
  }
  const messageById=new Map([...msgs,...parentMessages].map(x=>[x.id,x]));
  const authors=[...new Set([...msgs,...parentMessages].map(x=>x.author_id))];
  const emptyOptionalResult={data:[],error:null};
- const auxiliaryResults=ids.length?await Promise.allSettled([
-  db.from("dcds_community_message_attachments").select("id,message_id,room_id,uploader_id,object_key,media_kind,file_name,content_type,file_size_bytes").eq("room_id",currentRoom.id).in("message_id",ids),
-  db.from("dcds_community_message_reactions").select("message_id,user_id,emoji").eq("room_id",currentRoom.id).in("message_id",ids),
-  db.from("dcds_community_message_pins").select("message_id,duration,expires_at,removed_at").eq("room_id",currentRoom.id).is("removed_at",null)
+ const auxiliaryResults=ids.length?await Promise.all([
+  dcdsOptionalCommunityQuery(
+   ()=>db.from("dcds_community_message_attachments").select("id,message_id,room_id,uploader_id,object_key,media_kind,file_name,content_type,file_size_bytes").eq("room_id",roomId).in("message_id",ids),
+   "message attachments"
+  ),
+  dcdsOptionalCommunityQuery(
+   ()=>db.from("dcds_community_message_reactions").select("message_id,user_id,emoji").eq("room_id",roomId).in("message_id",ids),
+   "message reactions"
+  ),
+  dcdsOptionalCommunityQuery(
+   ()=>db.from("dcds_community_message_pins").select("message_id,duration,expires_at,removed_at").eq("room_id",roomId).is("removed_at",null)
     .or("expires_at.is.null,expires_at.gt."+new Date().toISOString()),
-  db.from("dcds_community_message_receipts").select("message_id,user_id,delivered_at,read_at").in("message_id",ids),
-  db.from("dcds_community_message_stars").select("message_id").eq("user_id",user.id).in("message_id",ids)
+   "message pins"
+  ),
+  dcdsOptionalCommunityQuery(
+   ()=>db.from("dcds_community_message_receipts").select("message_id,user_id,delivered_at,read_at").in("message_id",ids),
+   "message receipts"
+  ),
+  dcdsOptionalCommunityQuery(
+   ()=>db.from("dcds_community_message_stars").select("message_id").eq("user_id",user.id).in("message_id",ids),
+   "saved-message markers"
+  )
  ]):[];
- const optionalResult=result=>result?.status==="fulfilled"
-  ?result.value
-  :{data:[],error:result?.reason||null};
  const [attachmentResult,reactionResult,pinResult,receiptResult,starResult]=ids.length
-  ?auxiliaryResults.map(optionalResult)
+  ?auxiliaryResults
   :[emptyOptionalResult,emptyOptionalResult,emptyOptionalResult,emptyOptionalResult,emptyOptionalResult];
 
  // Message text is the core conversation. Optional attachment/reaction/pin/
@@ -3997,21 +4065,24 @@ async function loadMessages(){
  const otherAuthors=authors.filter(x=>x!==user.id);let names=new Map(),messageProfiles=new Map();
  if(otherAuthors.length){
   try{
-   const p=await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",otherAuthors);
+   const p=await dcdsOptionalCommunityQuery(
+    ()=>db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",otherAuthors),
+    "message profiles"
+   );
    if(!p.error){messageProfiles=new Map((p.data||[]).map(x=>[x.user_id,x]));names=new Map((p.data||[]).map(x=>[x.user_id,x.display_name]));}
-   else console.warn("DCDS message profile lookup unavailable; using safe default names:",p.error.message);
   }catch(error){console.warn("DCDS message profile lookup failed; using safe default names:",error);}
  }
  let staffIds=new Set();
- try{staffIds=await getOfficialStaffIds(authors);}
- catch(error){console.warn("DCDS message badge lookup failed; displaying the conversation without badges:",error);}
- root.replaceChildren();
- if(!msgs.length){
-  showNotice(root,candidateMessages.length
-   ?"No messages are visible here. Messages you hide are removed only from your own DCDS account."
-   :"No messages in this room yet. Be the first to share a helpful message.");
-  return;
- }
+ try{
+  staffIds=await withDcdsCommunityTimeout(
+   ()=>getOfficialStaffIds(authors),
+   "DCDS message badge lookup",
+   3000
+  );
+ }catch(error){console.warn("DCDS message badge lookup failed; displaying the conversation without badges:",error);}
+ if(currentRoom?.id!==roomId||loadSerial!==dcdsChatHistoryLoadSerial)return;
+ const richFragment=document.createDocumentFragment();
+ let renderedRichCount=0;
  const receiptRoomId=currentRoom.id;
  void dcdsMarkRoomMessagesDelivered(msgs,receiptRoomId).then(changed=>{
   if(changed&&currentRoom?.id===receiptRoomId)void loadMessages();
@@ -4163,13 +4234,19 @@ async function loadMessages(){
   }
   if(isCommunityAdmin)attachCommunityAdminLongPressDelete(box,m);
   attachDcdsMessageLongPress(box,m,messageAttachments);
-  root.appendChild(box);
+  richFragment.appendChild(box);
+   renderedRichCount++;
   }catch(error){
-   // An invalid legacy reply, attachment preview or action on one row must not
-   // erase every other historical message in the same room.
-   console.warn("DCDS skipped one message row after a rendering error:",m?.id,error);
+   // Keep a plain text bubble for a malformed legacy row. One broken optional
+   // avatar, attachment or action must never make that historical message vanish.
+   console.warn("DCDS rendered a plain-text fallback for one message row:",m?.id,error);
+   richFragment.appendChild(dcdsCreateBasicChatMessage(m));
+   renderedRichCount++;
   }
  });
+ if(renderedRichCount&&currentRoom?.id===roomId&&loadSerial===dcdsChatHistoryLoadSerial){
+  root.replaceChildren(richFragment);
+ }
  applyChatMessageSearch();
  if(keepAtBottom)root.scrollTop=root.scrollHeight;
  else root.scrollTop=previousScrollTop;
