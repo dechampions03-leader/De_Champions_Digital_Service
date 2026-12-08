@@ -2775,7 +2775,7 @@ async function initializeCommunity(){
  $("communityTerms").hidden=true;
  const routeParams=new URLSearchParams(window.location.search);
  const requestedTab=routeParams.get("tab");
- dcdsDirectGroupEntry=requestedTab==="chat"&&routeParams.get("direct")==="group";
+ const dcdsDirectGroupEntry=requestedTab==="chat"&&routeParams.get("direct")==="group";
  document.documentElement.classList.toggle("dcds-direct-group-entry",dcdsDirectGroupEntry);
  $("communityTabs").hidden=dcdsDirectGroupEntry;
  setTab(requestedTab==="profile"?"profile":requestedTab==="highlights"?"highlights":"chat");
