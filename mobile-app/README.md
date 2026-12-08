@@ -90,9 +90,9 @@ Do not commit signing keys, passwords, provisioning credentials, local SDK paths
 
 The Android build installs the local `CallAudioRouter` Capacitor plugin and includes the DCDS student/admin community call pages in the packaged web bundle. During a native Android call, the DCDS Speaker control can select the built-in phone loudspeaker and restore the previous communication route when the user turns Speaker off or leaves/ends the call.
 
-The browser-based Pages preview cannot access Android's communication-device routing API. In a normal browser, the Speaker control can only use audio outputs exposed by that browser; the native route requires the installed DCDS Android app.
+The browser-based Pages preview cannot access Android's communication-device routing API. In a normal browser or iPhone PWA, the Speaker control can boost the incoming call stream in software, but the final audio route remains controlled by the phone/browser. Native Android can also select the built-in loudspeaker through this plugin. A native iOS speaker-routing plugin is not currently included.
 
-This is a **speaker-route switch**, not a digital volume booster. The device's media/call volume keys still control loudness. The plugin uses Android's communication-device API on Android 12+ and the legacy speakerphone switch on earlier supported versions. It restores the audio route when the call ends or the native activity is destroyed.
+The shared call UI applies a compressed software gain boost of up to 250%; the phone's physical volume keys still control the final loudness. The Android plugin separately handles the speaker-route switch using Android's communication-device API on Android 12+ and the legacy speakerphone switch on earlier supported versions. It restores the original audio route when the call ends or the native activity is destroyed.
 
 The Android workflow compiles a debug APK and packages the generated native project for testing. It is not a signed release build.
 
