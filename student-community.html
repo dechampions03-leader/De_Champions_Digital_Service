@@ -2071,7 +2071,12 @@ let dcdsCommunityAdminBadgeRoles=new Map();
 // Animation frame used by the student voice-preview player.
 // Keep this initialized even before any recording exists: room selection calls
 // clearVoicePreview() while switching groups and must never depend on playback.
-let dcdsVoicePlaybackFrame=0;
+// Keep playback animation state on window so room cleanup never depends on a
+// missing script-local binding when a voice preview has not been created yet.
+const dcdsVoicePlaybackState=window.dcdsVoicePlaybackState&&typeof window.dcdsVoicePlaybackState==="object"
+ ?window.dcdsVoicePlaybackState
+ :(window.dcdsVoicePlaybackState={frame:0});
+if(!Number.isFinite(dcdsVoicePlaybackState.frame))dcdsVoicePlaybackState.frame=0;
 let dcdsVoiceElapsedMs=0,dcdsVoiceSegmentStartedAt=0,dcdsVoiceClock=null,dcdsVoiceAudioContext=null,dcdsVoiceAnalyser=null,dcdsVoiceWaveFrame=0;
 // Separate animation handle for the legacy voice visualizer below.
 let dcdsVoiceSource=null,dcdsVoiceAnimationFrame=0;
@@ -3232,9 +3237,26 @@ function setChatComposerState(){
 function clearChatMediaUrls(){
  dcdsChatMediaUrls.forEach(url=>URL.revokeObjectURL(url));dcdsChatMediaUrls.clear();
 }
+function dcdsSafeRoomCleanup(label,cleanup){
+ try{cleanup();return true;}
+ catch(error){
+  console.warn("DCDS "+label+" cleanup failed while switching groups; continuing with the selected conversation:",error);
+  return false;
+ }
+}
 async function selectRoom(id){
+ const nextRoom=rooms.find(r=>r.id===id);
+ if(!nextRoom)return;
  const messageSearch=$("chatMessageSearch");if(messageSearch)messageSearch.value="";applyChatMessageSearch();
- clearChatRealtime();clearChatMediaUrls();clearChatAttachmentDraft();cancelVoiceCapture(true);clearChatReply();currentRoom=rooms.find(r=>r.id===id);if(!currentRoom)return;
+ // Clean up the previous room defensively. A voice-preview animation error
+ // must never abort selection before the new room's message history is fetched.
+ dcdsSafeRoomCleanup("previous realtime channel",clearChatRealtime);
+ dcdsSafeRoomCleanup("previous message media URLs",clearChatMediaUrls);
+ dcdsSafeRoomCleanup("previous attachment draft",clearChatAttachmentDraft);
+ currentRoom=nextRoom;
+ const voiceCleanupOk=dcdsSafeRoomCleanup("voice preview",()=>cancelVoiceCapture(true));
+ dcdsSafeRoomCleanup("reply composer",clearChatReply);
+ if(!voiceCleanupOk)setMsg("chatStatus","The previous voice preview needed recovery. Your selected group and message history will still load.");
  unreadCommunityMessages.delete(id);refreshRoomButtons();setChatComposerState();
  $("roomTitle").textContent=currentRoom.title+" · "+(access.cohort==="teen_13_17"?"Teen-only group":"Adult group")+(currentRoom.posting_mode==="admin_only"?" · Admin-only posting":"");
  const groupName=$("dcdsMemberGroupName"),groupDescription=$("dcdsMemberGroupDescription"),groupMeta=$("dcdsMemberGroupMeta"),switcher=$("dcdsMemberRoomSwitch");
@@ -4759,15 +4781,16 @@ function updateStudentVoicePlaybackUI(){
  }
 }
 function stopStudentVoicePlaybackAnimation(){
- if(dcdsVoicePlaybackFrame){cancelAnimationFrame(dcdsVoicePlaybackFrame);dcdsVoicePlaybackFrame=0;}
+ const frame=Number(dcdsVoicePlaybackState.frame)||0;
+ if(frame){cancelAnimationFrame(frame);dcdsVoicePlaybackState.frame=0;}
 }
 function animateStudentVoicePlayback(){
  stopStudentVoicePlaybackAnimation();
  const audio=$("voicePreviewAudio");
  const tick=()=>{
   updateStudentVoicePlaybackUI();
-  if(audio&&!audio.paused&&!audio.ended)dcdsVoicePlaybackFrame=requestAnimationFrame(tick);
-  else dcdsVoicePlaybackFrame=0;
+  if(audio&&!audio.paused&&!audio.ended)dcdsVoicePlaybackState.frame=requestAnimationFrame(tick);
+  else dcdsVoicePlaybackState.frame=0;
  };
  tick();
 }
@@ -5776,7 +5799,20 @@ if("serviceWorker" in navigator&&location.protocol==="https:"){
 void refreshCommunityPushState();
 </script>
 <script src="assets/dcds-community-sound.js?v=20261206-3"></script>
-<script type="module" src="assets/dcds-community-calls.js?v=20261208-relay-join-and-diagnostics"></script>
+<script type="module">
+try{
+ const moduleUrl=new URL("./assets/dcds-community-calls.js?v=20261208-call-bootstrap-guard-1",document.baseURI).href;
+ await import(moduleUrl);
+ window.dcdsCommunityCallsModuleLoaded=true;
+}catch(error){
+ console.error("DCDS Community call controller asset could not load:",error);
+ const status=document.getElementById("chatStatus");
+ if(status){
+  status.hidden=false;
+  status.textContent="DCDS call controls could not load. Your group chat remains available. Reload this page to retry the call controller.";
+ }
+}
+</script>
 <style id="dcds-community-room-size-and-admin-press-delete-20261205">
 /* Long-press menu for secure administrator-only permanent message deletion. */
 .chat-message{touch-action:pan-y;-webkit-touch-callout:none}
