@@ -571,12 +571,12 @@ html.dcds-text-motion-ready [data-dcds-text-reveal],
       <div class="dcds-identity-actions">
         <button class="btn primary" type="button" id="openDcdsIdentityOnboarding">Create Your DCDS Profile ↗</button>
         <a class="btn light" href="student-network.html">Discover DCDS People ↗</a>
-        <a class="btn light" href="student-community.html">Explore DCDS Community</a>
+        <a class="btn light" href="student-community.html?dcds=20261208-community-entry-refresh-2">Explore DCDS Community</a>
       </div>
       <small>Optional — your courses and learning dashboard remain available even when your profile is incomplete.</small>
     </div>
   </section>
-  <div class="panel" id="learningProgressPanel"><h3>📚 My Learning Progress</h3><p>Track completed lessons across your enrolled courses. Progress is calculated from recorded lesson activity.</p><div class="actions"><a class="btn light" href="student-learning-hub.html">Open Learning Hub ↗</a><a class="btn light" href="student-skill-passport.html">My Skill Passport ↗</a><a class="btn light" href="reality-lab.html">Reality Lab ↗</a><a class="btn light" href="deyriva-learning-twin.html">Deyriva Learning Twin ↗</a><a class="btn light" href="student-learning-centre.html">Professional Learning Centre ↗</a><a class="btn light" href="student-career-centre.html">Opportunity Radar &amp; Career Centre ↗</a><a class="btn light" href="creator-studio.html">Creator-to-Commerce Studio ↗</a><a class="btn light" href="student-community.html">Student Community ↗</a><a class="btn light" href="student-community.html?tab=highlights">Community Highlights ↗</a></div><div id="learningProgressList" class="progress-list"><div class="empty-certificates">Loading your learning progress…</div></div></div>
+  <div class="panel" id="learningProgressPanel"><h3>📚 My Learning Progress</h3><p>Track completed lessons across your enrolled courses. Progress is calculated from recorded lesson activity.</p><div class="actions"><a class="btn light" href="student-learning-hub.html">Open Learning Hub ↗</a><a class="btn light" href="student-skill-passport.html">My Skill Passport ↗</a><a class="btn light" href="reality-lab.html">Reality Lab ↗</a><a class="btn light" href="deyriva-learning-twin.html">Deyriva Learning Twin ↗</a><a class="btn light" href="student-learning-centre.html">Professional Learning Centre ↗</a><a class="btn light" href="student-career-centre.html">Opportunity Radar &amp; Career Centre ↗</a><a class="btn light" href="creator-studio.html">Creator-to-Commerce Studio ↗</a><a class="btn light" href="student-community.html?dcds=20261208-community-entry-refresh-2">Student Community ↗</a><a class="btn light" href="student-community.html?dcds=20261208-community-entry-refresh-2&tab=highlights">Community Highlights ↗</a></div><div id="learningProgressList" class="progress-list"><div class="empty-certificates">Loading your learning progress…</div></div></div>
 
 
 
@@ -1864,5 +1864,165 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
  const sync=()=>nav.hidden=dashboard.classList.contains("hidden")||dashboard.hasAttribute("hidden");sync();new MutationObserver(sync).observe(dashboard,{attributes:true,attributeFilter:["class","hidden"]});
 })();
 </script>
+<style id="dcds-dashboard-phone-consistency-20261208">
+/* Match the clean spacing and readable purple/white hierarchy of the approved
+   Community reference while keeping every dashboard section's existing content. */
+@media(max-width:650px){
+ .wrap{
+  width:calc(100% - 16px)!important;
+  max-width:100%!important;
+  padding:12px 0 calc(132px + env(safe-area-inset-bottom,0px))!important;
+ }
+ .dashboard-header{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  align-items:start!important;
+  gap:9px!important;
+  margin-bottom:15px!important;
+ }
+ .dashboard-header .brand{
+  min-width:0;
+  font-size:12px!important;
+  line-height:1.35;
+  letter-spacing:.1em!important;
+  overflow-wrap:anywhere;
+ }
+ .dashboard-header .header-actions{
+  width:100%;
+  min-width:0;
+  display:flex!important;
+  flex-wrap:nowrap!important;
+  justify-content:flex-start!important;
+  align-items:center!important;
+  gap:7px!important;
+  overflow-x:auto;
+  overflow-y:hidden;
+  padding:2px 1px 7px;
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+ }
+ .dashboard-header .header-actions::-webkit-scrollbar{display:none}
+ .dashboard-header .header-actions>*{
+  flex:0 0 auto!important;
+  min-width:max-content;
+  min-height:41px!important;
+  padding:9px 11px!important;
+  border-radius:12px!important;
+  font-size:11px!important;
+  white-space:nowrap;
+ }
+ .dashboard-header .header-actions .notification-bell{
+  width:42px;
+  min-width:42px!important;
+  padding:7px!important;
+ }
+ #dashboard>.hero,.hero{
+  padding:24px 18px!important;
+  border-radius:22px!important;
+ }
+ .hero h1{
+  font-size:clamp(30px,8.1vw,39px)!important;
+  line-height:1.05!important;
+  letter-spacing:-.035em;
+  margin:10px 0 12px!important;
+ }
+ .hero p{
+  font-size:13px!important;
+  line-height:1.62!important;
+ }
+ .identity{gap:7px!important;margin-top:15px!important}
+ .identity .pill{
+  max-width:100%;
+  min-width:0;
+  padding:8px 10px!important;
+  font-size:10px!important;
+  line-height:1.4;
+  overflow-wrap:anywhere;
+  white-space:normal;
+  border-radius:12px!important;
+ }
+ .stats{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  align-items:stretch;
+  gap:8px!important;
+  margin:15px 0 18px!important;
+ }
+ .stat{
+  display:flex!important;
+  flex-direction:column;
+  justify-content:center;
+  align-items:flex-start;
+  gap:7px;
+  min-width:0!important;
+  min-height:108px;
+  height:100%;
+  padding:12px 9px!important;
+  border-radius:15px!important;
+  overflow-wrap:anywhere;
+ }
+ .stat strong{
+  font-size:clamp(19px,5.5vw,24px)!important;
+  line-height:1.05!important;
+ }
+ .stat span{
+  display:block;
+  font-size:10px!important;
+  line-height:1.35!important;
+  overflow-wrap:anywhere;
+ }
+ .section-title{margin:25px 0 12px!important}
+ .section-title h2{
+  font-size:clamp(22px,6vw,28px)!important;
+  line-height:1.15!important;
+ }
+ .panel{
+  margin-top:14px!important;
+  padding:15px!important;
+  border-radius:16px!important;
+ }
+ .panel h3{font-size:18px!important;line-height:1.22!important}
+ .panel p{font-size:12px!important;line-height:1.6!important}
+ .growth-tools-panel{padding:15px!important}
+ .growth-tools-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  align-items:stretch;
+  gap:8px!important;
+ }
+ .growth-tool{
+  min-width:0!important;
+  min-height:132px!important;
+  padding:11px!important;
+  border-radius:14px!important;
+ }
+ .growth-tool strong{font-size:11px!important;line-height:1.35!important}
+ .growth-tool-copy{font-size:9.5px!important;line-height:1.45!important}
+ .actions{gap:7px!important}
+ .actions>*{
+  flex:1 1 calc(50% - 7px);
+  min-width:0;
+  min-height:41px;
+  justify-content:center;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+ }
+ .grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ .course{min-height:0!important;padding:15px!important;border-radius:16px!important}
+ .course h3{font-size:19px!important;line-height:1.2!important}
+ .certificate-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ .certificate-card{padding:15px!important;border-radius:15px!important}
+ #dcds-fixed-bottom-nav{width:calc(100% - 14px)!important}
+}
+@media(max-width:390px){
+ .stats{gap:6px!important}
+ .stat{min-height:102px;padding:10px 7px!important}
+ .stat strong{font-size:20px!important}
+ .stat span{font-size:9px!important}
+ .dashboard-header .header-actions>*{min-height:39px!important;padding:8px 9px!important}
+ .growth-tools-grid{gap:7px!important}
+ .growth-tool{padding:9px!important}
+}
+</style>
 </body>
 </html>

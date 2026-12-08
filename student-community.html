@@ -70,7 +70,7 @@
  let startupTimer=0;
  let handled=false;
  function isStartupStatus(node){
-  return !!node&&!node.hidden&&/^(Connecting securely to DCDS Community|Loading secure DCDS Community services)/.test(String(node.textContent||"").trim());
+  return !!node&&!node.hidden&&/^(Connecting securely to DCDS Community|Loading secure DCDS Community services|Restoring your saved DCDS age review and Community access)/.test(String(node.textContent||"").trim());
  }
  function showStartupProblem(detail){
   if(handled)return;
@@ -89,14 +89,14 @@
   node.appendChild(retry);
  }
  window.addEventListener("error",event=>{
-  if(window.__dcdsCommunityInitReached)return;
+  if(!isStartupStatus(document.getElementById("status")))return;
   const message=event&&event.message?event.message:"A Community page script failed before startup completed.";
   console.error("DCDS Community early startup error:",event&&event.error||message);
   window.__dcdsCommunityEarlyStartupError=message;
   window.setTimeout(()=>showStartupProblem(message),0);
  },true);
  window.addEventListener("unhandledrejection",event=>{
-  if(window.__dcdsCommunityInitReached)return;
+  if(!isStartupStatus(document.getElementById("status")))return;
   const reason=event&&event.reason;
   const message=String(reason&&reason.message||reason||"A Community startup request failed.");
   console.error("DCDS Community early startup rejection:",reason);
@@ -104,15 +104,21 @@
   window.setTimeout(()=>showStartupProblem(message),0);
  });
  document.addEventListener("DOMContentLoaded",()=>{
+  // Keep watching until the visible startup state actually advances. Entering
+  // init() alone is not proof that Supabase sign-in and saved approval loaded.
   startupTimer=window.setTimeout(()=>{
-   if(!window.__dcdsCommunityInitReached){
-    showStartupProblem(window.__dcdsCommunityEarlyStartupError||"The Community startup script did not complete.");
+   const status=document.getElementById("status");
+   if(isStartupStatus(status)){
+    const detail=window.__dcdsCommunityEarlyStartupError||
+     (window.__dcdsCommunityInitReached
+      ?"Secure Community startup did not reach the saved approval check."
+      :"The Community entry script did not start.");
+    showStartupProblem(detail);
    }
-  },25000);
+  },35000);
  },{once:true});
  window.dcdsCommunityMarkInitReached=()=>{
   window.__dcdsCommunityInitReached=true;
-  if(startupTimer)window.clearTimeout(startupTimer);
  };
 })();
 </script>
