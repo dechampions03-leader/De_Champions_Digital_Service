@@ -50,7 +50,8 @@ The rollout did not delete existing community rows, disable the existing LMS, pa
 - Audio/video call icons are displayed in the DCDS purple/white palette with a subtle gold accent. Member call-start controls remain disabled; members can join an administrator-started call. The live status and join action stay at the top of the selected room.
 - The active meeting stage and speaker controls appear above the message history. The voice-note microphone remains separate beside the message composer.
 - Admin approve-all, approve-selected, revoke-selected, mute-all and end-call controls.
-- Members remain microphone-muted until approved and must manually unmute. Audio/video start disabled.
+- Members start microphone-muted. A member who explicitly taps Raise hand consents to automatic microphone activation after an administrator approves the request and RealtimeKit confirms `ON_STAGE`; direct approvals without a hand raise remain muted. Device/browser microphone permission is still required. Audio/video start disabled by default.
+- The live-call toolbar is a four-control row (Menu, Speaker, Microphone, Leave/End); reactions, camera and Raise Hand are inside Menu. Participant avatars show a muted-microphone badge.
 - Local microphone/camera status indicators, browser notifications for a call in another room, and per-member recent/missed-call history.
 - Call worker and UI are deliberately development-only; production call UI remains disabled.
 
