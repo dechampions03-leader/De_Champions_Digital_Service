@@ -1,7 +1,7 @@
 /* DCDS shared platform presentation.
    Loaded by the persistent app shell on every page EXCEPT the main index.html.
    Layout-only rules: page content, routes, authentication and feature logic remain page-owned.
-   Intentionally contains no selectors or rules for the signature-sound control. */
+*/
 
 html.dcds-platform-global-layout {
   --dcds-platform-purple: #5c178f;
@@ -104,8 +104,8 @@ html.dcds-platform-global-layout :where(img, video, canvas, iframe) {
   }
 
   html.dcds-platform-global-layout header :where(nav a, .nav a, .top-actions a,
-    .toplinks a, .header-actions a, .actions a, .nav-actions a,
-    )) {
+    .toplinks a, .header-actions a, .actions a, .nav-actions a),
+  html.dcds-platform-global-layout header > a:not(.brand) {
     box-sizing: border-box;
     display: inline-flex;
     flex: 0 0 auto;
@@ -238,8 +238,8 @@ html.dcds-platform-global-layout :where(img, video, canvas, iframe) {
 
 @media (max-width: 390px) {
   html.dcds-platform-global-layout header :where(nav a, .nav a, .top-actions a,
-    .toplinks a, .header-actions a, .actions a, .nav-actions a,
-    )) {
+    .toplinks a, .header-actions a, .actions a, .nav-actions a),
+  html.dcds-platform-global-layout header > a:not(.brand) {
     min-height: 40px;
     padding: 8px 10px;
     font-size: 10px;
