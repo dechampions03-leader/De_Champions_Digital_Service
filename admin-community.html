@@ -754,12 +754,33 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
   .tabs button{flex:0 0 auto;min-width:max-content}
 }
 </style>
+/* Explicitly reflow this long serif title on phone-sized and compact browser viewports. */
+#dcdsCommunityTitle{
+  display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+  margin:10px 0!important;text-align:left!important;white-space:normal!important;
+  overflow-wrap:normal!important;word-break:normal!important;
+  font-size:clamp(25px,5vw,36px)!important;line-height:1.12!important;letter-spacing:-.025em!important;
+}
+#dcdsCommunityTitle .dcds-community-title-mobile-break{display:none}
+.hero{width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}
+.hero p{
+  display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;white-space:normal!important;overflow-wrap:break-word!important;
+  word-break:normal!important;
+}
+@media(max-width:800px){
+  .wrap{width:calc(100% - 14px)!important;max-width:100%!important}
+  .hero{padding:18px 16px!important}
+  #dcdsCommunityTitle{font-size:clamp(26px,6vw,34px)!important;line-height:1.12!important}
+  #dcdsCommunityTitle .dcds-community-title-mobile-break{display:block}
+  .hero p{font-size:12px!important;line-height:1.6!important}
+}
 
 </head>
 <body>
 <main class="wrap">
 <header><div class="brand">DCDS ADMINISTRATION · COMMUNITY SAFETY</div><a href="student-management.html">← Admin Centre</a></header>
-<section class="hero"><div class="kicker">PROTECTED MODERATION WORKSPACE</div><h1>Community & Safety Centre</h1><p>Review age assurance and guardian consent, approve community membership, moderate group messages and projects, investigate reports, review private credentials, suspend access and schedule safe live sessions.</p></section>
+<section class="hero"><div class="kicker">PROTECTED MODERATION WORKSPACE</div><h1 id="dcdsCommunityTitle">Community &amp; Safety<br class="dcds-community-title-mobile-break"> Centre</h1><p>Review age assurance and guardian consent, approve community membership, moderate group messages and projects, investigate reports, review private credentials, suspend access and schedule safe live sessions.</p></section>
 <div id="status" role="status" aria-live="polite">Verifying administrator access…</div>
 <section id="app" hidden>
 <div class="metrics">
