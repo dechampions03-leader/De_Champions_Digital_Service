@@ -4026,12 +4026,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
    window.addEventListener("blur",clearPause);
   });
   document.addEventListener("visibilitychange",()=>{
-   if(!document.hidden)lanes.forEach(lane=>{
-    if(lane.dataset.userPaused==="true"){
-     if(lane._dcdsResumeTimer)window.clearTimeout(lane._dcdsResumeTimer);
-     delete lane.dataset.userPaused;
-    }
-   });
+   if(!document.hidden)lanes.forEach(lane=>{delete lane.dataset.userPaused;});
    lastFrame=0;
   });
   window.addEventListener("resize",()=>lanes.forEach(prepareLoop),{passive:true});
