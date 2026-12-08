@@ -11,6 +11,7 @@ These are product-level experience requirements. They must survive future featur
 - The first showcase lane moves continuously to the **left**.
 - The second showcase lane moves continuously to the **right**.
 - This behaviour must work on Android and iPhone/iOS Safari.
+- Automatic movement uses a shared compositor transform loop, not browser-specific `scrollLeft` wraparound; native horizontal swipe distance is folded back into the transform when the gesture ends.
 - A device's reduced-motion preference may slow the motion, but must not silently disable the showcase.
 - A lane may pause briefly during a real user swipe/press or while a project viewer is open. It must reliably resume.
 - Do not add hover/focus-only pause behaviour that can leave a lane stuck.
@@ -43,7 +44,7 @@ Run:
 python3 scripts/validate_mobile_experience_contract.py
 ```
 
-The check must pass before protected mobile files are merged. It verifies the two showcase directions and motion policy, the exact hero-button layout, and the speaker's collision-aware fade.
+The check must pass before protected mobile files are merged. It verifies the two showcase directions, iOS-safe transform-based movement and reduced-motion policy, the exact hero-button layout, and the speaker's collision-aware fade.
 
 The GitHub Actions workflow `DCDS Protected Mobile Experience Contract` runs this validator for pull requests and pushes that touch the protected files.
 
