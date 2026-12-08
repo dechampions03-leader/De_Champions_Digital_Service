@@ -204,12 +204,56 @@ def validate_home_mobile_styles_are_scoped() -> None:
     print("PASS: homepage mobile hero rules are restricted to #home; other pages keep their authored layouts")
 
 
+def validate_community_workspace_startup_resilience() -> None:
+    page = read("student-community.html")
+    start = page.find("async function initializeCommunity(){")
+    end = page.find("function renderRooms(){", start)
+    require(
+        start >= 0 and end > start,
+        "Student Community workspace initialization function is missing.",
+    )
+    init = page[start:end]
+
+    require(
+        'communityInitStage="Community startup has not begun"' in page,
+        "Community startup must record its current stage for actionable recovery.",
+    )
+    require(
+        'access=a.data' in page and 'await initializeCommunity()' in page,
+        "The approved access row must be confirmed before workspace initialization.",
+    )
+    require(
+        'from("dcds_community_access")' not in init,
+        "Community initialization must reuse the approved access row instead of issuing a duplicate access lookup.",
+    )
+    require(
+        "if(adminCheck.error)throw adminCheck.error" not in init
+        and "continuing with current permissions" in init,
+        "A failed admin-role lookup must not block an approved student or grant elevated permissions.",
+    )
+    require(
+        "Promise.allSettled(" in init,
+        "Optional profile, Lounge, credential and event panels must load independently.",
+    )
+    require(
+        'from("dcds_community_memberships")' in init
+        and '.eq("user_id",user.id).eq("status","active")' in init,
+        "Student room visibility must remain restricted to the learner's own active memberships.",
+    )
+    require(
+        "Community startup stopped at:" in page,
+        "A blocked workspace must identify the startup stage and preserve the retry path.",
+    )
+    print("PASS: approved Community access survives optional startup failures without weakening room permissions")
+
+
 def main() -> int:
     checks = (
         validate_showcase_motion,
         validate_mobile_hero_layout,
         validate_speaker_fade,
         validate_home_mobile_styles_are_scoped,
+        validate_community_workspace_startup_resilience,
     )
     try:
         for check in checks:
