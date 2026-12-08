@@ -265,6 +265,14 @@ assert.ok(
   callController.includes('capacitor.registerPlugin("CallAudioRouter")'),
   "The DCDS call controller must register the native Android speaker router"
 );
+const androidCallAudioRouter = await readFile(
+  path.join(mobileDirectory, "native-plugins", "android", "CallAudioRouterPlugin.java"),
+  "utf8"
+);
+assert.ok(androidCallAudioRouter.includes("setVolumeControlStream(AudioManager.STREAM_VOICE_CALL)") &&
+  androidCallAudioRouter.includes("originalVolumeControlStream") &&
+  androidCallAudioRouter.includes("activity.setVolumeControlStream(originalVolumeControlStream)"),
+  "The native Android call UI must route hardware volume keys to call audio and restore the previous stream afterwards");
 for (const requiredAudioFeature of [
   "createMediaElementSource",
   "createDynamicsCompressor",
