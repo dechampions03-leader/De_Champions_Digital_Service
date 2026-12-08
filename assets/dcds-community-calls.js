@@ -143,6 +143,7 @@ const ctx = () => window.dcdsCommunityCallContext || null;
 
 let activeCall = null;
 let activeRoomId = null;
+let lastCallJoinError = null;
 let localCallAccess = null;
 let activeSpeakerMapHandlers = null;
 let activeSpeakerPollTimer = null;
@@ -2258,23 +2259,67 @@ async function initMeeting(authToken, callInfo) {
 
   try {
     await meeting.join();
-  } catch (error) {
-    clearLocalMediaListeners();
-    try { await meeting.leave(); } catch (_) {}
-    meeting = null;
-    if (meetingElement) meetingElement.meeting = null;
-    await disposeCallAudioAmplifier();
-    clearCallParticipantStrip();
-    setHidden("dcdsCallStage", true);
-    setHidden("dcdsJoinCall", false);
-    setHidden("dcdsLeaveCall", true);
-    setHidden("dcdsRequestSpeak", true);
-    setHidden("dcdsAdminCallControls", true);
-    setHidden("dcdsManualSpeakerBox", true);
-    setHidden("dcdsEndCall", true);
-    const detail = error && error.message ? error.message : "RealtimeKit did not complete the room join.";
-    if(isRealtimeKitNetworkError(error))setCallNetworkHelpVisible(true);
-    throw new Error("The group call could not connect: " + detail);
+  } catch (directError) {
+    // The Worker has already issued a valid participant token. On mobile networks,
+    // the direct WebRTC media route can still fail after token issuance. Retry once
+    // through RealtimeKit's secure relay before reporting that the call is unusable.
+    const shouldTryRelay=!!RealtimeKitClient&&typeof RealtimeKitClient.init==="function"&&
+      isRealtimeKitNetworkError(directError);
+    if(shouldTryRelay){
+      callMessage("The direct media connection did not complete. Trying a secure relayed connection…",false);
+      const failedMeeting=meeting;
+      clearLocalMediaListeners();
+      stopLocalVoiceActivityMonitor();
+      try{await failedMeeting?.leave();}catch(leaveError){console.warn("DCDS direct call attempt could not close cleanly before relay retry:",leaveError);}
+      meeting=null;
+      try{
+        meeting=await RealtimeKitClient.init({
+          authToken,
+          defaults:{audio:false,video:false},
+          overrides:{forceRelay:true}
+        });
+        attachLocalMediaListeners();
+        await meeting.join();
+        callMessage("✓ Connected using the secure relayed call route.",false);
+      }catch(relayError){
+        clearLocalMediaListeners();
+        stopLocalVoiceActivityMonitor();
+        try{await meeting?.leave();}catch(leaveError){console.warn("DCDS relayed call attempt could not close cleanly:",leaveError);}
+        meeting=null;
+        if(meetingElement)meetingElement.meeting=null;
+        await disposeCallAudioAmplifier();
+        clearCallParticipantStrip();
+        setHidden("dcdsCallStage",true);
+        setHidden("dcdsJoinCall",false);
+        setHidden("dcdsLeaveCall",true);
+        setHidden("dcdsRequestSpeak",true);
+        setHidden("dcdsAdminCallControls",true);
+        setHidden("dcdsManualSpeakerBox",true);
+        setHidden("dcdsEndCall",true);
+        setCallNetworkHelpVisible(true);
+        const detail=relayError&&relayError.message?relayError.message:"RealtimeKit did not complete the relayed room join.";
+        const wrapped=new Error("The call service issued your access, but both direct and secure-relay media connections failed: "+detail);
+        wrapped.cause=relayError||directError;
+        throw wrapped;
+      }
+    }else{
+      clearLocalMediaListeners();
+      stopLocalVoiceActivityMonitor();
+      try{await meeting?.leave();}catch(_) {}
+      meeting=null;
+      if(meetingElement)meetingElement.meeting=null;
+      await disposeCallAudioAmplifier();
+      clearCallParticipantStrip();
+      setHidden("dcdsCallStage",true);
+      setHidden("dcdsJoinCall",false);
+      setHidden("dcdsLeaveCall",true);
+      setHidden("dcdsRequestSpeak",true);
+      setHidden("dcdsAdminCallControls",true);
+      setHidden("dcdsManualSpeakerBox",true);
+      setHidden("dcdsEndCall",true);
+      const detail=directError&&directError.message?directError.message:"RealtimeKit did not complete the room join.";
+      throw new Error("The group call could not connect: "+detail);
+    }
   }
 
   bindCallStageEvents(meeting);
@@ -2378,9 +2423,11 @@ async function joinCall(expectedCallId) {
     throw new Error("There is no live call in this group right now.");
   }
   if (!callApiReady || !callUiReady) {
-    callMessage(!callApiReady
-      ? "The secure DCDS call service is not ready yet. Refresh the page or contact DCDS support if this continues."
-      : "The meeting controls are still loading. The Join button will activate as soon as they are ready.", true);
+    const message=!callApiReady
+      ? "The secure DCDS call service is not ready yet. Use Retry call setup, then try Join again."
+      : "The meeting controls are still loading. Use Retry call setup, then try Join again.";
+    lastCallJoinError=new Error(message);
+    callMessage(message,true);
     return;
   }
   setDisabled("dcdsJoinCall", true);
@@ -2390,7 +2437,8 @@ async function joinCall(expectedCallId) {
     await initMeeting(result.auth_token, result);
     await refreshCallPanel();
   } catch (error) {
-    callMessage(friendlyCallError(error),true);
+    lastCallJoinError=error instanceof Error?error:new Error(String(error||"The call could not connect."));
+    callMessage(friendlyCallError(lastCallJoinError),true);
   } finally {
     setDisabled("dcdsJoinCall", false);
   }
@@ -2761,8 +2809,9 @@ window.dcdsCommunityJoinLiveCall = async (roomId,callId) => {
   if(!latest||String(latest.id)!==String(callId))throw new Error("This group call has ended or is no longer available.");
   activeCall=latest;
   await refreshCallPanel();
+  lastCallJoinError=null;
   await joinCall(callId);
-  if(!meeting)throw new Error("DCDS could not confirm that you entered the meeting. Please try Join again.");
+  if(!meeting)throw new Error(lastCallJoinError?.message||"DCDS could not confirm that you entered the meeting. Please try Join again.");
   return true;
 };
 void init();
