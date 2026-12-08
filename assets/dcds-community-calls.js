@@ -570,7 +570,7 @@ function realtimeKitErrorDetails(error){
 }
 function isRealtimeKitNetworkError(error){
   const details=realtimeKitErrorDetails(error).toLowerCase();
-  return /0011|0012|0014|unable to connect|network error|failed to fetch|connection.*(?:failed|lost|refused|timed out)|socket.*(?:failed|closed|error)|check your internet|ice.*failed|media connection failed/i.test(details);
+  return /0002|0011|0012|0014|1003|unable to connect|network error|network request failed|failed to fetch|failed to join room|connection.*(?:failed|lost|refused|timed out)|socket.*(?:failed|closed|error)|websocket|signaling|timed out|timeout|check your internet|ice.*failed|media connection failed/i.test(details);
 }
 function realtimeKitErrorCode(error){
   let current=error;
@@ -584,13 +584,21 @@ function realtimeKitErrorCode(error){
 async function initializeRealtimeKitWithRetry(authToken){
   const options={authToken,defaults:{audio:false,video:false}};
   try{
-    return await RealtimeKitClient.init(options);
+    return await withCallTimeout(
+      ()=>RealtimeKitClient.init(options),
+      20000,
+      "RealtimeKit could not initialise the meeting"
+    );
   }catch(firstError){
     if(!isRealtimeKitNetworkError(firstError))throw firstError;
     callMessage("The call service responded, but RealtimeKit could not connect. Retrying once…");
     await new Promise(resolve=>setTimeout(resolve,1200));
     try{
-      return await RealtimeKitClient.init(options);
+      return await withCallTimeout(
+        ()=>RealtimeKitClient.init(options),
+        20000,
+        "RealtimeKit could not initialise the meeting on retry"
+      );
     }catch(secondError){
       let finalError=secondError;
       const combined=(realtimeKitErrorDetails(firstError)+" "+realtimeKitErrorDetails(secondError)).toLowerCase();
@@ -613,6 +621,23 @@ async function initializeRealtimeKitWithRetry(authToken){
       throw wrapped;
     }
   }
+}
+function shouldTrySecureCallRelay(error){
+ const details=realtimeKitErrorDetails(error).toLowerCase();
+ // A relay cannot repair invalid credentials, missing participants, or an ended meeting.
+ if(/unauthori[sz]ed|forbidden|invalid (?:auth )?token|expired token|token has expired|meeting (?:not found|inactive|ended)|call has ended|participant (?:not found|inactive)|not allowed|access denied/.test(details))return false;
+ return !!(RealtimeKitClient&&typeof RealtimeKitClient.init==="function");
+}
+async function withCallTimeout(operation,timeoutMs,label){
+ let timer=0;
+ try{
+  return await Promise.race([
+   Promise.resolve().then(operation),
+   new Promise((_,reject)=>{timer=window.setTimeout(()=>reject(new Error(label+" after "+Math.round(timeoutMs/1000)+" seconds.")),timeoutMs);})
+  ]);
+ }finally{
+  if(timer)window.clearTimeout(timer);
+ }
 }
 function setHidden(id, hidden) {
   const node = $call(id);
@@ -2258,28 +2283,39 @@ async function initMeeting(authToken, callInfo) {
   callMessage("Connecting to the group call…");
 
   try {
-    await meeting.join();
+    await withCallTimeout(
+      ()=>meeting.join(),
+      20000,
+      "The direct meeting connection did not finish"
+    );
   } catch (directError) {
     // The Worker has already issued a valid participant token. On mobile networks,
     // the direct WebRTC media route can still fail after token issuance. Retry once
     // through RealtimeKit's secure relay before reporting that the call is unusable.
-    const shouldTryRelay=!!RealtimeKitClient&&typeof RealtimeKitClient.init==="function"&&
-      isRealtimeKitNetworkError(directError);
+    const shouldTryRelay=shouldTrySecureCallRelay(directError);
     if(shouldTryRelay){
-      callMessage("The direct media connection did not complete. Trying a secure relayed connection…",false);
+      callMessage("The direct connection did not complete. Reconnecting this student through the secure relayed call route…",false);
       const failedMeeting=meeting;
       clearLocalMediaListeners();
       stopLocalVoiceActivityMonitor();
       try{await failedMeeting?.leave();}catch(leaveError){console.warn("DCDS direct call attempt could not close cleanly before relay retry:",leaveError);}
       meeting=null;
       try{
-        meeting=await RealtimeKitClient.init({
-          authToken,
-          defaults:{audio:false,video:false},
-          overrides:{forceRelay:true}
-        });
+        meeting=await withCallTimeout(
+          ()=>RealtimeKitClient.init({
+            authToken,
+            defaults:{audio:false,video:false},
+            overrides:{forceRelay:true}
+          }),
+          20000,
+          "The secure relay could not initialise the meeting"
+        );
         attachLocalMediaListeners();
-        await meeting.join();
+        await withCallTimeout(
+          ()=>meeting.join(),
+          20000,
+          "The secure relayed meeting connection did not finish"
+        );
         callMessage("✓ Connected using the secure relayed call route.",false);
       }catch(relayError){
         clearLocalMediaListeners();
@@ -2297,8 +2333,9 @@ async function initMeeting(authToken, callInfo) {
         setHidden("dcdsManualSpeakerBox",true);
         setHidden("dcdsEndCall",true);
         setCallNetworkHelpVisible(true);
-        const detail=relayError&&relayError.message?relayError.message:"RealtimeKit did not complete the relayed room join.";
-        const wrapped=new Error("The call service issued your access, but both direct and secure-relay media connections failed: "+detail);
+        const directDetail=directError&&directError.message?directError.message:"The direct RealtimeKit connection did not finish.";
+        const relayDetail=relayError&&relayError.message?relayError.message:"RealtimeKit did not complete the relayed room join.";
+        const wrapped=new Error("DCDS approved your access, but the meeting did not connect. Direct route: "+directDetail+" Secure relay: "+relayDetail);
         wrapped.cause=relayError||directError;
         throw wrapped;
       }
