@@ -3389,7 +3389,7 @@ async function dcdsLoadCommunitySummary(){
  const label=total.toLocaleString()+" approved member"+(total===1?"":"s");
  $("dcdsCommunityMemberCount").textContent=label;
  $("dcdsCommunityDetailsCount").textContent=label;
- $("dcdsCommunityVisibleProfiles").textContent=visible.toLocaleString()+" visible profile"+(visible===1?"":"s");
+ $("dcdsCommunityVisibleProfiles").textContent=visible.toLocaleString()+" public profile"+(visible===1?"":"s")+" · private members shown privately";
  $("dcdsMemberGroupMeta").textContent=(access?.cohort==="teen_13_17"?"Teen community · 13–17":"Adult community · 18+")+" · "+total.toLocaleString()+" approved members";
  $("dcdsCommunityDetailsCohort").textContent=access?.cohort==="teen_13_17"?"Teen-only · 13–17":"Adult-only · 18+";
  return dcdsCommunityMemberSummary;
@@ -3402,7 +3402,7 @@ function dcdsRenderCommunityMembers(){
  );
  if(!rows.length){
   const empty=document.createElement("div");empty.className="notice";
-  empty.textContent=query?"No visible member profiles match this search.":"Approved membership includes private profiles. Only members who have chosen cohort profile visibility appear in this directory.";
+  empty.textContent=query?"No approved members match this search.":"No approved members are available in this cohort. Members who have blocked one another remain hidden.";
   root.append(empty);
  }else{
   rows.forEach(row=>{
