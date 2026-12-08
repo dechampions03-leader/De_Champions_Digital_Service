@@ -258,11 +258,56 @@ html.dcds-launch-active #dcds-signature-sound-control{
     },{passive:true});
   }
 
+  function installDcdsGlobalPlatformUi(win,doc){
+    try{
+      const path=String(win.location.pathname||"");
+      let relative=path.startsWith(base.pathname)?path.slice(base.pathname.length):path;
+      while(relative.startsWith("/"))relative=relative.slice(1);
+      const isMainHome=!relative||relative.toLowerCase()==="index.html";
+      const root=doc.documentElement;
+      if(isMainHome){
+        root.classList.remove("dcds-platform-global-layout");
+        return;
+      }
+      root.classList.add("dcds-platform-global-layout");
+
+      const globalCssUrl=new URL("assets/dcds-platform-global.css?v=20261208-global-ui-1",base).href;
+      let globalCss=doc.querySelector('link[data-dcds-platform-global-style="true"]');
+      if(!globalCss){
+        globalCss=doc.createElement("link");
+        globalCss.rel="stylesheet";
+        globalCss.dataset.dcdsPlatformGlobalStyle="true";
+        (doc.head||root).appendChild(globalCss);
+      }
+      if(globalCss.href!==globalCssUrl)globalCss.href=globalCssUrl;
+
+      const deyrivaCssUrl=new URL("assets/dcds-deyriva-global.css?v=20261129-4",base).href;
+      if(!doc.querySelector('link[href*="dcds-deyriva-global.css"]')){
+        const deyrivaCss=doc.createElement("link");
+        deyrivaCss.rel="stylesheet";
+        deyrivaCss.href=deyrivaCssUrl;
+        deyrivaCss.dataset.dcdsGlobalDeyrivaStyle="true";
+        (doc.head||root).appendChild(deyrivaCss);
+      }
+
+      if(!doc.getElementById("dcds-global-platform-launcher-loader")){
+        const launcherScript=doc.createElement("script");
+        launcherScript.id="dcds-global-platform-launcher-loader";
+        launcherScript.src=new URL("assets/dcds-deyriva-global.js?v=20261208-global-ui-1",base).href;
+        launcherScript.async=false;
+        (doc.head||doc.body||root).appendChild(launcherScript);
+      }
+    }catch(error){
+      console.warn("DCDS shared platform presentation could not be installed:",error);
+    }
+  }
+
   function prepareFrameDocument(){
     try{
       const win=frame.contentWindow,doc=frame.contentDocument;
       if(!win||!doc||win.location.origin!==base.origin)return;
       installEmbeddedResponsiveStyles(doc);
+      installDcdsGlobalPlatformUi(win,doc);
       if(doc.documentElement.dataset.dcdsShellBound==="1")return;
       doc.documentElement.dataset.dcdsShellBound="1";
       installPullToRefresh(win,doc);
