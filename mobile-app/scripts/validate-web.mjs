@@ -253,6 +253,14 @@ assert.ok(adminCommunity.includes("padding-bottom:calc(88px + env(safe-area-inse
   adminCommunity.includes("overflow-x:auto") &&
   adminCommunity.includes(".tabs button{flex:0 0 auto;min-width:max-content}"),
   "Community Safety metrics and tab controls must remain compact and reachable above mobile safe-area insets");
+assert.ok(adminCommunity.includes('<style id="dcds-community-safety-sample-match-20261208">') &&
+  adminCommunity.includes("main.wrap > .hero{") &&
+  adminCommunity.includes("padding:20px!important") &&
+  adminCommunity.includes("font-size:13px!important") &&
+  adminCommunity.includes("line-height:1.7!important") &&
+  adminCommunity.includes("margin-left:auto!important") &&
+  adminCommunity.includes("margin-right:auto!important"),
+  "Community Safety hero must match the working Student Community sample's inset card, internal padding and readable body copy");
 const communityCallWorker = await readFile(path.join(repositoryRoot, "workers", "community-calls", "worker.js"), "utf8");
 const startCallWorker = communityCallWorker.slice(
   communityCallWorker.indexOf("async function startCall"),
