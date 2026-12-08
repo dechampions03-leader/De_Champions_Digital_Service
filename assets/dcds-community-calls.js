@@ -1034,7 +1034,7 @@ async function updatePanel() {
   setHidden("dcdsJoinCall", joined);
   setHidden("dcdsRemindEveryone",joined);
   setDisabled("dcdsJoinCall", !callUiReady);
-  setHidden("dcdsLeaveCall", !joined);
+  setHidden("dcdsLeaveCall", !joined || isAdmin());
   setHidden("dcdsRequestSpeak", !joined || isAdmin() || latest.speaking_mode === "all" || !!(localCallAccess && localCallAccess.speaker_approved) || requestPending);
   setHidden("dcdsAdminCallControls", !joined || !isAdmin());
   setHidden("dcdsManualSpeakerBox", !joined || !isAdmin());
@@ -2292,7 +2292,7 @@ async function initMeeting(authToken, callInfo) {
   if(notificationElement)notificationElement.meeting=meeting;
   const dialogManager=$call("dcdsCallDialogManager");
   if(dialogManager)dialogManager.meeting=meeting;
-  setHidden("dcdsLeaveCall", false);
+  setHidden("dcdsLeaveCall", !!callInfo.is_admin);
   setHidden("dcdsJoinCall", true);
   setHidden("dcdsRequestSpeak", !!callInfo.is_admin || callInfo.speaking_mode === "all" || !!callInfo.speaker_approved);
   setHidden("dcdsAdminCallControls", !callInfo.is_admin);
