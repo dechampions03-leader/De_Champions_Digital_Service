@@ -64,6 +64,58 @@
  })();
 })();
 </script>
+<script id="dcds-community-startup-guard-20261208">
+(function(){
+ "use strict";
+ let startupTimer=0;
+ let handled=false;
+ function isStartupStatus(node){
+  return !!node&&!node.hidden&&/^(Connecting securely to DCDS Community|Loading secure DCDS Community services)/.test(String(node.textContent||"").trim());
+ }
+ function showStartupProblem(detail){
+  if(handled)return;
+  const node=document.getElementById("status");
+  if(!isStartupStatus(node))return;
+  handled=true;
+  if(startupTimer)window.clearTimeout(startupTimer);
+  node.hidden=false;
+  node.textContent="DCDS Community could not finish starting. "+(detail?"Startup detail: "+String(detail).slice(0,180)+". ":"")+"Your saved age review and membership records have not been changed. Retry the page to reconnect.";
+  const retry=document.createElement("button");
+  retry.type="button";
+  retry.className="btn secondary dcds-connection-retry";
+  retry.textContent="Retry connection";
+  retry.addEventListener("click",()=>window.location.reload());
+  node.appendChild(document.createTextNode(" "));
+  node.appendChild(retry);
+ }
+ window.addEventListener("error",event=>{
+  if(window.__dcdsCommunityInitReached)return;
+  const message=event&&event.message?event.message:"A Community page script failed before startup completed.";
+  console.error("DCDS Community early startup error:",event&&event.error||message);
+  window.__dcdsCommunityEarlyStartupError=message;
+  window.setTimeout(()=>showStartupProblem(message),0);
+ },true);
+ window.addEventListener("unhandledrejection",event=>{
+  if(window.__dcdsCommunityInitReached)return;
+  const reason=event&&event.reason;
+  const message=String(reason&&reason.message||reason||"A Community startup request failed.");
+  console.error("DCDS Community early startup rejection:",reason);
+  window.__dcdsCommunityEarlyStartupError=message;
+  window.setTimeout(()=>showStartupProblem(message),0);
+ });
+ document.addEventListener("DOMContentLoaded",()=>{
+  startupTimer=window.setTimeout(()=>{
+   if(!window.__dcdsCommunityInitReached){
+    showStartupProblem(window.__dcdsCommunityEarlyStartupError||"The Community startup script did not complete.");
+   }
+  },25000);
+ },{once:true});
+ window.dcdsCommunityMarkInitReached=()=>{
+  window.__dcdsCommunityInitReached=true;
+  if(startupTimer)window.clearTimeout(startupTimer);
+ };
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -5316,6 +5368,7 @@ async function loadEvents(){
  }
 }
 async function init(){
+ window.dcdsCommunityMarkInitReached?.();
  const statusNode=$("status");
  statusNode.hidden=false;
  statusNode.textContent="Loading secure DCDS Community services…";
