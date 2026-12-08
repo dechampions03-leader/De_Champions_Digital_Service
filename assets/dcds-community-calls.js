@@ -366,7 +366,7 @@ function setSpeakerButtonState(isBoosted){
   button.setAttribute("aria-pressed",boosted?"true":"false");
   button.title=boosted
     ? "Incoming call software boost is "+percent+"%. Your phone volume buttons still control final loudness."
-    : "Boost incoming call volume to 200%";
+    : "Boost incoming call volume to 250%";
   button.setAttribute("aria-label",button.title);
 }
 function updateCallVolumeBoostControls(){
@@ -1834,7 +1834,7 @@ async function refreshCallSpeakerDevices(){
     const note=$call("dcdsCallSpeakerHelp");
     if(note)note.textContent=callSpeakerDevices.length
       ?"Choose an available audio output here. Speaker applies software volume boost; it does not override your phone's hardware volume limit."
-      :"Speaker applies software volume boost to incoming call audio. This browser keeps its current output; use Android's media-output controls to choose the phone speaker.";
+      :"Speaker applies software volume boost to incoming call audio. This browser keeps the output route selected by your phone; use its audio-output controls to change routes.";
   }catch(error){
     console.warn("DCDS speaker devices could not be listed:",error);
     if(button)button.title="Use your phone's media-output controls";
