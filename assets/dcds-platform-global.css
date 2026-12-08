@@ -255,6 +255,47 @@ html.dcds-platform-global-layout :where(img, video, canvas, iframe) {
   }
 }
 
+/* Shared presentation refinements for all non-reference, non-home routes.
+   The Student Community Network screenshot remains the visual source page and is
+   deliberately excluded from these additional adjustments. */
+@media (max-width: 760px) {
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(h1, h2) {
+    overflow-wrap: anywhere;
+    text-wrap: pretty;
+  }
+
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(body > .wrap, body > main, body > #app,
+    body > .container, body > .page-wrap, body > .page-shell, main.wrap) {
+    min-width: 0;
+  }
+
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.hero, .page-hero, .hero-banner) {
+    position: relative;
+    overflow: hidden;
+  }
+
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.hero, .page-hero, .hero-banner) > :where(.hero-inner, .hero-content, .hero-copy) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.panel, .card, .feature-card, .dashboard-card, .stat, .course) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.section-title, .section-heading) :where(h2, h3) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (min-width: 761px) {
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.hero, .page-hero, .hero-banner) {
+    overflow: hidden;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html.dcds-platform-global-layout :where(header, .hero, .panel, .course, .growth-tool) {
     scroll-behavior: auto;
