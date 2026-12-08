@@ -3237,18 +3237,7 @@ async function selectRoom(id){
   console.warn("DCDS selected room is available, but an optional history refresh step failed:",error);
   const feed=$("chatMessages");
   const renderedHistory=!!feed?.querySelector(".chat-message");
-  if(!renderedHistory){
-   const notice=document.createElement("div");notice.className="notice";
-   const message=document.createElement("span");message.textContent="Your group is open, but message history could not finish loading. Please retry.";
-   const retry=document.createElement("button");retry.type="button";retry.className="btn secondary";retry.textContent="Retry message history";
-   retry.addEventListener("click",async()=>{
-    retry.disabled=true;retry.textContent="Retrying…";
-    try{await loadMessages();}
-    catch(retryError){setMsg("chatStatus","Message history retry failed: "+String(retryError?.message||retryError));}
-    finally{retry.disabled=false;retry.textContent="Retry message history";}
-   });
-   notice.append(message,retry);feed?.replaceChildren(notice);
-  }
+  if(!renderedHistory)showChatHistoryRetry(feed,"Your group is open, but message history could not finish loading. Please retry.");
   // Do not replace messages that have already rendered just because a later
   // helper or realtime subscription encountered a transient error.
   setMsg("chatStatus","Your group is selected. "+String(error?.message||"Some optional chat details could not refresh."));
@@ -3912,13 +3901,29 @@ function applyChatMessageSearch(){
   :"Latest "+bubbles.length+" messages";
 }
 $("chatMessageSearch")?.addEventListener("input",applyChatMessageSearch);
+function showChatHistoryRetry(root,message){
+ if(!root)return;
+ root.replaceChildren();
+ const notice=document.createElement("div");notice.className="notice";
+ const copy=document.createElement("span");copy.textContent=message;
+ const retry=document.createElement("button");retry.type="button";retry.className="btn secondary";retry.textContent="Retry message history";
+ retry.addEventListener("click",async()=>{
+  retry.disabled=true;retry.textContent="Retrying…";
+  try{await loadMessages();}
+  catch(error){setMsg("chatStatus","Message history retry failed: "+String(error?.message||error));}
+  finally{retry.disabled=false;retry.textContent="Retry message history";}
+ });
+ notice.append(copy,retry);root.append(notice);
+}
 async function loadMessages(){
  if(!currentRoom)return;
  const root=$("chatMessages");
+ const roomId=currentRoom.id;
  const keepAtBottom=root.scrollHeight-root.scrollTop-root.clientHeight<90;
  const previousScrollTop=root.scrollTop;
- const r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at,reply_to_message_id,edited_at").eq("room_id",currentRoom.id).order("created_at",{ascending:true}).limit(100);
- if(r.error){showNotice(root,"Group messages could not be loaded: "+r.error.message);return;}
+ const r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at,reply_to_message_id,edited_at").eq("room_id",roomId).order("created_at",{ascending:true}).limit(100);
+ if(currentRoom?.id!==roomId)return;
+ if(r.error){showChatHistoryRetry(root,"Group messages could not be loaded just now: "+r.error.message);return;}
  const candidateMessages=r.data||[];
  const candidateIds=candidateMessages.map(x=>x.id);
  let hiddenMessageIds=new Set();
@@ -3926,12 +3931,14 @@ async function loadMessages(){
   const hiddenResult=await db.from("dcds_community_message_hides")
    .select("message_id").eq("user_id",user.id).in("message_id",candidateIds);
   if(hiddenResult.error){
-   showNotice(root,"Your personal chat visibility settings could not be loaded. Refresh the page to try again.");
    console.warn("DCDS personal message visibility:",hiddenResult.error.message);
+   showChatHistoryRetry(root,"Your personal chat visibility settings could not be checked. Retry to safely load your messages.");
    return;
   }
+  if(currentRoom?.id!==roomId)return;
   hiddenMessageIds=new Set((hiddenResult.data||[]).map(x=>x.message_id));
  }
+ if(currentRoom?.id!==roomId)return;
  const msgs=candidateMessages.filter(x=>!hiddenMessageIds.has(x.id));
  const ids=msgs.map(x=>x.id);
  const parentIds=[...new Set(msgs.map(x=>x.reply_to_message_id).filter(x=>x&&!hiddenMessageIds.has(x)))];
