@@ -196,8 +196,21 @@ header a{display:inline-flex;padding:9px 12px;border:1px solid var(--line);borde
 .dcds-admin-recording-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .dcds-admin-recording-actions .btn{padding:6px 9px;font-size:9px}
 .dcds-admin-recording-actions .small{font-size:9px}
-.dcds-admin-voice-preview{width:100%;padding:7px;border:1px solid #e8deef;border-radius:10px;background:#faf8fc}
-.dcds-admin-voice-preview audio{width:100%}
+.dcds-admin-voice-preview{display:grid;gap:10px;width:100%;padding:10px;border:1px solid #e8deef;border-radius:12px;background:#faf8fc}
+.dcds-admin-voice-preview-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#46205f;font-size:11px}
+.dcds-admin-voice-player{display:grid;grid-template-columns:38px 42px minmax(0,1fr) 42px;align-items:center;gap:8px;min-width:0}
+.dcds-admin-voice-player-toggle,.dcds-student-voice-player-toggle{display:grid;place-items:center;width:38px;height:38px;border:0;border-radius:50%;background:linear-gradient(145deg,#8136c4,#4b1679);color:#fff;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 3px 9px rgba(70,25,105,.18)}
+.dcds-admin-voice-player-time{color:#5f526b;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums;text-align:center}
+.dcds-admin-voice-player-seek,.dcds-student-voice-player-seek{width:100%;height:8px;margin:0;appearance:none;-webkit-appearance:none;border:0;border-radius:99px;background:linear-gradient(to right,#6e2aa8 0%,#6e2aa8 var(--progress,0%),#ded7e6 var(--progress,0%),#ded7e6 100%);cursor:pointer;touch-action:pan-y}
+.dcds-admin-voice-player-seek::-webkit-slider-thumb,.dcds-student-voice-player-seek::-webkit-slider-thumb{width:15px;height:15px;appearance:none;-webkit-appearance:none;border:2px solid #fff;border-radius:50%;background:#59218b;box-shadow:0 1px 5px rgba(45,20,65,.28)}
+.dcds-admin-voice-player-seek::-moz-range-thumb,.dcds-student-voice-player-seek::-moz-range-thumb{width:12px;height:12px;border:2px solid #fff;border-radius:50%;background:#59218b;box-shadow:0 1px 5px rgba(45,20,65,.28)}
+.dcds-admin-preview-speed{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#655477;font-size:10px;font-weight:800}
+.dcds-admin-preview-speed select{min-width:76px;padding:7px 9px;border:1px solid #e5d9ef;border-radius:9px;background:#fff;color:#4b2468;font-weight:800}
+.dcds-admin-voice-preview-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.dcds-admin-voice-preview-actions .btn{min-height:37px;padding:8px 13px;border-radius:10px;font-size:11px;font-weight:850}
+#adminSendVoice{background:linear-gradient(135deg,#8135c5,#4c167e);color:#fff;border:1px solid #e8d28c;box-shadow:0 3px 9px rgba(76,22,126,.18)}
+#adminDiscardVoice{background:#f3eafb;color:#512477;border:1px solid #e3d3ef}
+@media(max-width:600px){.dcds-admin-voice-player{grid-template-columns:36px 38px minmax(0,1fr) 38px;gap:6px}.dcds-admin-voice-player-toggle{width:36px;height:36px}.dcds-admin-voice-preview-actions{display:grid;grid-template-columns:1fr 1fr}.dcds-admin-voice-preview-actions .btn{width:100%}}
 .dcds-admin-chat-composer .status-line{margin:0;min-height:0}
 .dcds-admin-tools{margin-top:12px;border:1px solid #e6dced;border-radius:14px;background:#fff;overflow:hidden}
 .dcds-admin-tools>summary{padding:13px 14px;color:#552278;font-size:11px;font-weight:850;cursor:pointer;list-style:none}
@@ -390,11 +403,21 @@ rtk-avatar.dcds-active-speaker-avatar{
 
 .dcds-call-admin-tools{top:58px!important;bottom:auto!important;right:9px!important}
 </style>
+<style id="dcds-admin-live-voice-waveform">
+.dcds-admin-voice-recording-strip{display:flex;align-items:center;gap:9px;flex:1 1 100%;min-height:38px;padding:6px 9px;border:1px solid #e8d9f2;border-radius:11px;background:linear-gradient(110deg,#fcf8ff,#f3eafa);color:#51247a}
+.dcds-admin-recording-pulse{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#d72d55;box-shadow:0 0 0 0 rgba(215,45,85,.35);animation:dcds-admin-recording-pulse 1.25s infinite}
+@keyframes dcds-admin-recording-pulse{0%{box-shadow:0 0 0 0 rgba(215,45,85,.35)}70%{box-shadow:0 0 0 7px rgba(215,45,85,0)}100%{box-shadow:0 0 0 0 rgba(215,45,85,0)}}
+.dcds-admin-voice-recording-strip strong{font-size:10px;font-weight:900}
+.dcds-admin-live-waveform{display:flex;align-items:center;justify-content:flex-end;gap:2px;flex:1;min-width:70px;height:30px;overflow:hidden}
+.dcds-admin-live-waveform span{display:block;width:3px;min-width:2px;height:4px;border-radius:99px;background:linear-gradient(180deg,#b78ad8,#612b8b);transition:height 70ms linear}
+.dcds-admin-voice-recording-strip[data-paused="true"] .dcds-admin-recording-pulse{animation:none;opacity:.55}
+.dcds-admin-voice-recording-strip[data-paused="true"] .dcds-admin-live-waveform span{height:3px!important;opacity:.45}
+@media(max-width:560px){.dcds-admin-voice-recording-strip{gap:7px;padding:6px 8px}.dcds-admin-live-waveform{min-width:55px}}
+</style>
 <link rel="stylesheet" href="./assets/dcds-deyriva-global.css?v=20261129-4">
 <script src="./assets/dcds-deyriva-global.js?v=20261129-4" defer></script>
 
 <link rel="stylesheet" href="./assets/dcds-signature-sound.css?v=20261129-1">
-<script src="./assets/dcds-signature-sound.js?v=20261201-3" defer></script>
 <style id="dcds-fullscreen-call-screen">
 .dcds-call-fullscreen[hidden]{display:none!important}
 .dcds-call-fullscreen{position:fixed!important;inset:0!important;z-index:2147483000!important;display:grid!important;grid-template-rows:auto minmax(0,1fr) auto;gap:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;min-height:100vh!important;margin:0!important;padding:calc(12px + env(safe-area-inset-top)) 14px calc(12px + env(safe-area-inset-bottom))!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:radial-gradient(ellipse at 50% 32%,#261a31 0%,#141018 55%,#0c0b10 100%)!important;color:#fff!important;box-shadow:none!important;font-family:'DM Sans',sans-serif!important}
@@ -895,18 +918,7 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <div class="dcds-admin-call-context"><span class="dcds-admin-call-live-dot" aria-hidden="true"></span><span>Group call</span></div>
       <div class="dcds-admin-call-actions-row">
         <div id="dcdsCallStartControls" class="dcds-call-start-actions" hidden>
-        <button id="dcdsStartAudioCall" class="dcds-call-icon-button" type="button" aria-label="Start audio call" title="Start group audio call">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.32.56 3.57.56a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.19 2.45.56 3.57a1 1 0 0 1-.25 1.02l-2.19 2.2z" fill="currentColor" stroke="none"/></svg>
-        </button>
-        <button id="dcdsStartVideoCall" class="dcds-call-icon-button" type="button" aria-label="Start video call" title="Start group video call">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="13" height="13" rx="3" fill="currentColor" stroke="none"/><path d="m16 9.4 5-3v11.2l-5-3z" fill="currentColor" stroke="none"/></svg>
-        </button>
-      </div>
         <div id="dcdsCallActiveControls" class="dcds-call-active-actions" hidden>
-        <button id="dcdsJoinCall" class="dcds-call-join" type="button">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.2c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.2.2 2.4.6 3.6a1 1 0 0 1-.3 1z"/></svg>
-          <span id="dcdsJoinCallLabel">Join live call</span>
-        </button>
       </div>
         <details class="dcds-call-history-details">
         <summary>History</summary>
@@ -956,7 +968,6 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <button class="dcds-call-quick-reaction" type="button" data-call-reaction="love" aria-label="Love and support" title="Love and support" aria-pressed="false"><span aria-hidden="true">❤️</span><small>Love</small></button>
       <button class="dcds-call-quick-reaction" type="button" data-call-reaction="laugh" aria-label="Laugh" title="Laugh" aria-pressed="false"><span aria-hidden="true">😂</span><small>Laugh</small></button>
       <button class="dcds-call-quick-reaction" type="button" data-call-reaction="agree" aria-label="Agree or understood" title="Agree or understood" aria-pressed="false"><span aria-hidden="true">👍</span><small>Agree</small></button>
-    </div>
 </section>
 <section class="dcds-call-menu-section dcds-call-menu-actions" aria-label="More call actions">
   <strong>Call actions</strong>
@@ -1068,21 +1079,28 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
       <button class="btn secondary" id="adminPauseVoice" type="button" hidden>Pause</button>
       <button class="btn secondary" id="adminStopVoice" type="button" hidden>Stop & preview</button>
       <button class="btn danger" id="adminCancelVoice" type="button" hidden>Cancel</button>
-      <button class="btn" id="adminSendVoice" type="button" hidden>Send voice note</button>
-      <button class="btn secondary" id="adminDiscardVoice" type="button" hidden>Discard preview</button>
       <div id="adminVoiceLive" class="dcds-recording-live" hidden aria-live="off"><span class="dcds-rec-dot" aria-hidden="true"></span><span class="dcds-rec-label">REC</span><span id="adminVoiceTimer" class="dcds-rec-time">00:00</span><div id="adminVoiceWaveform" class="dcds-live-waveform" role="img" aria-label="Live microphone waveform"></div></div>
       <span id="adminChatFileHint" class="small">Attach media with the paperclip or camera. Record voice notes with the microphone.</span>
       <div id="adminVoicePreviewWrap" class="dcds-admin-voice-preview" hidden>
         <div class="dcds-admin-voice-preview-head">
           <strong>Preview your voice note</strong>
-          <span id="adminVoicePreviewDuration">00:00</span>
         </div>
-        <audio id="adminVoicePreviewAudio" controls preload="metadata"></audio>
+        <div class="dcds-admin-voice-player" aria-label="Voice note playback">
+          <button id="adminVoicePreviewToggle" class="dcds-admin-voice-player-toggle" type="button" aria-label="Play voice note">▶</button>
+          <span id="adminVoicePreviewElapsed" class="dcds-admin-voice-player-time" aria-live="off">00:00</span>
+          <input id="adminVoicePreviewSeek" class="dcds-admin-voice-player-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Voice note playback progress">
+          <span id="adminVoicePreviewDuration" class="dcds-admin-voice-player-time">00:00</span>
+        </div>
+        <audio id="adminVoicePreviewAudio" preload="auto" hidden></audio>
         <label class="dcds-admin-preview-speed">Playback speed
           <select id="adminVoicePreviewSpeed" aria-label="Voice preview playback speed">
             <option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option>
           </select>
         </label>
+        <div class="dcds-admin-voice-preview-actions">
+          <button class="btn secondary" id="adminDiscardVoice" type="button" hidden>Discard preview</button>
+          <button class="btn" id="adminSendVoice" type="button" hidden>➤ Send voice note</button>
+        </div>
       </div>
     </div>
     <div id="adminMessageStatus" class="status-line" role="status" aria-live="polite"></div>
@@ -1350,8 +1368,9 @@ const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefi
 const validMeetingUrl=v=>{try{const u=new URL(v);const h=u.hostname.toLowerCase();return u.protocol==="https:"&&(h==="meet.google.com"||h==="zoom.us"||h.endsWith(".zoom.us")||h==="teams.microsoft.com"||h==="webex.com"||h.endsWith(".webex.com")||h==="meet.jit.si");}catch(_){return false}};
 let admin=null,rooms=[],admins=[],communityLeaderCandidates=[];
 let dcdsAdminVoiceRecorder=null,dcdsAdminVoiceStream=null,dcdsAdminVoiceChunks=[],dcdsAdminChatMediaUrls=new Map();
-let dcdsAdminVoicePreviewBlob=null,dcdsAdminVoicePreviewUrl=null,dcdsAdminVoiceDiscardRequested=false;
+let dcdsAdminVoicePreviewBlob=null,dcdsAdminVoicePreviewUrl=null,dcdsAdminVoiceDiscardRequested=false,dcdsAdminVoicePlaybackFrame=0;
 let dcdsAdminVoiceElapsedMs=0,dcdsAdminVoiceSegmentStartedAt=0,dcdsAdminVoiceClock=null;
+let dcdsAdminVoiceAudioContext=null,dcdsAdminVoiceAnalyser=null,dcdsAdminVoiceSource=null,dcdsAdminVoiceAnimationFrame=0;
 function formatAdminVoiceTime(milliseconds){
  const total=Math.max(0,Math.floor((Number(milliseconds)||0)/1000)),hours=Math.floor(total/3600),minutes=Math.floor((total%3600)/60),seconds=total%60;
  return hours?String(hours).padStart(2,"0")+":"+String(minutes).padStart(2,"0")+":"+String(seconds).padStart(2,"0"):String(minutes).padStart(2,"0")+":"+String(seconds).padStart(2,"0");
@@ -1367,9 +1386,58 @@ function stopAdminVoiceClock(){
  if(dcdsAdminVoiceSegmentStartedAt){dcdsAdminVoiceElapsedMs+=Date.now()-dcdsAdminVoiceSegmentStartedAt;dcdsAdminVoiceSegmentStartedAt=0;}
  if(dcdsAdminVoiceClock){clearInterval(dcdsAdminVoiceClock);dcdsAdminVoiceClock=null;}updateAdminVoiceClock();
 }
-let dcdsAdminVoiceAudioContext=null,dcdsAdminVoiceAnalyser=null,dcdsAdminVoiceWaveFrame=0;
+let dcdsAdminVoiceWaveFrame=0;
 function startAdminVoiceWaveform(stream){stopAdminVoiceWaveform();const root=$("adminVoiceWaveform");if(!root)return;root.replaceChildren();for(let i=0;i<34;i++)root.appendChild(document.createElement("i"));const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;try{dcdsAdminVoiceAudioContext=new AudioCtx();dcdsAdminVoiceAudioContext.resume().catch(()=>{});dcdsAdminVoiceAnalyser=dcdsAdminVoiceAudioContext.createAnalyser();dcdsAdminVoiceAnalyser.fftSize=128;dcdsAdminVoiceAudioContext.createMediaStreamSource(stream).connect(dcdsAdminVoiceAnalyser);const values=new Uint8Array(dcdsAdminVoiceAnalyser.frequencyBinCount),bars=[...root.children];const draw=()=>{if(!dcdsAdminVoiceAnalyser)return;dcdsAdminVoiceAnalyser.getByteFrequencyData(values);bars.forEach((bar,i)=>{const level=values[Math.min(values.length-1,Math.floor(i*values.length/bars.length))]/255;bar.style.transform="scaleY("+Math.max(.12,Math.min(1.8,.12+level*2.8))+")";});dcdsAdminVoiceWaveFrame=requestAnimationFrame(draw);};draw();}catch(error){console.warn("DCDS admin waveform unavailable:",error);}}
 function stopAdminVoiceWaveform(){if(dcdsAdminVoiceWaveFrame)cancelAnimationFrame(dcdsAdminVoiceWaveFrame);dcdsAdminVoiceWaveFrame=0;dcdsAdminVoiceAnalyser=null;if(dcdsAdminVoiceAudioContext){const ctx=dcdsAdminVoiceAudioContext;dcdsAdminVoiceAudioContext=null;ctx.close().catch(()=>{});}const root=$("adminVoiceWaveform");if(root)[...root.children].forEach(bar=>bar.style.transform="scaleY(.12)");}
+function buildAdminVoiceWaveform(){
+ const root=$("adminVoiceWaveform");if(!root)return [];
+ if(!root.childElementCount){for(let i=0;i<28;i++){const bar=document.createElement("span");bar.setAttribute("aria-hidden","true");root.appendChild(bar);}}
+ return [...root.children];
+}
+function animateAdminVoiceWaveform(){
+ if(!dcdsAdminVoiceAnalyser)return;
+ const bars=buildAdminVoiceWaveform(),samples=new Uint8Array(dcdsAdminVoiceAnalyser.fftSize);
+ const draw=()=>{
+  if(!dcdsAdminVoiceAnalyser)return;
+  dcdsAdminVoiceAnalyser.getByteTimeDomainData(samples);
+  const bucket=Math.max(1,Math.floor(samples.length/Math.max(1,bars.length)));
+  bars.forEach((bar,index)=>{
+   let peak=0;
+   for(let j=index*bucket;j<Math.min(samples.length,(index+1)*bucket);j++)peak=Math.max(peak,Math.abs(samples[j]-128)/128);
+   bar.style.height=Math.max(3,Math.min(30,3+peak*42)).toFixed(1)+"px";
+  });
+  dcdsAdminVoiceAnimationFrame=requestAnimationFrame(draw);
+ };
+ $("adminVoiceRecordingStrip")?.setAttribute("data-paused","false");
+ if(dcdsAdminVoiceAnimationFrame)cancelAnimationFrame(dcdsAdminVoiceAnimationFrame);
+ draw();
+}
+async function startAdminVoiceVisualizer(stream){
+ buildAdminVoiceWaveform();
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
+ try{
+  dcdsAdminVoiceAudioContext=new AudioContextClass();await dcdsAdminVoiceAudioContext.resume();
+  dcdsAdminVoiceAnalyser=dcdsAdminVoiceAudioContext.createAnalyser();dcdsAdminVoiceAnalyser.fftSize=256;dcdsAdminVoiceAnalyser.smoothingTimeConstant=.72;
+  dcdsAdminVoiceSource=dcdsAdminVoiceAudioContext.createMediaStreamSource(stream);dcdsAdminVoiceSource.connect(dcdsAdminVoiceAnalyser);
+  animateAdminVoiceWaveform();
+ }catch(error){console.warn("DCDS administrator live voice waveform unavailable:",error);}
+}
+function pauseAdminVoiceVisualizer(){
+ if(dcdsAdminVoiceAnimationFrame){cancelAnimationFrame(dcdsAdminVoiceAnimationFrame);dcdsAdminVoiceAnimationFrame=0;}
+ $("adminVoiceRecordingStrip")?.setAttribute("data-paused","true");
+}
+function resumeAdminVoiceVisualizer(){
+ if(dcdsAdminVoiceAudioContext?.state==="suspended")dcdsAdminVoiceAudioContext.resume().catch(()=>{});
+ animateAdminVoiceWaveform();
+}
+function stopAdminVoiceVisualizer(){
+ if(dcdsAdminVoiceAnimationFrame){cancelAnimationFrame(dcdsAdminVoiceAnimationFrame);dcdsAdminVoiceAnimationFrame=0;}
+ try{dcdsAdminVoiceSource?.disconnect();}catch(_){}
+ dcdsAdminVoiceSource=null;dcdsAdminVoiceAnalyser=null;
+ if(dcdsAdminVoiceAudioContext){dcdsAdminVoiceAudioContext.close().catch(()=>{});dcdsAdminVoiceAudioContext=null;}
+ const root=$("adminVoiceRecordingStrip");if(root){root.hidden=true;root.removeAttribute("data-paused");}
+ $("adminVoiceWaveform")?.querySelectorAll("span").forEach(bar=>bar.style.height="4px");
+}
 let dcdsAdminChatFeedChannel=null,dcdsAdminConversationLoading=false;
 let dcdsAdminConversationReloadRequested=false;
 let dcdsAdminComposerSelectedFile=null,dcdsAdminComposerPreviewUrl=null;
@@ -2250,6 +2318,111 @@ async function adminMessageAction(messageId,action,duration){
  await loadMessages();
  await refreshMetrics();
 }
+async function permanentlyDeleteOwnAdminMessage(messageId,triggerButton){
+ const message=window.__dcdsAdminMessages?.get(messageId);
+ if(!message||!admin||message.author_id!==admin.id){
+  $("adminConversationStatus").textContent="You can permanently delete only your own messages here.";
+  return;
+ }
+ if(!["visible","pending","hidden","removed"].includes(message.status)){
+  $("adminConversationStatus").textContent="Only active text messages can be permanently deleted.";
+  return;
+ }
+ if(!confirm("Permanently delete your text message for everyone? This cannot be undone. Pinned copies and reactions will also be removed."))return;
+ if(triggerButton)triggerButton.disabled=true;
+ try{
+  const result=await db.rpc("dcds_community_permanently_delete_message",{p_message_id:messageId});
+  if(result.error)throw result.error;
+  closeAdminMessageActionMenu();
+  $("adminConversationStatus").textContent="✓ Your message was permanently deleted.";
+  await loadAdminConversation();
+  await loadMessages();
+  await refreshMetrics();
+ }catch(error){
+  console.error("DCDS permanent message deletion failed:",error);
+  $("adminConversationStatus").textContent="Message could not be permanently deleted: "+(error.message||"Please try again.");
+ }finally{
+  if(triggerButton&&triggerButton.isConnected)triggerButton.disabled=false;
+ }
+}
+let dcdsAdminMessageLongPressTimer=null;
+function closeAdminMessageActionMenu(){
+ const overlay=document.getElementById("dcdsAdminMessageActionOverlay");
+ if(overlay)overlay.remove();
+}
+function openAdminMessageActionMenu(event,bubble,message,files){
+ closeAdminMessageActionMenu();
+ const mine=!!(admin&&message.author_id===admin.id);
+ const hasMedia=!!(files&&files.length);
+ const canDelete=mine&&!hasMedia&&["visible","pending","hidden","removed"].includes(message.status);
+ const overlay=document.createElement("div");
+ overlay.id="dcdsAdminMessageActionOverlay";
+ overlay.className="dcds-admin-message-action-overlay";
+ overlay.addEventListener("click",event=>{if(event.target===overlay)closeAdminMessageActionMenu();});
+ const menu=document.createElement("div");
+ menu.className="dcds-admin-message-action-menu";
+ menu.setAttribute("role","menu");
+ const heading=document.createElement("strong");
+ heading.textContent=mine?"Your message":"Group message";
+ menu.append(heading);
+ const copy=document.createElement("button");
+ copy.type="button";copy.className="dcds-admin-message-action-item";
+ copy.textContent="⧉  Copy text";copy.setAttribute("role","menuitem");
+ copy.addEventListener("click",()=>{
+  closeAdminMessageActionMenu();
+  const text=String(message.body||"");
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+   navigator.clipboard.writeText(text).then(
+    ()=>$("adminConversationStatus").textContent="Message copied.",
+    ()=>$("adminConversationStatus").textContent="Copy is unavailable in this browser."
+   );
+  }else $("adminConversationStatus").textContent="Copy is unavailable in this browser.";
+ });
+ menu.append(copy);
+ if(canDelete){
+  const remove=document.createElement("button");
+  remove.type="button";remove.className="dcds-admin-message-action-item danger";
+  remove.textContent="⌫  Delete permanently";remove.setAttribute("role","menuitem");
+  remove.addEventListener("click",()=>{
+   closeAdminMessageActionMenu();
+   void permanentlyDeleteOwnAdminMessage(message.id,remove);
+  });
+  menu.append(remove);
+ }else if(mine&&hasMedia){
+  const note=document.createElement("p");
+  note.className="dcds-admin-message-action-note";
+  note.textContent="Messages with attachments need secure media cleanup before permanent deletion.";
+  menu.append(note);
+ }
+ overlay.append(menu);
+ document.body.append(overlay);
+ if(window.matchMedia("(max-width: 600px)").matches){
+  menu.style.left="12px";menu.style.right="12px";
+  menu.style.bottom="calc(12px + env(safe-area-inset-bottom))";menu.style.top="auto";
+ }else{
+  const x=event&&Number.isFinite(event.clientX)?event.clientX:window.innerWidth/2;
+  const y=event&&Number.isFinite(event.clientY)?event.clientY:window.innerHeight/2;
+  menu.style.left=Math.max(12,Math.min(x,window.innerWidth-260))+"px";
+  menu.style.top=Math.max(12,Math.min(y,window.innerHeight-250))+"px";
+ }
+}
+function attachAdminMessageLongPress(bubble,message,files){
+ bubble.addEventListener("pointerdown",event=>{
+  if(event.pointerType==="mouse"&&event.button!==0)return;
+  clearTimeout(dcdsAdminMessageLongPressTimer);
+  dcdsAdminMessageLongPressTimer=setTimeout(()=>{
+   if(event.cancelable)event.preventDefault();
+   openAdminMessageActionMenu(event,bubble,message,files);
+  },520);
+ });
+ ["pointerup","pointerleave","pointercancel"].forEach(type=>
+  bubble.addEventListener(type,()=>clearTimeout(dcdsAdminMessageLongPressTimer))
+ );
+ bubble.addEventListener("contextmenu",event=>{
+  event.preventDefault();
+  openAdminMessageActionMenu(event,bubble,message,files);
+ });
+}
 async function getAdminProfileAvatarUrl(path){
  const key="avatar:"+path;
  const cached=dcdsAdminChatMediaUrls.get(key);
@@ -2500,8 +2673,12 @@ async function loadAdminConversation(){
     actionRow.append(actionButton("Hide","secondary",()=>adminMessageAction(message.id,"hide")));
    }
    if(message.status!=="removed")actionRow.append(actionButton("Remove","danger",()=>adminMessageAction(message.id,"remove")));
+   if(mine&&["visible","pending","hidden","removed"].includes(message.status)&&files.length===0){
+    actionRow.append(actionButton("Delete permanently","danger",()=>permanentlyDeleteOwnAdminMessage(message.id)));
+   }
    tools.append(actionRow);bubble.append(tools);
    attachAdminPageLongPressDelete(bubble,message);
+   attachAdminMessageLongPress(bubble,message,files);
    root.append(bubble);
   }
   status.textContent=room.title+" · "+(room.cohort||"").replaceAll("_"," ")+" · "+messages.length+" recent messages";
@@ -2627,6 +2804,72 @@ async function sendAdminChatMedia(file,forcedKind,bodyText){
   try{await fetch(DCDS_PRIVATE_MEDIA_API+"/private/object",{method:"DELETE",headers:{Authorization:"Bearer "+token,"X-Object-Key":key}});}catch(_){}
   throw error;
  }finally{button.disabled=false;}
+}
+function formatDcdsVoicePlaybackTime(seconds){
+ const total=Math.max(0,Math.floor(Number.isFinite(Number(seconds))?Number(seconds):0));
+ const hours=Math.floor(total/3600),minutes=Math.floor(total/60)%60,remaining=total%60;
+ return hours>0?[hours,minutes,remaining].map(value=>String(value).padStart(2,"0")).join(":")
+  :String(Math.floor(total/60)).padStart(2,"0")+":"+String(remaining).padStart(2,"0");
+}
+function updateAdminVoicePlaybackUI(){
+ const audio=$("adminVoicePreviewAudio"),seek=$("adminVoicePreviewSeek");
+ if(!audio||!seek)return;
+ const duration=Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:0;
+ const current=Number.isFinite(audio.currentTime)?audio.currentTime:0;
+ const progress=duration?Math.max(0,Math.min(1,current/duration)):0;
+ const elapsed=$("adminVoicePreviewElapsed"),total=$("adminVoicePreviewDuration"),toggle=$("adminVoicePreviewToggle");
+ if(elapsed)elapsed.textContent=formatDcdsVoicePlaybackTime(current);
+ if(total&&duration)total.textContent=formatDcdsVoicePlaybackTime(duration);
+ seek.value=String(Math.round(progress*1000));
+ seek.style.setProperty("--progress",(progress*100).toFixed(2)+"%");
+ if(toggle){
+  const playing=!audio.paused&&!audio.ended;
+  toggle.textContent=playing?"Ⅱ":"▶";
+  toggle.setAttribute("aria-label",playing?"Pause voice note":"Play voice note");
+ }
+}
+function stopAdminVoicePlaybackAnimation(){
+ if(dcdsAdminVoicePlaybackFrame){cancelAnimationFrame(dcdsAdminVoicePlaybackFrame);dcdsAdminVoicePlaybackFrame=0;}
+}
+function animateAdminVoicePlayback(){
+ stopAdminVoicePlaybackAnimation();
+ const audio=$("adminVoicePreviewAudio");
+ const tick=()=>{
+  updateAdminVoicePlaybackUI();
+  if(audio&&!audio.paused&&!audio.ended)dcdsAdminVoicePlaybackFrame=requestAnimationFrame(tick);
+  else dcdsAdminVoicePlaybackFrame=0;
+ };
+ tick();
+}
+function bindAdminVoicePreviewPlayer(){
+ const audio=$("adminVoicePreviewAudio"),toggle=$("adminVoicePreviewToggle"),seek=$("adminVoicePreviewSeek");
+ if(!audio||!toggle||!seek||audio.dataset.dcdsPlayerBound==="true")return;
+ audio.dataset.dcdsPlayerBound="true";
+ audio.addEventListener("loadedmetadata",()=>{
+  try{audio.currentTime=0;}catch(_){}
+  updateAdminVoicePlaybackUI();
+ });
+ audio.addEventListener("durationchange",updateAdminVoicePlaybackUI);
+ audio.addEventListener("timeupdate",updateAdminVoicePlaybackUI);
+ audio.addEventListener("play",()=>{updateAdminVoicePlaybackUI();animateAdminVoicePlayback();});
+ audio.addEventListener("pause",()=>{stopAdminVoicePlaybackAnimation();updateAdminVoicePlaybackUI();});
+ audio.addEventListener("ended",()=>{stopAdminVoicePlaybackAnimation();updateAdminVoicePlaybackUI();});
+ toggle.addEventListener("click",async()=>{
+  if(!audio.src)return;
+  if(audio.paused){
+   if(audio.ended||(Number.isFinite(audio.duration)&&audio.duration>0&&audio.currentTime>=audio.duration-.08)){
+    try{audio.currentTime=0;}catch(_){}
+   }
+   try{await audio.play();}
+   catch(error){setMsg("adminMessageStatus","Voice note could not play: "+error.message);}
+  }else audio.pause();
+ });
+ seek.addEventListener("input",()=>{
+  if(!Number.isFinite(audio.duration)||audio.duration<=0)return;
+  audio.currentTime=(Number(seek.value)/1000)*audio.duration;
+  updateAdminVoicePlaybackUI();
+ });
+ updateAdminVoicePlaybackUI();
 }
 function clearAdminVoicePreview(){
  if(dcdsAdminVoiceRecorder&&dcdsAdminVoiceRecorder.state!=="inactive"){
@@ -2776,11 +3019,13 @@ $("recordAdminVoice").addEventListener("click",async()=>{
    }
    if(dcdsAdminVoicePreviewUrl)URL.revokeObjectURL(dcdsAdminVoicePreviewUrl);
    dcdsAdminVoicePreviewBlob=blob;dcdsAdminVoicePreviewUrl=URL.createObjectURL(blob);
-   $("adminVoicePreviewAudio").src=dcdsAdminVoicePreviewUrl;
-   $("adminVoicePreviewAudio").playbackRate=Number($("adminVoicePreviewSpeed").value||1);
-   $("adminVoicePreviewAudio").load();
+   const previewAudio=$("adminVoicePreviewAudio");
+   previewAudio.pause();previewAudio.src=dcdsAdminVoicePreviewUrl;
+   previewAudio.playbackRate=Number($("adminVoicePreviewSpeed").value||1);
+   previewAudio.load();updateAdminVoicePlaybackUI();
    $("adminVoiceTimer").hidden=true;
    $("adminVoicePreviewWrap").hidden=false;$("adminSendVoice").hidden=false;$("adminDiscardVoice").hidden=false;
+   $("adminVoicePreviewSeek").value="0";$("adminVoicePreviewSeek").style.setProperty("--progress","0%");
    $("adminPauseVoice").hidden=true;$("adminStopVoice").hidden=true;$("adminCancelVoice").hidden=true;
    $("adminStopVoice").disabled=false;$("adminCancelVoice").disabled=false;
    button.disabled=false;button.classList.remove("is-recording");updateAdminComposerActions();button.setAttribute("aria-label","Record voice note");
@@ -2822,6 +3067,7 @@ $("adminCancelVoice").addEventListener("click",()=>{
 $("adminDiscardVoice").addEventListener("click",()=>{
  clearAdminVoicePreview();setMsg("adminMessageStatus","Voice note discarded.");
 });
+bindAdminVoicePreviewPlayer();
 $("adminVoicePreviewSpeed").addEventListener("change",()=>{
  const audio=$("adminVoicePreviewAudio");
  if(audio)audio.playbackRate=Number($("adminVoicePreviewSpeed").value||1);
