@@ -72,7 +72,7 @@ def validate_showcase_motion() -> None:
         "Showcase animation frame loop must remain active.",
     )
     require(
-        "track.style.transform=\\"translate3d(\\"+lane._dcdsOffset+\\"px,0,0)\\"" in script,
+        'track.style.transform="translate3d("+lane._dcdsOffset+"px,0,0)"' in script,
         "Automatic showcase motion must use the iOS-safe compositor transform.",
     )
     require(
