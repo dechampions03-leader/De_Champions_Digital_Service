@@ -2064,7 +2064,7 @@ const setMsg=(id,v)=>$(id).textContent=v;
 const showNotice=(node,v)=>{node.replaceChildren();const el=document.createElement("div");el.className="notice";el.textContent=v;node.appendChild(el);};
 const addText=(node,tag,text,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=text;node.appendChild(el);return el;};
 let user=null,access=null,ageRequest=null,profile=null,rooms=[],currentRoom=null,chatChannel=null,feedChannel=null,guardianRequests=[],registrations=new Set(),directoryProfiles=[],directoryAvatarCache=new Map(),communityHighlightMembers=[],communityHighlightAchievements=[];
-let isCommunityAdmin=false,dcdsVoiceRecorder=null,dcdsVoiceStream=null,dcdsVoiceChunks=[],dcdsChatMediaUrls=new Map();
+let isCommunityAdmin=false,communityInitStage="Community startup has not begun",dcdsVoiceRecorder=null,dcdsVoiceStream=null,dcdsVoiceChunks=[],dcdsChatMediaUrls=new Map();
 let dcdsVoicePreviewBlob=null,dcdsVoicePreviewUrl=null,dcdsVoiceDiscardRequested=false;
 let dcdsChatSelectedFile=null,dcdsChatPreviewUrl=null;
 let dcdsCommunityAdminBadgeRoles=new Map();
@@ -2320,7 +2320,7 @@ async function loadAgeState(){
  }
  }
 function showCommunityStatusCheckError(error){
- console.warn("DCDS saved Community status could not be checked:",error);
+ console.warn("DCDS saved Community status could not be checked:",{stage:communityInitStage,error});
  $("gatePanel").hidden=false;
  $("communityArea").hidden=true;
  $("ageRequestArea").hidden=true;
@@ -2328,13 +2328,14 @@ function showCommunityStatusCheckError(error){
  $("retryCommunityStatus").hidden=false;
  const savedAgeIsVerified=ageRequest?.status==="verified";
  const membershipIsActive=access?.status==="active";
+ const stageLabel=String(communityInitStage||"Community workspace startup").replace(/[._-]+/g," ");
  const copy=savedAgeIsVerified
   ?(membershipIsActive
-    ?"Your age review and community membership are still saved. The Community workspace could not finish loading. Your age verification has not been reset; retry the status check to continue."
+    ?"Your age review and community membership are still saved. The Community workspace could not finish loading at the "+stageLabel+" step. Your age verification has not been reset; use Retry saved status check to continue."
     :"Your age review is already approved. DCDS could not finish checking your community membership. You do not need to submit your age band again; retry the status check.")
   :"DCDS could not retrieve your saved age-review status. Your previous request has not been changed. Do not submit another age request; retry the saved status check.";
  showNotice($("ageState"),copy);
- setMsg("ageMessage","Saved status check failed: "+String(error?.message||"Temporary connection or database problem."));
+ setMsg("ageMessage","Community startup stopped at: "+stageLabel+". "+String(error?.message||"Temporary connection or database problem."));
 }
 $("retryCommunityStatus").addEventListener("click",async()=>{
  const button=$("retryCommunityStatus");button.disabled=true;
@@ -2768,63 +2769,154 @@ async function subscribeCommunityFeed(){
   .subscribe();
 }
 async function initializeCommunity(){
- const a=await db.from("dcds_community_access").select("user_id,cohort,status").eq("user_id",user.id).single();
- if(a.error)throw a.error;access=a.data;
- if(!access||access.status!=="active"){showNotice($("status"),"Your community access is not active. Please refresh or contact DCDS.");$("app").hidden=true;return;}
- const agreement=await db.from("dcds_community_rule_acceptances").select("rules_version").eq("user_id",user.id).eq("rules_version","2026-11-17-v1").maybeSingle();
+ communityInitStage="confirming approved community membership";
+ // loadAgeState already fetched and verified this user's active access row.
+ // Reuse it so a duplicate request cannot send an approved learner back to the gate.
+ if(!access||access.status!=="active"){
+  showNotice($("status"),"Your community access is not active. Please refresh or contact DCDS.");
+  $("app").hidden=true;
+  return;
+ }
+
+ communityInitStage="checking acceptance of the Community rules";
+ const agreement=await withDcdsCommunityTimeout(
+  ()=>db.from("dcds_community_rule_acceptances")
+   .select("rules_version").eq("user_id",user.id).eq("rules_version","2026-11-17-v1").maybeSingle(),
+  "Community rules acceptance check",
+  10000
+ );
  if(agreement.error)throw agreement.error;
  if(!agreement.data){
-  $("communityTerms").hidden=false;$("communityTabs").hidden=true;
+  $("communityTerms").hidden=false;
+  $("communityTabs").hidden=true;
   document.querySelectorAll("#communityArea .panel[id^='tab-']").forEach(p=>p.hidden=true);
   return;
  }
  $("communityTerms").hidden=true;
+
  const routeParams=new URLSearchParams(window.location.search);
  const requestedTab=routeParams.get("tab");
  const dcdsDirectGroupEntry=requestedTab==="chat"&&routeParams.get("direct")==="group";
  document.documentElement.classList.toggle("dcds-direct-group-entry",dcdsDirectGroupEntry);
  $("communityTabs").hidden=dcdsDirectGroupEntry;
  setTab(requestedTab==="profile"?"profile":requestedTab==="highlights"?"highlights":"chat");
- if(requestedTab==="highlights")await loadCommunityHighlights();
- const adminCheck=await db.rpc("is_dcds_admin");
- if(adminCheck.error)throw adminCheck.error;
- isCommunityAdmin=adminCheck.data===true;
+ if(requestedTab==="highlights"){
+  communityInitStage="loading Community highlights";
+  try{await loadCommunityHighlights();}
+  catch(error){console.warn("DCDS Community highlights could not load during startup:",error);}
+ }
+
+ // A temporary administrator-role RPC failure must not block ordinary learners.
+ // If role recognition fails, keep the current role and use student RLS; never
+ // grant elevated room access as a fallback.
+ communityInitStage="checking DCDS administrator role";
+ try{
+  const adminCheck=await withDcdsCommunityTimeout(
+   ()=>db.rpc("is_dcds_admin"),
+   "DCDS administrator recognition",
+   5000
+  );
+  if(adminCheck.error){
+   console.warn("Community admin recognition failed; continuing with current permissions:",adminCheck.error.message);
+  }else{
+   isCommunityAdmin=adminCheck.data===true;
+  }
+ }catch(error){
+  console.warn("Community admin recognition timed out; continuing with current permissions:",error);
+ }
+
+ communityInitStage="loading approved Community rooms";
  let roomQuery;
  if(isCommunityAdmin){
-  // Administrators manage the cohort's rooms; they do not need a duplicate
-  // student membership row in every room just to open the admin/student chat.
-  roomQuery=await db.from("dcds_community_rooms")
-   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode,reactions_enabled")
-   .eq("cohort",access.cohort).eq("is_active",true).order("sort_order");
+  roomQuery=await withDcdsCommunityTimeout(
+   ()=>db.from("dcds_community_rooms")
+    .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode,reactions_enabled")
+    .eq("cohort",access.cohort).eq("is_active",true).order("sort_order"),
+   "Administrator Community room list",
+   10000
+  );
  }else{
-  // Student access stays restricted to active, individually approved room memberships.
-  const membershipRows=await db.from("dcds_community_memberships")
-   .select("room_id").eq("user_id",user.id).eq("status","active");
+  // Learners only receive rooms backed by their own active membership rows.
+  const membershipRows=await withDcdsCommunityTimeout(
+   ()=>db.from("dcds_community_memberships")
+    .select("room_id").eq("user_id",user.id).eq("status","active"),
+   "Your approved Community room memberships",
+   10000
+  );
   if(membershipRows.error)throw membershipRows.error;
   const roomIds=(membershipRows.data||[]).map(x=>x.room_id);
-  roomQuery=roomIds.length?await db.from("dcds_community_rooms")
-   .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode,reactions_enabled")
-   .eq("cohort",access.cohort).eq("is_active",true).in("id",roomIds).order("sort_order")
-   :{data:[],error:null};
+  roomQuery=roomIds.length?await withDcdsCommunityTimeout(
+   ()=>db.from("dcds_community_rooms")
+    .select("id,slug,cohort,room_type,title,description,sort_order,course_id,posting_mode,reactions_enabled")
+    .eq("cohort",access.cohort).eq("is_active",true).in("id",roomIds).order("sort_order"),
+   "Your approved Community rooms",
+   10000
+  ):{data:[],error:null};
  }
  if(roomQuery.error)throw roomQuery.error;
  rooms=roomQuery.data||[];
- const courseSelect=$("postCourseRoom");courseSelect.replaceChildren();
- const general=document.createElement("option");general.value="";general.textContent="General Study Help";courseSelect.append(general);
- rooms.filter(x=>x.room_type==="course_qna").forEach(room=>{const o=document.createElement("option");o.value=room.id;o.textContent=room.title;courseSelect.append(o);});
+
+ const courseSelect=$("postCourseRoom");
+ courseSelect.replaceChildren();
+ const general=document.createElement("option");
+ general.value="";
+ general.textContent="General Study Help";
+ courseSelect.append(general);
+ rooms.filter(x=>x.room_type==="course_qna").forEach(room=>{
+  const option=document.createElement("option");
+  option.value=room.id;
+  option.textContent=room.title;
+  courseSelect.append(option);
+ });
  updateStudentLoungePostControls();
- await Promise.all([loadProfile(),loadPosts(),loadCredentials(),loadEvents()]);
+
+ // The approved workspace now remains available while its independent panels
+ // load. A profile/feed/credential/event failure must not hide all Community.
+ communityInitStage="loading Community profile, Lounge posts, credentials and events";
+ const panelLoads=await Promise.allSettled([
+  loadProfile(),
+  loadPosts(),
+  loadCredentials(),
+  loadEvents()
+ ]);
+ const panelNames=["profile","Lounge posts","credentials","events"];
+ panelLoads.forEach((result,index)=>{
+  if(result.status!=="rejected")return;
+  console.warn("DCDS Community "+panelNames[index]+" panel could not load:",result.reason);
+  if(index===0){
+   const profileState=$("profileVisibility");
+   if(profileState)profileState.textContent="Profile details could not be refreshed. Your Community access remains active.";
+  }else if(index===1){
+   showNotice($("myPosts"),"The Community Lounge could not refresh its posts. Your approved Community access remains active; retry the Lounge tab later.");
+  }else if(index===2){
+   showNotice($("credentialList"),"Private credentials could not be refreshed. Your Community access remains active; retry the Credentials tab later.");
+  }else if(index===3){
+   showNotice($("eventList"),"Live events could not be refreshed. Your Community access remains active; retry the Events tab later.");
+  }
+ });
+
  if(requestedTab==="profile")requestAnimationFrame(()=>$("tab-profile").scrollIntoView({behavior:"smooth",block:"start"}));
- await subscribeCommunityFeed();
+ communityInitStage="connecting Community live updates";
+ try{await subscribeCommunityFeed();}
+ catch(error){console.warn("DCDS Community live updates could not connect:",error);}
+
+ communityInitStage="rendering approved Community rooms";
  renderRooms();
  void refreshCommunityLiveCalls().catch(error=>console.warn("DCDS initial live-call lookup failed:",error));
-  startCommunityLiveCallDiscovery();
+ startCommunityLiveCallDiscovery();
 
  if(rooms.length){
   const requestedRoom=new URLSearchParams(window.location.search).get("room");
   const selected=rooms.find(room=>room.id===requestedRoom||room.slug===requestedRoom)
    ||rooms.find(room=>room.room_type==="general")||rooms[0];
-  await selectRoom(selected.id);
+  communityInitStage="opening the selected Community conversation";
+  try{
+   await selectRoom(selected.id);
+  }catch(error){
+   console.warn("DCDS selected Community room opened, but its messages could not be loaded:",error);
+   showNotice($("chatMessages"),"Your approved group is available, but its messages could not be refreshed. Use the room list to retry.");
+   setMsg("chatStatus","Your Community access is active. This conversation could not refresh just now.");
+  }
   const answerCallId=new URLSearchParams(window.location.search).get("answerCall");
   if(answerCallId){
    for(let attempt=0;attempt<60&&typeof window.dcdsCommunityJoinLiveCall!=="function";attempt++)
@@ -2839,8 +2931,12 @@ async function initializeCommunity(){
  }else{
   setChatComposerState();
  }
-  void dcdsLoadCommunityOverview();
-  dcdsConnectCommunityStatusRealtime();
+
+ communityInitStage="finishing Community workspace setup";
+ void dcdsLoadCommunityOverview().catch(error=>console.warn("DCDS Community overview could not load:",error));
+ try{dcdsConnectCommunityStatusRealtime();}
+ catch(error){console.warn("DCDS Community status updates could not connect:",error);}
+ communityInitStage="Community workspace ready";
 }
 function renderRooms(){
  const root=$("roomList");root.replaceChildren();
