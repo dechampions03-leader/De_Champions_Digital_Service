@@ -3973,14 +3973,17 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   }
   lanes.forEach(prepareLoop);
   let lastFrame=0;
-  const reducedMotion=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const speed=0.014;
+  const prefersReducedMotion=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Keep both showcase rows moving on iOS as well as Android. Visitors who
+  // request reduced motion still get a gentler, slower marquee rather than
+  // having the showcase silently stop altogether.
+  const speed=prefersReducedMotion?0.006:0.014;
   function animate(now){
    const elapsed=lastFrame?Math.min(50,now-lastFrame):0;
    lastFrame=now;
    const viewer=document.getElementById("dcdsShowcaseViewer");
    const viewerOpen=viewer&&!viewer.hidden;
-   if(!document.hidden&&!viewerOpen&&!reducedMotion&&elapsed>0){
+   if(!document.hidden&&!viewerOpen&&elapsed>0){
     lanes.forEach(lane=>{
      if(!lane.isConnected||lane.hidden||lane.dataset.userPaused==="true")return;
      const period=Number(lane.dataset.periodWidth||0);
@@ -3997,7 +4000,8 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
    }
    window.requestAnimationFrame(animate);
   }
-  if(!reducedMotion)window.requestAnimationFrame(animate);
+  // Run the frame loop on all supported browsers, including iOS Safari/WebKit.
+  window.requestAnimationFrame(animate);
 
   lanes.forEach(lane=>{
    let resumeTimer=null;
