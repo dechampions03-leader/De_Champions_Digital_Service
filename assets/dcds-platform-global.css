@@ -1,9 +1,9 @@
 /* DCDS shared platform presentation.
-   Loaded by the persistent app shell on every page EXCEPT the main index.html.
-   Layout-only rules: page content, routes, authentication and feature logic remain page-owned.
+   The shared layer provides responsive safety only. Each page owns its own
+   content hierarchy, hero composition, card design and feature layout.
+   Main Home (index.html) and the approved Student Community reference are excluded.
 */
-
-html.dcds-platform-global-layout {
+html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) {
   --dcds-platform-purple: #5c178f;
   --dcds-platform-deep: #260a43;
   --dcds-platform-ink: #2c1b3d;
@@ -13,132 +13,80 @@ html.dcds-platform-global-layout {
   color: var(--dcds-platform-ink);
 }
 
-html.dcds-platform-global-layout body {
+html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) body {
   min-width: 0;
   max-width: 100%;
   overflow-x: clip;
   font-family: "DM Sans", Arial, sans-serif;
 }
 
-html.dcds-platform-global-layout :where(h1, h2, h3, h4, .section-title h2) {
+html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(h1,h2,h3,h4) {
   font-family: "Playfair Display", Georgia, serif;
 }
 
-html.dcds-platform-global-layout :where(img, video, canvas, iframe) {
+html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(img,video,canvas,iframe) {
+  max-width: 100%;
+}
+
+html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.wrap,main,.container,.page-wrap,.page-shell) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.hero,.page-hero,.hero-banner) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.hero,.page-hero,.hero-banner) :where(h1,h2,p,.eyebrow,.kicker,.overline) {
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.panel,.card,.stat,.course,.feature-card,.dashboard-card,.certificate-card,.growth-tool) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(input,select,textarea,button) {
   max-width: 100%;
 }
 
 @media (max-width: 760px) {
-  html.dcds-platform-global-layout :where(body > .wrap, body > main, body > #app,
-    body > .container, body > .page-wrap, body > .page-shell) {
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(body > .wrap,body > main,body > #app,
+    body > .container,body > .page-wrap,body > .page-shell,main.wrap) {
     box-sizing: border-box;
-    width: calc(100% - 16px);
-    max-width: 1160px;
     min-width: 0;
-    margin-left: auto;
-    margin-right: auto;
+    max-width: 100%;
   }
 
-  html.dcds-platform-global-layout :where(body > header, .wrap > header,
-    main > header, header.topbar, header.top, header.dashboard-header) {
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.wrap,main.wrap,.container,.page-wrap,.page-shell) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(header.topbar,header.top,header.dashboard-header,.wrap > header,main.wrap > header) {
     box-sizing: border-box;
-    display: flex;
-    flex-flow: column nowrap;
-    align-items: stretch;
-    justify-content: flex-start;
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
     gap: 9px;
-    width: 100%;
+  }
+
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) header :where(.brand,.brand-wrap,.dcds-header-brand) {
     min-width: 0;
     max-width: 100%;
-    margin: 0 auto 12px;
   }
 
-  html.dcds-platform-global-layout header :where(.brand, .brand-wrap, .dcds-header-brand) {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 0 1 auto;
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) header :where(nav,.nav,.top-actions,.header-actions,.toplinks,.actions,.nav-actions) {
     min-width: 0;
     max-width: 100%;
-    color: var(--dcds-platform-deep);
+    flex-wrap: wrap;
   }
 
-  html.dcds-platform-global-layout header .brand strong,
-  html.dcds-platform-global-layout header .brand-wrap .brand {
-    font-family: "Playfair Display", Georgia, serif;
-    font-size: clamp(11px, 3.2vw, 14px);
-    line-height: 1.25;
-    letter-spacing: .09em;
-    overflow-wrap: anywhere;
-  }
-
-  html.dcds-platform-global-layout header .brand img,
-  html.dcds-platform-global-layout header .brand-wrap img {
-    flex: 0 0 34px;
-    width: 34px;
-    height: 34px;
-    object-fit: contain;
-  }
-
-  html.dcds-platform-global-layout header :where(nav, .nav, .top-actions,
-    .top-actions, .toplinks, .header-actions, .actions, .nav-actions) {
-    display: flex;
-    flex: 0 0 auto;
-    flex-flow: row nowrap;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 7px;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding: 1px 1px 6px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-
-  html.dcds-platform-global-layout header :where(nav, .nav, .top-actions,
-    .toplinks, .header-actions, .actions, .nav-actions)::-webkit-scrollbar {
-    display: none;
-  }
-
-  html.dcds-platform-global-layout header :where(nav a, .nav a, .top-actions a,
-    .toplinks a, .header-actions a, .actions a, .nav-actions a),
-  html.dcds-platform-global-layout header > a:not(.brand) {
-    box-sizing: border-box;
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    min-width: max-content;
-    min-height: 42px;
-    padding: 9px 13px;
-    border: 1px solid var(--dcds-platform-line);
-    border-radius: 12px;
-    background: #fff;
-    color: var(--dcds-platform-purple);
-    font: 750 11px/1.25 "DM Sans", Arial, sans-serif;
-    text-decoration: none;
-    white-space: nowrap;
-  }
-
-  html.dcds-platform-global-layout header :where(.user-chip, .user-pill) {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    min-height: 40px;
-    padding: 8px 12px;
-    border: 1px solid var(--dcds-platform-line);
-    border-radius: 999px;
-    background: #fff;
-    color: var(--dcds-platform-muted);
-    font-size: 10px;
-    font-weight: 750;
-    white-space: nowrap;
-  }
-
-  html.dcds-platform-global-layout #dcds-deyriva-global-launcher {
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) #dcds-deyriva-global-launcher {
     display: flex;
     justify-content: flex-end;
     width: calc(100% - 4px);
@@ -147,157 +95,76 @@ html.dcds-platform-global-layout :where(img, video, canvas, iframe) {
     padding: 0 2px;
   }
 
-  html.dcds-platform-global-layout #dcds-deyriva-global-launcher .dcds-deyriva-launcher-link {
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) #dcds-deyriva-global-launcher .dcds-deyriva-launcher-link {
     min-height: 43px;
   }
 
-  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) {
-    box-sizing: border-box;
-    width: 100%;
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.section-title,.section-heading) {
     min-width: 0;
     max-width: 100%;
-    padding: 24px 19px !important;
-    border-radius: 23px !important;
-    color: #fff;
-    background:
-      radial-gradient(circle at 90% 9%, rgba(155, 88, 211, .9), transparent 36%),
-      linear-gradient(125deg, #21083f 0%, #451078 58%, #7025b7 100%) !important;
-    box-shadow: 0 16px 36px rgba(53, 16, 95, .15);
   }
 
-  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) h1 {
-    max-width: 100%;
-    margin: 10px 0 13px !important;
-    color: #fff !important;
-    font: 800 clamp(31px, 8.2vw, 40px)/1.06 "Playfair Display", Georgia, serif !important;
-    letter-spacing: -.035em;
-    overflow-wrap: normal;
-  }
-
-  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) h2 {
-    color: #fff;
-    font-family: "Playfair Display", Georgia, serif;
-  }
-
-  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) p {
-    max-width: 100%;
-    color: rgba(255, 255, 255, .91);
-    font-size: 13px;
-    line-height: 1.65;
-  }
-
-  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) :where(.eyebrow, .kicker, .overline) {
-    color: #f2dda0;
-    font-size: 9px;
-    font-weight: 850;
-    letter-spacing: .18em;
-    line-height: 1.5;
-  }
-
-  html.dcds-platform-global-layout :where(.panel, .stat, .course,
-    .growth-tool, .feature-card, .dashboard-card, .certificate-card) {
-    box-sizing: border-box;
-    min-width: 0;
-    max-width: 100%;
-    border-radius: 16px;
-  }
-
-  html.dcds-platform-global-layout :where(.section-title, .section-heading) {
-    margin-top: 24px;
-    margin-bottom: 12px;
-  }
-
-  html.dcds-platform-global-layout :where(.section-title h2, .section-heading h2) {
-    font-size: clamp(22px, 6vw, 29px);
-    line-height: 1.15;
-    color: var(--dcds-platform-deep);
-  }
-
-  html.dcds-platform-global-layout :where(.panel, .feature-card, .dashboard-card) > h2,
-  html.dcds-platform-global-layout :where(.panel, .feature-card, .dashboard-card) > h3 {
-    line-height: 1.2;
-  }
-
-  html.dcds-platform-global-layout :where(.actions, .button-row, .hero-buttons) {
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.actions,.button-row,.hero-buttons) {
     min-width: 0;
     max-width: 100%;
     flex-wrap: wrap;
     gap: 8px;
   }
+}
 
-  html.dcds-platform-global-layout :where(.actions, .button-row) > :where(a, button) {
-    min-width: 0;
-    max-width: 100%;
-    overflow-wrap: anywhere;
+/* Page-specific mobile tuning: preserve the affiliate content hierarchy.
+   The affiliate model remains inside its original purple hero panel. */
+@media (max-width: 650px) {
+  html[data-dcds-page="affiliate-dashboard.html"] .hero {
+    padding: 23px;
+    border-radius: 22px;
   }
 
-  html.dcds-platform-global-layout :where(input, select, textarea, button) {
-    max-width: 100%;
+  html[data-dcds-page="affiliate-dashboard.html"] .hero-inner {
+    grid-template-columns: minmax(0,1fr);
+    gap: 15px;
+    align-items: stretch;
+  }
+
+  html[data-dcds-page="affiliate-dashboard.html"] .hero h1 {
+    font-size: clamp(31px,8.1vw,36px);
+    line-height: 1.08;
+  }
+
+  html[data-dcds-page="affiliate-dashboard.html"] .hero-side {
+    min-width: 0;
+    padding: 15px;
+  }
+
+  html[data-dcds-page="affiliate-dashboard.html"] .hero-side .split {
+    display: flex;
+    gap: 8px;
+  }
+
+  html[data-dcds-page="affiliate-dashboard.html"] .hero-side .split span {
+    min-width: 0;
+    padding: 11px 9px;
   }
 }
 
 @media (max-width: 390px) {
-  html.dcds-platform-global-layout header :where(nav a, .nav a, .top-actions a,
-    .toplinks a, .header-actions a, .actions a, .nav-actions a),
-  html.dcds-platform-global-layout header > a:not(.brand) {
-    min-height: 40px;
-    padding: 8px 10px;
-    font-size: 10px;
+  html[data-dcds-page="affiliate-dashboard.html"] .hero {
+    padding: 21px 16px;
+    border-radius: 20px;
   }
 
-  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) {
-    padding: 21px 16px !important;
-    border-radius: 20px !important;
+  html[data-dcds-page="affiliate-dashboard.html"] .hero h1 {
+    font-size: clamp(29px,8vw,33px);
   }
 
-  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) h1 {
-    font-size: clamp(29px, 8.1vw, 36px) !important;
-  }
-}
-
-/* Shared presentation refinements for all non-reference, non-home routes.
-   The Student Community Network screenshot remains the visual source page and is
-   deliberately excluded from these additional adjustments. */
-@media (max-width: 760px) {
-  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(h1, h2) {
-    overflow-wrap: anywhere;
-    text-wrap: pretty;
-  }
-
-  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(body > .wrap, body > main, body > #app,
-    body > .container, body > .page-wrap, body > .page-shell, main.wrap) {
-    min-width: 0;
-  }
-
-  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.hero, .page-hero, .hero-banner) {
-    position: relative;
-    overflow: hidden;
-  }
-
-  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.hero, .page-hero, .hero-banner) > :where(.hero-inner, .hero-content, .hero-copy) {
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.panel, .card, .feature-card, .dashboard-card, .stat, .course) {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.section-title, .section-heading) :where(h2, h3) {
-    max-width: 100%;
-    overflow-wrap: anywhere;
-  }
-}
-
-@media (min-width: 761px) {
-  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(.hero, .page-hero, .hero-banner) {
-    overflow: hidden;
+  html[data-dcds-page="affiliate-dashboard.html"] .hero-side strong {
+    font-size: 20px;
+    line-height: 1.2;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.dcds-platform-global-layout :where(header, .hero, .panel, .course, .growth-tool) {
+  html.dcds-platform-global-layout:not(.dcds-platform-reference-layout) :where(header,.hero,.panel,.course,.growth-tool) {
     scroll-behavior: auto;
   }
 }
