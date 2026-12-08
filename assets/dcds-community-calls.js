@@ -2761,9 +2761,19 @@ function bind(id, handler) {
 }
 async function init() {
   const context = ctx();
-  if (!context) return;
+  if (!context) {
+    console.error("DCDS Community call controller started before the student Community context was available.");
+    const status=$call("chatStatus");
+    if(status){status.hidden=false;status.textContent="DCDS call controls could not connect to the selected group. Reload the Community page to retry.";}
+    return;
+  }
   const panel = $call("dcdsCommunityCallPanel");
-  if (!panel) return;
+  if (!panel) {
+    console.error("DCDS Community call controller could not find its call panel in the current page.");
+    const status=$call("chatStatus");
+    if(status){status.hidden=false;status.textContent="DCDS call controls are missing from this Community page version. Reload the latest Student Community page.";}
+    return;
+  }
 
   // Publish the refresh hook and bind controls before loading third-party UI.
   // This lets the admin page render room/call status even if the meeting UI CDN is slow.
@@ -2851,7 +2861,14 @@ window.dcdsCommunityJoinLiveCall = async (roomId,callId) => {
   if(!meeting)throw new Error(lastCallJoinError?.message||"DCDS could not confirm that you entered the meeting. Please try Join again.");
   return true;
 };
-void init();
+void init().catch(error=>{
+  console.error("DCDS Community call controller startup failed:",error);
+  const status=$call("chatStatus");
+  if(status){
+    status.hidden=false;
+    status.textContent="DCDS call setup could not finish: "+String(error&&error.message||error);
+  }
+});
 window.addEventListener("pagehide", () => {
   void resetNativeCallAudioRoute();
   setTopLevelSignatureSoundHidden(false);
