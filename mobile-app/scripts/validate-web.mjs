@@ -218,8 +218,20 @@ const communityWallpaper = await readFile(
   path.join(outputDirectory, "assets", "dcds-community-doodle-pattern.svg"),
   "utf8"
 );
-assert.ok(communityWallpaper.includes("<svg") && communityWallpaper.includes("CREATE • LEARN • INNOVATE • EARN"),
-  "The DCDS community wallpaper asset must be copied into the mobile web bundle");
+assert.ok(communityWallpaper.includes("<svg") &&
+  communityWallpaper.includes("DCDS") &&
+  communityWallpaper.includes('id="dcds-seal"') &&
+  communityWallpaper.includes("CREATE • LEARN") &&
+  communityWallpaper.includes("#bd9d5c"),
+  "The repeating community wallpaper must use DCDS brand seals, monograms, tagline and purple/gold details");
+for (const [name, html] of [["student-community.html", studentCommunity], ["admin-community.html", adminCommunity]]) {
+  assert.ok(html.includes(".dcds-call-stage{") &&
+    html.includes("linear-gradient(145deg,rgba(33,21,45,.86),rgba(23,17,31,.90))") &&
+    html.includes("var(--dcds-community-wallpaper)"),
+    name + " must apply the DCDS branded wallpaper to compact call stages");
+  assert.ok(html.includes("linear-gradient(rgba(250,247,253,.80),rgba(250,247,253,.80))"),
+    name + " must retain a readable light chat wallpaper with visible DCDS identity");
+}
 const communityCallWorker = await readFile(path.join(repositoryRoot, "workers", "community-calls", "worker.js"), "utf8");
 const startCallWorker = communityCallWorker.slice(
   communityCallWorker.indexOf("async function startCall"),
