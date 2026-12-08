@@ -848,47 +848,40 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
     <rtk-notifications id="dcdsCallNotifications" class="dcds-call-ui-support"></rtk-notifications>
     <rtk-dialog-manager id="dcdsCallDialogManager" class="dcds-call-ui-support"></rtk-dialog-manager>
     <footer class="dcds-call-footer">
-      <div id="dcdsCallQuickReactions" class="dcds-call-quick-reactions" role="group" aria-label="Quick responses for this call">
+      
+      <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
+        <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
+        <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
+      </div>
+      <div class="dcds-call-controls">
+        <details id="dcdsCallHostTools" class="dcds-call-host-tools">
+          <summary aria-label="Menu, reactions and call settings" title="Open call menu"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></summary>
+          <button id="dcdsCallHostToolsBackdrop" class="dcds-call-host-tools-backdrop" type="button" aria-label="Close call controls"></button>
+          <div class="dcds-call-host-tools-panel">
+            <div class="dcds-call-host-tools-topbar"><strong>Call controls and settings</strong><button id="dcdsCallHostToolsClose" class="dcds-call-host-tools-close" type="button">Close ×</button></div>
+            <section class="dcds-call-menu-section" aria-label="Quick reactions">
+  <strong>Reactions</strong>
+  <div id="dcdsCallQuickReactions" class="dcds-call-quick-reactions" role="group" aria-label="Quick responses for this call">
       <button class="dcds-call-quick-reaction" type="button" data-call-reaction="speak" aria-label="I want to speak" title="I want to speak" aria-pressed="false"><span aria-hidden="true">✋</span><small>Speak</small></button>
       <button class="dcds-call-quick-reaction" type="button" data-call-reaction="question" aria-label="I have a question" title="I have a question" aria-pressed="false"><span aria-hidden="true">🙋</span><small>Question</small></button>
       <button class="dcds-call-quick-reaction" type="button" data-call-reaction="love" aria-label="Love and support" title="Love and support" aria-pressed="false"><span aria-hidden="true">❤️</span><small>Love</small></button>
       <button class="dcds-call-quick-reaction" type="button" data-call-reaction="laugh" aria-label="Laugh" title="Laugh" aria-pressed="false"><span aria-hidden="true">😂</span><small>Laugh</small></button>
       <button class="dcds-call-quick-reaction" type="button" data-call-reaction="agree" aria-label="Agree or understood" title="Agree or understood" aria-pressed="false"><span aria-hidden="true">👍</span><small>Agree</small></button>
     </div>
-      <div id="dcdsCallMediaState" class="dcds-call-media-state" aria-live="polite">
-        <span id="dcdsCallMicState" class="dcds-media-indicator" data-state="off">MICROPHONE OFF</span>
-        <span id="dcdsCallCameraState" class="dcds-media-indicator" data-state="off">CAMERA OFF</span>
-      </div>
-      <div class="dcds-call-controls">
-        <button id="dcdsCallSpeakerToggle" class="dcds-call-control dcds-call-speaker" type="button" aria-label="Boost incoming call volume" title="Boost incoming call volume">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></svg>
-        <span>Speaker</span>
-      </button>
-      <button id="dcdsCallMicToggle" class="dcds-call-control" type="button" aria-label="Turn microphone on" title="Turn microphone on">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
-          <span>Mic off</span>
-        </button>
-        <button id="dcdsCallCameraToggle" class="dcds-call-control" type="button" aria-label="Turn camera on" title="Turn camera on" hidden>
+</section>
+<section class="dcds-call-menu-section dcds-call-menu-actions" aria-label="More call actions">
+  <strong>Call actions</strong>
+  <div class="dcds-call-menu-action-row">
+    <button id="dcdsCallCameraToggle" class="dcds-call-control" type="button" aria-label="Turn camera on" title="Turn camera on" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3z"/></svg>
           <span>Camera off</span>
         </button>
-        <button id="dcdsRequestSpeak" class="dcds-call-control dcds-call-request" type="button" hidden aria-label="Raise hand to request speaking permission" title="Raise your hand">
+    <button id="dcdsRequestSpeak" class="dcds-call-control dcds-call-request" type="button" hidden aria-label="Raise hand to request speaking permission" title="Raise your hand">
         <span aria-hidden="true" class="dcds-call-hand-icon">✋</span>
         <span>Raise hand</span>
       </button>
-        <button id="dcdsLeaveCall" class="dcds-call-control dcds-call-leave" type="button" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14.5a12 12 0 0 1 16 0M7.5 18l-3 3M16.5 18l3 3"/></svg>
-          <span>Leave</span>
-        </button>
-        <button id="dcdsEndCall" class="dcds-call-control dcds-call-end" type="button" hidden aria-label="End call" title="End call">
-           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.88.68 2.76a2 2 0 0 1-.45 2.11L8.07 9.86a16 16 0 0 0 6 6l1.27-1.26a2 2 0 0 1 2.11-.45c.88.33 1.8.56 2.76.68A2 2 0 0 1 22 16.92z"/></svg>
-           <span>End</span>
-         </button>
-        <details id="dcdsCallHostTools" class="dcds-call-host-tools">
-          <summary aria-label="More call controls and settings" title="More call controls">•••</summary>
-          <button id="dcdsCallHostToolsBackdrop" class="dcds-call-host-tools-backdrop" type="button" aria-label="Close call controls"></button>
-          <div class="dcds-call-host-tools-panel">
-            <div class="dcds-call-host-tools-topbar"><strong>Call controls and settings</strong><button id="dcdsCallHostToolsClose" class="dcds-call-host-tools-close" type="button">Close ×</button></div>
+  </div>
+</section>
             <section class="dcds-call-audio-settings">
               <strong>Enhanced voice</strong>
               <button id="dcdsCallNoiseToggle" class="btn secondary" type="button" disabled aria-pressed="false"><span>Loading voice filter…</span></button>
@@ -901,8 +894,8 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
                   <label for="dcdsCallVolumeBoost">Incoming call volume</label>
                   <output id="dcdsCallVolumeBoostValue" for="dcdsCallVolumeBoost">100%</output>
                 </div>
-                <input id="dcdsCallVolumeBoost" type="range" min="100" max="200" step="10" value="100" aria-describedby="dcdsCallVolumeBoostHelp">
-                <p id="dcdsCallVolumeBoostHelp">Speaker boost raises incoming voices to 200% in software. Your phone's physical volume buttons remain active and control the final loudness.</p>
+                <input id="dcdsCallVolumeBoost" type="range" min="100" max="250" step="10" value="100" aria-describedby="dcdsCallVolumeBoostHelp">
+                <p id="dcdsCallVolumeBoostHelp">Speaker boost raises incoming voices up to 250% in software with a dynamics limiter. Your phone's physical volume buttons remain active and control the final loudness.</p>
               </div>
               <label for="dcdsCallSpeakerSelect">Audio output device</label>
               <select id="dcdsCallSpeakerSelect" aria-label="Select call audio output"><option value="">System default</option></select>
@@ -925,6 +918,25 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
             </div>
           </div>
         </details>
+      <button id="dcdsCallSpeakerToggle" class="dcds-call-control dcds-call-speaker" type="button" aria-label="Boost incoming call volume" title="Boost incoming call volume">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a8.5 8.5 0 0 1 0 11"/></svg>
+        <span>Speaker</span>
+      </button>
+      <button id="dcdsCallMicToggle" class="dcds-call-control" type="button" aria-label="Turn microphone on" title="Turn microphone on">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
+          <span>Mic off</span>
+        </button>
+        
+        
+        <button id="dcdsLeaveCall" class="dcds-call-control dcds-call-leave" type="button" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14.5a12 12 0 0 1 16 0M7.5 18l-3 3M16.5 18l3 3"/></svg>
+          <span>Leave</span>
+        </button>
+        <button id="dcdsEndCall" class="dcds-call-control dcds-call-end" type="button" hidden aria-label="End call" title="End call">
+           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.96.35 1.88.68 2.76a2 2 0 0 1-.45 2.11L8.07 9.86a16 16 0 0 0 6 6l1.27-1.26a2 2 0 0 1 2.11-.45c.88.33 1.8.56 2.76.68A2 2 0 0 1 22 16.92z"/></svg>
+           <span>End</span>
+         </button>
+        
       </div>
     </footer>
     </section>
@@ -3311,5 +3323,37 @@ window.addEventListener("pagehide",()=>{
  .dcds-admin-message-head{font-size:9px}
  .dcds-admin-message-manage{font-size:9px}
 }
+</style>
+<style id="dcds-call-whatsapp-controlbar-20261208">
+/* Compact WhatsApp-inspired DCDS control bar: Menu, Speaker, Microphone, Leave/End. */
+.dcds-call-controls{display:grid!important;grid-template-columns:repeat(4,minmax(0,56px));align-items:center;justify-content:center!important;gap:clamp(7px,2.2vw,11px)!important;width:min(100%,260px);margin:0 auto;flex-wrap:nowrap!important}
+.dcds-call-controls>.dcds-call-host-tools{display:grid;place-items:center;width:56px;height:56px;min-width:56px;flex:0 0 56px;order:0}
+.dcds-call-host-tools>summary{display:grid!important;place-items:center;width:56px!important;height:56px!important;box-sizing:border-box;border:1px solid rgba(255,255,255,.2)!important;border-radius:50%!important;background:#34233f!important;color:#fff!important;font-size:0!important;list-style:none}
+.dcds-call-host-tools>summary::-webkit-details-marker{display:none}
+.dcds-call-host-tools>summary svg{width:24px;height:24px;fill:currentColor;stroke:none}
+.dcds-call-host-tools[open]>summary{border-color:#e7d18c!important;background:#5b3475!important;color:#ffe9a9!important}
+.dcds-call-controls>#dcdsCallSpeakerToggle{order:1}
+.dcds-call-controls>#dcdsCallMicToggle{order:2}
+.dcds-call-controls>#dcdsLeaveCall,.dcds-call-controls>#dcdsEndCall{order:3}
+.dcds-call-controls>#dcdsCallSpeakerToggle,.dcds-call-controls>#dcdsCallMicToggle,.dcds-call-controls>#dcdsLeaveCall,.dcds-call-controls>#dcdsEndCall{position:relative;display:grid!important;place-items:center!important;align-content:center!important;box-sizing:border-box!important;width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important;padding:0!important;border-radius:50%!important}
+.dcds-call-controls button[hidden]{display:none!important}
+.dcds-call-controls>#dcdsCallSpeakerToggle svg,.dcds-call-controls>#dcdsCallMicToggle svg,.dcds-call-controls>#dcdsLeaveCall svg,.dcds-call-controls>#dcdsEndCall svg{width:24px;height:24px}
+#dcdsCallSpeakerToggle>span,#dcdsCallMicToggle>span,#dcdsLeaveCall>span,#dcdsEndCall>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+#dcdsCallMicToggle.is-off::after{content:"";position:absolute;z-index:2;top:13px;left:27px;width:2px;height:30px;border-radius:3px;background:#fff;transform:rotate(-42deg);pointer-events:none}
+#dcdsCallMicToggle.is-on::after{display:none}
+.dcds-call-controls>#dcdsLeaveCall{border-color:#a73750!important;background:#a72e49!important}
+.dcds-call-controls>#dcdsEndCall{border-color:#ff9696!important;background:#dc3038!important;color:#fff!important}
+.dcds-call-menu-section{display:grid;gap:8px;padding:10px;border:1px solid #eee4f5;border-radius:12px;background:#fbf8fd}
+.dcds-call-menu-section>strong{color:#4d246c;font-size:11px;font-weight:850}
+.dcds-call-menu-action-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dcds-call-menu-action-row .dcds-call-control{display:flex;align-items:center;justify-content:center;gap:7px;min-width:112px;min-height:40px;padding:8px 11px;border-radius:11px;background:#f2eafa;color:#4a2366;border:1px solid #e2d4ec}
+.dcds-call-menu-action-row .dcds-call-control svg{width:18px;height:18px}
+.dcds-call-host-tools-panel{max-height:68dvh!important;width:min(360px,calc(100vw - 24px))!important}
+.dcds-call-host-tools-panel .dcds-call-quick-reactions{width:100%;max-width:100%;margin:0;padding:0}
+.dcds-call-host-tools-panel .dcds-call-quick-reaction{min-height:52px}
+.dcds-call-muted-mic-badge{position:absolute;top:-4px;right:-5px;z-index:24;display:grid;place-items:center;width:25px;height:25px;border:2px solid #f7f0ff;border-radius:50%;background:#30243b;color:#fff;font-size:13px;line-height:1;box-shadow:0 3px 9px #0008;text-shadow:0 1px 2px #000}
+.dcds-call-muted-mic-badge::after{content:"";position:absolute;width:2px;height:22px;border-radius:2px;background:#fff;transform:rotate(-42deg);box-shadow:0 0 1px #21152e}
+.dcds-call-muted-mic-badge[hidden]{display:none!important}
+@media(max-width:380px){.dcds-call-controls{gap:6px!important;grid-template-columns:repeat(4,minmax(0,52px))}.dcds-call-controls>.dcds-call-host-tools{width:52px;height:52px;min-width:52px;flex-basis:52px}.dcds-call-host-tools>summary,.dcds-call-controls>#dcdsCallSpeakerToggle,.dcds-call-controls>#dcdsCallMicToggle,.dcds-call-controls>#dcdsLeaveCall,.dcds-call-controls>#dcdsEndCall{width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important}#dcdsCallMicToggle.is-off::after{top:11px;left:25px;height:29px}}
 </style>
 </body></html>
