@@ -1665,28 +1665,28 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
   <span id="chatMessageSearchCount" class="dcds-chat-search-count" aria-live="polite">Latest messages</span>
 </div>
 <div id="chatMessages" class="chatbox dcds-chat-feed" role="log" aria-live="polite"><div class="notice">Choose a group room to begin.</div></div>
-<form id="messageForm" class="form dcds-chat-composer-form" hidden>
+<form id="messageForm" class="form dcds-chat-composer-form">
 <div id="replyContext" class="chat-reply-context" hidden aria-live="polite">
 <div class="chat-reply-context-copy"><strong id="replyContextTitle">Replying to a group message</strong><span id="replyContextBody"></span></div>
 <button class="btn secondary" id="cancelReply" type="button">Cancel</button>
 </div>
 <div class="dcds-message-composer-row">
   <div class="dcds-composer-leading-tools">
-    <button class="dcds-composer-tool" id="chatAttachButton" type="button" aria-label="Attach a file" title="Attach a file">
+    <button class="dcds-composer-tool" id="chatAttachButton" type="button" disabled aria-label="Attach a file" title="Attach a file">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20.5 11.5-8.9 8.9a5 5 0 0 1-7.1-7.1l9.2-9.2a3.4 3.4 0 0 1 4.8 4.8l-9.2 9.2a1.8 1.8 0 0 1-2.5-2.5l8.6-8.6"/></svg>
     </button>
     <input id="chatFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" hidden>
-    <button class="dcds-composer-tool" id="chatCameraButton" type="button" aria-label="Take a photo" title="Take a photo" hidden>
+    <button class="dcds-composer-tool" id="chatCameraButton" type="button" disabled aria-label="Take a photo" title="Take a photo">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h3l1.5-2h7L17 7h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19H4a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 4 7z"/><circle cx="12" cy="12.5" r="3.5"/></svg>
     </button>
     <input id="chatCameraFile" type="file" accept="image/*" capture="environment" hidden>
   </div>
-  <label class="dcds-message-input"><span class="sr-only">Write to this group</span><textarea id="messageBody" maxlength="2000" rows="1" placeholder="Message your group…" aria-label="Write a message to this group"></textarea></label>
+  <label class="dcds-message-input"><span class="sr-only">Write to this group</span><textarea id="messageBody" maxlength="2000" rows="1" placeholder="Choose a group above to start messaging…" aria-label="Write a message to this group" disabled></textarea></label>
   <div class="dcds-message-actions">
-    <button class="dcds-mic-button" id="recordVoice" type="button" aria-label="Record voice note" title="Record voice note">
+    <button class="dcds-mic-button" id="recordVoice" type="button" disabled aria-label="Record voice note" title="Record voice note">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7"/></svg>
     </button>
-    <button class="dcds-send-message" id="sendMessage" type="submit" aria-label="Send message" title="Send message">
+    <button class="dcds-send-message" id="sendMessage" type="submit" disabled aria-label="Send message" title="Send message">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-8 16-2-7-6-1z" fill="currentColor" stroke="none"/><path d="m10 13 10-9" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
     </button>
   </div>
@@ -5635,7 +5635,7 @@ if("serviceWorker" in navigator&&location.protocol==="https:"){
 void refreshCommunityPushState();
 </script>
 <script src="assets/dcds-community-sound.js?v=20261206-3"></script>
-<script type="module" src="assets/dcds-community-calls.js?v=20261207-auto-unmute-on-approved-request"></script>
+<script type="module" src="assets/dcds-community-calls.js?v=20261208-relay-join-and-diagnostics"></script>
 <style id="dcds-community-room-size-and-admin-press-delete-20261205">
 /* Long-press menu for secure administrator-only permanent message deletion. */
 .chat-message{touch-action:pan-y;-webkit-touch-callout:none}
