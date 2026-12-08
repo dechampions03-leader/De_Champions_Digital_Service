@@ -4001,24 +4001,38 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 
   lanes.forEach(lane=>{
    let resumeTimer=null;
+   const clearPause=()=>{
+    if(resumeTimer){window.clearTimeout(resumeTimer);resumeTimer=null;}
+    delete lane.dataset.userPaused;
+    lastFrame=0;
+   };
    const pause=()=>{
-    lane.dataset.userPaused="true";
     if(resumeTimer)window.clearTimeout(resumeTimer);
+    lane.dataset.userPaused="true";
+    // Safety release: never let a missed touch/pointer-up event freeze a lane.
+    resumeTimer=window.setTimeout(clearPause,2200);
    };
    const resume=()=>{
     if(resumeTimer)window.clearTimeout(resumeTimer);
-    resumeTimer=window.setTimeout(()=>{delete lane.dataset.userPaused;lastFrame=0;},1100);
+    resumeTimer=window.setTimeout(clearPause,260);
    };
-   lane.addEventListener("pointerenter",pause);
-   lane.addEventListener("pointerleave",resume);
+   // Pause only during an actual gesture. Hover and focus must not freeze a row.
    lane.addEventListener("pointerdown",pause,{passive:true});
-   lane.addEventListener("pointerup",resume,{passive:true});
-   lane.addEventListener("pointercancel",resume,{passive:true});
    lane.addEventListener("touchstart",pause,{passive:true});
-   lane.addEventListener("touchend",resume,{passive:true});
-   lane.addEventListener("touchcancel",resume,{passive:true});
-   lane.addEventListener("focusin",pause);
-   lane.addEventListener("focusout",resume);
+   document.addEventListener("pointerup",resume,{passive:true});
+   document.addEventListener("pointercancel",resume,{passive:true});
+   document.addEventListener("touchend",resume,{passive:true});
+   document.addEventListener("touchcancel",resume,{passive:true});
+   window.addEventListener("blur",clearPause);
+  });
+  document.addEventListener("visibilitychange",()=>{
+   if(!document.hidden)lanes.forEach(lane=>{
+    if(lane.dataset.userPaused==="true"){
+     if(lane._dcdsResumeTimer)window.clearTimeout(lane._dcdsResumeTimer);
+     delete lane.dataset.userPaused;
+    }
+   });
+   lastFrame=0;
   });
   window.addEventListener("resize",()=>lanes.forEach(prepareLoop),{passive:true});
  }
