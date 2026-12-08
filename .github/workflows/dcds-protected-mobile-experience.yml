@@ -1,0 +1,42 @@
+name: DCDS Protected Mobile Experience Contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "app-shell.html"
+      - "assets/dcds-mobile-fit.css"
+      - "assets/dcds-signature-sound.css"
+      - "assets/dcds-signature-sound.js"
+      - "scripts/validate_mobile_experience_contract.py"
+      - ".github/workflows/dcds-protected-mobile-experience.yml"
+      - "docs/DCDS-MOBILE-EXPERIENCE-CONTRACT.md"
+      - ".github/CODEOWNERS"
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "app-shell.html"
+      - "assets/dcds-mobile-fit.css"
+      - "assets/dcds-signature-sound.css"
+      - "assets/dcds-signature-sound.js"
+      - "scripts/validate_mobile_experience_contract.py"
+      - ".github/workflows/dcds-protected-mobile-experience.yml"
+      - "docs/DCDS-MOBILE-EXPERIENCE-CONTRACT.md"
+      - ".github/CODEOWNERS"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  protected-mobile-experience:
+    name: DCDS Protected Mobile Experience Contract
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate protected DCDS mobile behaviours
+        run: python3 scripts/validate_mobile_experience_contract.py
