@@ -2048,6 +2048,7 @@ const showNotice=(node,v)=>{node.replaceChildren();const el=document.createEleme
 const addText=(node,tag,text,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=text;node.appendChild(el);return el;};
 let user=null,access=null,ageRequest=null,profile=null,rooms=[],currentRoom=null,chatChannel=null,feedChannel=null,guardianRequests=[],registrations=new Set(),directoryProfiles=[],directoryAvatarCache=new Map(),communityHighlightMembers=[],communityHighlightAchievements=[];
 let isCommunityAdmin=false,dcdsVoiceRecorder=null,dcdsVoiceStream=null,dcdsVoiceChunks=[],dcdsChatMediaUrls=new Map();
+let dcdsVoicePreviewBlob=null,dcdsVoicePreviewUrl=null,dcdsVoiceDiscardRequested=false;
 let dcdsChatSelectedFile=null,dcdsChatPreviewUrl=null;
 let dcdsCommunityAdminBadgeRoles=new Map();
 let dcdsVoiceElapsedMs=0,dcdsVoiceSegmentStartedAt=0,dcdsVoiceClock=null,dcdsVoiceAudioContext=null,dcdsVoiceAnalyser=null,dcdsVoiceWaveFrame=0;
