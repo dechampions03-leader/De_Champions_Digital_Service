@@ -71,7 +71,23 @@ def validate_showcase_motion() -> None:
         "requestAnimationFrame(animate)" in script,
         "Showcase animation frame loop must remain active.",
     )
-    print("PASS: showcase has opposite-direction lanes and iOS-safe reduced-motion pacing")
+    require(
+        "track.style.transform=\\"translate3d(\\"+lane._dcdsOffset+\\"px,0,0)\\"" in script,
+        "Automatic showcase motion must use the iOS-safe compositor transform.",
+    )
+    require(
+        "const period=Number(lane._dcdsPeriod||0)" in script
+        and "applyTrackOffset(lane)" in script,
+        "Both showcase lanes must animate through the shared transform loop.",
+    )
+    animation_start = script.find("function animate(now)")
+    animation_end = script.find("window.requestAnimationFrame(animate)", animation_start)
+    animation_body = script[animation_start:animation_end]
+    require(
+        animation_start >= 0 and "lane.scrollLeft" not in animation_body,
+        "Automatic marquee motion must not rely on iOS scrollLeft wrapping.",
+    )
+    print("PASS: showcase has opposite-direction transform lanes and iOS-safe reduced-motion pacing")
 
 
 def validate_mobile_hero_layout() -> None:
