@@ -267,12 +267,14 @@ html.dcds-launch-active #dcds-signature-sound-control{
       const root=doc.documentElement;
       if(isMainHome){
         root.classList.remove("dcds-platform-global-layout","dcds-platform-reference-layout");
+        delete root.dataset.dcdsPage;
         return;
       }
       root.classList.add("dcds-platform-global-layout");
       root.classList.toggle("dcds-platform-reference-layout",relative.toLowerCase()==="student-community.html");
+      root.dataset.dcdsPage=relative.toLowerCase();
 
-      const globalCssUrl=new URL("assets/dcds-platform-global.css?v=20261208-global-ui-2",base).href;
+      const globalCssUrl=new URL("assets/dcds-platform-global.css?v=20261208-global-ui-3",base).href;
       let globalCss=doc.querySelector('link[data-dcds-platform-global-style="true"]');
       if(!globalCss){
         globalCss=doc.createElement("link");
