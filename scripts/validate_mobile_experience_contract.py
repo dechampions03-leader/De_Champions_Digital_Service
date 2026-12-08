@@ -177,7 +177,7 @@ def validate_home_mobile_styles_are_scoped() -> None:
     )
 
     unscoped_home_rules = re.findall(
-        r"html[.]dcds-shell-(?:mobile|phone|small-phone)\\s+"
+        r"html[.]dcds-shell-(?:mobile|phone|small-phone)\s+"
         r"[.](?:hero(?:-[a-z0-9-]+)?|dcds-ticker-[a-z0-9-]+)",
         css,
         flags=re.IGNORECASE,
