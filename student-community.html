@@ -2069,6 +2069,8 @@ let dcdsVoicePreviewBlob=null,dcdsVoicePreviewUrl=null,dcdsVoiceDiscardRequested
 let dcdsChatSelectedFile=null,dcdsChatPreviewUrl=null;
 let dcdsCommunityAdminBadgeRoles=new Map();
 let dcdsVoiceElapsedMs=0,dcdsVoiceSegmentStartedAt=0,dcdsVoiceClock=null,dcdsVoiceAudioContext=null,dcdsVoiceAnalyser=null,dcdsVoiceWaveFrame=0;
+// Separate animation handle for the legacy voice visualizer below.
+let dcdsVoiceSource=null,dcdsVoiceAnimationFrame=0;
 function formatDcdsVoiceTime(milliseconds){const total=Math.max(0,Math.floor((Number(milliseconds)||0)/1000)),hours=Math.floor(total/3600),minutes=Math.floor((total%3600)/60),seconds=total%60;return hours?String(hours).padStart(2,"0")+":"+String(minutes).padStart(2,"0")+":"+String(seconds).padStart(2,"0"):String(minutes).padStart(2,"0")+":"+String(seconds).padStart(2,"0");}
 function updateDcdsVoiceClock(){const elapsed=dcdsVoiceElapsedMs+(dcdsVoiceSegmentStartedAt?Date.now()-dcdsVoiceSegmentStartedAt:0);const timer=$("voiceTimer");if(timer)timer.textContent=formatDcdsVoiceTime(elapsed);}
 function startDcdsVoiceWaveform(stream){stopDcdsVoiceWaveform();const root=$("voiceWaveform");if(!root)return;root.replaceChildren();for(let i=0;i<34;i++)root.appendChild(document.createElement("i"));const AudioCtx=window.AudioContext||window.webkitAudioContext;if(!AudioCtx)return;try{dcdsVoiceAudioContext=new AudioCtx();dcdsVoiceAudioContext.resume().catch(()=>{});dcdsVoiceAnalyser=dcdsVoiceAudioContext.createAnalyser();dcdsVoiceAnalyser.fftSize=128;dcdsVoiceAudioContext.createMediaStreamSource(stream).connect(dcdsVoiceAnalyser);const values=new Uint8Array(dcdsVoiceAnalyser.frequencyBinCount),bars=[...root.children];const draw=()=>{if(!dcdsVoiceAnalyser)return;dcdsVoiceAnalyser.getByteFrequencyData(values);bars.forEach((bar,i)=>{const level=values[Math.min(values.length-1,Math.floor(i*values.length/bars.length))]/255;bar.style.transform="scaleY("+Math.max(.12,Math.min(1.8,.12+level*2.8))+")";});dcdsVoiceWaveFrame=requestAnimationFrame(draw);};draw();}catch(error){console.warn("DCDS live waveform unavailable:",error);}}
@@ -3178,15 +3180,27 @@ function setChatComposerState(){
  const roomOpen=!!currentRoom&&(isCommunityAdmin||currentRoom.posting_mode==="members");
  const locked=!!currentRoom&&!roomOpen;
  $("chatComposer").hidden=false;
- $("messageForm").hidden=!currentRoom||locked;
- $("chatMediaTools").hidden=!currentRoom||locked;
+ // With no room selected, show the disabled message/photo composer as a clear
+ // entry point. Once a room is selected, normal member/admin-only rules apply.
+ $("messageForm").hidden=locked;
+ $("chatMediaTools").hidden=locked;
  const closedNotice=$("chatClosedNotice");
  if(closedNotice)closedNotice.hidden=!currentRoom||currentRoom.posting_mode!=="admin_only";
- $("chatAttachButton").hidden=!roomOpen;
- $("chatCameraButton").hidden=!roomOpen;
+ $("chatAttachButton").hidden=locked;
+ $("chatCameraButton").hidden=locked;
+ $("chatAttachButton").disabled=!roomOpen;
+ $("chatCameraButton").disabled=!roomOpen;
+ $("messageBody").disabled=!roomOpen;
+ $("messageBody").placeholder=!currentRoom
+  ?"Choose a group above to start messaging…"
+  :locked
+   ?"Posting is paused in this group"
+   :"Message your group…";
  $("sendAttachment").hidden=true;
  $("chatFileHint").textContent=!currentRoom
-  ?(rooms.length?"Choose an approved group to begin contributing.":"No approved group is available yet. Contact DCDS to complete room membership.")
+  ?(rooms.length
+    ?"Choose one of your approved groups above. Text, image, camera and voice-note tools will be available inside the group."
+    :"No approved group is available yet. Contact DCDS to complete room membership.")
   :locked
    ?"Member posting is paused by the DCDS administrator. Students can still read published messages, but cannot send text or upload media."
    :"Member posting is open. Students can send text, JPEG/PNG/WebP images, voice notes, supported videos and PDF documents. DCDS reviews teen contributions before classmates can see them.";
@@ -3210,8 +3224,21 @@ async function selectRoom(id){
  if(groupMeta)groupMeta.textContent=(access.cohort==="teen_13_17"?"Teen-only group":"Adult group")+" · "+(currentRoom.posting_mode==="admin_only"?"Read-only for members":"Member discussion open");
  if(switcher){switcher.replaceChildren();rooms.forEach(room=>{const option=document.createElement("option");option.value=room.id;option.textContent=room.title;option.selected=room.id===currentRoom.id;switcher.append(option);});}
  syncDcdsStudentGroupSettings();
- await loadMessages();
- if(window.dcdsCommunityCallRefresh)await window.dcdsCommunityCallRefresh();
+ try{
+  await loadMessages();
+ }catch(error){
+  console.warn("DCDS selected room is available, but its message history could not refresh:",error);
+  showNotice($("chatMessages"),"Your group is open. Message history could not refresh just now; use refresh or reselect the group to try again.");
+  setMsg("chatStatus","Your group is selected and its posting controls are ready. Message history refresh failed: "+String(error?.message||error));
+ }
+ if(window.dcdsCommunityCallRefresh){
+  try{await window.dcdsCommunityCallRefresh();}
+  catch(error){
+   // A call-panel refresh is optional and must never block group messaging or room selection.
+   console.warn("DCDS call panel refresh did not complete for the selected room:",error);
+  }
+ }
+ setChatComposerState();
  chatChannel=db.channel("dcds-community-room-"+id)
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_messages",filter:"room_id=eq."+id},()=>loadMessages())
   .on("postgres_changes",{event:"*",schema:"public",table:"dcds_community_message_reactions",filter:"room_id=eq."+id},()=>loadMessages())
