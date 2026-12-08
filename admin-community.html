@@ -895,11 +895,11 @@ body.dcds-call-open #dcds-signature-sound-control{display:none!important}
                   <output id="dcdsCallVolumeBoostValue" for="dcdsCallVolumeBoost">100%</output>
                 </div>
                 <input id="dcdsCallVolumeBoost" type="range" min="100" max="250" step="10" value="100" aria-describedby="dcdsCallVolumeBoostHelp">
-                <p id="dcdsCallVolumeBoostHelp">Speaker boost raises incoming voices up to 250% in software with a dynamics limiter. Your phone's physical volume buttons remain active and control the final loudness.</p>
+                <p id="dcdsCallVolumeBoostHelp">In the Android browser, use your phone's media-volume keys or the music-note slider in the system volume panel to control final loudness. This DCDS slider adds a separate software boost, up to 250%.</p>
               </div>
               <label for="dcdsCallSpeakerSelect">Audio output device</label>
               <select id="dcdsCallSpeakerSelect" aria-label="Select call audio output"><option value="">System default</option></select>
-              <p id="dcdsCallSpeakerHelp">Speaker boosts incoming call audio in software. This browser keeps its current output; use Android's media-output controls to choose the phone speaker.</p>
+              <p id="dcdsCallSpeakerHelp">Speaker boosts incoming call audio in software. On Android browser, use the system audio-output controls to choose the phone speaker; use the music-note media-volume slider or phone volume keys to change loudness.</p>
             </section>
             <div id="dcdsAdminCallControls" class="dcds-call-admin-actions" hidden>
             <p id="dcdsCallSpeakerPolicyStatus" class="dcds-call-policy-status">Speaking policy: checking…</p>
@@ -3336,7 +3336,9 @@ window.addEventListener("pagehide",()=>{
 .dcds-call-controls>#dcdsCallMicToggle{order:2}
 .dcds-call-controls>#dcdsLeaveCall,.dcds-call-controls>#dcdsEndCall{order:3}
 .dcds-call-controls>#dcdsCallSpeakerToggle,.dcds-call-controls>#dcdsCallMicToggle,.dcds-call-controls>#dcdsLeaveCall,.dcds-call-controls>#dcdsEndCall{position:relative;display:grid!important;place-items:center!important;align-content:center!important;box-sizing:border-box!important;width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important;padding:0!important;border-radius:50%!important}
-.dcds-call-controls button[hidden]{display:none!important}
+.dcds-call-controls button[hidden],
+.dcds-call-controls>#dcdsLeaveCall[hidden],
+.dcds-call-controls>#dcdsEndCall[hidden]{display:none!important}
 .dcds-call-controls>#dcdsCallSpeakerToggle svg,.dcds-call-controls>#dcdsCallMicToggle svg,.dcds-call-controls>#dcdsLeaveCall svg,.dcds-call-controls>#dcdsEndCall svg{width:24px;height:24px}
 #dcdsCallSpeakerToggle>span,#dcdsCallMicToggle>span,#dcdsLeaveCall>span,#dcdsEndCall>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 #dcdsCallMicToggle.is-off::after{content:"";position:absolute;z-index:2;top:13px;left:27px;width:2px;height:30px;border-radius:3px;background:#fff;transform:rotate(-42deg);pointer-events:none}
