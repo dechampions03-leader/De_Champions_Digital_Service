@@ -539,3 +539,107 @@ html.dcds-shell-small-phone .hero-dashboard-stack .hero-community-link{min-heigh
     min-height: 44px !important;
   }
 }
+
+
+/* DCDS mobile homepage: lock the approved first action pattern into explicit
+   grid areas so older flex-wrap rules cannot scatter buttons on iOS/Android. */
+@media (max-width: 760px) {
+  #home .hero-copy .hero-buttons,
+  html.dcds-shell-mobile #home .hero-copy .hero-buttons {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    grid-template-areas:
+      "courses courses"
+      "airtime portal"
+      "community community"
+      "dashboard dashboard"
+      "affiliate affiliate" !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    gap: 7px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  #home .hero-copy .hero-buttons > a[href="#courses"],
+  html.dcds-shell-mobile #home .hero-copy .hero-buttons > a[href="#courses"] {
+    grid-area: courses !important;
+  }
+  #home .hero-copy .hero-buttons > a[href="airtime-data.html"],
+  html.dcds-shell-mobile #home .hero-copy .hero-buttons > a[href="airtime-data.html"] {
+    grid-area: airtime !important;
+  }
+  #home .hero-copy .hero-buttons > #heroLogin,
+  html.dcds-shell-mobile #home .hero-copy .hero-buttons > #heroLogin {
+    grid-area: portal !important;
+  }
+  #home .hero-copy .hero-buttons > .hero-dashboard-stack,
+  html.dcds-shell-mobile #home .hero-copy .hero-buttons > .hero-dashboard-stack {
+    grid-area: community !important;
+    display: flex !important;
+    flex: none !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    gap: 7px !important;
+    margin: 0 !important;
+  }
+  #home .hero-copy .hero-buttons > a[href="affiliate-dashboard.html"],
+  html.dcds-shell-mobile #home .hero-copy .hero-buttons > a[href="affiliate-dashboard.html"] {
+    grid-area: affiliate !important;
+  }
+
+  #home .hero-copy .hero-buttons > .button,
+  html.dcds-shell-mobile #home .hero-copy .hero-buttons > .button {
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex: none !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 44px !important;
+    margin: 0 !important;
+    justify-content: center !important;
+    text-align: center !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    padding: 9px 10px !important;
+  }
+  #home .hero-copy .hero-buttons > a[href="#courses"],
+  html.dcds-shell-mobile #home .hero-copy .hero-buttons > a[href="#courses"] {
+    min-height: 48px !important;
+  }
+  #home .hero-copy .hero-dashboard-stack > .button,
+  html.dcds-shell-mobile #home .hero-copy .hero-dashboard-stack > .button {
+    width: 100% !important;
+    min-height: 46px !important;
+    justify-content: space-between !important;
+    text-align: left !important;
+  }
+  #home .hero-copy .hero-dashboard-stack > .hero-community-link,
+  html.dcds-shell-mobile #home .hero-copy .hero-dashboard-stack > .hero-community-link {
+    min-height: 47px !important;
+  }
+}
+@media (max-width: 390px) {
+  #home .hero-copy .hero-buttons,
+  html.dcds-shell-small-phone #home .hero-copy .hero-buttons {
+    gap: 6px !important;
+  }
+  #home .hero-copy .hero-buttons > .button,
+  html.dcds-shell-small-phone #home .hero-copy .hero-buttons > .button {
+    min-height: 41px !important;
+    padding: 8px 7px !important;
+    font-size: 10.5px !important;
+  }
+  #home .hero-copy .hero-buttons > a[href="#courses"],
+  html.dcds-shell-small-phone #home .hero-copy .hero-buttons > a[href="#courses"] {
+    min-height: 45px !important;
+  }
+  #home .hero-copy .hero-dashboard-stack > .button,
+  html.dcds-shell-small-phone #home .hero-copy .hero-dashboard-stack > .button {
+    min-height: 43px !important;
+  }
+}

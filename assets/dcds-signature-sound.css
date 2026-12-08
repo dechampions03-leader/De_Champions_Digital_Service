@@ -83,3 +83,15 @@ html.dcds-app-loading #dcds-signature-sound-control{
 @media print{
   #dcds-signature-sound-control{display:none!important}
 }
+
+/* Keep the speaker's collision-aware fade on iPhone, including when the
+   operating system requests reduced motion. Use a shorter, gentle fade rather
+   than switching the transition off completely. */
+@media(prefers-reduced-motion:reduce) {
+  #dcds-signature-sound-control {
+    transition:opacity .35s ease,visibility 0s linear,box-shadow .18s ease !important;
+  }
+  #dcds-signature-sound-control.dcds-collision-hidden {
+    transition:opacity .35s ease,visibility 0s linear .35s,box-shadow .18s ease !important;
+  }
+}
