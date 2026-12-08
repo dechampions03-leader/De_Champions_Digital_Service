@@ -211,11 +211,11 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
   assert.ok(html.includes('id="dcdsCallVolumeBoost" type="range" min="100" max="250"'),
     name + " must allow the software speaker booster to reach 250%");
   assert.ok(html.includes('id="dcds-community-signature-wallpaper-20261205"') &&
-    html.includes('./assets/dcds-community-doodle-pattern.svg'),
+    html.includes('./assets/dcds-community-brand-wallpaper-v2.svg'),
     name + " must include the DCDS learning and communication wallpaper");
 }
 const communityWallpaper = await readFile(
-  path.join(outputDirectory, "assets", "dcds-community-doodle-pattern.svg"),
+  path.join(outputDirectory, "assets", "dcds-community-brand-wallpaper-v2.svg"),
   "utf8"
 );
 assert.ok(communityWallpaper.includes("<svg") &&
