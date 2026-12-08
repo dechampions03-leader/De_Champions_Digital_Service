@@ -211,11 +211,11 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
   assert.ok(html.includes('id="dcdsCallVolumeBoost" type="range" min="100" max="250"'),
     name + " must allow the software speaker booster to reach 250%");
   assert.ok(html.includes('id="dcds-community-signature-wallpaper-20261205"') &&
-    html.includes('./assets/dcds-community-brand-wallpaper-v2.svg'),
+    html.includes('./assets/dcds-community-brand-wallpaper-v3.svg'),
     name + " must include the DCDS learning and communication wallpaper");
 }
 const communityWallpaper = await readFile(
-  path.join(outputDirectory, "assets", "dcds-community-brand-wallpaper-v2.svg"),
+  path.join(outputDirectory, "assets", "dcds-community-brand-wallpaper-v3.svg"),
   "utf8"
 );
 assert.ok(communityWallpaper.includes("<svg") &&
@@ -224,6 +224,14 @@ assert.ok(communityWallpaper.includes("<svg") &&
   communityWallpaper.includes("CREATE • LEARN") &&
   communityWallpaper.includes("#bd9d5c"),
   "The repeating community wallpaper must use DCDS brand seals, monograms, tagline and purple/gold details");
+for (const motif of ["dcds-open-book", "dcds-cap", "dcds-megaphone", "dcds-growth-chart", "dcds-learning-screen", "dcds-pencil"]) {
+  assert.ok(communityWallpaper.includes('id="' + motif + '"'),
+    "The DCDS wallpaper must include its learning and digital-marketing illustration: " + motif);
+}
+assert.ok(communityWallpaper.includes("digital marketing") &&
+  communityWallpaper.includes("graduation caps") &&
+  communityWallpaper.includes("marketing megaphones"),
+  "The DCDS community wallpaper must describe learning and marketing artwork for maintenance clarity");
 for (const [name, html] of [["student-community.html", studentCommunity], ["admin-community.html", adminCommunity]]) {
   assert.ok(html.includes(".dcds-call-stage{") &&
     html.includes("linear-gradient(145deg,rgba(33,21,45,.86),rgba(23,17,31,.90))") &&
