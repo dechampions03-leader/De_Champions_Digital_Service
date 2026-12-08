@@ -76,17 +76,14 @@ def validate_showcase_motion() -> None:
 
 def validate_mobile_hero_layout() -> None:
     css = read("assets/dcds-mobile-fit.css")
-    required_areas = (
-        '"courses courses"\s*"airtime portal"\s*"community community"'
-        r'\s*"dashboard dashboard"\s*"affiliate affiliate"'
-    )
+    required_areas = r'"courses courses"\s*"airtime portal"\s*"community community"\s*"affiliate affiliate"'
     require(
         re.search(r"grid-template-areas\s*:\s*" + required_areas, css) is not None,
         "Mobile hero buttons must retain the approved five-row layout: "
         "Courses full width; Airtime + Student Portal; Community; Dashboard; Affiliate.",
     )
 
-    for area in ("courses", "airtime", "portal", "community", "dashboard", "affiliate"):
+    for area in ("courses", "airtime", "portal", "community", "affiliate"):
         require(
             f"grid-area: {area} !important" in css,
             f"Mobile hero button is missing its protected grid area: {area}.",
@@ -103,6 +100,17 @@ def validate_mobile_hero_layout() -> None:
             selector in css,
             f"Protected mobile hero selector is missing: {selector}.",
         )
+
+    home_html = read("index.html")
+    require(
+        'class="button hero-community-link"' in home_html
+        and 'class="button button-light hero-dashboard-link"' in home_html,
+        "Community Connect and My Dashboard must remain grouped in the full-width mobile stack.",
+    )
+    require(
+        ".hero-dashboard-stack > .button" in css,
+        "Community and Dashboard stack children must remain full width.",
+    )
 
     print("PASS: mobile hero actions retain the approved full-width/two-column order")
 
