@@ -232,11 +232,16 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
   assert.ok(html.includes("linear-gradient(rgba(250,247,253,.80),rgba(250,247,253,.80))"),
     name + " must retain a readable light chat wallpaper with visible DCDS identity");
 }
-assert.ok(adminCommunity.includes('id="dcds-community-safety-mobile-fit-20261208"') &&
-  adminCommunity.includes("white-space:normal") &&
-  adminCommunity.includes("text-wrap:balance") &&
-  adminCommunity.includes("overflow-wrap:break-word"),
-  "The Community & Safety Centre hero heading must wrap within the mobile card");
+assert.ok(adminCommunity.includes('id="dcdsCommunityTitle"') &&
+  adminCommunity.includes('class="dcds-community-title-mobile-break"') &&
+  adminCommunity.includes("#dcdsCommunityTitle") &&
+  adminCommunity.includes("@media(max-width:800px)") &&
+  adminCommunity.includes("display:block"),
+  "The Community & Safety Centre hero heading must use an explicit safe two-line mobile layout");
+assert.ok(adminCommunity.includes(".hero p{") &&
+  adminCommunity.includes("max-width:100%") &&
+  adminCommunity.includes("white-space:normal!important"),
+  "The Community & Safety Centre hero description must stay within the card width");
 assert.ok(adminCommunity.includes("padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))") &&
   adminCommunity.includes("min-height:68px") &&
   adminCommunity.includes("overflow-x:auto") &&
