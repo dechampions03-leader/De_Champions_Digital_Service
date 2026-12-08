@@ -2068,6 +2068,10 @@ let isCommunityAdmin=false,communityInitStage="Community startup has not begun",
 let dcdsVoicePreviewBlob=null,dcdsVoicePreviewUrl=null,dcdsVoiceDiscardRequested=false;
 let dcdsChatSelectedFile=null,dcdsChatPreviewUrl=null;
 let dcdsCommunityAdminBadgeRoles=new Map();
+// Animation frame used by the student voice-preview player.
+// Keep this initialized even before any recording exists: room selection calls
+// clearVoicePreview() while switching groups and must never depend on playback.
+let dcdsVoicePlaybackFrame=0;
 let dcdsVoiceElapsedMs=0,dcdsVoiceSegmentStartedAt=0,dcdsVoiceClock=null,dcdsVoiceAudioContext=null,dcdsVoiceAnalyser=null,dcdsVoiceWaveFrame=0;
 // Separate animation handle for the legacy voice visualizer below.
 let dcdsVoiceSource=null,dcdsVoiceAnimationFrame=0;
