@@ -2616,9 +2616,16 @@ function renderCommunityLiveCallInvitations(calls){
      return;
     }
     await selectRoom(room.id);
-     if(typeof window.dcdsCommunityJoinLiveCall!=="function"){
-      throw new Error("The meeting controls are still loading. The Join button will remain available; tap it again in a moment.");
+     // The RealtimeKit module is loaded asynchronously. Give it time to
+     // publish the join hook instead of failing on a fast student tap.
+     for(let attempt=0;attempt<60&&typeof window.dcdsCommunityJoinLiveCall!=="function";attempt++){
+      note.textContent="Preparing your secure call connection…";
+      await new Promise(resolve=>window.setTimeout(resolve,250));
      }
+     if(typeof window.dcdsCommunityJoinLiveCall!=="function"){
+      throw new Error("The meeting controls could not finish loading. Check your connection, then tap Join call again.");
+     }
+     note.textContent="Connecting you to the live meeting…";
      await window.dcdsCommunityJoinLiveCall(room.id,call.id);
      action.textContent="You're in the meeting";
      action.disabled=true;
@@ -3265,7 +3272,11 @@ async function selectRoom(id){
    $("roomTitle").textContent=currentRoom.title+" · "+(access.cohort==="teen_13_17"?"Teen-only group":"Adult group")+(nextMode==="admin_only"?" · Admin-only posting":"");
    setMsg("chatStatus",nextMode==="admin_only"&&!isCommunityAdmin?"The administrator has put this group into read-only mode.":nextMode==="members"?"Member posting and reactions have reopened.":"Admin-only posting is active.");
   })
-  .subscribe();
+  .subscribe(status=>{
+   // Re-read after the room channel is live so messages sent during the
+   // initial history request are not missed between fetch and subscription.
+   if(status==="SUBSCRIBED"&&currentRoom?.id===id)void loadMessages();
+  });
 }
 function syncDcdsStudentGroupSettings(){
  const title=$("dcdsStudentGroupName"),description=$("dcdsStudentGroupDescription"),meta=$("dcdsStudentGroupMeta"),list=$("dcdsStudentSwitchRooms");
@@ -3921,10 +3932,12 @@ async function loadMessages(){
  const roomId=currentRoom.id;
  const keepAtBottom=root.scrollHeight-root.scrollTop-root.clientHeight<90;
  const previousScrollTop=root.scrollTop;
- const r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at,reply_to_message_id,edited_at").eq("room_id",roomId).order("created_at",{ascending:true}).limit(100);
+ // Load the newest 100 messages, then render them oldest-to-newest so a
+ // returning student immediately sees the latest conversation, not page one.
+ const r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at,reply_to_message_id,edited_at").eq("room_id",roomId).order("created_at",{ascending:false}).limit(100);
  if(currentRoom?.id!==roomId)return;
  if(r.error){showChatHistoryRetry(root,"Group messages could not be loaded just now: "+r.error.message);return;}
- const candidateMessages=r.data||[];
+ const candidateMessages=(r.data||[]).slice().reverse();
  const candidateIds=candidateMessages.map(x=>x.id);
  let hiddenMessageIds=new Set();
  if(candidateIds.length){
