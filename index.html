@@ -3950,13 +3950,26 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   groupsWrap.remove();
   root.classList.add("is-marquee-ready");
 
+  function applyTrackOffset(lane){
+   const track=lane._dcdsTrack;
+   const period=lane._dcdsPeriod;
+   if(!track||!period)return;
+   // Keep the repeating track inside one negative period. This makes both
+   // directions use the same compositor transform path on iOS and Android.
+   const phase=((lane._dcdsOffset%period)+period)%period;
+   lane._dcdsOffset=phase-period;
+   track.style.transform="translate3d("+lane._dcdsOffset+"px,0,0)";
+  }
+
   function prepareLoop(lane){
    const track=lane._dcdsTrack;
    const set=lane._dcdsSet;
    if(!track||!set||!set.children.length)return;
    track.querySelectorAll(".dcds-showcase-loop-copy").forEach(copy=>copy.remove());
-   const period=set.getBoundingClientRect().width;
-   if(!period)return;
+   const trackStyle=window.getComputedStyle(track);
+   const gap=parseFloat(trackStyle.columnGap||trackStyle.gap)||0;
+   const period=set.getBoundingClientRect().width+gap;
+   if(!Number.isFinite(period)||period<=0||lane.clientWidth<=0)return;
    while(track.scrollWidth<lane.clientWidth+period+2){
     const copy=set.cloneNode(true);
     copy.classList.add("dcds-showcase-loop-copy");
@@ -3968,8 +3981,11 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
     });
     track.appendChild(copy);
    }
-   lane.dataset.periodWidth=String(period);
-   lane.scrollLeft=lane.dataset.direction==="right"?period:0;
+   lane._dcdsPeriod=period;
+   lane._dcdsOffset=lane.dataset.direction==="right"?-period:0;
+   lane.scrollLeft=0;
+   track.style.willChange="transform";
+   applyTrackOffset(lane);
   }
   lanes.forEach(prepareLoop);
   let lastFrame=0;
@@ -3986,16 +4002,13 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
    if(!document.hidden&&!viewerOpen&&elapsed>0){
     lanes.forEach(lane=>{
      if(!lane.isConnected||lane.hidden||lane.dataset.userPaused==="true")return;
-     const period=Number(lane.dataset.periodWidth||0);
+     const period=Number(lane._dcdsPeriod||0);
      if(!period)return;
      const distance=speed*elapsed;
-     if(lane.dataset.direction==="right"){
-      const next=lane.scrollLeft-distance;
-      lane.scrollLeft=next<=0?period-(Math.abs(next)%period):next;
-     }else{
-      const next=lane.scrollLeft+distance;
-      lane.scrollLeft=next>=period?next%period:next;
-     }
+     // Use compositor transforms, not scrollLeft, for automatic motion.
+     // iOS Safari can clamp the first lane's scrollLeft at its wrap boundary.
+     lane._dcdsOffset+=lane.dataset.direction==="right"?distance:-distance;
+     applyTrackOffset(lane);
     });
    }
    window.requestAnimationFrame(animate);
@@ -4018,6 +4031,14 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
    };
    const resume=()=>{
     if(resumeTimer)window.clearTimeout(resumeTimer);
+    // If the visitor manually swiped the overflow lane, fold that distance
+    // into the transform offset, then return the native scroll position to 0.
+    const nativeDelta=lane.scrollLeft||0;
+    if(Math.abs(nativeDelta)>0.5&&lane._dcdsPeriod){
+     lane._dcdsOffset-=nativeDelta;
+     lane.scrollLeft=0;
+     applyTrackOffset(lane);
+    }
     resumeTimer=window.setTimeout(clearPause,260);
    };
    // Pause only during an actual gesture. Hover and focus must not freeze a row.
