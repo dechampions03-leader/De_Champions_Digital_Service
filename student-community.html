@@ -2064,7 +2064,7 @@ const setMsg=(id,v)=>$(id).textContent=v;
 const showNotice=(node,v)=>{node.replaceChildren();const el=document.createElement("div");el.className="notice";el.textContent=v;node.appendChild(el);};
 const addText=(node,tag,text,cls)=>{const el=document.createElement(tag);if(cls)el.className=cls;el.textContent=text;node.appendChild(el);return el;};
 let user=null,access=null,ageRequest=null,profile=null,rooms=[],currentRoom=null,chatChannel=null,feedChannel=null,guardianRequests=[],registrations=new Set(),directoryProfiles=[],directoryAvatarCache=new Map(),communityHighlightMembers=[],communityHighlightAchievements=[];
-let isCommunityAdmin=false,dcdsVoiceRecorder=null,dcdsVoiceStream=null,dcdsVoiceChunks=[],dcdsChatMediaUrls=new Map();
+let isCommunityAdmin=false,communityInitStage="Community startup has not begun",dcdsVoiceRecorder=null,dcdsVoiceStream=null,dcdsVoiceChunks=[],dcdsChatMediaUrls=new Map();
 let dcdsVoicePreviewBlob=null,dcdsVoicePreviewUrl=null,dcdsVoiceDiscardRequested=false;
 let dcdsChatSelectedFile=null,dcdsChatPreviewUrl=null;
 let dcdsCommunityAdminBadgeRoles=new Map();
@@ -2320,7 +2320,7 @@ async function loadAgeState(){
  }
  }
 function showCommunityStatusCheckError(error){
- console.warn("DCDS saved Community status could not be checked:",error);
+ console.warn("DCDS saved Community status could not be checked:",{stage:communityInitStage,error});
  $("gatePanel").hidden=false;
  $("communityArea").hidden=true;
  $("ageRequestArea").hidden=true;
@@ -2328,13 +2328,14 @@ function showCommunityStatusCheckError(error){
  $("retryCommunityStatus").hidden=false;
  const savedAgeIsVerified=ageRequest?.status==="verified";
  const membershipIsActive=access?.status==="active";
+ const stageLabel=String(communityInitStage||"Community workspace startup").replace(/[._-]+/g," ");
  const copy=savedAgeIsVerified
   ?(membershipIsActive
-    ?"Your age review and community membership are still saved. The Community workspace could not finish loading. Your age verification has not been reset; retry the status check to continue."
+    ?"Your age review and community membership are still saved. The Community workspace could not finish loading at the "+stageLabel+" step. Your age verification has not been reset; use Retry saved status check to continue."
     :"Your age review is already approved. DCDS could not finish checking your community membership. You do not need to submit your age band again; retry the status check.")
   :"DCDS could not retrieve your saved age-review status. Your previous request has not been changed. Do not submit another age request; retry the saved status check.";
  showNotice($("ageState"),copy);
- setMsg("ageMessage","Saved status check failed: "+String(error?.message||"Temporary connection or database problem."));
+ setMsg("ageMessage","Community startup stopped at: "+stageLabel+". "+String(error?.message||"Temporary connection or database problem."));
 }
 $("retryCommunityStatus").addEventListener("click",async()=>{
  const button=$("retryCommunityStatus");button.disabled=true;
