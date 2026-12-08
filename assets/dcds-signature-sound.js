@@ -95,6 +95,24 @@
     return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4V5Z"></path><path d="M15.5 8.5a5 5 0 0 1 0 7"></path><path d="M18.5 5.5a9 9 0 0 1 0 13"></path></svg>';
   }
 
+  var callScreenOriginalStyle = null;
+  window.addEventListener('message', function (event) {
+    var data = event && event.data;
+    if (!data || data.type !== 'dcds-call-screen-visibility') return;
+    if (data.hidden) {
+      if (callScreenOriginalStyle === null) callScreenOriginalStyle = button.getAttribute('style');
+      button.style.setProperty('display', 'none', 'important');
+      button.setAttribute('aria-hidden', 'true');
+      button.setAttribute('tabindex', '-1');
+    } else if (callScreenOriginalStyle !== null) {
+      if (callScreenOriginalStyle) button.setAttribute('style', callScreenOriginalStyle);
+      else button.removeAttribute('style');
+      button.removeAttribute('aria-hidden');
+      button.removeAttribute('tabindex');
+      callScreenOriginalStyle = null;
+    }
+  });
+
   function updateControl() {
     if (unavailable) {
       button.disabled = true;
