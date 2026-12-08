@@ -2538,10 +2538,17 @@ communityRulesButton.addEventListener("click",async()=>{
 async function getOfficialStaffIds(ids){
  const values=[...new Set((ids||[]).filter(Boolean))];
  if(!values.length)return new Set();
- const r=await db.rpc("dcds_community_admin_badge_roles",{p_user_ids:values});
- if(r.error){console.warn("DCDS verified administrator badge lookup unavailable",r.error);return new Set();}
- dcdsCommunityAdminBadgeRoles=new Map((r.data||[]).map(row=>[row.user_id,row.badge_code]));
- return new Set(dcdsCommunityAdminBadgeRoles.keys());
+ try{
+  const r=await db.rpc("dcds_community_admin_badge_roles",{p_user_ids:values});
+  if(r.error){console.warn("DCDS verified administrator badge lookup unavailable",r.error);return new Set(dcdsCommunityAdminBadgeRoles.keys());}
+  dcdsCommunityAdminBadgeRoles=new Map((r.data||[]).map(row=>[row.user_id,row.badge_code]));
+  return new Set(dcdsCommunityAdminBadgeRoles.keys());
+ }catch(error){
+  // Staff badge resolution is decorative metadata. It must never prevent students
+  // from reading the actual messages when this optional RPC has a network failure.
+  console.warn("DCDS verified administrator badge lookup failed; continuing without refreshed badges:",error);
+  return new Set(dcdsCommunityAdminBadgeRoles.keys());
+ }
 }
 function appendOfficialBadge(parent,userId){
  const role=dcdsCommunityAdminBadgeRoles.get(userId);
@@ -3227,9 +3234,13 @@ async function selectRoom(id){
  try{
   await loadMessages();
  }catch(error){
-  console.warn("DCDS selected room is available, but its message history could not refresh:",error);
-  showNotice($("chatMessages"),"Your group is open. Message history could not refresh just now; use refresh or reselect the group to try again.");
-  setMsg("chatStatus","Your group is selected and its posting controls are ready. Message history refresh failed: "+String(error?.message||error));
+  console.warn("DCDS selected room is available, but an optional history refresh step failed:",error);
+  const feed=$("chatMessages");
+  const renderedHistory=!!feed?.querySelector(".chat-message");
+  if(!renderedHistory)showChatHistoryRetry(feed,"Your group is open, but message history could not finish loading. Please retry.");
+  // Do not replace messages that have already rendered just because a later
+  // helper or realtime subscription encountered a transient error.
+  setMsg("chatStatus","Your group is selected. "+String(error?.message||"Some optional chat details could not refresh."));
  }
  if(window.dcdsCommunityCallRefresh){
   try{await window.dcdsCommunityCallRefresh();}
@@ -3890,13 +3901,29 @@ function applyChatMessageSearch(){
   :"Latest "+bubbles.length+" messages";
 }
 $("chatMessageSearch")?.addEventListener("input",applyChatMessageSearch);
+function showChatHistoryRetry(root,message){
+ if(!root)return;
+ root.replaceChildren();
+ const notice=document.createElement("div");notice.className="notice";
+ const copy=document.createElement("span");copy.textContent=message;
+ const retry=document.createElement("button");retry.type="button";retry.className="btn secondary";retry.textContent="Retry message history";
+ retry.addEventListener("click",async()=>{
+  retry.disabled=true;retry.textContent="Retrying…";
+  try{await loadMessages();}
+  catch(error){setMsg("chatStatus","Message history retry failed: "+String(error?.message||error));}
+  finally{retry.disabled=false;retry.textContent="Retry message history";}
+ });
+ notice.append(copy,retry);root.append(notice);
+}
 async function loadMessages(){
  if(!currentRoom)return;
  const root=$("chatMessages");
+ const roomId=currentRoom.id;
  const keepAtBottom=root.scrollHeight-root.scrollTop-root.clientHeight<90;
  const previousScrollTop=root.scrollTop;
- const r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at,reply_to_message_id,edited_at").eq("room_id",currentRoom.id).order("created_at",{ascending:true}).limit(100);
- if(r.error){showNotice(root,"Group messages could not be loaded: "+r.error.message);return;}
+ const r=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at,reply_to_message_id,edited_at").eq("room_id",roomId).order("created_at",{ascending:true}).limit(100);
+ if(currentRoom?.id!==roomId)return;
+ if(r.error){showChatHistoryRetry(root,"Group messages could not be loaded just now: "+r.error.message);return;}
  const candidateMessages=r.data||[];
  const candidateIds=candidateMessages.map(x=>x.id);
  let hiddenMessageIds=new Set();
@@ -3904,17 +3931,25 @@ async function loadMessages(){
   const hiddenResult=await db.from("dcds_community_message_hides")
    .select("message_id").eq("user_id",user.id).in("message_id",candidateIds);
   if(hiddenResult.error){
-   showNotice(root,"Your personal chat visibility settings could not be loaded. Refresh the page to try again.");
    console.warn("DCDS personal message visibility:",hiddenResult.error.message);
+   showChatHistoryRetry(root,"Your personal chat visibility settings could not be checked. Retry to safely load your messages.");
    return;
   }
+  if(currentRoom?.id!==roomId)return;
   hiddenMessageIds=new Set((hiddenResult.data||[]).map(x=>x.message_id));
  }
+ if(currentRoom?.id!==roomId)return;
  const msgs=candidateMessages.filter(x=>!hiddenMessageIds.has(x.id));
  const ids=msgs.map(x=>x.id);
  const parentIds=[...new Set(msgs.map(x=>x.reply_to_message_id).filter(x=>x&&!hiddenMessageIds.has(x)))];
- const parentResult=parentIds.length?await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").in("id",parentIds):{data:[],error:null};
- const parentMessages=parentResult.error?[]:(parentResult.data||[]);
+ let parentMessages=[];
+ if(parentIds.length){
+  try{
+   const parentResult=await db.from("dcds_community_messages").select("id,room_id,author_id,body,status,created_at").in("id",parentIds);
+   if(!parentResult.error)parentMessages=parentResult.data||[];
+   else console.warn("DCDS reply previews unavailable; keeping the main conversation visible:",parentResult.error.message);
+  }catch(error){console.warn("DCDS reply previews failed; keeping the main conversation visible:",error);}
+ }
  const messageById=new Map([...msgs,...parentMessages].map(x=>[x.id,x]));
  const authors=[...new Set([...msgs,...parentMessages].map(x=>x.author_id))];
  const emptyOptionalResult={data:[],error:null};
@@ -3948,10 +3983,15 @@ async function loadMessages(){
  (receiptResult.data||[]).forEach(x=>{if(!receipts.has(x.message_id))receipts.set(x.message_id,[]);receipts.get(x.message_id).push(x);});
  const otherAuthors=authors.filter(x=>x!==user.id);let names=new Map(),messageProfiles=new Map();
  if(otherAuthors.length){
-  const p=await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",otherAuthors);
-  if(!p.error){messageProfiles=new Map((p.data||[]).map(x=>[x.user_id,x]));names=new Map((p.data||[]).map(x=>[x.user_id,x.display_name]));}
+  try{
+   const p=await db.from("dcds_community_profiles").select("user_id,display_name,avatar_path").in("user_id",otherAuthors);
+   if(!p.error){messageProfiles=new Map((p.data||[]).map(x=>[x.user_id,x]));names=new Map((p.data||[]).map(x=>[x.user_id,x.display_name]));}
+   else console.warn("DCDS message profile lookup unavailable; using safe default names:",p.error.message);
+  }catch(error){console.warn("DCDS message profile lookup failed; using safe default names:",error);}
  }
- const staffIds=await getOfficialStaffIds(authors);
+ let staffIds=new Set();
+ try{staffIds=await getOfficialStaffIds(authors);}
+ catch(error){console.warn("DCDS message badge lookup failed; displaying the conversation without badges:",error);}
  root.replaceChildren();
  if(!msgs.length){
   showNotice(root,candidateMessages.length
@@ -3964,6 +4004,7 @@ async function loadMessages(){
   if(changed&&currentRoom?.id===receiptRoomId)void loadMessages();
  });
  msgs.forEach(m=>{
+  try{
   const box=document.createElement("article");box.className="chat-message"+(m.author_id===user.id?" mine":"");
   box.dataset.messageId=m.id;
   const displayName=m.author_id===user.id?"You":(names.get(m.author_id)||"DCDS learner");
@@ -4110,11 +4151,17 @@ async function loadMessages(){
   if(isCommunityAdmin)attachCommunityAdminLongPressDelete(box,m);
   attachDcdsMessageLongPress(box,m,messageAttachments);
   root.appendChild(box);
+  }catch(error){
+   // An invalid legacy reply, attachment preview or action on one row must not
+   // erase every other historical message in the same room.
+   console.warn("DCDS skipped one message row after a rendering error:",m?.id,error);
+  }
  });
  applyChatMessageSearch();
  if(keepAtBottom)root.scrollTop=root.scrollHeight;
  else root.scrollTop=previousScrollTop;
- dcdsObserveReadMessages(msgs,root);
+ try{dcdsObserveReadMessages(msgs,root);}
+ catch(error){console.warn("DCDS read-receipt observer unavailable; messages remain visible:",error);}
 }
 function openChatMessageEditor(card,message){
  if(card.querySelector(".chat-edit-form"))return;
