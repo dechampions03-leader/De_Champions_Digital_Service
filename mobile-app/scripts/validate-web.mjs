@@ -192,6 +192,9 @@ for (const [name, html] of [["student-community.html", studentCommunity], ["admi
     name + " must include the incoming-call software volume control");
   assert.ok(html.includes('id="dcdsEndCall"') && html.includes('aria-label="End call"'),
     name + " must preserve the accessible red End call control");
+  assert.ok(html.includes('.dcds-call-controls>#dcdsLeaveCall[hidden],') &&
+    html.includes('.dcds-call-controls>#dcdsEndCall[hidden]{display:none!important}'),
+    name + " must keep hidden Leave/End controls out of the fixed mobile toolbar");
   const controlsStart = html.indexOf('<div class="dcds-call-controls">');
   const menuStart = html.indexOf('id="dcdsCallHostTools"', controlsStart);
   const speakerStart = html.indexOf('id="dcdsCallSpeakerToggle"', controlsStart);
@@ -260,6 +263,10 @@ for (const requiredAudioFeature of [
   assert.ok(callController.includes(requiredAudioFeature),
     "The DCDS call audio pipeline is missing " + requiredAudioFeature);
 }
+assert.ok(callController.includes('setHidden("dcdsLeaveCall", !joined || isAdmin())') &&
+  callController.includes('setHidden("dcdsLeaveCall", !!callInfo.is_admin)') &&
+  callController.includes('setHidden("dcdsEndCall", !joined || !isAdmin())'),
+  "Administrators must see End Call instead of an extra Leave button, while members keep Leave");
 const stageJoinStart = callController.indexOf("async function joinAcceptedCallStage");
 const stageGrantStart = callController.indexOf("async function grantAlreadyApprovedStageRequests", stageJoinStart);
 const stageJoinBlock = callController.slice(stageJoinStart, stageGrantStart);
