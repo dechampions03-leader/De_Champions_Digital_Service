@@ -1,0 +1,262 @@
+/* DCDS shared platform presentation.
+   Loaded by the persistent app shell on every page EXCEPT the main index.html.
+   Layout-only rules: page content, routes, authentication and feature logic remain page-owned.
+*/
+
+html.dcds-platform-global-layout {
+  --dcds-platform-purple: #5c178f;
+  --dcds-platform-deep: #260a43;
+  --dcds-platform-ink: #2c1b3d;
+  --dcds-platform-muted: #786d84;
+  --dcds-platform-line: #e8dff0;
+  --dcds-platform-gold: #dfc16b;
+  color: var(--dcds-platform-ink);
+}
+
+html.dcds-platform-global-layout body {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
+  font-family: "DM Sans", Arial, sans-serif;
+}
+
+html.dcds-platform-global-layout :where(h1, h2, h3, h4, .section-title h2) {
+  font-family: "Playfair Display", Georgia, serif;
+}
+
+html.dcds-platform-global-layout :where(img, video, canvas, iframe) {
+  max-width: 100%;
+}
+
+@media (max-width: 760px) {
+  html.dcds-platform-global-layout :where(body > .wrap, body > main, body > #app,
+    body > .container, body > .page-wrap, body > .page-shell) {
+    box-sizing: border-box;
+    width: calc(100% - 16px);
+    max-width: 1160px;
+    min-width: 0;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  html.dcds-platform-global-layout :where(body > header, .wrap > header,
+    main > header, header.topbar, header.top, header.dashboard-header) {
+    box-sizing: border-box;
+    display: flex;
+    flex-flow: column nowrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 9px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0 auto 12px;
+  }
+
+  html.dcds-platform-global-layout header :where(.brand, .brand-wrap, .dcds-header-brand) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--dcds-platform-deep);
+  }
+
+  html.dcds-platform-global-layout header .brand strong,
+  html.dcds-platform-global-layout header .brand-wrap .brand {
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: clamp(11px, 3.2vw, 14px);
+    line-height: 1.25;
+    letter-spacing: .09em;
+    overflow-wrap: anywhere;
+  }
+
+  html.dcds-platform-global-layout header .brand img,
+  html.dcds-platform-global-layout header .brand-wrap img {
+    flex: 0 0 34px;
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+  }
+
+  html.dcds-platform-global-layout header :where(nav, .nav, .top-actions,
+    .top-actions, .toplinks, .header-actions, .actions, .nav-actions) {
+    display: flex;
+    flex: 0 0 auto;
+    flex-flow: row nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 7px;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 1px 1px 6px;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  html.dcds-platform-global-layout header :where(nav, .nav, .top-actions,
+    .toplinks, .header-actions, .actions, .nav-actions)::-webkit-scrollbar {
+    display: none;
+  }
+
+  html.dcds-platform-global-layout header :where(nav a, .nav a, .top-actions a,
+    .toplinks a, .header-actions a, .actions a, .nav-actions a),
+  html.dcds-platform-global-layout header > a:not(.brand) {
+    box-sizing: border-box;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: max-content;
+    min-height: 42px;
+    padding: 9px 13px;
+    border: 1px solid var(--dcds-platform-line);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--dcds-platform-purple);
+    font: 750 11px/1.25 "DM Sans", Arial, sans-serif;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  html.dcds-platform-global-layout header :where(.user-chip, .user-pill) {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--dcds-platform-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--dcds-platform-muted);
+    font-size: 10px;
+    font-weight: 750;
+    white-space: nowrap;
+  }
+
+  html.dcds-platform-global-layout #dcds-deyriva-global-launcher {
+    display: flex;
+    justify-content: flex-end;
+    width: calc(100% - 4px);
+    max-width: 1180px;
+    margin: 7px auto 14px;
+    padding: 0 2px;
+  }
+
+  html.dcds-platform-global-layout #dcds-deyriva-global-launcher .dcds-deyriva-launcher-link {
+    min-height: 43px;
+  }
+
+  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 24px 19px !important;
+    border-radius: 23px !important;
+    color: #fff;
+    background:
+      radial-gradient(circle at 90% 9%, rgba(155, 88, 211, .9), transparent 36%),
+      linear-gradient(125deg, #21083f 0%, #451078 58%, #7025b7 100%) !important;
+    box-shadow: 0 16px 36px rgba(53, 16, 95, .15);
+  }
+
+  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) h1 {
+    max-width: 100%;
+    margin: 10px 0 13px !important;
+    color: #fff !important;
+    font: 800 clamp(31px, 8.2vw, 40px)/1.06 "Playfair Display", Georgia, serif !important;
+    letter-spacing: -.035em;
+    overflow-wrap: normal;
+  }
+
+  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) h2 {
+    color: #fff;
+    font-family: "Playfair Display", Georgia, serif;
+  }
+
+  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) p {
+    max-width: 100%;
+    color: rgba(255, 255, 255, .91);
+    font-size: 13px;
+    line-height: 1.65;
+  }
+
+  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) :where(.eyebrow, .kicker, .overline) {
+    color: #f2dda0;
+    font-size: 9px;
+    font-weight: 850;
+    letter-spacing: .18em;
+    line-height: 1.5;
+  }
+
+  html.dcds-platform-global-layout :where(.panel, .stat, .course,
+    .growth-tool, .feature-card, .dashboard-card, .certificate-card) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    border-radius: 16px;
+  }
+
+  html.dcds-platform-global-layout :where(.section-title, .section-heading) {
+    margin-top: 24px;
+    margin-bottom: 12px;
+  }
+
+  html.dcds-platform-global-layout :where(.section-title h2, .section-heading h2) {
+    font-size: clamp(22px, 6vw, 29px);
+    line-height: 1.15;
+    color: var(--dcds-platform-deep);
+  }
+
+  html.dcds-platform-global-layout :where(.panel, .feature-card, .dashboard-card) > h2,
+  html.dcds-platform-global-layout :where(.panel, .feature-card, .dashboard-card) > h3 {
+    line-height: 1.2;
+  }
+
+  html.dcds-platform-global-layout :where(.actions, .button-row, .hero-buttons) {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  html.dcds-platform-global-layout :where(.actions, .button-row) > :where(a, button) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  html.dcds-platform-global-layout :where(input, select, textarea, button) {
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 390px) {
+  html.dcds-platform-global-layout header :where(nav a, .nav a, .top-actions a,
+    .toplinks a, .header-actions a, .actions a, .nav-actions a),
+  html.dcds-platform-global-layout header > a:not(.brand) {
+    min-height: 40px;
+    padding: 8px 10px;
+    font-size: 10px;
+  }
+
+  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) {
+    padding: 21px 16px !important;
+    border-radius: 20px !important;
+  }
+
+  html.dcds-platform-global-layout :where(.hero, .page-hero, .hero-banner) h1 {
+    font-size: clamp(29px, 8.1vw, 36px) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.dcds-platform-global-layout :where(header, .hero, .panel, .course, .growth-tool) {
+    scroll-behavior: auto;
+  }
+}
